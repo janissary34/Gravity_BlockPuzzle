@@ -392,7 +392,7 @@ namespace GravityPuzzle.Editor
             {
                 Undo.RecordObject(level, "Edit box reveal area");
                 box.name = name;
-                box.bounds.origin = origin;
+                SetRevealAreaOrigin(box, origin);
                 box.bounds.size = size;
                 box.targetShredCount = target;
                 MarkDirty();
@@ -442,7 +442,7 @@ namespace GravityPuzzle.Editor
             {
                 Undo.RecordObject(level, "Edit elevator reveal area");
                 elevator.name = name;
-                elevator.bounds.origin = origin;
+                SetRevealAreaOrigin(elevator, origin);
                 elevator.bounds.size = size;
                 MarkDirty();
             }
@@ -1495,6 +1495,35 @@ namespace GravityPuzzle.Editor
             }
 
             ValidateJoints();
+            ValidateRevealAreas("Box", level.boxes);
+            ValidateRevealAreas("Elevator", level.elevators);
+        }
+
+        private void ValidateRevealAreas<T>(string kindLabel, IReadOnlyList<T> areas)
+            where T : RevealAreaDefinition
+        {
+            if (areas == null)
+                return;
+
+            for (int areaIndex = 0; areaIndex < areas.Count; areaIndex++)
+            {
+                RevealAreaDefinition area = areas[areaIndex];
+                if (area == null || area.hiddenPieces == null)
+                    continue;
+
+                for (int pieceIndex = 0; pieceIndex < area.hiddenPieces.Count; pieceIndex++)
+                {
+                    PieceDefinition piece = area.hiddenPieces[pieceIndex];
+                    if (piece == null || piece.cells == null || piece.cells.Count == 0)
+                        continue;
+
+                    if (!PieceIsFullyInsideRevealArea(piece, area.bounds))
+                    {
+                        validationMessages.Add(
+                            $"{kindLabel} '{area.name}' has hidden piece '{piece.name}' outside its bounds.");
+                    }
+                }
+            }
         }
 
         private void ValidateJoints()
@@ -2897,8 +2926,30 @@ namespace GravityPuzzle.Editor
                 return;
 
             Undo.RecordObject(level, undoName);
-            area.bounds.origin = snappedOrigin;
+            SetRevealAreaOrigin(area, snappedOrigin);
             MarkDirty();
+        }
+
+        /// <summary>
+        /// Moves a reveal area's fine-grid origin and shifts its hidden pieces by
+        /// the same delta so captured interior pieces stay inside the area.
+        /// </summary>
+        internal static void SetRevealAreaOrigin(RevealAreaDefinition area, Vector2Int newOrigin)
+        {
+            if (area == null)
+                return;
+
+            Vector2Int delta = newOrigin - area.bounds.origin;
+            area.bounds.origin = newOrigin;
+            if (delta == Vector2Int.zero || area.hiddenPieces == null)
+                return;
+
+            for (int index = 0; index < area.hiddenPieces.Count; index++)
+            {
+                PieceDefinition piece = area.hiddenPieces[index];
+                if (piece != null)
+                    piece.origin += delta;
+            }
         }
 
         private void SetDragOffset(Vector2Int clickedCell)

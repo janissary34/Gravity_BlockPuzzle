@@ -48,6 +48,8 @@ namespace GravityPuzzle.Gameplay.Gravity
 
             ValidatePieceAnchors(level, snapshot, runtimePieces, context);
             ValidateCanonicalBoardAlignment(level, snapshot, context);
+            ValidateRevealAreaHiddenPieces(level.levelName, "Box", level.boxes, context);
+            ValidateRevealAreaHiddenPieces(level.levelName, "Elevator", level.elevators, context);
 
             if (snapshotIssueCount > 0)
             {
@@ -189,6 +191,44 @@ namespace GravityPuzzle.Gameplay.Gravity
                     $"[LevelSnapshot] Off-grid {kindLabel} reveal bounds detected. Level='{levelName}', " +
                     $"area='{definition.name}', origin={Format(origin)}, size={Format(size)}, subdivisions={alignmentStride}.",
                     context);
+            }
+        }
+
+        private static void ValidateRevealAreaHiddenPieces<T>(
+            string levelName,
+            string kindLabel,
+            IReadOnlyList<T> definitions,
+            Object context) where T : RevealAreaDefinition
+        {
+            if (definitions == null)
+                return;
+
+            for (int areaIndex = 0; areaIndex < definitions.Count; areaIndex++)
+            {
+                RevealAreaDefinition definition = definitions[areaIndex];
+                if (definition == null || definition.bounds.size.x <= 0 || definition.bounds.size.y <= 0 ||
+                    definition.hiddenPieces == null)
+                {
+                    continue;
+                }
+
+                for (int pieceIndex = 0; pieceIndex < definition.hiddenPieces.Count; pieceIndex++)
+                {
+                    PieceDefinition piece = definition.hiddenPieces[pieceIndex];
+                    if (!HasBlockCells(piece) ||
+                        GravityLevelDefinition.IsPieceFullyInsideRevealArea(piece, definition.bounds))
+                    {
+                        continue;
+                    }
+
+                    Debug.LogWarning(
+                        $"[LevelSnapshot] Out-of-bounds {kindLabel} hidden piece detected. Level='{levelName}', " +
+                        $"area='{definition.name}', piece='{piece.name}', " +
+                        $"boundsOrigin=({definition.bounds.origin.x}, {definition.bounds.origin.y}), " +
+                        $"boundsSize=({definition.bounds.size.x}, {definition.bounds.size.y}), " +
+                        $"pieceOrigin=({piece.origin.x}, {piece.origin.y}).",
+                        context);
+                }
             }
         }
 

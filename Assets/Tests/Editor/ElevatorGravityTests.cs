@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Editor;
+using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace GravityPuzzle.Tests.Editor
 {
@@ -152,6 +156,105 @@ namespace GravityPuzzle.Tests.Editor
             {
                 UnityEngine.Object.DestroyImmediate(boardGo);
                 UnityEngine.Object.DestroyImmediate(level);
+            }
+        }
+
+        [Test]
+        public void SetRevealAreaOrigin_ShiftsHiddenPiecesBySameDeltaAndKeepsThemInsideBounds()
+        {
+            ElevatorRevealDefinition elevator = new ElevatorRevealDefinition
+            {
+                name = "TestElevator",
+                editorLocked = true,
+                bounds = new RevealAreaBounds
+                {
+                    origin = new Vector2Int(0, 16),
+                    size = new Vector2Int(16, 12)
+                },
+                hiddenPieces = new List<PieceDefinition>
+                {
+                    new PieceDefinition
+                    {
+                        name = "HiddenA",
+                        origin = new Vector2Int(4, 28),
+                        cells = new List<PieceCellDefinition>
+                        {
+                            new PieceCellDefinition(new Vector2Int(0, -4), PieceCellType.Block),
+                            new PieceCellDefinition(new Vector2Int(3, -1), PieceCellType.Block)
+                        }
+                    }
+                }
+            };
+
+            GravityLevelEditorWindow.SetRevealAreaOrigin(elevator, new Vector2Int(0, 4));
+
+            Assert.That(elevator.bounds.origin, Is.EqualTo(new Vector2Int(0, 4)));
+            Assert.That(elevator.hiddenPieces[0].origin, Is.EqualTo(new Vector2Int(4, 16)));
+            Assert.That(
+                GravityLevelDefinition.IsPieceFullyInsideRevealArea(elevator.hiddenPieces[0], elevator.bounds),
+                Is.True);
+        }
+
+        [Test]
+        public void RuntimeValidator_WarnsOnOutOfBoundsRevealHiddenPiece()
+        {
+            GravityLevelDefinition level = CreateLevelWithElevator("elev-bounds", 0, 1, 4, 3);
+            level.elevators[0].hiddenPieces.Add(new PieceDefinition
+            {
+                name = "OutOfBoundsPiece",
+                origin = new Vector2Int(0, 4),
+                cells = new List<PieceCellDefinition>
+                {
+                    new PieceCellDefinition(Vector2Int.zero, PieceCellType.Block)
+                }
+            });
+
+            GameObject boardGo = new GameObject("ElevatorBoundsValidatorBoard");
+            try
+            {
+                GravityBoardGrid grid = new GravityBoardGrid(4, 10);
+                LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                    grid,
+                    new List<PieceModel>(),
+                    new List<LevelBoardSnapshotIssue>());
+
+                LogAssert.Expect(
+                    LogType.Warning,
+                    new System.Text.RegularExpressions.Regex(@"\[LevelSnapshot\] Out-of-bounds Elevator hidden piece detected"));
+
+                LevelBoardSnapshotRuntimeValidator.Validate(level, snapshot, new List<PuzzlePiece>(), boardGo);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(boardGo);
+                UnityEngine.Object.DestroyImmediate(level);
+            }
+        }
+
+        [Test]
+        public void L77LevelAsset_ElevatorHiddenPiecesStayInsideBounds()
+        {
+            GravityLevelDefinition level = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>("Assets/L77.asset");
+            Assert.That(level, Is.Not.Null);
+            Assert.That(level.elevators, Is.Not.Null.And.Not.Empty);
+
+            for (int areaIndex = 0; areaIndex < level.elevators.Count; areaIndex++)
+            {
+                ElevatorRevealDefinition elevator = level.elevators[areaIndex];
+                if (elevator?.hiddenPieces == null)
+                    continue;
+
+                for (int pieceIndex = 0; pieceIndex < elevator.hiddenPieces.Count; pieceIndex++)
+                {
+                    PieceDefinition piece = elevator.hiddenPieces[pieceIndex];
+                    if (piece == null || piece.cells == null || piece.cells.Count == 0)
+                        continue;
+
+                    Assert.That(
+                        GravityLevelDefinition.IsPieceFullyInsideRevealArea(piece, elevator.bounds),
+                        Is.True,
+                        $"Elevator '{elevator.name}' hidden piece '{piece.name}' must remain inside its bounds.");
+                }
             }
         }
     }

@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e117bb03f7a248209d8547268688391, type: 3}
-  m_Name: level_idea2
+  m_Name: L77
   m_EditorClassIdentifier: 
   levelName: New Level
   difficulty: 0
@@ -2040,7 +2040,7 @@ MonoBehaviour:
       visualId: 
       paletteId: Purple
       color: {r: 0.6499997, g: 0.3, b: 1, a: 1}
-      origin: {x: 4, y: 28}
+      origin: {x: 4, y: 16}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
@@ -2094,7 +2094,7 @@ MonoBehaviour:
       visualId: 
       paletteId: Yellow
       color: {r: 0.94400024, g: 1, b: 0.3, a: 1}
-      origin: {x: 4, y: 16}
+      origin: {x: 4, y: 4}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
@@ -2212,7 +2212,7 @@ MonoBehaviour:
       visualId: 
       paletteId: GreenLight
       color: {r: 0.3, g: 1, b: 0.45399988, a: 1}
-      origin: {x: 0, y: 16}
+      origin: {x: 0, y: 4}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
@@ -2330,7 +2330,7 @@ MonoBehaviour:
       visualId: 
       paletteId: BlueLight
       color: {r: 0.3, g: 0.74800026, b: 1, a: 1}
-      origin: {x: 8, y: 24}
+      origin: {x: 8, y: 12}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
