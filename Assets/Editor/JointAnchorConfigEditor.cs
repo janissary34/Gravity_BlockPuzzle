@@ -9,8 +9,10 @@ namespace GravityPuzzle.Editor
     {
         private int selectedLayout;
         private bool editSpring;
+        private int springOrientation;
         private float zoom = 1f;
         private Vector2 previewScroll;
+        private static readonly string[] SpringOrientationLabels = { "Horizontal", "Vertical" };
 
         public override void OnInspectorGUI()
         {
@@ -19,14 +21,26 @@ namespace GravityPuzzle.Editor
             DrawDefaultInspector();
             Vector2 endA = serializedObject.FindProperty("springEndA").vector2Value;
             Vector2 endB = serializedObject.FindProperty("springEndB").vector2Value;
-            if (!JointAnchorConfig.IsValidPoint(endA) || !JointAnchorConfig.IsValidPoint(endB))
-                EditorGUILayout.HelpBox("Spring end coordinates must be between 0 and 1. Re-mark the ends in the preview; until then the legacy placement is used.", MessageType.Error);
+            Vector2 verticalEndA = serializedObject.FindProperty("verticalSpringEndA").vector2Value;
+            Vector2 verticalEndB = serializedObject.FindProperty("verticalSpringEndB").vector2Value;
+            if (!JointAnchorConfig.IsValidPoint(endA) || !JointAnchorConfig.IsValidPoint(endB) ||
+                !JointAnchorConfig.IsValidPoint(verticalEndA) || !JointAnchorConfig.IsValidPoint(verticalEndB))
+                EditorGUILayout.HelpBox("Spring end coordinates must be between 0 and 1. Re-mark the ends in the preview; until then fallback placement is used.", MessageType.Error);
             SerializedProperty layouts = serializedObject.FindProperty("layouts");
             editSpring = GUILayout.Toggle(editSpring, "Edit spring ends", "Button");
             SerializedProperty spriteProperty;
             SerializedProperty points = null;
+            bool editingVertical = false;
+            string endAPropertyName = null;
+            string endBPropertyName = null;
             if (editSpring)
-                spriteProperty = serializedObject.FindProperty("springSprite");
+            {
+                springOrientation = GUILayout.Toolbar(springOrientation, SpringOrientationLabels);
+                editingVertical = springOrientation == 1;
+                endAPropertyName = editingVertical ? "verticalSpringEndA" : "springEndA";
+                endBPropertyName = editingVertical ? "verticalSpringEndB" : "springEndB";
+                spriteProperty = serializedObject.FindProperty(editingVertical ? "verticalSpringSprite" : "springSprite");
+            }
             else
             {
                 if (layouts.arraySize == 0)
@@ -60,8 +74,8 @@ namespace GravityPuzzle.Editor
                 GUI.DrawTextureWithTexCoords(preview, texture, new Rect(rect.x / texture.width, rect.y / texture.height, rect.width / texture.width, rect.height / texture.height), true);
                 if (editSpring)
                 {
-                    DrawMarker(preview, serializedObject.FindProperty("springEndA").vector2Value, Color.red);
-                    DrawMarker(preview, serializedObject.FindProperty("springEndB").vector2Value, Color.cyan);
+                    DrawMarker(preview, serializedObject.FindProperty(endAPropertyName).vector2Value, Color.red);
+                    DrawMarker(preview, serializedObject.FindProperty(endBPropertyName).vector2Value, Color.cyan);
                 }
                 else
                     for (int i = 0; i < points.arraySize; i++)
@@ -73,7 +87,7 @@ namespace GravityPuzzle.Editor
                     Vector2 p = new Vector2((e.mousePosition.x - preview.x) / preview.width, 1f - (e.mousePosition.y - preview.y) / preview.height);
                     if (editSpring && e.button == 0)
                     {
-                        string property = e.shift ? "springEndB" : "springEndA";
+                        string property = e.shift ? endBPropertyName : endAPropertyName;
                         serializedObject.FindProperty(property).vector2Value = p;
                     }
                     else if (!editSpring && e.button == 0)
@@ -95,7 +109,19 @@ namespace GravityPuzzle.Editor
                     e.Use();
                 }
                 EditorGUILayout.EndScrollView();
-                if (editSpring) EditorGUILayout.HelpBox("Click for end A (red); Shift-click for end B (cyan). Values are normalized, not pixels.", MessageType.None);
+                if (editSpring)
+                {
+                    Vector2 activeA = serializedObject.FindProperty(endAPropertyName).vector2Value;
+                    Vector2 activeB = serializedObject.FindProperty(endBPropertyName).vector2Value;
+                    string hint = editingVertical
+                        ? "Click for lower end A (red, bottom piece); Shift-click for upper end B (cyan, top piece). Values are normalized, not pixels."
+                        : "Click for left end A (red); Shift-click for right end B (cyan). Values are normalized, not pixels.";
+                    EditorGUILayout.HelpBox(hint, MessageType.None);
+                    if ((activeA - activeB).sqrMagnitude <= .000001f)
+                        EditorGUILayout.HelpBox("End A and End B are coincident; fallback placement will be used until they are separated.", MessageType.Warning);
+                    else if ((editingVertical && activeA.y > activeB.y) || (!editingVertical && activeA.x > activeB.x))
+                        EditorGUILayout.HelpBox("End A/B order appears reversed, which will rotate the spring 180° upside-down.", MessageType.Warning);
+                }
             }
             serializedObject.ApplyModifiedProperties();
         }

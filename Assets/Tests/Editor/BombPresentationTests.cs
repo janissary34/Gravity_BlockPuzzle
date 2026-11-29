@@ -505,6 +505,102 @@ public sealed class BombPresentationTests
         }
     }
 
+    [Test]
+    public void IceCounter_VerticalTwoBlockPieceAlwaysCentersRegardlessOfCellOrder()
+    {
+        var rootBottomOrigin = new GameObject("Ice 1x2 Bottom Origin");
+        var rootTopOrigin = new GameObject("Ice 1x2 Top Origin");
+        var texture = new Texture2D(16, 16);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        MeshRenderer bottomCounterRenderer = null;
+        Material bottomInitialMaterial = null;
+        MeshRenderer topCounterRenderer = null;
+        Material topInitialMaterial = null;
+
+        try
+        {
+            TextMeshPro bottomCounter = ConfigureTwoCellIcePiece(
+                rootBottomOrigin,
+                sprite,
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(.995f, .995f),
+                out bottomCounterRenderer,
+                out bottomInitialMaterial);
+
+            TextMeshPro topCounter = ConfigureTwoCellIcePiece(
+                rootTopOrigin,
+                sprite,
+                new Vector2(0f, 0f),
+                new Vector2(0f, -1f),
+                new Vector2(.995f, .995f),
+                out topCounterRenderer,
+                out topInitialMaterial);
+
+            Assert.That(bottomCounter.transform.localPosition.x, Is.EqualTo(0f).Within(.001f));
+            Assert.That(bottomCounter.transform.localPosition.y, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(topCounter.transform.localPosition.x, Is.EqualTo(0f).Within(.001f));
+            Assert.That(topCounter.transform.localPosition.y, Is.EqualTo(-.5f).Within(.001f));
+        }
+        finally
+        {
+            DestroyRootAndInstantiatedMaterial(rootBottomOrigin, bottomCounterRenderer, bottomInitialMaterial);
+            DestroyRootAndInstantiatedMaterial(rootTopOrigin, topCounterRenderer, topInitialMaterial);
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
+    private static TextMeshPro ConfigureTwoCellIcePiece(
+        GameObject root,
+        Sprite sprite,
+        Vector2 firstCellLocalPos,
+        Vector2 secondCellLocalPos,
+        Vector2 cellSize,
+        out MeshRenderer counterRenderer,
+        out Material initialCounterMaterial)
+    {
+        var piece = root.AddComponent<PuzzlePiece>();
+        var composite = root.AddComponent<CompositeCollider2D>();
+        var cells = new List<BoxCollider2D>();
+        var visuals = new List<SpriteRenderer>();
+        var cellSizes = new List<Vector2> { cellSize, cellSize };
+        Vector2[] positions = { firstCellLocalPos, secondCellLocalPos };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var cellObj = new GameObject($"Cell {i}");
+            cellObj.transform.SetParent(root.transform, false);
+            cellObj.transform.localPosition = positions[i];
+            var visual = cellObj.AddComponent<SpriteRenderer>();
+            visual.sprite = sprite;
+            var collider = cellObj.AddComponent<BoxCollider2D>();
+            collider.size = cellSize;
+            cells.Add(collider);
+            visuals.Add(visual);
+        }
+
+        var counterObj = new GameObject("Ice Counter Presentation");
+        counterObj.transform.SetParent(root.transform, false);
+        var counter = counterObj.AddComponent<TextMeshPro>();
+        counterRenderer = counter.GetComponent<MeshRenderer>();
+        initialCounterMaterial = counterRenderer != null ? counterRenderer.sharedMaterial : null;
+        SetField(piece, "iceCounterText", counter);
+
+        MethodInfo configureGeometry = typeof(PuzzlePiece).GetMethod(
+            "ConfigureCollisionGeometry",
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            null,
+            new[] { typeof(CompositeCollider2D), typeof(List<BoxCollider2D>), typeof(List<SpriteRenderer>), typeof(List<Vector2>) },
+            null);
+        Assert.That(configureGeometry, Is.Not.Null);
+        configureGeometry.Invoke(piece, new object[] { composite, cells, visuals, cellSizes });
+
+        ExpectEditModeCounterMaterialError();
+        piece.ConfigureFreeze(4, null, .55f, Color.white, Color.black, .22f, Vector2.zero, 50);
+        return counter;
+    }
+
     private static SpriteRenderer ConfigureBombPresentation(
         PuzzlePiece piece,
         Transform root,
@@ -561,6 +657,27 @@ public sealed class BombPresentationTests
             new List<GridCoordinate> { new GridCoordinate(0, 0) });
     }
 
+    private sealed class DeferredElevatorPresentation : IRevealAreaPresentation
+    {
+        private System.Action pendingCompletion;
+
+        public void SetBoxRemaining(int remaining, int targetCount)
+        {
+        }
+
+        public void PlayOpening(RevealAreaKind kind, System.Action onCompleted)
+        {
+            pendingCompletion = onCompleted;
+        }
+
+        public void FinishOpening()
+        {
+            System.Action callback = pendingCompletion;
+            pendingCompletion = null;
+            callback?.Invoke();
+        }
+    }
+
     [Test]
     public void BombTimer_PausesInsideElevator_ResumesWhenLeaving()
     {
@@ -582,39 +699,51 @@ public sealed class BombPresentationTests
             piece.ConfigureBomb(true, 30f);
             piece.ConfigureSourcePieceId(1);
 
-            var model = CreateTestPieceModel(1, 1, 1);
+            var topLayerModel = CreateTestPieceModel(1, 1, 1);
             var grid = new GravityBoardGrid(6, 10);
-            grid.TryPlace(model);
+            grid.TryPlace(topLayerModel);
 
-            var snapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { model }, new List<LevelBoardSnapshotIssue>());
+            var snapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { topLayerModel }, new List<LevelBoardSnapshotIssue>());
             board.InitializeBoardSnapshot(snapshot);
 
             var coordinator = new RevealAreaCoordinator();
+            var presentation = new DeferredElevatorPresentation();
+            coordinator.RegisterPresentation("elev-1", presentation);
             board.ConfigureRevealAreas(coordinator);
             coordinator.Initialize(board, level);
 
-            Assert.That(coordinator.IsPieceInElevator(model), Is.True);
+            // Top-layer piece resting on a Locked elevator is NOT inside the elevator.
+            Assert.That(coordinator.IsPieceInElevator(topLayerModel), Is.False);
+
+            // Move top-layer piece away so the elevator transitions to Unlocking.
+            grid.ClearPiece(topLayerModel);
+            var outsideModel = CreateTestPieceModel(1, 5, 5);
+            grid.TryPlace(outsideModel);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, new List<PieceModel> { outsideModel }, new List<LevelBoardSnapshotIssue>()));
+            coordinator.NotifyBoardChanged();
+
+            // Place an interior bomb piece inside the Unlocking elevator.
+            var interiorModel = CreateTestPieceModel(2, 1, 1);
+            grid.TryPlace(interiorModel);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, new List<PieceModel> { outsideModel, interiorModel }, new List<LevelBoardSnapshotIssue>()));
+            piece.ConfigureSourcePieceId(2);
+
+            Assert.That(coordinator.IsPieceInElevator(interiorModel), Is.True);
 
             MethodInfo updateBombTimers = typeof(PrototypeBoard).GetMethod(
                 "UpdateBombTimers",
                 BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(updateBombTimers, Is.Not.Null);
 
-            // Timer paused inside elevator: ticking does not decrement
+            // Timer paused inside Unlocking elevator: ticking does not decrement
             updateBombTimers.Invoke(board, new object[] { new[] { piece } });
             Assert.That(piece.BombRemainingSeconds, Is.EqualTo(30f));
 
-            // Move piece outside elevator bounds
-            grid.ClearPiece(model);
-            var outsideModel = CreateTestPieceModel(1, 5, 5);
-            grid.TryPlace(outsideModel);
-            var updatedSnapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { outsideModel }, new List<LevelBoardSnapshotIssue>());
-            board.InitializeBoardSnapshot(updatedSnapshot);
-            coordinator.NotifyBoardChanged();
+            // Finish elevator opening -> Unlocked -> no longer inside elevator
+            presentation.FinishOpening();
+            Assert.That(coordinator.IsPieceInElevator(interiorModel), Is.False);
 
-            Assert.That(coordinator.IsPieceInElevator(outsideModel), Is.False);
-
-            // Timer resumes outside elevator
+            // Timer resumes outside / after elevator opens
             piece.TickBombTimer(1f);
             Assert.That(piece.BombRemainingSeconds, Is.EqualTo(29f));
         }

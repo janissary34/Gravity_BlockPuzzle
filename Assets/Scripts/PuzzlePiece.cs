@@ -5043,7 +5043,12 @@ namespace GravityPuzzle
 
                 Vector2 position = visual.transform.localPosition;
                 float distance = (position - shapeCenter).sqrMagnitude;
-                if (distance >= closestDistance)
+                bool isCloser = distance < closestDistance - .0001f;
+                bool isTieBreakBetter =
+                    Mathf.Abs(distance - closestDistance) <= .0001f &&
+                    (position.y > closest.y + .0001f ||
+                     (Mathf.Abs(position.y - closest.y) <= .0001f && position.x < closest.x));
+                if (!isCloser && !isTieBreakBetter)
                     continue;
 
                 closest = position;
@@ -5069,6 +5074,7 @@ namespace GravityPuzzle
 
         private bool IsLocalPointInsidePieceCell(Vector2 localPoint)
         {
+            const float seamTolerance = .01f;
             for (int index = 0; index < collisionCellVisuals.Count; index++)
             {
                 SpriteRenderer visual = collisionCellVisuals[index];
@@ -5076,7 +5082,7 @@ namespace GravityPuzzle
                     continue;
 
                 Vector2 position = visual.transform.localPosition;
-                Vector2 half = fullCollisionCellSizes[index] * .5f;
+                Vector2 half = fullCollisionCellSizes[index] * .5f + new Vector2(seamTolerance, seamTolerance);
                 if (localPoint.x >= position.x - half.x && localPoint.x <= position.x + half.x &&
                     localPoint.y >= position.y - half.y && localPoint.y <= position.y + half.y)
                     return true;

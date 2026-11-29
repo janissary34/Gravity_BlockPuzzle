@@ -366,7 +366,9 @@ namespace GravityPuzzle.Presentation.Views
             // Hammer outline setup clears the previous Rocket/Tutorial state,
             // so acquire the shared foreground lease only after either mode's
             // mode-specific feedback has been rebuilt.
-            SetBoardPiecesInForeground(true);
+            // In Rocket targeting, ice and unopened Lock pieces (IsMovementLocked)
+            // are not valid targets and stay beneath the dimmer backdrop.
+            SetBoardPiecesInForeground(true, excludeMovementLocked: isRocket);
         }
 
         private void ShowFirstUseBoosterFocusInternal(BoosterRewardType boosterType)
@@ -997,12 +999,12 @@ namespace GravityPuzzle.Presentation.Views
                 if (piece == null)
                     continue;
 
-                bool isValidTarget = !piece.IsShredderInteractionLocked;
+                bool isValidTarget = !piece.IsShredderInteractionLocked && !piece.IsMovementLocked;
                 piece.SetBoosterTargeted(isValidTarget);
             }
         }
 
-        private void SetBoardPiecesInForeground(bool isForeground)
+        private void SetBoardPiecesInForeground(bool isForeground, bool excludeMovementLocked = false)
         {
             var pieces = PuzzlePiece.ActivePieces;
             for (int index = 0; index < pieces.Count; index++)
@@ -1011,7 +1013,8 @@ namespace GravityPuzzle.Presentation.Views
                 if (piece == null)
                     continue;
 
-                piece.SetBoosterTargetingForeground(isForeground, tutorialDimSortingOrder + 2);
+                bool pieceForeground = isForeground && (!excludeMovementLocked || !piece.IsMovementLocked);
+                piece.SetBoosterTargetingForeground(pieceForeground, tutorialDimSortingOrder + 2);
             }
         }
 

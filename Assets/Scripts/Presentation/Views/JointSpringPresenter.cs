@@ -244,6 +244,7 @@ namespace GravityPuzzle.Presentation.Views
                     out Quaternion rotation2,
                     out float scale1,
                     out float scale2,
+                    out Sprite chosenSprite,
                     out string placementStatus))
                 {
                     continue;
@@ -257,8 +258,8 @@ namespace GravityPuzzle.Presentation.Views
                 currentSpringKeys.Add(key1);
                 currentSpringKeys.Add(key2);
 
-                UpdateOrSpawnSpring(key1, joint, studMidpoint1, rotation, isVertical, anchorPiece, scale1);
-                UpdateOrSpawnSpring(key2, joint, studMidpoint2, rotation2, isVertical, anchorPiece, scale2);
+                UpdateOrSpawnSpring(key1, joint, studMidpoint1, rotation, isVertical, anchorPiece, scale1, chosenSprite);
+                UpdateOrSpawnSpring(key2, joint, studMidpoint2, rotation2, isVertical, anchorPiece, scale2, chosenSprite);
             }
 
             // Return removed joints to pool
@@ -287,7 +288,8 @@ namespace GravityPuzzle.Presentation.Views
             Quaternion rotation,
             bool isVertical,
             PuzzlePiece anchorPiece,
-            float scale)
+            float scale,
+            Sprite chosenSprite)
         {
             int targetSortingLayer = anchorPiece != null ? anchorPiece.PrimarySortingLayerID : 0;
             int targetSortingOrder = Mathf.Max(sortingOrder, 20);
@@ -302,7 +304,7 @@ namespace GravityPuzzle.Presentation.Views
                         joint.MemberB,
                         worldPosition,
                         isVertical,
-                        springSprite,
+                        chosenSprite,
                         springMaterial,
                         targetSortingOrder,
                         scale);
@@ -329,6 +331,7 @@ namespace GravityPuzzle.Presentation.Views
             }
             else
             {
+                view.SetSprite(chosenSprite);
                 view.SetSorting(targetSortingLayer, targetSortingOrder);
 
                 if (anchorPiece != null)
@@ -359,6 +362,7 @@ namespace GravityPuzzle.Presentation.Views
             out Quaternion rotation2,
             out float scale1,
             out float scale2,
+            out Sprite chosenSprite,
             out string placementStatus)
         {
             studMidpoint1 = Vector3.zero;
@@ -368,6 +372,7 @@ namespace GravityPuzzle.Presentation.Views
             anchorPiece = null;
             rotation2 = Quaternion.identity;
             scale1 = scale2 = springScale > 0f ? springScale : 0.1495036f;
+            chosenSprite = springSprite;
             placementStatus = "legacy: missing config, active piece, or valid spring anchors";
 
             if (boardState == null || boardState.BoardSnapshot == null || activeLevel == null)
@@ -446,28 +451,49 @@ namespace GravityPuzzle.Presentation.Views
             studMidpoint2.z = -0.15f;
 
             rotation2 = rotation;
-            if (anchorConfig != null && pieceA != null && pieceB != null &&
-                anchorConfig.TryGetSpringFitPoints(springSprite, out Vector2 endA, out Vector2 endB))
+            if (anchorConfig != null && pieceA != null && pieceB != null)
             {
-                placementStatus = "legacy: stud anchors unavailable near one or more joint endpoints";
-                Vector3 along = isVertical ? Vector3.right : Vector3.up;
-                Vector3 across = isVertical ? Vector3.up : Vector3.right;
-                float sign = Vector3.Dot(delta, across) >= 0f ? 1f : -1f;
-                Vector3 studA1 = worldCenterA + across * (sign * .25f) - along * .25f;
-                Vector3 studB1 = worldCenterB - across * (sign * .25f) - along * .25f;
-                Vector3 studA2 = worldCenterA + across * (sign * .25f) + along * .25f;
-                Vector3 studB2 = worldCenterB - across * (sign * .25f) + along * .25f;
-                if (TryFindStud(pieceA, studA1, out Vector3 a1) && TryFindStud(pieceB, studB1, out Vector3 b1) &&
-                    TryFindStud(pieceA, studA2, out Vector3 a2) && TryFindStud(pieceB, studB2, out Vector3 b2))
+                Sprite verticalSprite = null;
+                Vector2 vertEndA = default;
+                Vector2 vertEndB = default;
+                bool useVerticalSprite = isVertical && anchorConfig.TryGetVerticalSpring(out verticalSprite, out vertEndA, out vertEndB);
+                bool hasHorizontalAnchors = anchorConfig.TryGetSpringFitPoints(springSprite, out Vector2 horizEndA, out Vector2 horizEndB);
+
+                if (useVerticalSprite || hasHorizontalAnchors)
                 {
-                    if (sign < 0f) { Vector3 t = a1; a1 = b1; b1 = t; t = a2; a2 = b2; b2 = t; }
-                    if (TryFitSpring(a1, b1, endA, endB, out Vector3 p1, out Quaternion r1, out float s1) &&
-                        TryFitSpring(a2, b2, endA, endB, out Vector3 p2, out Quaternion r2, out float s2))
+                    placementStatus = "legacy: stud anchors unavailable near one or more joint endpoints";
+                    Vector3 along = isVertical ? Vector3.right : Vector3.up;
+                    Vector3 across = isVertical ? Vector3.up : Vector3.right;
+                    float sign = Vector3.Dot(delta, across) >= 0f ? 1f : -1f;
+                    Vector3 studA1 = worldCenterA + across * (sign * .25f) - along * .25f;
+                    Vector3 studB1 = worldCenterB - across * (sign * .25f) - along * .25f;
+                    Vector3 studA2 = worldCenterA + across * (sign * .25f) + along * .25f;
+                    Vector3 studB2 = worldCenterB - across * (sign * .25f) + along * .25f;
+                    if (TryFindStud(pieceA, studA1, out Vector3 a1) && TryFindStud(pieceB, studB1, out Vector3 b1) &&
+                        TryFindStud(pieceA, studA2, out Vector3 a2) && TryFindStud(pieceB, studB2, out Vector3 b2))
                     {
-                        studMidpoint1 = p1 + userNudge; studMidpoint1.z = -0.15f;
-                        studMidpoint2 = p2 + userNudge; studMidpoint2.z = -0.15f;
-                        rotation = r1; rotation2 = r2; scale1 = s1; scale2 = s2;
-                        placementStatus = "authored anchors";
+                        if (sign < 0f) { Vector3 t = a1; a1 = b1; b1 = t; t = a2; a2 = b2; b2 = t; }
+
+                        if (useVerticalSprite &&
+                            TryFitSpring(verticalSprite, a1, b1, vertEndA, vertEndB, out Vector3 vp1, out Quaternion vr1, out float vs1) &&
+                            TryFitSpring(verticalSprite, a2, b2, vertEndA, vertEndB, out Vector3 vp2, out Quaternion vr2, out float vs2))
+                        {
+                            studMidpoint1 = vp1 + userNudge; studMidpoint1.z = -0.15f;
+                            studMidpoint2 = vp2 + userNudge; studMidpoint2.z = -0.15f;
+                            rotation = vr1; rotation2 = vr2; scale1 = vs1; scale2 = vs2;
+                            chosenSprite = verticalSprite;
+                            placementStatus = "authored vertical anchors";
+                        }
+                        else if (hasHorizontalAnchors &&
+                            TryFitSpring(springSprite, a1, b1, horizEndA, horizEndB, out Vector3 hp1, out Quaternion hr1, out float hs1) &&
+                            TryFitSpring(springSprite, a2, b2, horizEndA, horizEndB, out Vector3 hp2, out Quaternion hr2, out float hs2))
+                        {
+                            studMidpoint1 = hp1 + userNudge; studMidpoint1.z = -0.15f;
+                            studMidpoint2 = hp2 + userNudge; studMidpoint2.z = -0.15f;
+                            rotation = hr1; rotation2 = hr2; scale1 = hs1; scale2 = hs2;
+                            chosenSprite = springSprite;
+                            placementStatus = "authored anchors";
+                        }
                     }
                 }
             }
@@ -509,14 +535,15 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
-        private bool TryFitSpring(Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB,
+        private static bool TryFitSpring(Sprite sprite, Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB,
             out Vector3 position, out Quaternion rotation, out float scale)
         {
-            Vector2 localA = JointAnchorConfig.SpriteLocalPoint(springSprite, anchorA);
-            Vector2 localB = JointAnchorConfig.SpriteLocalPoint(springSprite, anchorB);
+            position = Vector3.zero; rotation = Quaternion.identity; scale = 0f;
+            if (sprite == null || sprite.pixelsPerUnit <= 0f) return false;
+            Vector2 localA = JointAnchorConfig.SpriteLocalPoint(sprite, anchorA);
+            Vector2 localB = JointAnchorConfig.SpriteLocalPoint(sprite, anchorB);
             Vector2 localDelta = localB - localA;
             Vector2 worldDelta = b - a;
-            position = Vector3.zero; rotation = Quaternion.identity; scale = 0f;
             if (localDelta.sqrMagnitude < .000001f || worldDelta.sqrMagnitude < .000001f) return false;
             scale = worldDelta.magnitude / localDelta.magnitude;
             float angle = Mathf.Atan2(worldDelta.y, worldDelta.x) - Mathf.Atan2(localDelta.y, localDelta.x);

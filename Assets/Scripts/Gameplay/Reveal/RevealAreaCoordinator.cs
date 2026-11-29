@@ -504,8 +504,10 @@ namespace GravityPuzzle.Gameplay.Reveal
         }
 
         /// <summary>
-        /// Returns true if the model is currently inside a closed or unlocking Elevator.
-        /// Once the piece leaves the Elevator bounds or the Elevator finishes unlocking, it is no longer inside.
+        /// Returns true if the model is currently inside an opening (Unlocking) Elevator.
+        /// Top-layer pieces resting on top of a Locked elevator are outside the elevator
+        /// doors and are not paused; once the Elevator finishes unlocking or the piece
+        /// exits its bounds, it is no longer inside.
         /// </summary>
         public bool IsPieceInElevator(PieceModel model)
         {
@@ -515,7 +517,7 @@ namespace GravityPuzzle.Gameplay.Reveal
             for (int index = 0; index < elevators.Count; index++)
             {
                 ElevatorRuntime elevator = elevators[index];
-                if (elevator.State != RevealAreaState.Unlocked &&
+                if (elevator.State == RevealAreaState.Unlocking &&
                     IntersectsArea(model, model.Anchor, elevator.Definition.bounds))
                 {
                     return true;

@@ -16,14 +16,20 @@ namespace GravityPuzzle.Config
         }
 
         [SerializeField] private List<StudLayout> layouts = new List<StudLayout>();
+        [Header("Horizontal Spring")]
         [SerializeField] private Sprite springSprite;
         [SerializeField] private Vector2 springEndA = new Vector2(.15f, .75f);
         [SerializeField] private Vector2 springEndB = new Vector2(.85f, .75f);
         [SerializeField] private bool springEndsAuthored;
-        [Tooltip("Optional fitting points derived from the manually adjusted spring reference. These are separate from the visible black ends.")]
+        [Tooltip("Optional fitting points for the horizontal spring, derived from the manually adjusted spring reference. Separate from the visible black ends.")]
         [SerializeField] private bool useReferenceFit;
         [SerializeField] private Vector2 referenceFitA;
         [SerializeField] private Vector2 referenceFitB;
+        [Header("Vertical Spring")]
+        [SerializeField] private Sprite verticalSpringSprite;
+        [SerializeField] private Vector2 verticalSpringEndA = new Vector2(.25f, .15f);
+        [SerializeField] private Vector2 verticalSpringEndB = new Vector2(.25f, .85f);
+        [SerializeField] private bool verticalSpringEndsAuthored;
 
         public bool TryGetStuds(Sprite sprite, out List<Vector2> studs)
         {
@@ -66,6 +72,16 @@ namespace GravityPuzzle.Config
             a = referenceFitA;
             b = referenceFitB;
             return true;
+        }
+
+        public bool TryGetVerticalSpring(out Sprite sprite, out Vector2 a, out Vector2 b)
+        {
+            sprite = verticalSpringSprite;
+            a = verticalSpringEndA;
+            b = verticalSpringEndB;
+            return verticalSpringEndsAuthored && sprite != null &&
+                   IsValidPoint(a) && IsValidPoint(b) &&
+                   (a - b).sqrMagnitude > .000001f;
         }
 
         public static bool IsValidPoint(Vector2 point)

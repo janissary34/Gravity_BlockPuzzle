@@ -85,4 +85,45 @@ public sealed class JointAnchorConfigTests
             Object.DestroyImmediate(texture);
         }
     }
+
+    [Test]
+    public void TryGetVerticalSpring_ValidatesSpriteAuthoredFlagAndCoordinates()
+    {
+        var config = ScriptableObject.CreateInstance<JointAnchorConfig>();
+        var texture = new Texture2D(2, 2);
+        var sprite = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one * .5f);
+        try
+        {
+            Assert.That(config.TryGetVerticalSpring(out _, out _, out _), Is.False);
+
+            var serialized = new SerializedObject(config);
+            serialized.FindProperty("verticalSpringSprite").objectReferenceValue = sprite;
+            serialized.FindProperty("verticalSpringEndA").vector2Value = new Vector2(.25f, .15f);
+            serialized.FindProperty("verticalSpringEndB").vector2Value = new Vector2(.25f, .85f);
+            serialized.FindProperty("verticalSpringEndsAuthored").boolValue = false;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(config.TryGetVerticalSpring(out _, out _, out _), Is.False);
+
+            serialized.FindProperty("verticalSpringEndsAuthored").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(config.TryGetVerticalSpring(out Sprite outSprite, out Vector2 outA, out Vector2 outB), Is.True);
+            Assert.That(outSprite, Is.EqualTo(sprite));
+            Assert.That(outA, Is.EqualTo(new Vector2(.25f, .15f)));
+            Assert.That(outB, Is.EqualTo(new Vector2(.25f, .85f)));
+
+            serialized.FindProperty("verticalSpringEndB").vector2Value = new Vector2(.25f, 1.2f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(config.TryGetVerticalSpring(out _, out _, out _), Is.False);
+
+            serialized.FindProperty("verticalSpringEndB").vector2Value = new Vector2(.25f, .15f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Assert.That(config.TryGetVerticalSpring(out _, out _, out _), Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+            Object.DestroyImmediate(config);
+        }
+    }
 }

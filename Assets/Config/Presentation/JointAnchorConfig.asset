@@ -488,3 +488,7 @@ MonoBehaviour:
   useReferenceFit: 1
   referenceFitA: {x: 0.167981, y: 0.671026}
   referenceFitB: {x: 0.829441, y: 0.684597}
+  verticalSpringSprite: {fileID: 21300000, guid: 21b5cd291eb2d46859c5c99d75aabb13, type: 3}
+  verticalSpringEndA: {x: 0.154, y: 0.115}
+  verticalSpringEndB: {x: 0.166, y: 0.89}
+  verticalSpringEndsAuthored: 1

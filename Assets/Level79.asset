@@ -10,10 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e117bb03f7a248209d8547268688391, type: 3}
-  m_Name: idea19
+  m_Name: Level79
   m_EditorClassIdentifier: 
   levelName: New Level
-  difficulty: 0
+  difficulty: 2
   timeLimit: 180
   boardColumns: 8
   boardRows: 12
@@ -968,8 +968,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.3, b: 0.72000027, a: 1}
     origin: {x: 0, y: 16}
     quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
+    specialBlockType: 1
+    frozenMoveCount: 12
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1054,8 +1054,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.6779999, b: 0.3, a: 1}
     origin: {x: 0, y: 36}
     quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
+    specialBlockType: 1
+    frozenMoveCount: 12
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1140,8 +1140,8 @@ MonoBehaviour:
     color: {r: 0.5240001, g: 1, b: 0.3, a: 1}
     origin: {x: 24, y: 40}
     quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
+    specialBlockType: 1
+    frozenMoveCount: 12
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1226,8 +1226,8 @@ MonoBehaviour:
     color: {r: 0.3, g: 1, b: 0.8739998, a: 1}
     origin: {x: 24, y: 24}
     quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
+    specialBlockType: 1
+    frozenMoveCount: 12
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -2462,7 +2462,7 @@ MonoBehaviour:
       origin: {x: 4, y: 8}
       quarterTurns: 0
       specialBlockType: 1
-      frozenMoveCount: 13
+      frozenMoveCount: 16
       iceCounterFontSize: 36
       iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
       iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -2555,7 +2555,7 @@ MonoBehaviour:
       origin: {x: 24, y: 8}
       quarterTurns: 0
       specialBlockType: 1
-      frozenMoveCount: 13
+      frozenMoveCount: 16
       iceCounterFontSize: 36
       iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
       iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}

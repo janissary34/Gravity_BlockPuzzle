@@ -12,9 +12,24 @@ namespace GravityPuzzle.Presentation.Views
         private Action<JointSpringView> returnHandler;
         private Action<JointSpringView> releaseCompleted;
         private Sequence releaseTween;
+        private Sprite defaultSprite;
+        private bool defaultSpriteCached;
         public int JointId { get; private set; }
         public int MemberA { get; private set; }
         public int MemberB { get; private set; }
+
+        private void Awake()
+        {
+            CacheDefaultSpriteIfNeeded();
+        }
+
+        private void CacheDefaultSpriteIfNeeded()
+        {
+            if (defaultSpriteCached || spriteRenderer == null)
+                return;
+            defaultSprite = spriteRenderer.sprite;
+            defaultSpriteCached = true;
+        }
 
         public void SetPoolReturnHandler(Action<JointSpringView> handler)
         {
@@ -42,12 +57,21 @@ namespace GravityPuzzle.Presentation.Views
 
             if (spriteRenderer != null)
             {
-                if (springSprite != null)
-                    spriteRenderer.sprite = springSprite;
+                CacheDefaultSpriteIfNeeded();
+                spriteRenderer.sprite = springSprite != null ? springSprite : defaultSprite;
                 if (springMaterial != null)
                     spriteRenderer.material = springMaterial;
                 spriteRenderer.sortingOrder = sortingOrder;
                 spriteRenderer.enabled = true;
+            }
+        }
+
+        public void SetSprite(Sprite sprite)
+        {
+            if (spriteRenderer != null)
+            {
+                CacheDefaultSpriteIfNeeded();
+                spriteRenderer.sprite = sprite != null ? sprite : defaultSprite;
             }
         }
 
@@ -90,6 +114,7 @@ namespace GravityPuzzle.Presentation.Views
             transform.localRotation = Quaternion.identity;
             if (spriteRenderer != null)
             {
+                spriteRenderer.sprite = defaultSprite;
                 spriteRenderer.color = Color.white;
                 spriteRenderer.enabled = false;
             }

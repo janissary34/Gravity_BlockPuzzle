@@ -361,16 +361,19 @@ namespace GravityPuzzle
             IBoosterFirstUseTutorialGate tutorialGate = BoosterFirstUseTutorialRuntime.Gate;
             if (BoardTargetResolver.TryResolve(boundBoard, worldPosition, out BoardTargetResolver.Target target))
             {
-                if ((tutorialGate == null || tutorialGate.AllowsTarget(BoosterRewardType.Rocket, target)) &&
-                    TryStartRocketImpact(target.Piece))
+                if (!target.Piece.IsMovementLocked &&
+                    (tutorialGate == null || tutorialGate.AllowsTarget(BoosterRewardType.Rocket, target)))
                 {
-                    CommitTargetSelection(tutorialGate);
-                    return;
-                }
+                    if (TryStartRocketImpact(target.Piece))
+                    {
+                        CommitTargetSelection(tutorialGate);
+                        return;
+                    }
 
-                Debug.LogWarning(
-                    $"[RocketBooster] Target was resolved but rejected before launch: '{target.Piece.name}'.",
-                    target.Piece);
+                    Debug.LogWarning(
+                        $"[RocketBooster] Target was resolved but rejected before launch: '{target.Piece.name}'.",
+                        target.Piece);
+                }
             }
             else if ((tutorialGate == null || !tutorialGate.IsFirstUseActive(BoosterRewardType.Rocket)) &&
                      BoardTargetResolver.TryResolveBox(boundBoard, worldPosition, out BoardTargetResolver.BoxTarget boxTarget) &&
@@ -398,8 +401,9 @@ namespace GravityPuzzle
         private bool TryStartRocketImpact(PuzzlePiece piece)
         {
             int currentUses = RemainingCount;
-            // Frozen pieces are valid: the rocket carries the ice block away whole.
-            if (piece == null || piece.IsShredderInteractionLocked || launchInProgress || currentUses <= 0)
+            // Ice and unopened Lock pieces (IsMovementLocked) cannot be targeted by Rocket.
+            if (piece == null || piece.IsShredderInteractionLocked || piece.IsMovementLocked ||
+                launchInProgress || currentUses <= 0)
                 return false;
 
             // Prevent an in-flight grid presentation tween from continuing to
