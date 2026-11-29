@@ -20,6 +20,18 @@ namespace GravityPuzzle
         [Tooltip("Width and height in fine-grid cells.")]
         public Vector2Int size;
 
+        public RevealAreaBounds(int originX, int originY, int sizeX, int sizeY)
+        {
+            origin = new Vector2Int(originX, originY);
+            size = new Vector2Int(sizeX, sizeY);
+        }
+
+        public RevealAreaBounds(Vector2Int origin, Vector2Int size)
+        {
+            this.origin = origin;
+            this.size = size;
+        }
+
         public int XMin => origin.x;
         public int YMin => origin.y;
         public int XMaxExclusive => origin.x + Mathf.Max(1, size.x);

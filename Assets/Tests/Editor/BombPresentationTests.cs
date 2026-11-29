@@ -2,6 +2,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using GravityPuzzle;
+using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Gameplay.Pieces;
+using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Presentation.Views;
 using NUnit.Framework;
 using TMPro;
@@ -423,6 +426,38 @@ public sealed class BombPresentationTests
     }
 
     [Test]
+    public void BombPresentation_AppliesFallbackSpriteMaterialAndClearsOnDefusal()
+    {
+        var root = new GameObject("Bomb fallback material test");
+        var texture = new Texture2D(16, 16);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        var material = new Material(Shader.Find("Sprites/Default"));
+
+        try
+        {
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+            SpriteRenderer overlay = ConfigureBombPresentation(piece, root.transform, sprite, new[] { Vector2.zero });
+            piece.ConfigurePresentationMaterials(null, null, material);
+            piece.RefreshBombState();
+
+            Assert.That(overlay.sharedMaterial, Is.EqualTo(material));
+
+            piece.ClearBombVisuals();
+            Assert.That(overlay.sharedMaterial, Is.Null);
+            Assert.That(overlay.sprite, Is.Null);
+            Assert.That(overlay.enabled, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(material);
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
+    [Test]
     public void ShredderPresentation_RestoreRestoresStateAndReusesSnapshotArrays()
     {
         var root = new GameObject("Shredder snapshot reuse test");
@@ -515,6 +550,187 @@ public sealed class BombPresentationTests
         }
 
         return overlay;
+    }
+
+    private static PieceModel CreateTestPieceModel(int id, int anchorX, int anchorY)
+    {
+        return new PieceModel(
+            id,
+            new GridCoordinate(anchorX, anchorY),
+            new GridCoordinate(0, 0),
+            new List<GridCoordinate> { new GridCoordinate(0, 0) });
+    }
+
+    [Test]
+    public void BombTimer_PausesInsideElevator_ResumesWhenLeaving()
+    {
+        var level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+        level.levelName = "ElevatorBombTest";
+        level.elevators.Add(new ElevatorRevealDefinition
+        {
+            name = "TestElevator",
+            areaId = "elev-1",
+            bounds = new RevealAreaBounds(0, 0, 4, 4)
+        });
+
+        var boardGo = new GameObject("Board");
+        var pieceGo = new GameObject("BombPiece");
+        try
+        {
+            var board = boardGo.AddComponent<PrototypeBoard>();
+            var piece = pieceGo.AddComponent<PuzzlePiece>();
+            piece.ConfigureBomb(true, 30f);
+            piece.ConfigureSourcePieceId(1);
+
+            var model = CreateTestPieceModel(1, 1, 1);
+            var grid = new GravityBoardGrid(6, 10);
+            grid.TryPlace(model);
+
+            var snapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { model }, new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(snapshot);
+
+            var coordinator = new RevealAreaCoordinator();
+            board.ConfigureRevealAreas(coordinator);
+            coordinator.Initialize(board, level);
+
+            Assert.That(coordinator.IsPieceInElevator(model), Is.True);
+
+            MethodInfo updateBombTimers = typeof(PrototypeBoard).GetMethod(
+                "UpdateBombTimers",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(updateBombTimers, Is.Not.Null);
+
+            // Timer paused inside elevator: ticking does not decrement
+            updateBombTimers.Invoke(board, new object[] { new[] { piece } });
+            Assert.That(piece.BombRemainingSeconds, Is.EqualTo(30f));
+
+            // Move piece outside elevator bounds
+            grid.ClearPiece(model);
+            var outsideModel = CreateTestPieceModel(1, 5, 5);
+            grid.TryPlace(outsideModel);
+            var updatedSnapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { outsideModel }, new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(updatedSnapshot);
+            coordinator.NotifyBoardChanged();
+
+            Assert.That(coordinator.IsPieceInElevator(outsideModel), Is.False);
+
+            // Timer resumes outside elevator
+            piece.TickBombTimer(1f);
+            Assert.That(piece.BombRemainingSeconds, Is.EqualTo(29f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(pieceGo);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(level);
+        }
+    }
+
+    [Test]
+    public void BombTimer_PausesInsideBox_ResumesWhenLeaving()
+    {
+        var level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+        level.levelName = "BoxBombTest";
+        level.boxes.Add(new BoxRevealDefinition
+        {
+            name = "TestBox",
+            areaId = "box-1",
+            bounds = new RevealAreaBounds(0, 0, 4, 4),
+            targetShredCount = 3
+        });
+
+        var boardGo = new GameObject("Board");
+        var pieceGo = new GameObject("BombPiece");
+        try
+        {
+            var board = boardGo.AddComponent<PrototypeBoard>();
+            var piece = pieceGo.AddComponent<PuzzlePiece>();
+            piece.ConfigureBomb(true, 25f);
+            piece.ConfigureSourcePieceId(2);
+
+            var model = CreateTestPieceModel(2, 1, 1);
+            var grid = new GravityBoardGrid(6, 10);
+            grid.TryPlace(model);
+
+            var snapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { model }, new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(snapshot);
+
+            var coordinator = new RevealAreaCoordinator();
+            board.ConfigureRevealAreas(coordinator);
+            coordinator.Initialize(board, level);
+
+            Assert.That(coordinator.IsPieceInBox(model), Is.True);
+
+            MethodInfo updateBombTimers = typeof(PrototypeBoard).GetMethod(
+                "UpdateBombTimers",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+
+            // Timer paused inside box
+            updateBombTimers.Invoke(board, new object[] { new[] { piece } });
+            Assert.That(piece.BombRemainingSeconds, Is.EqualTo(25f));
+
+            // Move piece outside box bounds
+            grid.ClearPiece(model);
+            var outsideModel = CreateTestPieceModel(2, 5, 5);
+            grid.TryPlace(outsideModel);
+            var updatedSnapshot = new LevelBoardSnapshot(grid, new List<PieceModel> { outsideModel }, new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(updatedSnapshot);
+            coordinator.NotifyBoardChanged();
+
+            Assert.That(coordinator.IsPieceInBox(outsideModel), Is.False);
+
+            piece.TickBombTimer(2f);
+            Assert.That(piece.BombRemainingSeconds, Is.EqualTo(23f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(pieceGo);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(level);
+        }
+    }
+
+    [Test]
+    public void BombTimer_PausesWhileFrozen_ResumesWhenThawed()
+    {
+        var root = new GameObject("Frozen Bomb Test");
+        try
+        {
+            var piece = root.AddComponent<PuzzlePiece>();
+            piece.ConfigureBomb(true, 20f);
+            piece.ConfigureFreeze(2);
+            Assert.That(piece.IsFrozen, Is.True);
+
+            var boardGo = new GameObject("Board");
+            try
+            {
+                var board = boardGo.AddComponent<PrototypeBoard>();
+                MethodInfo updateBombTimers = typeof(PrototypeBoard).GetMethod(
+                    "UpdateBombTimers",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+
+                // Frozen bomb is paused
+                updateBombTimers.Invoke(board, new object[] { new[] { piece } });
+                Assert.That(piece.BombRemainingSeconds, Is.EqualTo(20f));
+
+                // Thaw
+                ExpectEditModeCounterMaterialError();
+                piece.RefreshFreezeState(2);
+                Assert.That(piece.IsFrozen, Is.False);
+
+                // Resumes after thaw
+                piece.TickBombTimer(3f);
+                Assert.That(piece.BombRemainingSeconds, Is.EqualTo(17f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(boardGo);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
     }
 
     private static TextMeshPro AttachBombCounter(

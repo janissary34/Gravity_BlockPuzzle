@@ -473,6 +473,58 @@ namespace GravityPuzzle.Gameplay.Reveal
             return box.State == RevealAreaState.Unlocked || content.HasLeftBox;
         }
 
+        /// <summary>
+        /// Returns true if the model is currently inside a closed or partially exposed Box.
+        /// Once the piece leaves the Box bounds or the Box unlocks completely, it is no longer inside.
+        /// </summary>
+        public bool IsPieceInBox(PieceModel model)
+        {
+            if (model == null || boxes.Count == 0)
+                return false;
+
+            if (TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent))
+            {
+                if (ownerBox.State != RevealAreaState.Unlocked && !ownerContent.HasLeftBox)
+                    return true;
+
+                return false;
+            }
+
+            for (int index = 0; index < boxes.Count; index++)
+            {
+                BoxRuntime box = boxes[index];
+                if (box.State != RevealAreaState.Unlocked &&
+                    IntersectsArea(model, model.Anchor, box.Definition.bounds))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Returns true if the model is currently inside a closed or unlocking Elevator.
+        /// Once the piece leaves the Elevator bounds or the Elevator finishes unlocking, it is no longer inside.
+        /// </summary>
+        public bool IsPieceInElevator(PieceModel model)
+        {
+            if (model == null || elevators.Count == 0)
+                return false;
+
+            for (int index = 0; index < elevators.Count; index++)
+            {
+                ElevatorRuntime elevator = elevators[index];
+                if (elevator.State != RevealAreaState.Unlocked &&
+                    IntersectsArea(model, model.Anchor, elevator.Definition.bounds))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void StartBoxUnlock(BoxRuntime box)
         {
             if (!IsBoxClosed(box))

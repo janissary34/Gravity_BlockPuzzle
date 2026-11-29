@@ -127,6 +127,13 @@ namespace GravityPuzzle
         /// </summary>
         public bool IsMovementLocked => IsFrozen || IsKeyLocked;
         public float BombTimerSeconds { get; private set; }
+        private float bombRemainingSeconds = -1f;
+
+        public float BombRemainingSeconds
+        {
+            get => bombRemainingSeconds >= 0f ? bombRemainingSeconds : BombTimerSeconds;
+            private set => bombRemainingSeconds = value;
+        }
         public float FrozenBombElapsedSeconds { get; private set; }
         public int SourcePieceId { get; private set; } = -1;
         /// <summary>Authored board-block units represented by this draggable piece.</summary>
@@ -410,6 +417,8 @@ namespace GravityPuzzle
                 {
                     iceSlotsRoot = renderer.transform.parent;
                     iceSlots.Add(renderer);
+                    renderer.sharedMaterial = null;
+                    renderer.SetPropertyBlock(null);
                 }
             }
 
@@ -576,6 +585,7 @@ namespace GravityPuzzle
             IsFrozen = false;
             IsBombDefused = false;
             FrozenBombElapsedSeconds = 0f;
+            bombRemainingSeconds = -1f;
             ResetKeyLockState();
             SourcePieceId = -1;
             SetOutlineRenderersEnabled(true);
@@ -1808,6 +1818,7 @@ namespace GravityPuzzle
             IsBomb = false;
             IsBombDefused = false;
             BombTimerSeconds = 0f;
+            bombRemainingSeconds = -1f;
             FrozenBombElapsedSeconds = 0f;
             previousBombRemaining = -1;
             InvalidateVoxelCache();
@@ -2605,13 +2616,13 @@ namespace GravityPuzzle
 
         public void ConfigureFreeze(
             int requiredDestroyedPieces,
-            TMP_FontAsset counterFont,
-            float counterFontSize,
-            Color counterTextColor,
-            Color counterOutlineColor,
-            float counterOutlineWidth,
-            Vector2 counterOffset,
-            int counterSortingOrder)
+            TMP_FontAsset counterFont = null,
+            float counterFontSize = 1f,
+            Color counterTextColor = default,
+            Color counterOutlineColor = default,
+            float counterOutlineWidth = 0.2f,
+            Vector2 counterOffset = default,
+            int counterSortingOrder = 50)
         {
             frozenUntilDestroyedCount = Mathf.Max(0, requiredDestroyedPieces);
             hammerIceHitCount = 0;
@@ -2631,17 +2642,18 @@ namespace GravityPuzzle
         public void ConfigureBomb(
             bool isBomb,
             float timerSeconds,
-            float counterFontSize,
-            Color counterTextColor,
-            Color counterOutlineColor,
-            float counterOutlineWidth,
-            Vector2 counterOffset,
+            float counterFontSize = 1f,
+            Color counterTextColor = default,
+            Color counterOutlineColor = default,
+            float counterOutlineWidth = 0.2f,
+            Vector2 counterOffset = default,
             TMP_FontAsset counterFont = null,
             int counterSortingOrder = 50)
         {
             IsBomb = isBomb;
             IsBombDefused = false;
             BombTimerSeconds = isBomb ? Mathf.Max(1f, timerSeconds) : 0f;
+            bombRemainingSeconds = BombTimerSeconds;
             FrozenBombElapsedSeconds = 0f;
             bombCounterFontSize = counterFontSize > 5f
                 ? Mathf.Clamp((counterFontSize / 36f) * .65f, .1f, 3f)
@@ -2695,7 +2707,8 @@ namespace GravityPuzzle
                     bombOverlayRenderer.enabled = true;
 
                 previousBombRemaining = -1;
-                UpdateBombCounter(Mathf.CeilToInt(BombTimerSeconds));
+                float remaining = BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds;
+                UpdateBombCounter(Mathf.CeilToInt(remaining));
             }
             finally
             {
@@ -2704,8 +2717,18 @@ namespace GravityPuzzle
             }
         }
 
+        public void TickBombTimer(float deltaTime)
+        {
+            if (!IsBomb || IsBombDefused || IsShredderInteractionLocked)
+                return;
+
+            BombRemainingSeconds = Mathf.Max(0f, BombRemainingSeconds - deltaTime);
+            RefreshBombTimer(BombRemainingSeconds);
+        }
+
         public void RefreshBombTimer(float secondsRemaining)
         {
+            BombRemainingSeconds = Mathf.Max(0f, secondsRemaining);
             if (!IsBomb || IsFrozen || IsShredderInteractionLocked || IsBombDefused)
                 return;
 
@@ -2869,6 +2892,17 @@ namespace GravityPuzzle
         }
 
         /// <summary>
+        /// Its Lock was broken by the Hammer: this Key piece becomes a normal
+        /// piece and its icon breaks in place.
+        /// </summary>
+        public void BreakKeyBadge()
+        {
+            IsKey = false;
+            keyBadgeDetached = true;
+            keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+        }
+
+        /// <summary>
         /// Starts the Key's flight into this Lock. <paramref name="onArrived"/>
         /// runs when the Key reaches the Lock centre; the caller then opens
         /// the Lock. Returns false when no flight can be presented, so the
@@ -2940,7 +2974,7 @@ namespace GravityPuzzle
 
             IsKeyLocked = false;
             keyArrivalHandler = null;
-            keyLockBadge?.PlayLockBreak(GridFallView != null ? GridFallView.Config : null, transform);
+            keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
             if (Body != null)
                 Body.WakeUp();
             return true;
@@ -4051,6 +4085,8 @@ namespace GravityPuzzle
             renderer.gameObject.name = "Bomb Overlay";
             renderer.sprite = bombOverlaySprite;
             renderer.color = Color.white;
+            renderer.sharedMaterial = fallbackPresentationMaterial;
+            renderer.SetPropertyBlock(null);
             renderer.sortingLayerID = sortingSource.sortingLayerID;
             renderer.sortingOrder = sortingSource.sortingOrder + 5;
             renderer.enabled = true;
@@ -4738,7 +4774,7 @@ namespace GravityPuzzle
             bombShredderFragmentRenderers.Clear();
         }
 
-        private void ClearBombVisuals(bool preserveDefusePresentation = false)
+        public void ClearBombVisuals(bool preserveDefusePresentation = false)
         {
             if (!preserveDefusePresentation)
                 ClearBombDefusePresentation();
@@ -4749,6 +4785,10 @@ namespace GravityPuzzle
             {
                 DOTween.Kill(bombOverlayRenderer);
                 bombOverlayRenderer.enabled = false;
+                bombOverlayRenderer.sprite = null;
+                bombOverlayRenderer.color = Color.white;
+                bombOverlayRenderer.sharedMaterial = null;
+                bombOverlayRenderer.SetPropertyBlock(null);
                 bombOverlayRenderer.transform.SetParent(iceSlotsRoot, false);
                 bombOverlayRenderer = null;
             }

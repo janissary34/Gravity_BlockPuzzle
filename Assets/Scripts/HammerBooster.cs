@@ -666,15 +666,15 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// A hit on a locked piece breaks its lock. A hit on ice lowers the
-        /// piece's counter by one instead of removing a cell. Either release
-        /// returns the piece to gravity.
+        /// A hit on a locked piece breaks its lock and consumes its Key. A hit
+        /// on ice lowers the piece's counter by one instead of removing a
+        /// cell. Either release returns the piece to gravity.
         /// </summary>
         private void ApplyHammerWholePieceHit(PuzzlePiece piece, PrototypeBoard board)
         {
             bool hit = piece.IsFrozen
                 ? piece.TryChipIceWithHammer(board != null ? board.DestroyedPieceCount : 0)
-                : piece.TryReleaseKeyLock();
+                : board != null && board.TryBreakLockWithHammer(piece);
             if (!hit)
                 return;
 

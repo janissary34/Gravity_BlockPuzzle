@@ -85,6 +85,33 @@ namespace GravityPuzzle.Gameplay.Pieces
             }
         }
 
+        /// <summary>
+        /// A Hammer hit breaks a still-locked Lock without its Key. The Key
+        /// is consumed and its icon breaks on the Key piece, which becomes a
+        /// normal piece. Returns false when the Lock could not be opened.
+        /// </summary>
+        public bool TryBreakLockWithHammer(PuzzlePiece lockPiece, IReadOnlyList<PuzzlePiece> activePieces)
+        {
+            if (lockPiece == null || !lockPiece.TryReleaseKeyLock())
+                return false;
+
+            if (!consumedKeyIds.Add(lockPiece.KeyLinkId))
+                return true;
+
+            for (int index = 0; index < activePieces.Count; index++)
+            {
+                PuzzlePiece keyPiece = activePieces[index];
+                if (keyPiece == null || keyPiece == lockPiece || !keyPiece.IsKey ||
+                    !string.Equals(keyPiece.KeyLinkId, lockPiece.KeyLinkId, StringComparison.Ordinal))
+                    continue;
+
+                keyPiece.BreakKeyBadge();
+                break;
+            }
+
+            return true;
+        }
+
         private void HandleKeyArrived(PuzzlePiece lockPiece)
         {
             if (lockPiece != null && lockPiece.TryReleaseKeyLock())

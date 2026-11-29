@@ -145,10 +145,10 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
-        /// Grows and fades the Lock badge and any arrived Key, then returns
-        /// both renderers. Without a config they are returned immediately.
+        /// Grows and fades the Key or Lock badge and any arrived Key, then
+        /// returns both renderers. Without a config they are returned immediately.
         /// </summary>
-        public void PlayLockBreak(TweenConfig config, Transform owner)
+        public void PlayBadgeBreak(TweenConfig config, Transform owner)
         {
             KillFlight();
             KillBreak();

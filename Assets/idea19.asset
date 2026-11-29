@@ -536,7 +536,7 @@ MonoBehaviour:
     visualId: 
     paletteId: Pink
     color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
-    origin: {x: 8, y: 28}
+    origin: {x: 4, y: 28}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 0
@@ -654,7 +654,7 @@ MonoBehaviour:
     visualId: 
     paletteId: Orange
     color: {r: 1, g: 0.88799995, b: 0.3, a: 1}
-    origin: {x: 20, y: 28}
+    origin: {x: 24, y: 28}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 0
@@ -1532,6 +1532,38 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 7, y: 3}
       type: 0
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
   - pieceId: 7e14b1a8687c4519a32dcca924d0b1fd
     name: Piece 21
     tutorialTargetId: 
@@ -1639,7 +1671,7 @@ MonoBehaviour:
     origin: {x: 0, y: 8}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 7
+    frozenMoveCount: 10
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1693,7 +1725,7 @@ MonoBehaviour:
     origin: {x: 28, y: 8}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 7
+    frozenMoveCount: 10
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1958,7 +1990,7 @@ MonoBehaviour:
       visualId: 
       paletteId: GreenLight
       color: {r: 0.5240001, g: 1, b: 0.3, a: 1}
-      origin: {x: 12, y: 32}
+      origin: {x: 12, y: 24}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
@@ -2044,7 +2076,7 @@ MonoBehaviour:
       visualId: 
       paletteId: BlueLight
       color: {r: 0.3, g: 1, b: 0.8739998, a: 1}
-      origin: {x: 12, y: 28}
+      origin: {x: 12, y: 32}
       quarterTurns: 0
       specialBlockType: 0
       frozenMoveCount: 0
@@ -2430,7 +2462,7 @@ MonoBehaviour:
       origin: {x: 4, y: 8}
       quarterTurns: 0
       specialBlockType: 1
-      frozenMoveCount: 16
+      frozenMoveCount: 13
       iceCounterFontSize: 36
       iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
       iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -2523,7 +2555,7 @@ MonoBehaviour:
       origin: {x: 24, y: 8}
       quarterTurns: 0
       specialBlockType: 1
-      frozenMoveCount: 16
+      frozenMoveCount: 13
       iceCounterFontSize: 36
       iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
       iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}

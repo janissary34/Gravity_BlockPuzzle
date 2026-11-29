@@ -3058,6 +3058,12 @@ namespace GravityPuzzle
             keyLockCoordinator.NotifyLockCarriedAway(lockPiece, PuzzlePiece.ActivePieces);
         }
 
+        /// <summary>Opens a Lock hit by the Hammer and consumes its Key.</summary>
+        public bool TryBreakLockWithHammer(PuzzlePiece lockPiece)
+        {
+            return keyLockCoordinator.TryBreakLockWithHammer(lockPiece, PuzzlePiece.ActivePieces);
+        }
+
         /// <summary>
         /// Forwards a completed hammer removal after the board has committed
         /// the piece destruction. The reveal coordinator remains the sole
@@ -3303,8 +3309,21 @@ namespace GravityPuzzle
             return false;
         }
 
+        private bool IsPieceInBoxOrElevator(PuzzlePiece piece)
+        {
+            if (piece == null || revealAreaCoordinator == null)
+                return false;
+
+            if (!TryGetPieceModel(piece, out PieceModel model))
+                return false;
+
+            return revealAreaCoordinator.IsPieceInBox(model) ||
+                   revealAreaCoordinator.IsPieceInElevator(model);
+        }
+
         private bool UpdateBombTimers(IReadOnlyList<PuzzlePiece> pieces)
         {
+            float dt = Time.deltaTime;
             for (int i = 0; i < pieces.Count; i++)
             {
                 PuzzlePiece piece = pieces[i];
@@ -3312,15 +3331,15 @@ namespace GravityPuzzle
                     piece.IsShredderInteractionLocked)
                     continue;
 
-                if (piece.IsFrozen)
+                bool isPaused = piece.IsFrozen || IsPieceInBoxOrElevator(piece);
+                if (isPaused)
                 {
                     piece.SyncFrozenBombElapsed(bombElapsedSeconds);
                     continue;
                 }
 
-                float remainingSeconds = piece.BombTimerSeconds - Mathf.Max(0f, bombElapsedSeconds - piece.FrozenBombElapsedSeconds);
-                piece.RefreshBombTimer(remainingSeconds);
-                if (remainingSeconds > 0f)
+                piece.TickBombTimer(dt);
+                if (piece.BombRemainingSeconds > 0f)
                     continue;
 
                 Debug.Log($"[BombBlock] '{piece.name}' was not shredded before its timer expired.", piece);

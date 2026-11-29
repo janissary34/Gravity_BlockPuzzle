@@ -29,7 +29,9 @@ The Key flight is an explicit presentation-to-gameplay contract:
   the Lock piece leaves the board (Rocket carry or pool return), where no
   opening is required, so no timeout or polling is needed.
 * A Hammer hit or a Lock activated after its Key was consumed (Box content)
-  opens the Lock directly, without a flight.
+  opens the Lock directly, without a flight. A Hammer hit on a Lock also
+  consumes its Key and breaks its icon on the Key piece, which becomes a
+  normal piece.
 
 ## Consequences
 
