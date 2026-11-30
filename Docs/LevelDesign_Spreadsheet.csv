@@ -1,0 +1,80 @@
+﻿Level No,Asset,Difficulty,Timer (s),Level Duration (Target),Level Objective,Object Amount (Pieces),Color Amount,Board Size,FTUE / Onboarding,Intro Element,Feature Summary,Ice,Bomb,Combined (Joints),Box,Elevator,Key & Lock,Pin,Obstacle,Custom Map Shape,Boosters (F/H/R)
+1,L1,Hard,300,15-35s (Target),Shred all 2 pieces,2,2,4x4,Core Input,"Drag, Gravity & Shredder",Obstacle(2),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,0/0/0
+2,L2,Easy,300,15-35s (Target),Shred all 3 pieces,3,3,4x5,,,Obstacle(4),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,0/0/0
+3,L3,Easy,240,15-35s (Target),Shred all 4 pieces,4,4,6x5,,,Obstacle(4),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,0/0/0
+4,L4,Easy,240,15-35s (Target),Shred all 2 pieces,2,2,7x5,Booster Intro,Freeze Timer (Unlock +2),Obstacle(11),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,2/0/0
+5,L5,Easy,240,15-35s (Target),Shred all 6 pieces,6,5,6x6,Mechanic Intro,Combined Block (Joints),"Joints(2), Obstacle(3)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/0/0
+6,L6,Hard,210,30-65s (Target),Shred all 6 pieces,6,6,7x8,Forced/Booster Intro,"Hammer (Unlock +2, Forced Tutorial)",Obstacle(5),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/1/0
+7,L7,Easy,210,30-65s (Target),Shred all 5 pieces,5,5,5x7,,,Obstacle(6),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/0
+8,L8,Easy,210,30-65s (Target),Shred all 6 pieces,6,6,6x7,Mechanic Intro,Ice Block,"Ice(1), Obstacle(6)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+9,L9,Easy,210,30-65s (Target),Shred all 4 pieces,4,4,6x7,,,"Ice(2), Obstacle(6)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/0
+10,Level10,Easy,210,30-65s (Target),Shred all 9 pieces,9,7,6x9,Forced/Booster Intro,"Rocket (Unlock +2, Forced Tutorial)",Obstacle(6),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+11,L10,Very Hard,225,30-65s (Target),Shred all 6 pieces,6,6,6x9,,,Obstacle(9),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+12,L11,Hard,210,30-65s (Target),Shred all 8 pieces,8,7,6x6,,,Obstacle(10),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+13,L12,Very Hard,255,30-65s (Target),Shred all 6 pieces,6,6,8x6,,,Obstacle(14),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+14,L13,Hard,150,30-65s (Target),Shred all 12 pieces,12,7,6x9,,,"Joints(2), Obstacle(6)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+15,L14,Easy,195,30-65s (Target),Shred all 7 pieces,7,7,8x10,,,Obstacle(26),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+16,L16,Easy,150,45-90s (Target),Shred all 10 pieces (defuse 1 Bomb),10,7,5x5,Mechanic Intro,Bomb Block,"Bomb(1), Obstacle(5)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+17,Level17,Easy,195,45-90s (Target),Shred all 13 pieces (defuse 1 Bomb),13,7,5x9,,,"Bomb(1), Obstacle(9)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+18,L15,Easy,195,45-90s (Target),Shred all 8 pieces (defuse 1 Bomb),8,8,8x9,,,"Bomb(1), Obstacle(6)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+19,L52,Easy,180,45-90s (Target),Shred all 19 pieces (defuse 2 Bomb),19,3,9x9,,,"Bomb(2), Obstacle(5)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+20,L17,Hard,120,45-90s (Target),Shred all 7 pieces (defuse 1 Bomb),7,6,6x7,,,"Bomb(1), Obstacle(8)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+21,L18,Easy,150,45-90s (Target),Shred all 7 pieces,7,7,6x9,,,Obstacle(16),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+22,L19,Easy,150,45-90s (Target),Shred all 7 pieces (defuse 1 Bomb),7,6,7x9,,,"Bomb(1), Obstacle(8)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+23,Level23,Easy,150,45-90s (Target),Shred all 16 pieces (incl. 4 hidden (1 Box)),16,5,5x7,Mechanic Intro,Box (Reveal Area),"Box(1), Obstacle(5)",FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+24,Level24,Easy,150,45-90s (Target),Shred all 27 pieces (incl. 4 hidden (1 Box); defuse 1 Bomb),27,7,7x9,,,"Ice(1), Bomb(1), Joints(4), Box(1), Obstacle(9)",TRUE,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+25,Level25,Hard,120,45-90s (Target),Shred all 28 pieces (incl. 3 hidden (1 Box)),28,7,9x12,,,"Ice(3), Box(1), Obstacle(19)",TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+26,L20,Easy,110,45-90s (Target),Shred all 6 pieces,6,6,6x11,,,Obstacle(26),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+27,L21,Easy,135,45-90s (Target),Shred all 8 pieces,8,6,7x7,,,"Joints(2), Obstacle(1)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+28,L22,Easy,180,45-90s (Target),Shred all 6 pieces (defuse 1 Bomb),6,6,4x11,,,"Bomb(1), Obstacle(5)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+29,L23,Easy,180,45-90s (Target),Shred all 9 pieces,9,6,6x7,,,"Joints(1), Obstacle(2)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+30,L24,Very Hard,180,45-90s (Target),Shred all 12 pieces,12,7,8x8,,,Obstacle(21),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+31,L25,Hard,180,60-110s (Target),Shred all 13 pieces,13,6,9x9,,,"Joints(2), Obstacle(9)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+32,Level32,Easy,180,60-110s (Target),Shred all 15 pieces (incl. 6 hidden (2 Elev)),15,7,7x9,Mechanic Intro,Elevator (Reveal Area),"Elevator(2), Obstacle(6)",FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,FALSE,3/3/3
+33,Level33,Easy,150,60-110s (Target),"Shred all 49 pieces (incl. 13 hidden (1 Box, 1 Elev))",49,7,6x9,,,"Box(1), Elevator(1), Obstacle(8)",FALSE,FALSE,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,FALSE,3/3/3
+34,Level34,Hard,180,60-110s (Target),Shred all 41 pieces (incl. 13 hidden (2 Elev)),41,7,9x12,,,"Ice(6), Elevator(2), Obstacle(15)",TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,FALSE,3/3/3
+35,L26,Very Hard,180,60-110s (Target),Shred all 15 pieces,15,7,10x11,,,"Joints(4), Obstacle(18)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+36,L27,Easy,180,60-110s (Target),Shred all 17 pieces,17,7,9x12,,,"Joints(4), Obstacle(17)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+37,L28,Easy,180,60-110s (Target),Shred all 12 pieces (defuse 1 Bomb),12,7,9x11,,,"Bomb(1), Obstacle(20)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+38,L29,Easy,195,60-110s (Target),Shred all 20 pieces,20,7,7x8,,,"Ice(16), Joints(2)",TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,3/3/3
+39,L30,Easy,180,60-110s (Target),Shred all 9 pieces,9,6,7x7,,,"Joints(2), Obstacle(3)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+40,L31,Hard,195,60-110s (Target),Shred all 29 pieces (defuse 1 Bomb),29,7,8x12,,,"Ice(3), Bomb(1), Obstacle(14)",TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+41,L32,Hard,150,60-110s (Target),Shred all 12 pieces (defuse 1 Bomb),12,7,8x8,,,"Ice(2), Bomb(1), Obstacle(16)",TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+42,L53,Easy,150,60-110s (Target),Shred all 12 pieces (defuse 3 Bomb),12,7,9x9,,,"Ice(6), Bomb(3), Obstacle(12)",TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+43,L33,Easy,180,60-110s (Target),Shred all 14 pieces,14,7,10x11,,,Obstacle(32),FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+44,L34,Easy,180,60-110s (Target),Shred all 15 pieces,15,5,8x9,,,"Ice(5), Obstacle(6)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+45,L35,Easy,180,60-110s (Target),Shred all 19 pieces,19,7,7x11,,,"Ice(2), Obstacle(12)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+46,L54,Easy,180,60-110s (Target),Shred all 17 pieces,17,7,9x9,,,"Ice(5), Joints(1), Obstacle(7)",TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+47,L36,Hard,180,60-110s (Target),Shred all 17 pieces (defuse 1 Bomb),17,7,9x12,,,"Bomb(1), Obstacle(21)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+48,L37,Easy,180,60-110s (Target),Shred all 19 pieces,19,7,9x12,,,"Ice(2), Obstacle(16)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+49,L38,Easy,180,60-110s (Target),Shred all 15 pieces (defuse 2 Bomb),15,7,8x8,,,"Bomb(2), Obstacle(16)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+50,L39,Hard,180,60-110s (Target),Shred all 21 pieces,21,7,9x11,,,"Ice(3), Obstacle(15)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+51,L40,Easy,180,70-140s (Target),Shred all 26 pieces (defuse 3 Bomb),26,7,12x8,,,"Bomb(3), Joints(1), Obstacle(19)",FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+52,Level53,Easy,180,70-140s (Target),Shred all 8 pieces (unlock 1 Lock),8,7,6x9,,,"Key&Lock(1/1), Obstacle(4)",FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+53,Level54,Easy,180,70-140s (Target),Shred all 46 pieces (unlock 2 Lock),46,7,9x12,Mechanic Intro,Key & Lock,"Ice(4), Key&Lock(2/2), Obstacle(34)",TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+54,Level55,Easy,180,70-140s (Target),Shred all 25 pieces (unlock 2 Lock),25,7,9x12,,,"Ice(7), Key&Lock(2/2), Obstacle(29)",TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+55,L41,Easy,180,70-140s (Target),Shred all 30 pieces (defuse 1 Bomb),30,7,10x11,,,"Bomb(1), Joints(1), Obstacle(20)",FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+56,L42,Easy,180,70-140s (Target),Shred all 20 pieces,20,7,9x9,,,"Joints(1), Obstacle(2)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+57,L43,Easy,180,70-140s (Target),Shred all 14 pieces,14,7,10x9,,,"Ice(3), Obstacle(2)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+58,L44,Easy,180,70-140s (Target),Shred all 34 pieces,34,7,6x13,,,"Ice(4), Joints(1), Obstacle(4)",TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+59,L45,Very Hard,300,70-140s (Target),Shred all 20 pieces,20,7,9x12,,,"Ice(2), Obstacle(56)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+60,L46,Easy,300,70-140s (Target),Shred all 54 pieces,54,7,12x10,,,"Ice(5), Obstacle(33)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+61,L47,Easy,300,70-140s (Target),Shred all 29 pieces,29,7,7x11,,,"Ice(4), Obstacle(5)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+62,L48,Easy,300,70-140s (Target),Shred all 23 pieces (defuse 1 Bomb),23,7,6x12,,,"Ice(2), Bomb(1), Obstacle(11)",TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+63,L49,Easy,300,70-140s (Target),Shred all 20 pieces,20,7,7x13,,,"Ice(2), Obstacle(5)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+64,L50,Easy,300,70-140s (Target),Shred all 11 pieces,11,7,7x7,,,"Ice(1), Obstacle(11)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+65,L51,Hard,300,70-140s (Target),Shred all 28 pieces (defuse 1 Bomb),28,7,12x9,,,"Ice(3), Bomb(1), Obstacle(24)",TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+66,L55,Easy,180,70-140s (Target),Shred all 36 pieces,36,7,9x12,,,"Ice(10), Obstacle(14)",TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+67,Level68,Hard,300,70-140s (Target),Shred all 29 pieces (incl. 2 hidden (1 Elev); defuse 1 Bomb),29,7,9x10,,,"Ice(7), Bomb(1), Elevator(1), Obstacle(12)",TRUE,TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,FALSE,3/3/3
+68,Level69,Easy,60,70-140s (Target),Shred all 46 pieces,46,9,9x10,,,"Joints(26), Obstacle(6)",FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+69,Level70,Easy,300,70-140s (Target),Shred all 24 pieces (incl. 5 hidden (1 Box); unlock 3 Lock),24,7,7x12,,,"Ice(1), Box(1), Key&Lock(3/3), Obstacle(8)",TRUE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+70,Level71,Hard,300,70-140s (Target),Shred all 57 pieces (incl. 8 hidden (2 Elev); defuse 1 Bomb; unlock 2 Lock),57,7,6x10,,,"Ice(8), Bomb(1), Elevator(2), Key&Lock(2/2), Obstacle(30)",TRUE,TRUE,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,3/3/3
+71,Level72,Easy,60,70-140s (Target),Shred all 19 pieces (unlock 9 Lock),19,7,7x12,,,"Key&Lock(9/9), Obstacle(21)",FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+72,Level73,Easy,240,70-140s (Target),Shred all 20 pieces (incl. 6 hidden (1 Elev); defuse 1 Bomb; unlock 1 Lock),20,7,6x10,,,"Bomb(1), Joints(1), Elevator(1), Key&Lock(1/1), Obstacle(7)",FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,0/0/0
+73,L74,Hard,210,70-140s (Target),Shred all 22 pieces (incl. 3 hidden (1 Box)),22,7,7x10,,,"Ice(1), Box(1), Obstacle(5)",TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,3/1/0
+74,L75,Hard,210,70-140s (Target),Shred all 19 pieces (defuse 1 Bomb),19,7,6x8,,,"Bomb(1), Obstacle(10)",FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,3/3/3
+75,L76,Easy,150,70-140s (Target),Shred all 12 pieces (defuse 1 Bomb; unlock 1 Lock),12,7,6x12,,,"Ice(1), Bomb(1), Key&Lock(1/1), Obstacle(19)",TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
+76,L77,Easy,300,70-140s (Target),Shred all 26 pieces (incl. 4 hidden (1 Elev); defuse 1 Bomb; unlock 1 Lock),26,7,8x9,,,"Ice(2), Bomb(1), Elevator(1), Key&Lock(1/1), Obstacle(4)",TRUE,TRUE,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,3/3/3
+77,Level78,Very Hard,300,70-140s (Target),Shred all 87 pieces (incl. 25 hidden (4 Elev); defuse 4 Bomb; unlock 7 Lock),87,7,9x12,,,"Bomb(4), Elevator(4), Key&Lock(7/7), Obstacle(20)",FALSE,TRUE,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,3/3/3
+78,Level79,Very Hard,180,70-140s (Target),Shred all 34 pieces (incl. 9 hidden (3 Elev); defuse 1 Bomb; unlock 1 Lock),34,7,8x12,,,"Ice(8), Bomb(1), Elevator(3), Key&Lock(1/1), Obstacle(18)",TRUE,TRUE,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,3/3/3
+79,Level80,Easy,300,70-140s (Target),Shred all 22 pieces (defuse 4 Bomb; unlock 2 Lock),22,7,6x9,,,"Ice(6), Bomb(4), Key&Lock(2/2), Obstacle(6)",TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,TRUE,FALSE,3/3/3
