@@ -19,6 +19,8 @@ Key/Lock pairs are linked by the Key piece's authored `pieceId` (`PieceDefinitio
 
 Scissor/Rope is a separate mechanic that can share a level with Key/Lock. A Rope piece lists up to `PieceDefinition.MaxRopeScissorCount` (10) Scissor piece ids (`PieceDefinition.ropeScissorPieceIds`); each Scissor cuts exactly one rope. `RopeScissorCoordinator`, owned by `PrototypeBoard` next to `KeyLockCoordinator`, receives the same piece-destruction notification and records consumed Scissors; it talks to pieces only through `IRopeScissorPiece`. Each Rope piece owns its uncut rope list and its `IsRopeLocked` flag, which stays true until every rope is cut, so `IsMovementLocked` also covers it. A destroyed Scissor flies to its rope band and cuts only that rope when its flight completes (the ADR-006 arrival contract generalised to several concurrent flights, ADR-007). A Rope spawned later (Box/Elevator content) is created with already-consumed ropes cut, and spawns open when all are consumed. The Hammer cuts every remaining rope at once and breaks the linked Scissor icons still on the board; ice breaks first. Locked Ropes cannot be Rocket targets. Scissor/Rope pair colours come from `PieceVisualConfig.GetScissorRopePairColor(GravityLevelDefinition.GetScissorPairIndex)`, counted independently of Key pairs. `RopeBadgePresentation` borrows the piece's pooled ice slots for the Scissor icon, the straight rope bands, and the flights; icons and bands are hidden while the piece is frozen.
 
+Frozen shredder sections are authored per level as runs of coarse board columns (`GravityLevelDefinition.frozenShredderSections`: `startColumn`, `columnCount`, `requiredPieceCount`). `FrozenShredderCoordinator` (plain C#, owned by `PrototypeBoard`) copies them into runtime records when `GravityLevelRuntime.CreateShredders` builds the level and is the only owner of each section's remaining counter; the ScriptableObject is never written. The same `NotifyPieceDestroyed` notification that lowers ice counters lowers every still-frozen section by one; a Hammer hit lowers one section by one (`PrototypeBoard.TryApplyHammerHitToFrozenShredder`). A section thaws at zero and the coordinator wakes grid gravity (the destroy path defers to the board's own wakeup). While Hammer targeting is shown and no first-use tutorial is active, a tap that resolves no piece and no Box resolves a frozen section through `BoardTargetResolver.TryResolveFrozenShredder` (its wheel-band world bounds); Rocket never targets it. See `Decisions/ADR-007-frozen-shredder-sections.md`.
+
 See `Decisions/ADR-001-presentation-is-not-gameplay-authority.md` for the reasoning behind the presentation boundary.
 
 ## Startup splash and transition cover
@@ -134,6 +136,15 @@ steps `TickActiveFeeds` inside `FixedUpdate` before `TickFreefallPieces` so foll
 never observe a one-frame registration gap or post-physics feed lag. It does not
 take transform or Rigidbody ownership before the cutter transition, so it cannot
 block or slow a piece in the open freefall area.
+
+Frozen shredder gate: `ShredderCatchZone.ContainsMapExitFootprint` rejects a
+piece when any of its exposed bottom-row (`y = 0`) cells lies in a fine column
+whose shredder section is frozen (`PrototypeBoard.IsShredderFineColumnFrozen`),
+and `ContainsPhysicsIslandFootprint` rejects any member with a cell in a frozen
+column. A blocked piece stays `Placed` on the bottom row, supports pieces above
+it, and can still be dragged sideways onto an open column. Because boundary
+capture runs every `PuzzleDragController.Update`, waiting pieces that are not
+held are captured on the first update after their section thaws.
 
 `ShredderCatchZone` validates physical capture using per-cell geometry and then
 confirms the authoritative grid state. `CollisionBounds` is not used to decide

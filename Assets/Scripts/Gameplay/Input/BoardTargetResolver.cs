@@ -38,6 +38,36 @@ namespace GravityPuzzle.Gameplay.Input
             }
         }
 
+        public readonly struct FrozenShredderTarget
+        {
+            public int SectionIndex { get; }
+            public Vector2 WorldCenter { get; }
+
+            public FrozenShredderTarget(int sectionIndex, Vector2 worldCenter)
+            {
+                SectionIndex = sectionIndex;
+                WorldCenter = worldCenter;
+            }
+        }
+
+        /// <summary>
+        /// Resolves a still-frozen shredder section under the tap (Hammer only).
+        /// Callers try piece targets first, so a piece always wins.
+        /// </summary>
+        public static bool TryResolveFrozenShredder(
+            PrototypeBoard board,
+            Vector2 worldPosition,
+            out FrozenShredderTarget target)
+        {
+            target = default;
+            if (board == null ||
+                !board.TryResolveTargetableFrozenShredder(worldPosition, out int sectionIndex, out Bounds bounds))
+                return false;
+
+            target = new FrozenShredderTarget(sectionIndex, bounds.center);
+            return true;
+        }
+
         /// <summary>
         /// Resolves a still-closed Box under the tap. Callers try piece
         /// targets first, so a piece in front of a Box always wins.

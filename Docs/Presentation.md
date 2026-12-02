@@ -221,6 +221,14 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 
 
 
+## Frozen Shredder Presentation
+
+* `ShredderWheelLayout` is the single wheel-row formula (count, radius, X positions, band Y). `GravityLevelRuntime.CreateShredders` and the level editor's shredder strip both use it, so the editor preview shows exactly which wheels sit under which board columns.
+* A wheel belongs to a frozen section when at least half of its diameter lies under the section's columns. `ShredderWheel.SetFrozen` stops its rotation and contact tremor and multiplies `ShredderConfig.FrozenWheelTint` into the authored colours cached in `Awake`; thaw, `OnSpawn` and `OnDespawn` restore them.
+* Each section rents one `FrozenShredderOverlayView` from the prewarmed `FrozenShredderOverlayPool` (configured by `BlockShredder.Awake` from `ShredderConfig`), fitted over the section's wheel band plus `FrozenShredderOverlayPadding`. Ice sorts at 30 and the counter at 31, above the wheels, debris and contact glow. A counter decrease plays a shake/punch; a thaw grows and fades the cover and then the view returns itself to the pool. The gameplay section is already open before the fade starts.
+* `FrozenShredderSectionPresentation` (plain class, one per section, built once per level) binds the coordinator's counter to those wheels and overlay. A missing overlay prefab only logs a warning; the gameplay gate still applies.
+* Create the overlay with `Gravity Puzzle/Refactor/Create And Configure Frozen Shredder Overlay` (`Assets/MainPrefabs/FrozenShredderOverlay.prefab`); it is assigned to `Assets/ShredderConfig.asset`.
+
 ## Piece Motion Trail
 
 `Presentation/VFX/FallTrailPresentation` draws a straight, flat streak in the

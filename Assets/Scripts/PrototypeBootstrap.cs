@@ -6,6 +6,7 @@ using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
+using GravityPuzzle.Gameplay.Shredder;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
@@ -722,6 +723,8 @@ namespace GravityPuzzle
             new KeyLockCoordinator(PuzzleDragController.WakeUpGravity);
         private readonly RopeScissorCoordinator ropeScissorCoordinator =
             new RopeScissorCoordinator(PuzzleDragController.WakeUpGravity);
+        private readonly FrozenShredderCoordinator frozenShredderCoordinator =
+            new FrozenShredderCoordinator(PuzzleDragController.WakeUpGravity);
         private readonly List<int> jointGroupMemberIds = new List<int>();
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
@@ -895,6 +898,76 @@ namespace GravityPuzzle
         public void WakeUpGravity()
         {
             PuzzleDragController.WakeUpGravity();
+        }
+
+        /// <summary>
+        /// Copies the level's frozen shredder sections into board-owned runtime
+        /// state. The band is the wheel row used for Hammer targeting.
+        /// </summary>
+        public void ConfigureFrozenShredders(GravityLevelDefinition level, float bandBottomY, float bandTopY)
+        {
+            if (level == null)
+            {
+                frozenShredderCoordinator.Reset();
+                return;
+            }
+
+            frozenShredderCoordinator.Configure(
+                level.frozenShredderSections,
+                level.boardColumns,
+                level.subdivisions,
+                bandBottomY,
+                bandTopY);
+        }
+
+        public int FrozenShredderSectionCount => frozenShredderCoordinator.SectionCount;
+
+        public bool TryGetFrozenShredderColumns(int sectionIndex, out int startColumn, out int endColumnExclusive)
+        {
+            return frozenShredderCoordinator.TryGetSectionColumns(sectionIndex, out startColumn, out endColumnExclusive);
+        }
+
+        public bool TryGetFrozenShredderWorldBounds(int sectionIndex, out Bounds bounds)
+        {
+            return frozenShredderCoordinator.TryGetSectionWorldBounds(sectionIndex, out bounds);
+        }
+
+        public int GetFrozenShredderRemainingCount(int sectionIndex)
+        {
+            return frozenShredderCoordinator.GetRemainingCount(sectionIndex);
+        }
+
+        public void RegisterFrozenShredderPresentation(int sectionIndex, IFrozenShredderSectionPresentation presentation)
+        {
+            frozenShredderCoordinator.RegisterPresentation(sectionIndex, presentation);
+        }
+
+        /// <summary>True while the shredder under this fine board column is frozen.</summary>
+        public bool IsShredderFineColumnFrozen(int fineColumn)
+        {
+            return frozenShredderCoordinator.IsFineColumnFrozen(fineColumn);
+        }
+
+        /// <summary>Resolves a still-frozen shredder section under a world position for the Hammer.</summary>
+        public bool TryResolveTargetableFrozenShredder(Vector2 worldPosition, out int sectionIndex, out Bounds worldBounds)
+        {
+            sectionIndex = -1;
+            worldBounds = default;
+            return IsLevelRunning &&
+                   frozenShredderCoordinator.TryResolveTargetableSection(worldPosition, out sectionIndex, out worldBounds);
+        }
+
+        /// <summary>Read-only: bounds of every frozen section, for targeting presentation.</summary>
+        public void CollectTargetableFrozenShredderBounds(List<Bounds> results)
+        {
+            if (IsLevelRunning)
+                frozenShredderCoordinator.CollectTargetableBounds(results);
+        }
+
+        /// <summary>Hammer: lowers a frozen section's counter by one; thaws it at zero.</summary>
+        public bool TryApplyHammerHitToFrozenShredder(int sectionIndex)
+        {
+            return frozenShredderCoordinator.TryApplyHammerHit(sectionIndex);
         }
 
         public void ConfigureRevealAreas(RevealAreaCoordinator coordinator)
@@ -3027,6 +3100,8 @@ namespace GravityPuzzle
             if (destroyedPiece.IsBeingShredded)
                 BlockShredded?.Invoke(destroyedPiece.SourcePieceId);
             DestroyedPieceCount++;
+            // The wakeup below (when requested) also covers a thawed section.
+            frozenShredderCoordinator.NotifyPieceDestroyed(wakeGravityOnThaw: false);
             bool anyThawed = false;
             IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
             for (int i = 0; i < pieces.Count; i++)

@@ -88,6 +88,7 @@ namespace GravityPuzzle.Presentation.Views
         private readonly Stack<HammerTargetCellOutlineView> availableHammerOutlines =
             new Stack<HammerTargetCellOutlineView>();
         private readonly List<RevealAreaBounds> targetableBoxBoundsBuffer = new List<RevealAreaBounds>();
+        private readonly List<Bounds> targetableFrozenShredderBoundsBuffer = new List<Bounds>();
         private readonly List<HammerTargetCellOutlineView> activeHammerOutlines =
             new List<HammerTargetCellOutlineView>();
         private readonly List<PuzzlePiece.TargetableCell> targetableCellBuffer =
@@ -361,7 +362,12 @@ namespace GravityPuzzle.Presentation.Views
             // Boxes are not targetable during that booster's first-use lesson.
             IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
             if (gate == null || !gate.IsFirstUseActive(isRocket ? BoosterRewardType.Rocket : BoosterRewardType.Hammer))
+            {
                 ShowBoxTargetOutlines();
+                // Only the Hammer can chip a frozen shredder section.
+                if (!isRocket)
+                    ShowFrozenShredderTargetOutlines();
+            }
 
             // Hammer outline setup clears the previous Rocket/Tutorial state,
             // so acquire the shared foreground lease only after either mode's
@@ -1196,24 +1202,53 @@ namespace GravityPuzzle.Presentation.Views
                 Vector2 max = GravityLevelGridCoordinates.FineCellToWorld(
                     level, new GridCoordinate(bounds.XMaxExclusive - 1, bounds.YMaxExclusive - 1));
                 Vector2 size = max - min + Vector2.one * (fineCellSize + boxOutlinePadding * 2f);
-                if (availableHammerOutlines.Count == 0)
-                {
-                    HammerTargetCellOutlineView outlineInstance = Instantiate(hammerCellOutlinePrefab, transform);
-                    outlineInstance.Hide();
-                    availableHammerOutlines.Push(outlineInstance);
-                }
-
-                HammerTargetCellOutlineView outline = availableHammerOutlines.Pop();
-                outline.Show(
-                    new PuzzlePiece.TargetableCell((min + max) * .5f, size),
-                    HammerTargetCellOutlineView.RoundedCorners.BottomLeft |
-                    HammerTargetCellOutlineView.RoundedCorners.TopLeft |
-                    HammerTargetCellOutlineView.RoundedCorners.TopRight |
-                    HammerTargetCellOutlineView.RoundedCorners.BottomRight,
-                    material,
-                    boxOutlineSortingOrder);
-                activeHammerOutlines.Add(outline);
+                ShowWholeTargetOutline((min + max) * .5f, size, material);
             }
+        }
+
+        /// <summary>
+        /// Frozen shredder sections are whole Hammer targets below the board;
+        /// they get the same white outline as a closed Box.
+        /// </summary>
+        private void ShowFrozenShredderTargetOutlines()
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null || hammerCellOutlinePrefab == null)
+                return;
+
+            targetableFrozenShredderBoundsBuffer.Clear();
+            board.CollectTargetableFrozenShredderBounds(targetableFrozenShredderBoundsBuffer);
+            if (targetableFrozenShredderBoundsBuffer.Count == 0)
+                return;
+
+            Material material = HammerTargetCellOutlineView.GetDefaultOutlineMaterial();
+            for (int index = 0; index < targetableFrozenShredderBoundsBuffer.Count; index++)
+            {
+                Bounds bounds = targetableFrozenShredderBoundsBuffer[index];
+                Vector2 size = (Vector2)bounds.size + Vector2.one * (boxOutlinePadding * 2f);
+                ShowWholeTargetOutline(bounds.center, size, material);
+            }
+        }
+
+        private void ShowWholeTargetOutline(Vector2 center, Vector2 size, Material material)
+        {
+            if (availableHammerOutlines.Count == 0)
+            {
+                HammerTargetCellOutlineView outlineInstance = Instantiate(hammerCellOutlinePrefab, transform);
+                outlineInstance.Hide();
+                availableHammerOutlines.Push(outlineInstance);
+            }
+
+            HammerTargetCellOutlineView outline = availableHammerOutlines.Pop();
+            outline.Show(
+                new PuzzlePiece.TargetableCell(center, size),
+                HammerTargetCellOutlineView.RoundedCorners.BottomLeft |
+                HammerTargetCellOutlineView.RoundedCorners.TopLeft |
+                HammerTargetCellOutlineView.RoundedCorners.TopRight |
+                HammerTargetCellOutlineView.RoundedCorners.BottomRight,
+                material,
+                boxOutlineSortingOrder);
+            activeHammerOutlines.Add(outline);
         }
 
         private void ReturnHammerCellOutlines()

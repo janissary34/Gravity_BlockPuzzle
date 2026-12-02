@@ -16,6 +16,10 @@ namespace GravityPuzzle
         private float currentSpeed = 220f;
         private bool isShredding;
         private bool isContactVibrating;
+        // Presentation of a frozen shredder section: no rotation, no tremor.
+        private bool isFrozen;
+        private Color frozenTint = Color.white;
+        private Color[] authoredColors;
         private Vector3 initialLocalScale = Vector3.one;
         private Vector3 basePosition;
         private CircleCollider2D trigger;
@@ -24,6 +28,7 @@ namespace GravityPuzzle
 
         public float WorldX => transform.position.x;
         public float Radius { get; private set; }
+        public bool IsFrozen => isFrozen;
 
         private void Awake()
         {
@@ -32,6 +37,9 @@ namespace GravityPuzzle
             trigger = GetComponent<CircleCollider2D>();
             visualRenderers = GetComponentsInChildren<SpriteRenderer>(true);
             hasAuthoredHierarchy = trigger != null && visualRenderers.Length > 0;
+            authoredColors = new Color[visualRenderers.Length];
+            for (int index = 0; index < visualRenderers.Length; index++)
+                authoredColors[index] = visualRenderers[index].color;
             basePosition = transform.position;
             initialLocalScale = transform.localScale;
         }
@@ -89,6 +97,46 @@ namespace GravityPuzzle
             }
         }
 
+        /// <summary>
+        /// Stops (or resumes) the wheel while its shredder section is frozen.
+        /// The optional tint multiplies the authored colours and is fully
+        /// restored on thaw and pool return.
+        /// </summary>
+        public void SetFrozen(bool frozen, Color tint)
+        {
+            frozenTint = tint;
+            if (isFrozen == frozen)
+                return;
+
+            isFrozen = frozen;
+            if (frozen)
+            {
+                isContactVibrating = false;
+                transform.position = basePosition;
+                transform.localScale = initialLocalScale;
+            }
+
+            ApplyFrozenTint();
+        }
+
+        public void SetFrozen(bool frozen)
+        {
+            SetFrozen(frozen, frozenTint);
+        }
+
+        private void ApplyFrozenTint()
+        {
+            if (visualRenderers == null || authoredColors == null)
+                return;
+
+            for (int index = 0; index < visualRenderers.Length; index++)
+            {
+                SpriteRenderer visual = visualRenderers[index];
+                if (visual != null)
+                    visual.color = isFrozen ? authoredColors[index] * frozenTint : authoredColors[index];
+            }
+        }
+
 #if UNITY_EDITOR
         // Used only by the editor menu that authors ShredderWheel.prefab.
         public void BuildAuthoredPrefabHierarchy(ShredderConfig config)
@@ -135,6 +183,9 @@ namespace GravityPuzzle
 
         private void Update()
         {
+            if (isFrozen)
+                return;
+
             float targetSpeed = isShredding ? shredSpeed : idleSpeed;
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, 1200f * Time.deltaTime);
 
@@ -157,6 +208,13 @@ namespace GravityPuzzle
             }
         }
 
+        private void ResetFrozenState()
+        {
+            isFrozen = false;
+            frozenTint = Color.white;
+            ApplyFrozenTint();
+        }
+
         private void RestoreAuthoredVisuals()
         {
             for (int index = 0; index < visualRenderers.Length; index++)
@@ -165,6 +223,7 @@ namespace GravityPuzzle
 
         public void OnSpawn()
         {
+            ResetFrozenState();
             currentSpeed = idleSpeed;
             isShredding = false;
             isContactVibrating = false;
@@ -173,6 +232,7 @@ namespace GravityPuzzle
 
         public void OnDespawn()
         {
+            ResetFrozenState();
             currentSpeed = idleSpeed;
             isShredding = false;
             isContactVibrating = false;

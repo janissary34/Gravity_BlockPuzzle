@@ -195,6 +195,12 @@ namespace GravityPuzzle
                 debrisParticleSystem.Configure(shredderConfig);
             if (shredderConfig != null && shredderConfig.WheelPrefab != null)
                 ShredderWheelPool.Configure(shredderConfig.WheelPrefab, transform, shredderConfig.WheelPoolCapacity);
+            // Always reconfigure (also with a null prefab) so a stale pool from
+            // a previous scene is never rented.
+            Gameplay.Shredder.FrozenShredderOverlayPool.Configure(
+                shredderConfig != null ? shredderConfig.FrozenShredderOverlayPrefab : null,
+                transform,
+                shredderConfig != null ? shredderConfig.FrozenShredderOverlayPoolCapacity : 0);
             if (shredderConfig != null && shredderConfig.CatchZonePrefab != null)
                 ShredderCatchZonePool.Configure(
                     shredderConfig.CatchZonePrefab,

@@ -5,6 +5,7 @@ using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
+using GravityPuzzle.Gameplay.Shredder;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
 using UnityEngine;
@@ -536,7 +537,7 @@ namespace GravityPuzzle
             if (shredderConfig != null)
                 boardState.SetFinalShredderGraceSeconds(
                     shredderConfig.FinalPieceTimerGraceSeconds);
-            CreateShredders(level, halfHeight, shredderConfig);
+            CreateShredders(level, boardState, shredderConfig);
 
             CreateObstacles(level);
 
@@ -2124,7 +2125,7 @@ namespace GravityPuzzle
 
         private static void CreateShredders(
             GravityLevelDefinition level,
-            float halfHeight,
+            PrototypeBoard boardState,
             ShredderConfig shredderConfig)
         {
             float rotationMultiplier = shredderConfig != null
@@ -2134,41 +2135,96 @@ namespace GravityPuzzle
             // The cutter is a continuous bottom-row hazard, independent of the
             // decorative frame exit. Cover every board column including both
             // outermost cells, so pieces cannot bypass it through a corner.
-            float coverageWidth = level.boardColumns;
-            int count = CalculateRequiredShredderWheelCount(level, shredderConfig);
-            // Fit an integer number of touching wheels exactly across the full
-            // board width. The first/last wheel edges land on the board edges.
-            float radius = coverageWidth / (count * 2f);
-            // Centre-to-centre spacing equals a wheel diameter: teeth touch with
-            // no authored gaps, regardless of board size or old level metadata.
-            float spacing = radius * 2f;
-            float startX = -(count - 1) * spacing * .5f;
-            
-            // Place the shredder consistently below the level's lowest occupied row
-            // while always preserving at least PhysicsHandoffDistanceBelowMap
-            // clearance below the authoritative board bottom (-halfHeight).
-            float effectiveDrop = ResolveEffectiveShredderDropBelowBoard(level, shredderConfig);
-            float y = -halfHeight - effectiveDrop - radius;
-
+            // The layout fits touching wheels exactly across the board and sits
+            // below the board's effective shredder drop (shared with the editor).
+            ShredderWheelLayout layout = ShredderWheelLayout.Compute(level, shredderConfig);
+            int count = layout.Count;
+            ShredderWheel[] wheels = new ShredderWheel[count];
             for (int i = 0; i < count; i++)
             {
                 float direction = i % 2 == 0 ? -1f : 1f;
-                CreateShredder(
+                wheels[i] = CreateShredder(
                     $"Shredder {i + 1}",
-                    new Vector2(startX + i * spacing, y),
-                    radius,
+                    new Vector2(layout.GetWheelX(i), layout.CenterY),
+                    layout.Radius,
                     level.shredderRotationSpeed * rotationMultiplier * direction);
             }
 
             CreateShredderCatchZone(
-                startX - radius,
-                startX + (count - 1) * spacing + radius,
-                y + radius,
-                radius,
+                layout.LeftEdge,
+                layout.RightEdge,
+                layout.TopY,
+                layout.Radius,
                 shredderConfig);
+
+            CreateFrozenShredderSections(level, boardState, shredderConfig, layout, wheels);
         }
 
-        private static void CreateShredder(string name, Vector2 position, float radius, float speed)
+        /// <summary>
+        /// Copies the level's frozen sections into the board and binds each one
+        /// to the wheels under it and a pooled overlay. A missing overlay pool
+        /// only loses the cover art; the gameplay gate still applies.
+        /// </summary>
+        private static void CreateFrozenShredderSections(
+            GravityLevelDefinition level,
+            PrototypeBoard boardState,
+            ShredderConfig shredderConfig,
+            ShredderWheelLayout layout,
+            ShredderWheel[] wheels)
+        {
+            boardState.ConfigureFrozenShredders(level, layout.BottomY, layout.TopY);
+            int sectionCount = boardState.FrozenShredderSectionCount;
+            if (sectionCount == 0)
+                return;
+
+            if (!FrozenShredderOverlayPool.IsConfigured)
+            {
+                Debug.LogWarning(
+                    "[FrozenShredder] No overlay prefab is assigned in ShredderConfig; frozen sections have no ice cover. " +
+                    "Run Gravity Puzzle/Refactor/Create And Configure Frozen Shredder Overlay.");
+            }
+
+            Color wheelTint = shredderConfig != null ? shredderConfig.FrozenWheelTint : Color.white;
+            for (int sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
+            {
+                if (!boardState.TryGetFrozenShredderColumns(sectionIndex, out int startColumn, out int endColumn) ||
+                    !boardState.TryGetFrozenShredderWorldBounds(sectionIndex, out Bounds bounds))
+                    continue;
+
+                List<ShredderWheel> sectionWheels = new List<ShredderWheel>(wheels.Length);
+                for (int wheelIndex = 0; wheelIndex < wheels.Length; wheelIndex++)
+                {
+                    if (wheels[wheelIndex] != null &&
+                        layout.IsWheelUnderColumns(wheelIndex, startColumn, endColumn))
+                        sectionWheels.Add(wheels[wheelIndex]);
+                }
+
+                FrozenShredderOverlayView overlay = null;
+                if (FrozenShredderOverlayPool.IsConfigured)
+                {
+                    if (FrozenShredderOverlayPool.TryRent(out overlay))
+                    {
+                        overlay.name = $"Frozen Shredder {sectionIndex + 1}";
+                        overlay.Configure(
+                            bounds,
+                            boardState.GetFrozenShredderRemainingCount(sectionIndex),
+                            shredderConfig);
+                    }
+                    else
+                    {
+                        Debug.LogWarning(
+                            $"[FrozenShredder] Overlay pool is exhausted for section {sectionIndex + 1}. " +
+                            "Increase Frozen Shredder Overlay Pool Capacity in ShredderConfig.");
+                    }
+                }
+
+                boardState.RegisterFrozenShredderPresentation(
+                    sectionIndex,
+                    new FrozenShredderSectionPresentation(sectionWheels, overlay, wheelTint));
+            }
+        }
+
+        private static ShredderWheel CreateShredder(string name, Vector2 position, float radius, float speed)
         {
             if (!ShredderWheelPool.TryRent(out ShredderWheel wheel))
                 throw new InvalidOperationException("[ShredderPool] Pool is not configured or has insufficient capacity.");
@@ -2177,6 +2233,7 @@ namespace GravityPuzzle
             shredder.name = name;
             shredder.transform.position = position;
             wheel.Configure(radius, speed);
+            return wheel;
         }
 
         private static bool TryValidateShredderPools(
@@ -2216,8 +2273,7 @@ namespace GravityPuzzle
             float radiusMultiplier = shredderConfig != null
                 ? shredderConfig.WheelRadiusMultiplier
                 : 1f;
-            float requestedRadius = Mathf.Max(.2f, level.shredderRadius * radiusMultiplier);
-            return Mathf.Max(1, Mathf.CeilToInt(level.boardColumns / (requestedRadius * 2f)));
+            return ShredderWheelLayout.CalculateWheelCount(level, radiusMultiplier);
         }
 
         private static void CreateShredderCatchZone(

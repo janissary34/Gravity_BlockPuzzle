@@ -73,6 +73,11 @@ namespace GravityPuzzle
 
                 if (cell.Y == 0 && IsInsideShredderLane(level, cell))
                 {
+                    // A frozen shredder column is closed: any branch resting
+                    // on it keeps the whole piece Placed on the bottom row.
+                    if (board.IsShredderFineColumnFrozen(cell.X))
+                        return false;
+
                     hasShredderEntryCell = true;
                     continue;
                 }
@@ -124,9 +129,13 @@ namespace GravityPuzzle
             float halfFineCell = .5f / Mathf.Max(1, level.subdivisions);
             for (int index = 0; index < model.LocalCells.Count; index++)
             {
+                GridCoordinate cell = model.GetWorldCell(index);
+                if (board.IsShredderFineColumnFrozen(cell.X))
+                    return false;
+
                 Vector2 center = GravityLevelGridCoordinates.FineCellToWorld(
                     level,
-                    model.GetWorldCell(index));
+                    cell);
                 if (center.x - halfFineCell < leftX - CorridorEpsilon ||
                     center.x + halfFineCell > rightX + CorridorEpsilon)
                 {

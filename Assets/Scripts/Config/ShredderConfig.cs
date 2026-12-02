@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
 using GravityPuzzle.Presentation.Views;
@@ -159,11 +160,51 @@ namespace GravityPuzzle.Config
         [Tooltip("How quickly the feed decelerates an arriving freefall piece to its normal feed speed.")]
         [Min(0f)] [SerializeField] private float feedEntryDeceleration = 18f;
 
+        [Header("Frozen Shredder Presentation")]
+        [Tooltip("Pooled overlay drawn over a frozen shredder section. Create it with Gravity Puzzle/Refactor/Create And Configure Frozen Shredder Overlay.")]
+        [SerializeField] private FrozenShredderOverlayView frozenShredderOverlayPrefab;
+        [Min(1)] [SerializeField] private int frozenShredderOverlayPoolCapacity = 4;
+        [Tooltip("Optional ice sprite. When empty, the overlay prefab keeps its authored sprite.")]
+        [SerializeField] private Sprite frozenShredderIceSprite;
+        [SerializeField] private Color frozenShredderIceTint = new Color(.72f, .9f, 1f, .82f);
+        [Tooltip("Multiplied into the wheel art while its section is frozen.")]
+        [SerializeField] private Color frozenWheelTint = new Color(.65f, .85f, 1f, 1f);
+        [Tooltip("Overlay extends this far (world units) beyond the wheel band on each side.")]
+        [Min(0f)] [SerializeField] private float frozenShredderOverlayPadding = .06f;
+        [Tooltip("Keep above the wheels (25..27), debris (28) and contact glow (29).")]
+        [SerializeField] private int frozenShredderIceSortingOrder = 30;
+        [SerializeField] private int frozenShredderCounterSortingOrder = 31;
+        [Tooltip("Optional counter font. When empty, the overlay prefab keeps its authored font.")]
+        [SerializeField] private TMP_FontAsset frozenShredderCounterFont;
+        [Min(.05f)] [SerializeField] private float frozenShredderCounterFontSize = .6f;
+        [SerializeField] private Color frozenShredderCounterColor = Color.white;
+        [Min(.01f)] [SerializeField] private float frozenShredderHitDuration = .25f;
+        [Min(0f)] [SerializeField] private float frozenShredderHitShakeStrength = .08f;
+        [Min(0f)] [SerializeField] private float frozenShredderCounterPunch = .35f;
+        [Min(.01f)] [SerializeField] private float frozenShredderThawDuration = .35f;
+        [Min(1f)] [SerializeField] private float frozenShredderThawScale = 1.15f;
+
         [Header("Final Piece Timer Grace")]
         [Tooltip("If the final live piece enters a shredder within this many seconds of 00:00, its feed is allowed to finish and the result becomes a win.")]
         [Min(0f)] [SerializeField] private float finalPieceTimerGraceSeconds = 1f;
 
         public float WheelRadiusMultiplier => wheelRadiusMultiplier;
+        public FrozenShredderOverlayView FrozenShredderOverlayPrefab => frozenShredderOverlayPrefab;
+        public int FrozenShredderOverlayPoolCapacity => frozenShredderOverlayPoolCapacity;
+        public Sprite FrozenShredderIceSprite => frozenShredderIceSprite;
+        public Color FrozenShredderIceTint => frozenShredderIceTint;
+        public Color FrozenWheelTint => frozenWheelTint;
+        public float FrozenShredderOverlayPadding => frozenShredderOverlayPadding;
+        public int FrozenShredderIceSortingOrder => frozenShredderIceSortingOrder;
+        public int FrozenShredderCounterSortingOrder => frozenShredderCounterSortingOrder;
+        public TMP_FontAsset FrozenShredderCounterFont => frozenShredderCounterFont;
+        public float FrozenShredderCounterFontSize => frozenShredderCounterFontSize;
+        public Color FrozenShredderCounterColor => frozenShredderCounterColor;
+        public float FrozenShredderHitDuration => frozenShredderHitDuration;
+        public float FrozenShredderHitShakeStrength => frozenShredderHitShakeStrength;
+        public float FrozenShredderCounterPunch => frozenShredderCounterPunch;
+        public float FrozenShredderThawDuration => frozenShredderThawDuration;
+        public float FrozenShredderThawScale => frozenShredderThawScale;
         public float SpringReleaseDuration => springReleaseDuration;
         public float SpringReleaseTravel => springReleaseTravel;
         public float SpringReleaseLift => springReleaseLift;

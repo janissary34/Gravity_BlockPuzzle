@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Pieces;
+using GravityPuzzle.Gameplay.Shredder;
 using UnityEditor;
 using UnityEngine;
 
@@ -73,6 +74,7 @@ namespace GravityPuzzle.Editor
         private int selectedShredder = -1;
         private int selectedBox = -1;
         private int selectedElevator = -1;
+        private int selectedFrozenShredder = -1;
         private readonly HashSet<int> selectedPieceIndices = new HashSet<int>();
         private readonly HashSet<int> selectedObstacleIndices = new HashSet<int>();
         private Vector2Int dragOffset;
@@ -245,6 +247,9 @@ namespace GravityPuzzle.Editor
             DrawSelectedInspector();
             GUILayout.Space(12f);
             DrawRevealAreas();
+            GUILayout.Space(12f);
+            if (FrozenShredderEditorStrip.DrawSidebar(level, ref selectedFrozenShredder))
+                MarkDirty();
             GUILayout.Space(12f);
             DrawValidation();
 
@@ -1508,6 +1513,7 @@ namespace GravityPuzzle.Editor
             ValidateJoints();
             ValidateRevealAreas("Box", level.boxes);
             ValidateRevealAreas("Elevator", level.elevators);
+            FrozenShredderLevelValidation.Collect(level, validationMessages);
         }
 
         private void ValidateRevealAreas<T>(string kindLabel, IReadOnlyList<T> areas)
@@ -1628,14 +1634,23 @@ namespace GravityPuzzle.Editor
         private void DrawCanvas(Rect area)
         {
             EditorGUI.DrawRect(area, new Color(.095f, .1f, .13f));
-            float cellSize = Mathf.Min((area.width - 56f) / level.FineColumns, (area.height - 56f) / level.FineRows);
+            // Reserve one coarse row (plus a small gap and column labels) under
+            // the board for the shredder strip, aligned to the board columns.
+            const float StripLabelHeight = 16f;
+            float stripFineRows = FrozenShredderEditorStrip.StripHeightInFineCells(level) +
+                                  FrozenShredderEditorStrip.GapInFineCells(level);
+            float cellSize = Mathf.Min(
+                (area.width - 56f) / level.FineColumns,
+                (area.height - 56f - StripLabelHeight) / (level.FineRows + stripFineRows));
             cellSize = Mathf.Max(4f, cellSize);
             Vector2 boardSize = new Vector2(level.FineColumns * cellSize, level.FineRows * cellSize);
+            float totalHeight = boardSize.y + stripFineRows * cellSize + StripLabelHeight;
             Rect board = new Rect(
                 area.center.x - boardSize.x * .5f,
-                area.center.y - boardSize.y * .5f,
+                area.center.y - totalHeight * .5f,
                 boardSize.x,
                 boardSize.y);
+            Rect shredderStrip = FrozenShredderEditorStrip.GetStripRect(level, board, cellSize);
 
             DrawBoardShape(board, cellSize);
             DrawRevealAreasOnCanvas(board, cellSize);
@@ -1646,7 +1661,27 @@ namespace GravityPuzzle.Editor
             DrawJoints(board, cellSize);
             DrawLockedRevealAreaForeground(board, cellSize);
             DrawGrid(board, cellSize);
+            FrozenShredderEditorStrip.Draw(level, shredderStrip, selectedFrozenShredder);
             DrawSelectionBox();
+            int previousFrozenSelection = selectedFrozenShredder;
+            int frozenSelection = selectedFrozenShredder;
+            if (FrozenShredderEditorStrip.HandleInput(
+                    level,
+                    shredderStrip,
+                    tool == EditTool.Erase,
+                    ref frozenSelection,
+                    out bool frozenDataChanged))
+            {
+                if (frozenSelection != previousFrozenSelection)
+                    ClearSelection();
+                selectedFrozenShredder = frozenSelection;
+                if (frozenDataChanged)
+                    MarkDirty();
+                else
+                    Repaint();
+                return;
+            }
+
             HandleCanvasInput(board, cellSize);
         }
 
@@ -3713,6 +3748,7 @@ namespace GravityPuzzle.Editor
             selectedShredder = -1;
             selectedBox = -1;
             selectedElevator = -1;
+            selectedFrozenShredder = -1;
             selectedPieceIndices.Clear();
             selectedObstacleIndices.Clear();
         }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Pieces;
+using GravityPuzzle.Gameplay.Shredder;
 using UnityEngine;
 
 namespace GravityPuzzle.Gameplay.Gravity
@@ -51,6 +52,7 @@ namespace GravityPuzzle.Gameplay.Gravity
             ValidateRevealAreaHiddenPieces(level.levelName, "Box", level.boxes, context);
             ValidateRevealAreaHiddenPieces(level.levelName, "Elevator", level.elevators, context);
             ValidateRopeScissorLinks(level, context);
+            ValidateFrozenShredderSections(level, context);
 
             if (snapshotIssueCount > 0)
             {
@@ -59,6 +61,23 @@ namespace GravityPuzzle.Gameplay.Gravity
                     $"Level='{level.levelName}'. Check earlier Level snapshot warnings for details.",
                     context);
             }
+        }
+
+        /// <summary>
+        /// Authoring checks for frozen shredder sections (bounds, overlaps,
+        /// unreachable counters, and the all-frozen deadlock). Warnings only.
+        /// </summary>
+        public static int ValidateFrozenShredderSections(GravityLevelDefinition level, Object context)
+        {
+            if (level == null || level.frozenShredderSections == null || level.frozenShredderSections.Count == 0)
+                return 0;
+
+            List<string> messages = new List<string>();
+            FrozenShredderLevelValidation.Collect(level, messages);
+            for (int index = 0; index < messages.Count; index++)
+                Debug.LogWarning($"[LevelSnapshot] Level='{level.levelName}': {messages[index]}", context);
+
+            return messages.Count;
         }
 
         /// <summary>

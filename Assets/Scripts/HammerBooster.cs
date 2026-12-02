@@ -69,6 +69,8 @@ namespace GravityPuzzle
         private bool impactTargetsWholePiece;
         // Non-null while the pending swing targets a closed Box instead of a piece.
         private string impactBoxAreaId;
+        // >= 0 while the pending swing targets a frozen shredder section.
+        private int impactFrozenShredderSection = -1;
         private int remainingCount;
         private int lastActivationFrame = -1;
         private BoosterVisualView hammerVisualPrefabView;
@@ -395,6 +397,16 @@ namespace GravityPuzzle
                 CommitTargetSelection(tutorialGate);
                 return;
             }
+            else if ((tutorialGate == null || !tutorialGate.IsFirstUseActive(BoosterRewardType.Hammer)) &&
+                     BoardTargetResolver.TryResolveFrozenShredder(
+                         boundBoard,
+                         worldPosition,
+                         out BoardTargetResolver.FrozenShredderTarget frozenShredderTarget) &&
+                     TryStartHammerFrozenShredderImpact(frozenShredderTarget))
+            {
+                CommitTargetSelection(tutorialGate);
+                return;
+            }
 
             // A target attempt always resolves the armed state. This lets the
             // player back out by tapping off the board or an empty board cell,
@@ -422,6 +434,21 @@ namespace GravityPuzzle
 
             impactTargetsWholePiece = false;
             impactBoxAreaId = target.AreaId;
+            impactFrozenShredderSection = -1;
+            impactInProgress = true;
+            impactSucceeded = false;
+            PlayHammerSwing(null, target.WorldCenter, target.WorldCenter);
+            return true;
+        }
+
+        private bool TryStartHammerFrozenShredderImpact(BoardTargetResolver.FrozenShredderTarget target)
+        {
+            if (impactInProgress || target.SectionIndex < 0)
+                return false;
+
+            impactTargetsWholePiece = false;
+            impactBoxAreaId = null;
+            impactFrozenShredderSection = target.SectionIndex;
             impactInProgress = true;
             impactSucceeded = false;
             PlayHammerSwing(null, target.WorldCenter, target.WorldCenter);
@@ -449,6 +476,7 @@ namespace GravityPuzzle
             // chips their ice or breaks their lock.
             impactTargetsWholePiece = piece.IsMovementLocked;
             impactBoxAreaId = null;
+            impactFrozenShredderSection = -1;
             if (!impactTargetsWholePiece)
                 PuzzleDragController.CancelGridFallForTargetedAction(piece);
             impactInProgress = true;
@@ -612,7 +640,12 @@ namespace GravityPuzzle
                 : default;
             PrototypeBoard board = PrototypeBoard.Active;
             hammerJointIds.Clear();
-            if (impactBoxAreaId != null)
+            if (impactFrozenShredderSection >= 0)
+            {
+                ApplyHammerFrozenShredderHit(impactFrozenShredderSection, board);
+                impactFrozenShredderSection = -1;
+            }
+            else if (impactBoxAreaId != null)
             {
                 ApplyHammerBoxHit(impactBoxAreaId, board);
                 impactBoxAreaId = null;
@@ -695,6 +728,17 @@ namespace GravityPuzzle
         private void ApplyHammerBoxHit(string areaId, PrototypeBoard board)
         {
             if (board == null || !board.TryApplyHammerHitToBox(areaId))
+                return;
+
+            impactSucceeded = true;
+            SoundFeedbackRuntime.HammerBreak();
+            HapticFeedbackRuntime.HammerImpact(false);
+        }
+
+        /// <summary>A hit on a frozen shredder section lowers its counter by one.</summary>
+        private void ApplyHammerFrozenShredderHit(int sectionIndex, PrototypeBoard board)
+        {
+            if (board == null || !board.TryApplyHammerHitToFrozenShredder(sectionIndex))
                 return;
 
             impactSucceeded = true;

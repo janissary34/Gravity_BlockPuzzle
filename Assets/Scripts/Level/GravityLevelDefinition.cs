@@ -357,6 +357,8 @@ namespace GravityPuzzle
         public List<PinDefinition> pins = new List<PinDefinition>();
         public List<ObstacleDefinition> obstacles = new List<ObstacleDefinition>();
         public List<ShredderDefinition> shredders = new List<ShredderDefinition>();
+        [Tooltip("Bottom shredder sections that stay frozen until their piece counter reaches zero. Authored in coarse board columns.")]
+        public List<FrozenShredderSectionDefinition> frozenShredderSections = new List<FrozenShredderSectionDefinition>();
         [Tooltip("Coarse board cells removed with the Map Shape tool.")]
         public List<Vector2Int> inactiveBoardCells = new List<Vector2Int>();
         [Tooltip("Fine-grid cells removed with the Map Shape tool.")]
@@ -662,6 +664,24 @@ namespace GravityPuzzle
         [Min(.5f)] public float radiusInFineCells = 1.7f;
         [Min(0f)] public float rotationSpeed = 220f;
         public bool clockwise;
+    }
+
+    /// <summary>
+    /// A run of coarse board columns whose bottom shredder is frozen until
+    /// <see cref="requiredPieceCount"/> pieces have been destroyed (or the
+    /// Hammer chips it down). Pieces cannot enter a frozen column.
+    /// </summary>
+    [Serializable]
+    public sealed class FrozenShredderSectionDefinition
+    {
+        public string name = "Frozen Shredder";
+        [Tooltip("0-based coarse board column where the frozen section starts.")]
+        [Min(0)] public int startColumn;
+        [Min(1)] public int columnCount = 1;
+        [Tooltip("Pieces that must be destroyed before this section thaws. Each Hammer hit lowers it by one as well.")]
+        [Min(1)] public int requiredPieceCount = 3;
+
+        public int EndColumnExclusive => startColumn + columnCount;
     }
 
     public static class QuarterTurnUtility
