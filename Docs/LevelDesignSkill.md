@@ -64,6 +64,8 @@ Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLev
 | 15 | Bomb Block (`PieceSpecialBlockType.Bomb`) | Aciliyet kısıtı |
 | 25 | Elevator reveal | Erişim / reveal |
 | 40 | Box reveal | Erişim / reveal |
+| 53 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
+| 60 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
 ### Mevcut durumun skill'e göre değerlendirmesi (2026-11 itibarıyla)
 * **Reveal sıralama uyumsuzluğu:** `elevator_level` sekansta 17. sırada, `box_level` 23. sırada; ödül/tanıtım popup'ları ise 25 ve 40'ta. Oyuncu mekaniği tanıtımından 8–17 level önce görüyor. Ya level'lar taşınmalı ya `presentationLevel` düzeltilmeli.
@@ -73,3 +75,10 @@ Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLev
 * **Tanıtım sıklığı:** 4/6/8/10 aralığı çok sık (iki level'da bir yeni şey); skill L1–15 için ~3–6 level öneriyor ve booster tanıtımından sonra bir booster'sız pekiştirme level'ı istiyor.
 * **Bomb (15) sonrası:** 16, 17, 19'da tekrar var, iyi. Ice (8) sonrası yalnız 9'da tekrar edip 29'a kadar kayboluyor; arada pekiştirme yok.
 * **Telemetri yok:** clean_run_sec, ilk deneme kazanma, kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez.
+
+### Rope Block tanıtımı (Level 60)
+* **Mekanik:** Rope bloğu, bağlı olduğu tüm Scissor blokları yok edilene kadar hareket etmez (sürüklenemez, düşmez, shredder'a girmez, Rocket hedefi olamaz). Her Scissor yalnız kendi rengindeki ipi keser; Hammer tüm ipleri birden keser (buz varsa önce buzu kırar).
+* **Tanıt (L60):** Tek Rope, 1–2 Scissor; Scissor'lar doğrudan shredder'a ulaşabilir, Rope'un altı açık ki son ip kesilince hemen düşsün. Süre cömert, başka yeni kısıt yok (Key/Lock ile birleştirme yok).
+* **Pratik / Varyasyon:** 3–4 Scissor'lu Rope; bir Scissor'ı başka bir parçanın altına koyarak sıralama gerektir; Scissor'ı Box içine koy (Rope önceden kesilmiş iple doğar).
+* **Kombinasyon:** Ice + Rope / Ice + Scissor, aynı levelda Key/Lock ile birlikte. Rope'u başka parçaların taşıyıcısı (sabit destek) olarak kullan.
+* **Sınır:** Rope başına en fazla 10 ip; ilk tanıtımda 3'ü geçme (renkler ayırt edilebilir kalsın).

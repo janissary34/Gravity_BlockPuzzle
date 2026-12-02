@@ -390,6 +390,31 @@ namespace GravityPuzzle
         }
 
         /// <summary>
+        /// Zero-based order of the Scissor piece with this Piece Id among the
+        /// level's Scissor pieces (board first, then reveal content), or -1.
+        /// Counted independently of Key pieces. The level editor's "#n" label
+        /// and the runtime Scissor/rope colour both use it.
+        /// </summary>
+        public int GetScissorPairIndex(string scissorPieceId)
+        {
+            if (string.IsNullOrEmpty(scissorPieceId))
+                return -1;
+
+            int scissorIndex = 0;
+            foreach (PieceDefinition piece in EnumerateAllPieceDefinitions())
+            {
+                if (piece == null || piece.specialBlockType != PieceSpecialBlockType.Scissor)
+                    continue;
+
+                if (piece.pieceId == scissorPieceId)
+                    return scissorIndex;
+                scissorIndex++;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
         /// Enumerates every authored gameplay piece, including content that is
         /// initially hidden by a reveal area. Callers that calculate a level
         /// total or pool capacity must use this rather than only <see cref="pieces"/>.
@@ -520,7 +545,9 @@ namespace GravityPuzzle
         Ice,
         Bomb,
         Key,
-        Lock
+        Lock,
+        Scissor,
+        Rope
     }
 
     [Serializable]
@@ -538,7 +565,10 @@ namespace GravityPuzzle
         public Color color = new Color(.2f, .65f, 1f);
         public Vector2Int origin = new Vector2Int(8, 10);
         [Range(0, 3)] public int quarterTurns;
-        [Tooltip("Normal pieces have no special behaviour. Ice, Bomb, Key and Lock are mutually exclusive.")]
+        /// <summary>Upper bound of Scissor links one Rope piece can carry.</summary>
+        public const int MaxRopeScissorCount = 10;
+
+        [Tooltip("Normal pieces have no special behaviour. Ice, Bomb, Key, Lock, Scissor and Rope are mutually exclusive.")]
         public PieceSpecialBlockType specialBlockType;
         [Tooltip("Piece stays frozen until this many other pieces have been destroyed. 0 disables ice.")]
         [Min(0)] public int frozenMoveCount;
@@ -555,6 +585,8 @@ namespace GravityPuzzle
         public Vector2 bombCounterOffset = Vector2.zero;
         [Tooltip("Lock pieces only: Piece Id of the Key piece whose destruction opens this lock.")]
         public string lockKeyPieceId;
+        [Tooltip("Rope pieces only: Piece Ids of the Scissor pieces whose destruction each cuts one rope. The piece stays fixed until every rope is cut. At most MaxRopeScissorCount entries.")]
+        public List<string> ropeScissorPieceIds = new List<string>();
         public List<PieceCellDefinition> cells = new List<PieceCellDefinition>();
     }
 

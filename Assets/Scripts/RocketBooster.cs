@@ -401,7 +401,7 @@ namespace GravityPuzzle
         private bool TryStartRocketImpact(PuzzlePiece piece)
         {
             int currentUses = RemainingCount;
-            // Ice and unopened Lock pieces (IsMovementLocked) cannot be targeted by Rocket.
+            // Ice, unopened Lock and uncut Rope pieces (IsMovementLocked) cannot be targeted by Rocket.
             if (piece == null || piece.IsShredderInteractionLocked || piece.IsMovementLocked ||
                 launchInProgress || currentUses <= 0)
                 return false;
@@ -766,7 +766,7 @@ namespace GravityPuzzle
 
             if (piece.Outline != null)
                 piece.Outline.sortingOrder = order + 1;
-            piece.SetKeyLockIconSortingOrder(order + 1);
+            piece.SetSpecialBadgeSortingOrder(order + 1);
         }
 
         private void EnsureReferences()

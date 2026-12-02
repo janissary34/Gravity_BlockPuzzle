@@ -17,7 +17,7 @@ namespace GravityPuzzle
     /// Its child colliders form the body and the smaller hook geometry.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(CompositeCollider2D), typeof(LineRenderer))]
-    public sealed class PuzzlePiece : MonoBehaviour, IPoolable, IPoolReturnReceiver<PuzzlePiece>
+    public sealed class PuzzlePiece : MonoBehaviour, IPoolable, IPoolReturnReceiver<PuzzlePiece>, IRopeScissorPiece
     {
         public readonly struct TargetableCell
         {
@@ -121,11 +121,17 @@ namespace GravityPuzzle
         public bool IsKeyLocked { get; private set; }
         /// <summary>Authored Key/Lock pair identity (the Key piece's Piece Id); null for other pieces.</summary>
         public string KeyLinkId { get; private set; }
+        /// <summary>True for an authored Scissor piece. Its Scissor leaves for its Rope when the piece is destroyed.</summary>
+        public bool IsScissor { get; private set; }
+        /// <summary>A Scissor piece's own authored Piece Id; null for other pieces.</summary>
+        public string ScissorLinkId { get; private set; }
+        /// <summary>True while at least one rope of this Rope piece is uncut. Like ice, it stays fixed and supports others.</summary>
+        public bool IsRopeLocked { get; private set; }
         /// <summary>
-        /// Ice or an unopened Lock: the piece cannot be dragged, fall, or enter
-        /// a shredder, and it acts as a fixed gravity support.
+        /// Ice, an unopened Lock or an uncut Rope: the piece cannot be dragged,
+        /// fall, or enter a shredder, and it acts as a fixed gravity support.
         /// </summary>
-        public bool IsMovementLocked => IsFrozen || IsKeyLocked;
+        public bool IsMovementLocked => IsFrozen || IsKeyLocked || IsRopeLocked;
         public float BombTimerSeconds { get; private set; }
         private float bombRemainingSeconds = -1f;
 
@@ -341,6 +347,24 @@ namespace GravityPuzzle
         private bool keyBadgeDetached;
         private Action<PuzzlePiece> keyArrivalHandler;
         private TweenCallback keyArrivedCallback;
+        private RopeBadgePresentation ropeBadge;
+        private Sprite scissorBadgeSprite;
+        private float scissorBadgeFill = .8f;
+        private Color scissorBadgeColor = Color.white;
+        private Sprite ropeBandSprite;
+        private float ropeBandThicknessFraction = .1f;
+        private float ropeBandSpacingFraction = .2f;
+        private float ropeBandWidthFill = .94f;
+        private Material ropeScissorMaterial;
+        private bool scissorBadgeDetached;
+        // Parallel lists of uncut ropes: Scissor id, pair colour, and the
+        // band's fixed layout slot so remaining bands never shift.
+        private readonly List<string> activeRopeScissorIds = new List<string>(PieceDefinition.MaxRopeScissorCount);
+        private readonly List<Color> activeRopeColors = new List<Color>(PieceDefinition.MaxRopeScissorCount);
+        private readonly List<int> activeRopeLayoutSlots = new List<int>(PieceDefinition.MaxRopeScissorCount);
+        private int ropeBandLayoutCount;
+        private Action<IRopeScissorPiece, string> scissorArrivalHandler;
+        private Action<string> scissorArrivedCallback;
         private SpriteRenderer bombDefuseLeftRenderer;
         private SpriteRenderer bombDefuseRightRenderer;
         private readonly List<SpriteRenderer> bombShredderFragmentRenderers =
@@ -444,6 +468,8 @@ namespace GravityPuzzle
 
             keyLockBadge = new KeyLockBadgePresentation(iceSlotsRoot);
             keyArrivedCallback = HandleKeyArrived;
+            ropeBadge = new RopeBadgePresentation(iceSlotsRoot, PieceDefinition.MaxRopeScissorCount);
+            scissorArrivedCallback = HandleScissorArrived;
             if (Body != null && !hasAppliedPhysicsProfile)
                 ApplyLifecyclePhysicsProfile(PieceState.Spawned);
         }
@@ -587,6 +613,7 @@ namespace GravityPuzzle
             FrozenBombElapsedSeconds = 0f;
             bombRemainingSeconds = -1f;
             ResetKeyLockState();
+            ResetRopeScissorState();
             SourcePieceId = -1;
             SetOutlineRenderersEnabled(true);
             ApplyOutlinePresentation();
@@ -611,6 +638,7 @@ namespace GravityPuzzle
             ClearIceVisuals();
             ClearBombVisuals();
             ResetKeyLockState();
+            ResetRopeScissorState();
             ClearWholePiecePresentation();
             RestoreShredderPresentation();
             ApplyLifecyclePhysicsProfile(PieceState.Despawned);
@@ -788,6 +816,7 @@ namespace GravityPuzzle
             ClearIceVisuals();
             ClearBombVisuals();
             keyLockBadge?.ClearBadge();
+            ropeBadge?.ClearStatic();
             ClearJoinedPiecePresentation();
             wholePieceNormalSprite = normalSprite;
             wholePieceIceSprite = iceSprite;
@@ -800,6 +829,7 @@ namespace GravityPuzzle
             RefreshFreezeState(board != null ? board.DestroyedPieceCount : 0);
             RefreshBombState();
             RefreshKeyLockBadge();
+            RefreshRopeScissorVisuals();
         }
 
         /// <summary>
@@ -817,6 +847,7 @@ namespace GravityPuzzle
             ClearIceVisuals();
             ClearBombVisuals();
             keyLockBadge?.ClearBadge();
+            ropeBadge?.ClearStatic();
             ClearWholePiecePresentation();
             if (moduleCells == null || moduleCells.Count == 0 ||
                 singleModuleSprite == null || horizontalBarSprite == null ||
@@ -954,6 +985,7 @@ namespace GravityPuzzle
             RefreshFreezeState(board != null ? board.DestroyedPieceCount : 0);
             RefreshBombState();
             RefreshKeyLockBadge();
+            RefreshRopeScissorVisuals();
         }
 
         public void ClearWholePiecePresentation()
@@ -1772,6 +1804,7 @@ namespace GravityPuzzle
                 setup.BombCounterFont,
                 setup.BombCounterSortingOrder);
             ConfigureKeyLock(setup);
+            ConfigureRopeScissor(setup);
         }
 
         /// <summary>
@@ -1793,6 +1826,7 @@ namespace GravityPuzzle
             ClearIceVisuals();
             ClearBombVisuals();
             ResetKeyLockState();
+            ResetRopeScissorState();
             ClearWholePiecePresentation();
             iceOverlaySprite = null;
             iceOverlayTint = new Color(1f, 1f, 1f, .42f);
@@ -2949,10 +2983,11 @@ namespace GravityPuzzle
             return isPlaying;
         }
 
-        /// <summary>Keeps Key/Lock icons in front of cells that a carrier re-sorted.</summary>
-        public void SetKeyLockIconSortingOrder(int sortingOrder)
+        /// <summary>Keeps Key/Lock and Scissor/Rope icons in front of cells that a carrier re-sorted.</summary>
+        public void SetSpecialBadgeSortingOrder(int sortingOrder)
         {
             keyLockBadge?.SetSortingOrder(sortingOrder);
+            ropeBadge?.SetSortingOrder(sortingOrder);
         }
 
         private void HandleKeyArrived()
@@ -2992,6 +3027,414 @@ namespace GravityPuzzle
                 return false;
 
             impactPoint = position;
+            return true;
+        }
+
+        private void ConfigureRopeScissor(PieceRuntimeSetup setup)
+        {
+            RopeScissorRuntimeSetup ropeSetup = setup.RopeScissor;
+            scissorBadgeSprite = ropeSetup.ScissorBadgeSprite;
+            scissorBadgeFill = ropeSetup.ScissorBadgeFill > 0f ? ropeSetup.ScissorBadgeFill : .8f;
+            scissorBadgeColor = ropeSetup.ScissorBadgeColor;
+            ropeBandSprite = ropeSetup.RopeBandSprite;
+            ropeBandThicknessFraction = ropeSetup.RopeBandThicknessFraction > 0f ? ropeSetup.RopeBandThicknessFraction : .1f;
+            ropeBandSpacingFraction = ropeSetup.RopeBandSpacingFraction > 0f ? ropeSetup.RopeBandSpacingFraction : .2f;
+            ropeBandWidthFill = ropeSetup.RopeBandWidthFill > 0f ? ropeSetup.RopeBandWidthFill : .94f;
+            ropeScissorMaterial = ropeSetup.Material;
+
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (setup.SpecialBlockType == PieceSpecialBlockType.Scissor)
+            {
+                if (string.IsNullOrEmpty(ropeSetup.ScissorLinkId))
+                {
+                    Debug.LogWarning($"[RopeScissor] '{name}' is a Scissor piece without a Piece Id. It behaves as a normal piece.", this);
+                    return;
+                }
+
+                // A Scissor activated after its rope was cut by the Hammer is a normal piece.
+                ScissorLinkId = ropeSetup.ScissorLinkId;
+                IsScissor = board == null || !board.IsScissorConsumed(ScissorLinkId);
+            }
+            else if (setup.SpecialBlockType == PieceSpecialBlockType.Rope)
+            {
+                ConfigureActiveRopes(ropeSetup, board);
+            }
+            else
+            {
+                return;
+            }
+
+            RefreshRopeScissorVisuals();
+        }
+
+        /// <summary>
+        /// Keeps only ropes whose Scissor is still unconsumed. A Rope activated
+        /// later (for example from a Box) is created with those ropes already
+        /// cut, and opens at once when every Scissor was consumed.
+        /// </summary>
+        private void ConfigureActiveRopes(RopeScissorRuntimeSetup ropeSetup, PrototypeBoard board)
+        {
+            IReadOnlyList<string> linkIds = ropeSetup.RopeScissorLinkIds;
+            IReadOnlyList<Color> colors = ropeSetup.RopeScissorColors;
+            int authoredCount = linkIds != null ? linkIds.Count : 0;
+            if (authoredCount == 0)
+            {
+                Debug.LogWarning($"[RopeScissor] '{name}' is a Rope piece without Scissor links. It behaves as a normal piece.", this);
+                return;
+            }
+
+            for (int index = 0; index < authoredCount; index++)
+            {
+                string scissorId = linkIds[index];
+                if (string.IsNullOrEmpty(scissorId) || IsEarlierRopeLink(linkIds, index))
+                    continue;
+
+                if (ropeBandLayoutCount >= PieceDefinition.MaxRopeScissorCount)
+                {
+                    Debug.LogWarning(
+                        $"[RopeScissor] '{name}' links more than {PieceDefinition.MaxRopeScissorCount} Scissors; extra links are ignored.",
+                        this);
+                    break;
+                }
+
+                // The layout slot counts every valid authored rope so a band
+                // keeps the same place whether or not earlier ropes are cut.
+                int layoutSlot = ropeBandLayoutCount++;
+                if (board != null && board.IsScissorConsumed(scissorId))
+                    continue;
+
+                activeRopeScissorIds.Add(scissorId);
+                activeRopeColors.Add(colors != null && index < colors.Count ? colors[index] : Color.white);
+                activeRopeLayoutSlots.Add(layoutSlot);
+            }
+
+            IsRopeLocked = activeRopeScissorIds.Count > 0;
+        }
+
+        private static bool IsEarlierRopeLink(IReadOnlyList<string> linkIds, int index)
+        {
+            for (int earlier = 0; earlier < index; earlier++)
+            {
+                if (string.Equals(linkIds[earlier], linkIds[index], StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private void ResetRopeScissorState()
+        {
+            ropeBadge?.Clear();
+            IsScissor = false;
+            IsRopeLocked = false;
+            ScissorLinkId = null;
+            scissorBadgeColor = Color.white;
+            scissorBadgeDetached = false;
+            activeRopeScissorIds.Clear();
+            activeRopeColors.Clear();
+            activeRopeLayoutSlots.Clear();
+            ropeBandLayoutCount = 0;
+            scissorArrivalHandler = null;
+        }
+
+        /// <summary>
+        /// Rebuilds the Scissor icon or the uncut rope bands after a
+        /// presentation rebuild. Hidden while frozen. The icons reflect
+        /// gameplay state; they never decide it.
+        /// </summary>
+        public void RefreshRopeScissorVisuals()
+        {
+            if (ropeBadge == null || (!IsScissor && !IsRopeLocked))
+                return;
+
+            bool rehideBoxReveal = boxRevealPresentationCaptured;
+            if (rehideBoxReveal)
+                RestoreBoxRevealContentVisual();
+
+            try
+            {
+                if (IsFrozen)
+                {
+                    ropeBadge.ClearStatic();
+                    return;
+                }
+
+                if (!TryResolveCentralOverlayPlacement(
+                        out SpriteRenderer sortingSource,
+                        out Vector2 center,
+                        out Vector2 targetSize))
+                    return;
+
+                if (IsScissor && !scissorBadgeDetached && !ropeBadge.HasScissorBadge && scissorBadgeSprite != null)
+                {
+                    if (TryGetAvailableIceSlot(out SpriteRenderer slot))
+                    {
+                        ropeBadge.ShowScissorBadge(
+                            slot,
+                            transform,
+                            scissorBadgeSprite,
+                            ropeScissorMaterial,
+                            scissorBadgeColor,
+                            new Vector3(center.x, center.y, transform.position.z - .01f),
+                            GetOverlayScaleToFit(targetSize, scissorBadgeSprite, scissorBadgeFill),
+                            sortingSource.sortingLayerID,
+                            sortingSource.sortingOrder + 5);
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[RopeScissor] Scissor presentation slot capacity exceeded.", this);
+                    }
+                }
+
+                if (IsRopeLocked && ropeBandSprite != null)
+                    ShowMissingRopeBands(sortingSource, center, targetSize);
+            }
+            finally
+            {
+                if (rehideBoxReveal)
+                    HideBoxRevealContentVisual();
+            }
+        }
+
+        private void ShowMissingRopeBands(SpriteRenderer sortingSource, Vector2 center, Vector2 blockSize)
+        {
+            // Bands are stacked on the vertical run of cells under the icon
+            // centre, so every band crosses real cells even on L or U shapes.
+            if (!TryGetCoveredSpan(center, horizontal: false, out float runMin, out float runMax))
+                return;
+
+            float thickness = Mathf.Max(.001f, blockSize.y * ropeBandThicknessFraction);
+            int layoutCount = Mathf.Max(1, ropeBandLayoutCount);
+            float available = Mathf.Max(0f, runMax - runMin - thickness);
+            float spacing = layoutCount > 1
+                ? Mathf.Min(blockSize.y * ropeBandSpacingFraction, available / (layoutCount - 1))
+                : 0f;
+            float stackHalf = spacing * (layoutCount - 1) * .5f;
+            float stackCenter = Mathf.Clamp(center.y, runMin + thickness * .5f + stackHalf, runMax - thickness * .5f - stackHalf);
+            if (runMax - runMin < thickness + stackHalf * 2f)
+                stackCenter = (runMin + runMax) * .5f;
+
+            for (int index = 0; index < activeRopeScissorIds.Count; index++)
+            {
+                string scissorId = activeRopeScissorIds[index];
+                if (ropeBadge.HasBand(scissorId))
+                    continue;
+
+                // Slot 0 is the top band.
+                float y = stackCenter + stackHalf - activeRopeLayoutSlots[index] * spacing;
+                Vector2 rowProbe = new Vector2(center.x, y);
+                if (!TryGetCoveredSpan(rowProbe, horizontal: true, out float spanMin, out float spanMax))
+                    continue;
+
+                if (!TryGetAvailableIceSlot(out SpriteRenderer slot))
+                {
+                    Debug.LogWarning("[RopeScissor] Rope presentation slot capacity exceeded.", this);
+                    return;
+                }
+
+                float width = (spanMax - spanMin) * ropeBandWidthFill;
+                ropeBadge.ShowBand(
+                    scissorId,
+                    slot,
+                    transform,
+                    ropeBandSprite,
+                    ropeScissorMaterial,
+                    activeRopeColors[index],
+                    new Vector3((spanMin + spanMax) * .5f, y, transform.position.z - .01f),
+                    new Vector2(width, thickness),
+                    sortingSource.sortingLayerID,
+                    sortingSource.sortingOrder + 4);
+            }
+        }
+
+        /// <summary>
+        /// Finds the contiguous run of live cells through <paramref name="probe"/>
+        /// along one axis. Presentation-only geometry; cold path.
+        /// </summary>
+        private bool TryGetCoveredSpan(Vector2 probe, bool horizontal, out float spanMin, out float spanMax)
+        {
+            const float tolerance = .001f;
+            spanMin = 0f;
+            spanMax = 0f;
+            if (collisionCellVisuals == null)
+                return false;
+
+            bool found = false;
+            for (int index = 0; index < collisionCellVisuals.Count; index++)
+            {
+                SpriteRenderer cell = collisionCellVisuals[index];
+                if (cell == null)
+                    continue;
+
+                Bounds bounds = cell.bounds;
+                if (probe.x < bounds.min.x - tolerance || probe.x > bounds.max.x + tolerance ||
+                    probe.y < bounds.min.y - tolerance || probe.y > bounds.max.y + tolerance)
+                    continue;
+
+                spanMin = horizontal ? bounds.min.x : bounds.min.y;
+                spanMax = horizontal ? bounds.max.x : bounds.max.y;
+                found = true;
+                break;
+            }
+
+            if (!found)
+                return false;
+
+            bool extended = true;
+            while (extended)
+            {
+                extended = false;
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer cell = collisionCellVisuals[index];
+                    if (cell == null)
+                        continue;
+
+                    Bounds bounds = cell.bounds;
+                    float crossMin = horizontal ? bounds.min.y : bounds.min.x;
+                    float crossMax = horizontal ? bounds.max.y : bounds.max.x;
+                    float crossProbe = horizontal ? probe.y : probe.x;
+                    if (crossProbe < crossMin - tolerance || crossProbe > crossMax + tolerance)
+                        continue;
+
+                    float cellMin = horizontal ? bounds.min.x : bounds.min.y;
+                    float cellMax = horizontal ? bounds.max.x : bounds.max.y;
+                    if (cellMin < spanMin - tolerance && cellMax >= spanMin - tolerance)
+                    {
+                        spanMin = cellMin;
+                        extended = true;
+                    }
+
+                    if (cellMax > spanMax + tolerance && cellMin <= spanMax + tolerance)
+                    {
+                        spanMax = cellMax;
+                        extended = true;
+                    }
+                }
+            }
+
+            return spanMax > spanMin;
+        }
+
+        public bool HasActiveRope(string scissorId)
+        {
+            return !string.IsNullOrEmpty(scissorId) && activeRopeScissorIds.Contains(scissorId);
+        }
+
+        public void CopyActiveRopeIds(List<string> buffer)
+        {
+            if (buffer != null)
+                buffer.AddRange(activeRopeScissorIds);
+        }
+
+        public Vector3 DetachScissorBadgeForFlight()
+        {
+            IsScissor = false;
+            scissorBadgeDetached = true;
+            Vector3 start = ropeBadge != null && ropeBadge.TryGetScissorBadgeWorldPosition(out Vector3 position)
+                ? position
+                : transform.position;
+            ropeBadge?.ClearScissorBadge();
+            return start;
+        }
+
+        public void BreakScissorBadge()
+        {
+            IsScissor = false;
+            scissorBadgeDetached = true;
+            ropeBadge?.PlayScissorBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+        }
+
+        public bool TryBeginScissorArrival(
+            string scissorId,
+            Vector3 worldStart,
+            Action<IRopeScissorPiece, string> onArrived)
+        {
+            if (IsShredderInteractionLocked || IsFrozen || !IsRopeLocked || ropeBadge == null ||
+                scissorBadgeSprite == null || !HasActiveRope(scissorId) ||
+                !TryResolveCentralOverlayPlacement(out _, out _, out Vector2 targetSize) ||
+                !TryGetAvailableIceSlot(out SpriteRenderer slot))
+                return false;
+
+            int ropeIndex = activeRopeScissorIds.IndexOf(scissorId);
+            bool isPlaying = ropeBadge.PlayScissorArrival(
+                scissorId,
+                slot,
+                transform,
+                scissorBadgeSprite,
+                ropeScissorMaterial,
+                activeRopeColors[ropeIndex],
+                worldStart,
+                GetOverlayScaleToFit(targetSize, scissorBadgeSprite, scissorBadgeFill),
+                GridFallView != null ? GridFallView.Config : null,
+                scissorArrivedCallback);
+            if (isPlaying)
+                scissorArrivalHandler = onArrived;
+            return isPlaying;
+        }
+
+        private void HandleScissorArrived(string scissorId)
+        {
+            scissorArrivalHandler?.Invoke(this, scissorId);
+        }
+
+        public bool TryCutRope(string scissorId)
+        {
+            if (!IsRopeLocked || IsShredderInteractionLocked || string.IsNullOrEmpty(scissorId))
+                return false;
+
+            int index = activeRopeScissorIds.IndexOf(scissorId);
+            if (index < 0)
+                return false;
+
+            activeRopeScissorIds.RemoveAt(index);
+            activeRopeColors.RemoveAt(index);
+            activeRopeLayoutSlots.RemoveAt(index);
+            ropeBadge?.PlayBandCut(scissorId, GridFallView != null ? GridFallView.Config : null, transform);
+            if (activeRopeScissorIds.Count == 0)
+                OpenRope();
+            return true;
+        }
+
+        public bool TryReleaseAllRopes(List<string> releasedScissorIds)
+        {
+            if (!IsRopeLocked || IsShredderInteractionLocked)
+                return false;
+
+            TweenConfig config = GridFallView != null ? GridFallView.Config : null;
+            ropeBadge?.ClearFlights();
+            for (int index = 0; index < activeRopeScissorIds.Count; index++)
+            {
+                releasedScissorIds?.Add(activeRopeScissorIds[index]);
+                ropeBadge?.PlayBandCut(activeRopeScissorIds[index], config, transform);
+            }
+
+            activeRopeScissorIds.Clear();
+            activeRopeColors.Clear();
+            activeRopeLayoutSlots.Clear();
+            OpenRope();
+            return true;
+        }
+
+        private void OpenRope()
+        {
+            IsRopeLocked = false;
+            scissorArrivalHandler = null;
+            if (Body != null)
+                Body.WakeUp();
+        }
+
+        /// <summary>
+        /// Returns the centre of the uncut rope bands for a Hammer-only
+        /// presentation strike. Gameplay targeting remains owned by the grid cell.
+        /// </summary>
+        public bool TryGetRopeVisualImpactPoint(out Vector2 impactPoint)
+        {
+            impactPoint = default;
+            if (!IsRopeLocked || ropeBadge == null || !ropeBadge.TryGetBandsWorldCenter(out Vector3 center))
+                return false;
+
+            impactPoint = center;
             return true;
         }
 
@@ -3045,6 +3488,7 @@ namespace GravityPuzzle
                     if (bombOverlayRenderer != null)
                         bombOverlayRenderer.enabled = false;
                     keyLockBadge?.ClearBadge();
+                    ropeBadge?.ClearStatic();
 
                     if (iceRenderers.Count == 0 &&
                         (wholePieceIceSprite == null || preferModularIcePresentation))
@@ -3084,6 +3528,8 @@ namespace GravityPuzzle
                         RefreshBombState();
                     if (IsKey || IsKeyLocked)
                         RefreshKeyLockBadge();
+                    if (IsScissor || IsRopeLocked)
+                        RefreshRopeScissorVisuals();
 
                     if (Body != null)
                         Body.WakeUp();
@@ -3378,6 +3824,7 @@ namespace GravityPuzzle
             ClearIceVisuals();
             ClearBombVisuals();
             keyLockBadge?.ClearBadge();
+            ropeBadge?.ClearStatic();
             ClearWholePiecePresentation();
 
             SpriteRenderer removedVisual = collisionCellVisuals[targetIndex];
@@ -3457,6 +3904,7 @@ namespace GravityPuzzle
                 // fragments; the original root remains the sole bomb owner.
                 RefreshBombState();
                 RefreshKeyLockBadge();
+                RefreshRopeScissorVisuals();
             }
 
             return true;
@@ -3557,6 +4005,9 @@ namespace GravityPuzzle
             ConfigureRemainingProgress(remainingBeforeHit);
             SetSelected(false);
             ApplyCollisionProfile();
+            // The rejected hit cleared the icons; restore them on the old shape.
+            RefreshKeyLockBadge();
+            RefreshRopeScissorVisuals();
 
             PrototypeBoard board = PrototypeBoard.Active;
             RefreshFreezeState(board != null ? board.DestroyedPieceCount : 0);
@@ -3765,6 +4216,8 @@ namespace GravityPuzzle
             // A Lock leaving the board takes its Key with it.
             if (IsKeyLocked)
                 PrototypeBoard.Active?.NotifyLockCarriedAway(this);
+            if (IsRopeLocked)
+                PrototypeBoard.Active?.NotifyRopeCarriedAway(this);
             return true;
         }
 
@@ -4384,6 +4837,7 @@ namespace GravityPuzzle
                 SpriteRenderer candidate = iceSlots[index];
                 if (candidate == null || candidate == wholePieceRenderer || candidate == bombOverlayRenderer ||
                     (keyLockBadge != null && keyLockBadge.Owns(candidate)) ||
+                    (ropeBadge != null && ropeBadge.Owns(candidate)) ||
                     candidate == bombDefuseLeftRenderer || candidate == bombDefuseRightRenderer ||
                     bombShredderFragmentRenderers.Contains(candidate) || iceRenderers.Contains(candidate) ||
                     joinedPieceRenderers.Contains(candidate))
@@ -4613,6 +5067,8 @@ namespace GravityPuzzle
                     RefreshBombState();
                 if (IsKey || IsKeyLocked)
                     RefreshKeyLockBadge();
+                if (IsScissor || IsRopeLocked)
+                    RefreshRopeScissorVisuals();
             }
         }
 

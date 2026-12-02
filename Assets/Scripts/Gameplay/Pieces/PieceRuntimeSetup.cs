@@ -42,7 +42,8 @@ namespace GravityPuzzle.Gameplay.Pieces
             Sprite lockBadgeSprite,
             float keyLockBadgeFill,
             Material keyLockBadgeMaterial,
-            Color keyLockBadgeColor)
+            Color keyLockBadgeColor,
+            RopeScissorRuntimeSetup ropeScissor = default)
         {
             SourcePieceId = sourcePieceId;
             ProgressUnits = progressUnits;
@@ -80,6 +81,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             KeyLockBadgeFill = keyLockBadgeFill;
             KeyLockBadgeMaterial = keyLockBadgeMaterial;
             KeyLockBadgeColor = keyLockBadgeColor;
+            RopeScissor = ropeScissor;
         }
 
         public int SourcePieceId { get; }
@@ -123,5 +125,56 @@ namespace GravityPuzzle.Gameplay.Pieces
         public Material KeyLockBadgeMaterial { get; }
         /// <summary>Icon tint shared by a Key and its Lock.</summary>
         public Color KeyLockBadgeColor { get; }
+        /// <summary>Scissor/Rope link and presentation data; default for other block types.</summary>
+        public RopeScissorRuntimeSetup RopeScissor { get; }
+    }
+
+    /// <summary>
+    /// Scissor/Rope part of a piece's runtime setup. Lists are borrowed for
+    /// the duration of <see cref="PuzzlePiece.Configure"/> only; the piece
+    /// copies what it needs and never keeps these references.
+    /// </summary>
+    public readonly struct RopeScissorRuntimeSetup
+    {
+        public RopeScissorRuntimeSetup(
+            string scissorLinkId,
+            Color scissorBadgeColor,
+            IReadOnlyList<string> ropeScissorLinkIds,
+            IReadOnlyList<Color> ropeScissorColors,
+            Sprite scissorBadgeSprite,
+            float scissorBadgeFill,
+            Sprite ropeBandSprite,
+            float ropeBandThicknessFraction,
+            float ropeBandSpacingFraction,
+            float ropeBandWidthFill,
+            Material material)
+        {
+            ScissorLinkId = scissorLinkId;
+            ScissorBadgeColor = scissorBadgeColor;
+            RopeScissorLinkIds = ropeScissorLinkIds;
+            RopeScissorColors = ropeScissorColors;
+            ScissorBadgeSprite = scissorBadgeSprite;
+            ScissorBadgeFill = scissorBadgeFill;
+            RopeBandSprite = ropeBandSprite;
+            RopeBandThicknessFraction = ropeBandThicknessFraction;
+            RopeBandSpacingFraction = ropeBandSpacingFraction;
+            RopeBandWidthFill = ropeBandWidthFill;
+            Material = material;
+        }
+
+        /// <summary>A Scissor piece's own Piece Id; null for other types.</summary>
+        public string ScissorLinkId { get; }
+        public Color ScissorBadgeColor { get; }
+        /// <summary>A Rope piece's authored Scissor Piece Ids; null for other types.</summary>
+        public IReadOnlyList<string> RopeScissorLinkIds { get; }
+        /// <summary>Pair colour per entry of <see cref="RopeScissorLinkIds"/>.</summary>
+        public IReadOnlyList<Color> RopeScissorColors { get; }
+        public Sprite ScissorBadgeSprite { get; }
+        public float ScissorBadgeFill { get; }
+        public Sprite RopeBandSprite { get; }
+        public float RopeBandThicknessFraction { get; }
+        public float RopeBandSpacingFraction { get; }
+        public float RopeBandWidthFill { get; }
+        public Material Material { get; }
     }
 }

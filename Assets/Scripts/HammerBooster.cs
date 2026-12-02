@@ -379,7 +379,8 @@ namespace GravityPuzzle
                 Vector2 visualImpactPosition = impactPosition;
                 if (target.Piece != null &&
                     (target.Piece.TryGetBombVisualImpactPoint(out Vector2 iconImpactPoint) ||
-                     target.Piece.TryGetLockVisualImpactPoint(out iconImpactPoint)))
+                     target.Piece.TryGetLockVisualImpactPoint(out iconImpactPoint) ||
+                     target.Piece.TryGetRopeVisualImpactPoint(out iconImpactPoint)))
                     visualImpactPosition = iconImpactPoint;
                 if (TryStartHammerImpact(target.Piece, impactPosition, visualImpactPosition))
                 {
@@ -666,15 +667,20 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// A hit on a locked piece breaks its lock and consumes its Key. A hit
-        /// on ice lowers the piece's counter by one instead of removing a
-        /// cell. Either release returns the piece to gravity.
+        /// A hit on ice lowers the piece's counter by one instead of removing a
+        /// cell; ice always breaks first. A hit on a locked piece breaks its
+        /// lock and consumes its Key. A hit on a Rope cuts every remaining rope
+        /// and consumes their Scissors. Each release returns the piece to gravity.
         /// </summary>
         private void ApplyHammerWholePieceHit(PuzzlePiece piece, PrototypeBoard board)
         {
-            bool hit = piece.IsFrozen
-                ? piece.TryChipIceWithHammer(board != null ? board.DestroyedPieceCount : 0)
-                : board != null && board.TryBreakLockWithHammer(piece);
+            bool hit;
+            if (piece.IsFrozen)
+                hit = piece.TryChipIceWithHammer(board != null ? board.DestroyedPieceCount : 0);
+            else if (piece.IsKeyLocked)
+                hit = board != null && board.TryBreakLockWithHammer(piece);
+            else
+                hit = piece.IsRopeLocked && board != null && board.TryBreakRopeWithHammer(piece);
             if (!hit)
                 return;
 

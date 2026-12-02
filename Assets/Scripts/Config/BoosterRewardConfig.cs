@@ -49,6 +49,7 @@ namespace GravityPuzzle.Config
         Elevator,
         Box,
         KeyLock,
-        CombinedBlock
+        CombinedBlock,
+        RopeBlock
     }
 }

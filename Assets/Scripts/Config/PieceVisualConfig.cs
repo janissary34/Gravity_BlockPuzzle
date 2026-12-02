@@ -82,6 +82,34 @@ namespace GravityPuzzle.Config
             new Color(.7f, .7f, .75f, 1f)
         };
 
+        [Header("Scissor / Rope Presentation")]
+        [Tooltip("Icon rendered at the centre of Scissor blocks. It flies to its Rope block when the Scissor block is destroyed.")]
+        [SerializeField] private Sprite scissorBadgeSprite;
+        [Tooltip("Straight rope band drawn across a Rope block, one per linked Scissor. Sliced sprites (with borders) keep their caps; others are stretched.")]
+        [SerializeField] private Sprite ropeBandSprite;
+        [Tooltip("Fraction of one authored block that the Scissor icon fills.")]
+        [SerializeField, Range(.1f, 1f)] private float scissorBadgeFill = .8f;
+        [Tooltip("Rope band thickness as a fraction of one authored block height.")]
+        [SerializeField, Range(.02f, .5f)] private float ropeBandThicknessFraction = .1f;
+        [Tooltip("Preferred centre-to-centre distance between rope bands, as a fraction of one block height. Bands are compressed automatically to stay inside the block.")]
+        [SerializeField, Range(.05f, 1f)] private float ropeBandSpacingFraction = .2f;
+        [Tooltip("Fraction of the covered piece width that each rope band spans.")]
+        [SerializeField, Range(.1f, 1f)] private float ropeBandWidthFill = .94f;
+        [Tooltip("Colour per Scissor/rope pair, in Scissor order (independent of Key order). A Scissor icon and its rope band share one colour. Keep these mutually distinct; pairs beyond the list reuse it cyclically.")]
+        [SerializeField] private Color[] scissorRopePairColors =
+        {
+            new Color(.9f, .12f, .14f, 1f),
+            new Color(.1f, .35f, .95f, 1f),
+            new Color(1f, .85f, .1f, 1f),
+            new Color(.1f, .75f, .25f, 1f),
+            new Color(1f, .5f, .05f, 1f),
+            new Color(.6f, .2f, .85f, 1f),
+            new Color(.1f, .85f, .9f, 1f),
+            new Color(.95f, .3f, .75f, 1f),
+            Color.white,
+            new Color(.12f, .12f, .16f, 1f)
+        };
+
         [Header("Outline Presentation")]
         [SerializeField, Min(0.001f)] private float restingOutlineWidth = 0.05f;
         [SerializeField, Min(0.001f)] private float selectedOutlineWidth = 0.04f;
@@ -154,6 +182,21 @@ namespace GravityPuzzle.Config
                 return Color.white;
 
             return keyLockPairColors[pairIndex % keyLockPairColors.Length];
+        }
+        public Sprite ScissorBadgeSprite => scissorBadgeSprite;
+        public Sprite RopeBandSprite => ropeBandSprite;
+        public float ScissorBadgeFill => scissorBadgeFill;
+        public float RopeBandThicknessFraction => ropeBandThicknessFraction;
+        public float RopeBandSpacingFraction => ropeBandSpacingFraction;
+        public float RopeBandWidthFill => ropeBandWidthFill;
+
+        /// <summary>Colour shared by a Scissor and its rope band; pairs beyond the list reuse it cyclically.</summary>
+        public Color GetScissorRopePairColor(int pairIndex)
+        {
+            if (scissorRopePairColors == null || scissorRopePairColors.Length == 0 || pairIndex < 0)
+                return Color.white;
+
+            return scissorRopePairColors[pairIndex % scissorRopePairColors.Length];
         }
         public float RestingOutlineWidth => restingOutlineWidth;
         public float SelectedOutlineWidth => selectedOutlineWidth;

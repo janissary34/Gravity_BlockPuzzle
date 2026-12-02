@@ -772,7 +772,7 @@ namespace GravityPuzzle.Editor
                     ? PieceSpecialBlockType.Ice
                     : piece.specialBlockType;
                 PieceSpecialBlockType selectedPrimaryType = (PieceSpecialBlockType)EditorGUILayout.EnumPopup(
-                    new GUIContent("Block Type", "Primary block type. Selecting Ice allows choosing an optional inner Bomb, Key, or Lock block."),
+                    new GUIContent("Block Type", "Primary block type. Selecting Ice allows choosing an optional inner Bomb, Key, Lock, Scissor, or Rope block."),
                     displayedPrimaryType);
 
                 int newFrozenMoveCount = piece.frozenMoveCount;
@@ -781,7 +781,7 @@ namespace GravityPuzzle.Editor
                 {
                     IceInnerBlockType currentInnerType = ResolveIceInnerBlockType(piece.specialBlockType);
                     IceInnerBlockType selectedInnerType = (IceInnerBlockType)EditorGUILayout.EnumPopup(
-                        new GUIContent("Under Ice Type", "Block type revealed after the ice thaws (None, Bomb, Key, Lock)."),
+                        new GUIContent("Under Ice Type", "Block type revealed after the ice thaws (None, Bomb, Key, Lock, Scissor, Rope)."),
                         currentInnerType);
                     newSpecialBlockType = MapIceInnerBlockType(selectedInnerType);
                     int defaultFrozenCount = piece.frozenMoveCount > 0 ? piece.frozenMoveCount : 1;
@@ -836,6 +836,14 @@ namespace GravityPuzzle.Editor
                     DrawKeyPieceStatus(piece);
                 else if (newSpecialBlockType == PieceSpecialBlockType.Lock)
                     newLockKeyPieceId = DrawLockKeySelector(piece);
+                else if (newSpecialBlockType == PieceSpecialBlockType.Scissor)
+                    DrawScissorPieceStatus(piece);
+                else if (newSpecialBlockType == PieceSpecialBlockType.Rope)
+                    DrawRopeScissorSelector(piece);
+
+                // Rope links belong only to Rope pieces; leaving the type clears them.
+                bool clearRopeLinks = newSpecialBlockType != PieceSpecialBlockType.Rope &&
+                                      piece.ropeScissorPieceIds != null && piece.ropeScissorPieceIds.Count > 0;
 
                 if (newName != piece.name || newColor != piece.color ||
                     newVisualId != piece.visualId || newPaletteId != piece.paletteId ||
@@ -852,7 +860,8 @@ namespace GravityPuzzle.Editor
                     newBombCounterOutlineColor != piece.bombCounterOutlineColor ||
                     !Mathf.Approximately(newBombCounterOutlineWidth, piece.bombCounterOutlineWidth) ||
                     newBombCounterOffset != piece.bombCounterOffset ||
-                    !string.Equals(newLockKeyPieceId, piece.lockKeyPieceId ?? string.Empty, System.StringComparison.Ordinal))
+                    !string.Equals(newLockKeyPieceId, piece.lockKeyPieceId ?? string.Empty, System.StringComparison.Ordinal) ||
+                    clearRopeLinks)
                 {
                     Undo.RecordObject(level, "Edit puzzle piece");
                     piece.name = newName;
@@ -873,6 +882,8 @@ namespace GravityPuzzle.Editor
                     piece.bombCounterOutlineWidth = newBombCounterOutlineWidth;
                     piece.bombCounterOffset = newBombCounterOffset;
                     piece.lockKeyPieceId = newLockKeyPieceId;
+                    if (clearRopeLinks)
+                        piece.ropeScissorPieceIds.Clear();
                     MarkDirty();
                 }
 
@@ -1884,6 +1895,16 @@ namespace GravityPuzzle.Editor
                             new Rect(rect.x + 2f, rect.y + 2f, rect.width - 4f, rect.height - 4f),
                             keyLockTint);
                     }
+                    else if (piece.specialBlockType == PieceSpecialBlockType.Scissor ||
+                             piece.specialBlockType == PieceSpecialBlockType.Rope)
+                    {
+                        Color ropeScissorTint = piece.specialBlockType == PieceSpecialBlockType.Scissor
+                            ? new Color(.85f, .85f, .9f, .4f)
+                            : new Color(.45f, .3f, .15f, .45f);
+                        EditorGUI.DrawRect(
+                            new Rect(rect.x + 2f, rect.y + 2f, rect.width - 4f, rect.height - 4f),
+                            ropeScissorTint);
+                    }
                     else if (piece.frozenMoveCount > 0)
                     {
                         Color ice = new Color(.55f, .9f, 1f, .48f);
@@ -1905,6 +1926,14 @@ namespace GravityPuzzle.Editor
                           piece.specialBlockType == PieceSpecialBlockType.Lock) && hasVisibleCell)
                 {
                     DrawKeyLockPreview(pieceBounds, piece);
+                }
+                else if (piece.specialBlockType == PieceSpecialBlockType.Scissor && hasVisibleCell)
+                {
+                    DrawScissorPreview(pieceBounds, piece);
+                }
+                else if (piece.specialBlockType == PieceSpecialBlockType.Rope && hasVisibleCell)
+                {
+                    DrawRopePreview(pieceBounds, piece);
                 }
                 else if (piece.frozenMoveCount > 0 && hasVisibleCell)
                 {
@@ -2165,12 +2194,254 @@ namespace GravityPuzzle.Editor
             MarkDirty();
         }
 
+        private Color GetScissorPairColor(string scissorPieceId)
+        {
+            PieceVisualConfig config = AssetDatabase.LoadAssetAtPath<PieceVisualConfig>(
+                "Assets/PieceVisualConfig.asset");
+            int pairIndex = level.GetScissorPairIndex(scissorPieceId);
+            return config != null && pairIndex >= 0
+                ? config.GetScissorRopePairColor(pairIndex)
+                : Color.white;
+        }
+
+        /// <summary>Short pair label: the Scissor's 1-based order among the level's Scissor pieces.</summary>
+        private string GetScissorPairLabel(string scissorPieceId)
+        {
+            int pairIndex = level.GetScissorPairIndex(scissorPieceId);
+            return pairIndex >= 0 ? "#" + (pairIndex + 1) : "?";
+        }
+
+        private void DrawScissorPreview(Rect bounds, PieceDefinition piece)
+        {
+            GUIStyle textStyle = new GUIStyle(EditorStyles.boldLabel)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 12
+            };
+            GUIContent label = new GUIContent("SCISSOR " + GetScissorPairLabel(piece.pieceId));
+            Vector2 size = textStyle.CalcSize(label);
+            Rect backing = new Rect(
+                bounds.center.x - size.x * .5f - 3f,
+                bounds.center.y - size.y * .5f,
+                size.x + 6f,
+                size.y);
+            EditorGUI.DrawRect(backing, new Color(0f, 0f, 0f, .55f));
+            textStyle.normal.textColor = GetScissorPairColor(piece.pieceId);
+            GUI.Label(bounds, label, textStyle);
+        }
+
+        /// <summary>One straight horizontal line per linked Scissor, in its pair colour, stacked without overlap.</summary>
+        private void DrawRopePreview(Rect bounds, PieceDefinition piece)
+        {
+            List<string> links = piece.ropeScissorPieceIds;
+            int count = links != null ? links.Count : 0;
+            if (count == 0)
+            {
+                GUIStyle warningStyle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter };
+                warningStyle.normal.textColor = new Color(1f, .45f, .2f);
+                GUI.Label(bounds, "ROPE ?", warningStyle);
+                return;
+            }
+
+            float lineHeight = Mathf.Clamp(bounds.height / (count * 2f + 1f), 1f, 4f);
+            float step = bounds.height / (count + 1f);
+            float width = bounds.width * .9f;
+            float x = bounds.center.x - width * .5f;
+            for (int index = 0; index < count; index++)
+            {
+                float y = bounds.yMin + step * (index + 1) - lineHeight * .5f;
+                EditorGUI.DrawRect(new Rect(x - 1f, y - 1f, width + 2f, lineHeight + 2f), new Color(0f, 0f, 0f, .55f));
+                EditorGUI.DrawRect(new Rect(x, y, width, lineHeight), GetScissorPairColor(links[index]));
+            }
+        }
+
+        private void DrawScissorPieceStatus(PieceDefinition scissorPiece)
+        {
+            int ropeCount = 0;
+            string ropeName = null;
+            foreach (PieceDefinition candidate in level.EnumerateAllPieceDefinitions())
+            {
+                if (candidate == null || candidate.specialBlockType != PieceSpecialBlockType.Rope ||
+                    candidate.ropeScissorPieceIds == null ||
+                    !candidate.ropeScissorPieceIds.Contains(scissorPiece.pieceId))
+                    continue;
+
+                ropeCount++;
+                ropeName = candidate.name;
+            }
+
+            string pair = GetScissorPairLabel(scissorPiece.pieceId);
+            if (ropeCount == 0)
+                EditorGUILayout.HelpBox($"Scissor {pair}: no Rope uses this Scissor yet. Select a Rope piece and add this Scissor.", MessageType.Warning);
+            else if (ropeCount > 1)
+                EditorGUILayout.HelpBox($"Scissor {pair}: {ropeCount} Ropes use this Scissor. Each Scissor should cut exactly one rope.", MessageType.Warning);
+            else
+                EditorGUILayout.HelpBox($"Scissor {pair} cuts a rope of '{ropeName}'.", MessageType.Info);
+        }
+
+        /// <summary>
+        /// Lists the Rope's linked Scissors with remove buttons and an Add menu.
+        /// Edits are written directly through Undo-recorded callbacks, as for
+        /// the Lock's Key selector.
+        /// </summary>
+        private void DrawRopeScissorSelector(PieceDefinition ropePiece)
+        {
+            if (ropePiece.ropeScissorPieceIds == null)
+                ropePiece.ropeScissorPieceIds = new List<string>();
+
+            List<string> links = ropePiece.ropeScissorPieceIds;
+            GUILayout.Label($"Ropes ({links.Count}/{PieceDefinition.MaxRopeScissorCount})", EditorStyles.boldLabel);
+            for (int index = 0; index < links.Count; index++)
+            {
+                string scissorId = links[index];
+                PieceDefinition scissor = FindPieceById(scissorId);
+                bool valid = scissor != null && scissor.specialBlockType == PieceSpecialBlockType.Scissor;
+                string label = valid
+                    ? $"{GetScissorPairLabel(scissorId)} {scissor.name}"
+                    : "Missing Scissor";
+
+                GUILayout.BeginHorizontal();
+                Rect swatch = GUILayoutUtility.GetRect(14f, 14f, GUILayout.Width(14f));
+                EditorGUI.DrawRect(swatch, valid ? GetScissorPairColor(scissorId) : Color.gray);
+                GUILayout.Label(label);
+                bool remove = GUILayout.Button("X", GUILayout.Width(24f));
+                GUILayout.EndHorizontal();
+                if (remove)
+                {
+                    RemoveRopeScissor(ropePiece, index);
+                    GUIUtility.ExitGUI();
+                }
+
+                if (!valid)
+                {
+                    EditorGUILayout.HelpBox("This linked Scissor piece no longer exists. Remove it.", MessageType.Warning);
+                }
+                else if (IsLinkedToAnotherRope(ropePiece, scissorId, out string otherRopeName))
+                {
+                    EditorGUILayout.HelpBox(
+                        $"'{scissor.name}' also cuts a rope of '{otherRopeName}'. Each Scissor should cut exactly one rope.",
+                        MessageType.Warning);
+                }
+            }
+
+            if (links.Count == 0)
+            {
+                EditorGUILayout.HelpBox(
+                    "Add at least one Scissor. Without Scissors the Rope plays as a normal piece.",
+                    MessageType.Warning);
+            }
+
+            using (new EditorGUI.DisabledScope(links.Count >= PieceDefinition.MaxRopeScissorCount))
+            {
+                Rect buttonRect = EditorGUILayout.GetControlRect();
+                if (EditorGUI.DropdownButton(buttonRect, new GUIContent("Add Scissor"), FocusType.Keyboard))
+                    ShowRopeScissorMenu(ropePiece, buttonRect);
+            }
+        }
+
+        private bool IsLinkedToAnotherRope(PieceDefinition ropePiece, string scissorId, out string otherRopeName)
+        {
+            foreach (PieceDefinition candidate in level.EnumerateAllPieceDefinitions())
+            {
+                if (candidate == null || candidate == ropePiece ||
+                    candidate.specialBlockType != PieceSpecialBlockType.Rope ||
+                    candidate.ropeScissorPieceIds == null ||
+                    !candidate.ropeScissorPieceIds.Contains(scissorId))
+                    continue;
+
+                otherRopeName = candidate.name;
+                return true;
+            }
+
+            otherRopeName = null;
+            return false;
+        }
+
+        private void ShowRopeScissorMenu(PieceDefinition ropePiece, Rect buttonRect)
+        {
+            if (EnsurePieceIds())
+                MarkDirty();
+
+            GenericMenu menu = new GenericMenu();
+            bool hasScissor = false;
+            foreach (PieceDefinition candidate in level.EnumerateAllPieceDefinitions())
+            {
+                if (candidate == null || candidate == ropePiece ||
+                    candidate.specialBlockType != PieceSpecialBlockType.Scissor)
+                    continue;
+
+                hasScissor = true;
+                PieceDefinition scissor = candidate;
+                string itemLabel = $"{GetScissorPairLabel(scissor.pieceId)} {scissor.name}";
+                if (ropePiece.ropeScissorPieceIds.Contains(scissor.pieceId))
+                    menu.AddDisabledItem(new GUIContent(itemLabel + " (linked)"));
+                else
+                    menu.AddItem(new GUIContent(itemLabel), false, () => AddRopeScissor(ropePiece, scissor));
+            }
+
+            bool hasNormal = false;
+            for (int index = 0; index < level.pieces.Count; index++)
+            {
+                PieceDefinition candidate = level.pieces[index];
+                if (candidate == null || candidate == ropePiece ||
+                    (candidate.specialBlockType != PieceSpecialBlockType.Normal &&
+                     candidate.specialBlockType != PieceSpecialBlockType.Ice))
+                    continue;
+
+                if (!hasNormal && hasScissor)
+                    menu.AddSeparator(string.Empty);
+                hasNormal = true;
+                PieceDefinition piece = candidate;
+                menu.AddItem(
+                    new GUIContent($"Make Scissor/{piece.name}"),
+                    false,
+                    () => AddRopeScissor(ropePiece, piece));
+            }
+
+            if (!hasScissor && !hasNormal)
+                menu.AddDisabledItem(new GUIContent("No Scissor or normal piece available"));
+
+            menu.DropDown(buttonRect);
+        }
+
+        private void AddRopeScissor(PieceDefinition ropePiece, PieceDefinition scissorPiece)
+        {
+            if (level == null || ropePiece == null || scissorPiece == null || scissorPiece == ropePiece ||
+                string.IsNullOrEmpty(scissorPiece.pieceId))
+                return;
+
+            if (ropePiece.ropeScissorPieceIds == null)
+                ropePiece.ropeScissorPieceIds = new List<string>();
+            if (ropePiece.ropeScissorPieceIds.Count >= PieceDefinition.MaxRopeScissorCount ||
+                ropePiece.ropeScissorPieceIds.Contains(scissorPiece.pieceId))
+                return;
+
+            Undo.RecordObject(level, "Add Rope Scissor");
+            if (scissorPiece.specialBlockType != PieceSpecialBlockType.Scissor)
+                scissorPiece.specialBlockType = PieceSpecialBlockType.Scissor;
+            ropePiece.ropeScissorPieceIds.Add(scissorPiece.pieceId);
+            MarkDirty();
+        }
+
+        private void RemoveRopeScissor(PieceDefinition ropePiece, int linkIndex)
+        {
+            if (level == null || ropePiece == null || ropePiece.ropeScissorPieceIds == null ||
+                linkIndex < 0 || linkIndex >= ropePiece.ropeScissorPieceIds.Count)
+                return;
+
+            Undo.RecordObject(level, "Remove Rope Scissor");
+            ropePiece.ropeScissorPieceIds.RemoveAt(linkIndex);
+            MarkDirty();
+        }
+
         private enum IceInnerBlockType
         {
             None = 0,
             Bomb = 1,
             Key = 2,
-            Lock = 3
+            Lock = 3,
+            Scissor = 4,
+            Rope = 5
         }
 
         private static IceInnerBlockType ResolveIceInnerBlockType(PieceSpecialBlockType specialBlockType)
@@ -2180,6 +2451,8 @@ namespace GravityPuzzle.Editor
                 PieceSpecialBlockType.Bomb => IceInnerBlockType.Bomb,
                 PieceSpecialBlockType.Key => IceInnerBlockType.Key,
                 PieceSpecialBlockType.Lock => IceInnerBlockType.Lock,
+                PieceSpecialBlockType.Scissor => IceInnerBlockType.Scissor,
+                PieceSpecialBlockType.Rope => IceInnerBlockType.Rope,
                 _ => IceInnerBlockType.None
             };
         }
@@ -2191,6 +2464,8 @@ namespace GravityPuzzle.Editor
                 IceInnerBlockType.Bomb => PieceSpecialBlockType.Bomb,
                 IceInnerBlockType.Key => PieceSpecialBlockType.Key,
                 IceInnerBlockType.Lock => PieceSpecialBlockType.Lock,
+                IceInnerBlockType.Scissor => PieceSpecialBlockType.Scissor,
+                IceInnerBlockType.Rope => PieceSpecialBlockType.Rope,
                 _ => PieceSpecialBlockType.Ice
             };
         }
@@ -2206,6 +2481,8 @@ namespace GravityPuzzle.Editor
                 PieceSpecialBlockType.Bomb => $"Bomb {listPiece.bombTimerSeconds:0.#}s",
                 PieceSpecialBlockType.Key => $"Key {GetKeyPairLabel(listPiece.pieceId)}",
                 PieceSpecialBlockType.Lock => $"Lock {GetKeyPairLabel(listPiece.lockKeyPieceId)}",
+                PieceSpecialBlockType.Scissor => $"Scissor {GetScissorPairLabel(listPiece.pieceId)}",
+                PieceSpecialBlockType.Rope => $"Rope x{(listPiece.ropeScissorPieceIds != null ? listPiece.ropeScissorPieceIds.Count : 0)}",
                 _ => null
             };
 

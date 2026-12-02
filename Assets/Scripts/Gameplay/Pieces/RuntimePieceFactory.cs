@@ -108,6 +108,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         private static readonly List<List<Vector2Int>> outlineLoops = new List<List<Vector2Int>>(8);
         private static readonly List<Vector2> outlineSourcePoints = new List<Vector2>(64);
         private static readonly List<Vector2> outlineContourPoints = new List<Vector2>(96);
+        private static readonly List<Color> ropeScissorColorBuffer = new List<Color>(PieceDefinition.MaxRopeScissorCount);
 
         public static void SetRootProvider(IRuntimePieceRootProvider provider)
         {
@@ -738,7 +739,8 @@ namespace GravityPuzzle.Gameplay.Pieces
                 pieceVisualConfig != null ? pieceVisualConfig.LockBadgeSprite : null,
                 pieceVisualConfig != null ? pieceVisualConfig.KeyLockBadgeFill : .8f,
                 GetFallbackSpriteMaterial(),
-                ResolveKeyLockColor(level, definition)));
+                ResolveKeyLockColor(level, definition),
+                BuildRopeScissorSetup(level, definition)));
             puzzlePiece.ConfigureOutlineGrid(outlineGrid);
             ConfigureOutline(puzzlePiece);
             if (content.VoxelShards != null && content.VoxelShards.Count > 0)
@@ -770,6 +772,50 @@ namespace GravityPuzzle.Gameplay.Pieces
                 return Color.white;
 
             return pieceVisualConfig.GetKeyLockPairColor(level.GetKeyPairIndex(keyLinkId));
+        }
+
+        /// <summary>
+        /// Builds the Scissor/Rope setup. The colour buffer is borrowed only
+        /// for the synchronous <see cref="PuzzlePiece.Configure"/> call, which
+        /// copies what it keeps.
+        /// </summary>
+        private static RopeScissorRuntimeSetup BuildRopeScissorSetup(
+            GravityLevelDefinition level,
+            PieceDefinition definition)
+        {
+            bool isScissor = definition.specialBlockType == PieceSpecialBlockType.Scissor;
+            bool isRope = definition.specialBlockType == PieceSpecialBlockType.Rope;
+            if (!isScissor && !isRope)
+                return default;
+
+            ropeScissorColorBuffer.Clear();
+            List<string> ropeLinks = isRope ? definition.ropeScissorPieceIds : null;
+            if (ropeLinks != null)
+            {
+                for (int index = 0; index < ropeLinks.Count; index++)
+                    ropeScissorColorBuffer.Add(ResolveScissorRopeColor(level, ropeLinks[index]));
+            }
+
+            return new RopeScissorRuntimeSetup(
+                isScissor ? definition.pieceId : null,
+                isScissor ? ResolveScissorRopeColor(level, definition.pieceId) : Color.white,
+                ropeLinks,
+                isRope ? ropeScissorColorBuffer : null,
+                pieceVisualConfig != null ? pieceVisualConfig.ScissorBadgeSprite : null,
+                pieceVisualConfig != null ? pieceVisualConfig.ScissorBadgeFill : .8f,
+                pieceVisualConfig != null ? pieceVisualConfig.RopeBandSprite : null,
+                pieceVisualConfig != null ? pieceVisualConfig.RopeBandThicknessFraction : .1f,
+                pieceVisualConfig != null ? pieceVisualConfig.RopeBandSpacingFraction : .2f,
+                pieceVisualConfig != null ? pieceVisualConfig.RopeBandWidthFill : .94f,
+                GetFallbackSpriteMaterial());
+        }
+
+        private static Color ResolveScissorRopeColor(GravityLevelDefinition level, string scissorPieceId)
+        {
+            if (pieceVisualConfig == null || level == null || string.IsNullOrEmpty(scissorPieceId))
+                return Color.white;
+
+            return pieceVisualConfig.GetScissorRopePairColor(level.GetScissorPairIndex(scissorPieceId));
         }
 
         private static PieceRuntimeContent BuildRuntimeContent(

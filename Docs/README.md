@@ -13,7 +13,7 @@ This directory contains durable technical knowledge that is useful beyond a sing
 * `Decisions/`: architectural decision records for choices that should remain understandable after the original implementation context is gone.
 
 Current accepted decisions include presentation authority boundaries, the
-scene-authored hybrid level-geometry root, and the Key/Lock arrival contract.
+scene-authored hybrid level-geometry root, the Key/Lock arrival contract, and the multi-Scissor Rope arrival contract.
 
 ## When to update
 

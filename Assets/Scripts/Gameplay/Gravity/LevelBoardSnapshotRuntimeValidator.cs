@@ -50,6 +50,7 @@ namespace GravityPuzzle.Gameplay.Gravity
             ValidateCanonicalBoardAlignment(level, snapshot, context);
             ValidateRevealAreaHiddenPieces(level.levelName, "Box", level.boxes, context);
             ValidateRevealAreaHiddenPieces(level.levelName, "Elevator", level.elevators, context);
+            ValidateRopeScissorLinks(level, context);
 
             if (snapshotIssueCount > 0)
             {
@@ -58,6 +59,96 @@ namespace GravityPuzzle.Gameplay.Gravity
                     $"Level='{level.levelName}'. Check earlier Level snapshot warnings for details.",
                     context);
             }
+        }
+
+        /// <summary>
+        /// Authoring checks for Rope/Scissor links: every Rope needs 1..Max
+        /// unique, existing Scissor links and every Scissor should cut exactly
+        /// one rope. Warnings only; runtime treats invalid links defensively.
+        /// </summary>
+        public static int ValidateRopeScissorLinks(GravityLevelDefinition level, Object context)
+        {
+            if (level == null)
+                return 0;
+
+            int issueCount = 0;
+            Dictionary<string, PieceDefinition> scissorsById = new Dictionary<string, PieceDefinition>();
+            Dictionary<string, int> ropeCountByScissorId = new Dictionary<string, int>();
+            foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
+            {
+                if (piece != null && piece.specialBlockType == PieceSpecialBlockType.Scissor &&
+                    !string.IsNullOrEmpty(piece.pieceId))
+                    scissorsById[piece.pieceId] = piece;
+            }
+
+            HashSet<string> seenOnRope = new HashSet<string>();
+            foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
+            {
+                if (piece == null || piece.specialBlockType != PieceSpecialBlockType.Rope)
+                    continue;
+
+                List<string> links = piece.ropeScissorPieceIds;
+                int linkCount = links != null ? links.Count : 0;
+                if (linkCount == 0)
+                {
+                    issueCount++;
+                    Debug.LogWarning(
+                        $"[RopeScissor] Rope '{piece.name}' has no Scissor links and plays as a normal piece. Level='{level.levelName}'.",
+                        context);
+                    continue;
+                }
+
+                if (linkCount > PieceDefinition.MaxRopeScissorCount)
+                {
+                    issueCount++;
+                    Debug.LogWarning(
+                        $"[RopeScissor] Rope '{piece.name}' has {linkCount} Scissor links; at most " +
+                        $"{PieceDefinition.MaxRopeScissorCount} are used. Level='{level.levelName}'.",
+                        context);
+                }
+
+                seenOnRope.Clear();
+                for (int index = 0; index < linkCount; index++)
+                {
+                    string scissorId = links[index];
+                    if (string.IsNullOrEmpty(scissorId) || !scissorsById.ContainsKey(scissorId))
+                    {
+                        issueCount++;
+                        Debug.LogWarning(
+                            $"[RopeScissor] Rope '{piece.name}' links missing or non-Scissor piece id '{scissorId}'. Level='{level.levelName}'.",
+                            context);
+                        continue;
+                    }
+
+                    if (!seenOnRope.Add(scissorId))
+                    {
+                        issueCount++;
+                        Debug.LogWarning(
+                            $"[RopeScissor] Rope '{piece.name}' links Scissor '{scissorsById[scissorId].name}' more than once. Level='{level.levelName}'.",
+                            context);
+                        continue;
+                    }
+
+                    ropeCountByScissorId.TryGetValue(scissorId, out int ropeCount);
+                    ropeCountByScissorId[scissorId] = ropeCount + 1;
+                }
+            }
+
+            foreach (KeyValuePair<string, PieceDefinition> scissor in scissorsById)
+            {
+                ropeCountByScissorId.TryGetValue(scissor.Key, out int ropeCount);
+                if (ropeCount == 1)
+                    continue;
+
+                issueCount++;
+                Debug.LogWarning(
+                    ropeCount == 0
+                        ? $"[RopeScissor] Scissor '{scissor.Value.name}' is not linked to any Rope. Level='{level.levelName}'."
+                        : $"[RopeScissor] Scissor '{scissor.Value.name}' is linked to {ropeCount} Ropes; each Scissor should cut exactly one rope. Level='{level.levelName}'.",
+                    context);
+            }
+
+            return issueCount;
         }
 
         private static void CountRuntimePieces(

@@ -20,6 +20,7 @@ namespace GravityPuzzle.Tests.Editor
         [TestCase(23, "Box", false)]
         [TestCase(32, "Elevator", false)]
         [TestCase(53, "KeyLock", false)]
+        [TestCase(60, "RopeBlock", false)]
         public void GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(
             int levelNumber,
             string expectedTargetName,

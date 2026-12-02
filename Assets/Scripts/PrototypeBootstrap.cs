@@ -720,6 +720,8 @@ namespace GravityPuzzle
         private readonly PieceJointGraph pieceJointGraph = new PieceJointGraph();
         private readonly KeyLockCoordinator keyLockCoordinator =
             new KeyLockCoordinator(PuzzleDragController.WakeUpGravity);
+        private readonly RopeScissorCoordinator ropeScissorCoordinator =
+            new RopeScissorCoordinator(PuzzleDragController.WakeUpGravity);
         private readonly List<int> jointGroupMemberIds = new List<int>();
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
@@ -1014,6 +1016,7 @@ namespace GravityPuzzle
             IsTimerStarted = false;
             DestroyedPieceCount = 0;
             keyLockCoordinator.Reset();
+            ropeScissorCoordinator.Reset();
             winPanelRevealPending = false;
             timerPauseOwners.Clear();
             finalShredderOutcomeLocked = false;
@@ -3039,6 +3042,7 @@ namespace GravityPuzzle
             }
 
             keyLockCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
+            ropeScissorCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
             if (wakeGravity)
                 PuzzleDragController.WakeUpGravity();
         }
@@ -3062,6 +3066,28 @@ namespace GravityPuzzle
         public bool TryBreakLockWithHammer(PuzzlePiece lockPiece)
         {
             return keyLockCoordinator.TryBreakLockWithHammer(lockPiece, PuzzlePiece.ActivePieces);
+        }
+
+        /// <summary>
+        /// True once the Scissor with this authored Piece Id has been consumed
+        /// (destroyed, or its rope cut by the Hammer). A Rope spawned
+        /// afterwards starts with that rope already cut.
+        /// </summary>
+        public bool IsScissorConsumed(string scissorPieceId)
+        {
+            return ropeScissorCoordinator.IsScissorConsumed(scissorPieceId);
+        }
+
+        /// <summary>Cuts every remaining rope of a Rope hit by the Hammer and consumes their Scissors.</summary>
+        public bool TryBreakRopeWithHammer(PuzzlePiece ropePiece)
+        {
+            return ropeScissorCoordinator.TryBreakRopeWithHammer(ropePiece, PuzzlePiece.ActivePieces);
+        }
+
+        /// <summary>Reports a still-locked Rope that has been taken off the board.</summary>
+        public void NotifyRopeCarriedAway(PuzzlePiece ropePiece)
+        {
+            ropeScissorCoordinator.NotifyRopeCarriedAway(ropePiece, PuzzlePiece.ActivePieces);
         }
 
         /// <summary>

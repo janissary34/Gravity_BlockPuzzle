@@ -60,6 +60,7 @@ namespace GravityPuzzle.Presentation.Views
                 23 => "Box",
                 32 => "Elevator",
                 53 => "KeyLock",
+                60 => "RopeBlock",
                 _ => null
             };
         }
