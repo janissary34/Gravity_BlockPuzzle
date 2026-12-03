@@ -80,40 +80,6 @@ namespace GravityPuzzle.Tests.PlayMode
         private readonly List<UnityEngine.Object> cleanupObjects = new List<UnityEngine.Object>();
         private Sprite cachedUnitSprite;
 
-        [TearDown]
-        public void TearDown()
-        {
-            if (BootstrapType != null)
-            {
-                BootstrapType.GetMethod("ConfigureSceneCamera", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
-                    ?.Invoke(null, new object[] { null });
-            }
-
-            if (DragControllerType != null)
-            {
-                object controller = DragControllerType.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
-                if (controller is Component c && c != null)
-                    UnityEngine.Object.DestroyImmediate(c.gameObject);
-            }
-
-            if (BlockShredderType != null)
-            {
-                object shredder = BlockShredderType.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
-                if (shredder is Component c && c != null)
-                    UnityEngine.Object.DestroyImmediate(c.gameObject);
-            }
-
-            for (int index = cleanupObjects.Count - 1; index >= 0; index--)
-            {
-                UnityEngine.Object obj = cleanupObjects[index];
-                if (obj != null)
-                    UnityEngine.Object.DestroyImmediate(obj);
-            }
-
-            cleanupObjects.Clear();
-            RuntimeType?.GetMethod("ResetLevelSequence", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, null);
-        }
-
         private T Track<T>(T obj) where T : UnityEngine.Object
         {
             if (obj != null)
