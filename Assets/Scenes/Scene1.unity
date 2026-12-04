@@ -6196,6 +6196,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 334526629}
   m_CullTransparentMesh: 1
+--- !u!198 &338879994 stripped
+ParticleSystem:
+  m_CorrespondingSourceObject: {fileID: 19870626, guid: 36bdc02b23d9ca94d93bd715c0cca5c0, type: 3}
+  m_PrefabInstance: {fileID: 568712444}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &344541511 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1923002174166372482, guid: 7d0beefb670a04569a8daae20c4c0bec, type: 3}
@@ -9243,6 +9248,18 @@ PrefabInstance:
       value: 80
       objectReference: {fileID: 0}
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -9269,18 +9286,6 @@ PrefabInstance:
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1.15
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1.15
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -10804,6 +10809,18 @@ PrefabInstance:
       value: 80
       objectReference: {fileID: 0}
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -10830,18 +10847,6 @@ PrefabInstance:
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_LocalRotation.z
       value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1.15
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1.15
-      objectReference: {fileID: 0}
-    - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 801308797400075003, guid: 1352ccef988aa4407a445646db008d47, type: 3}
       propertyPath: m_AnchoredPosition.x
@@ -10874,10 +10879,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 390465486765773628, guid: 1352ccef988aa4407a445646db008d47, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1352ccef988aa4407a445646db008d47, type: 3}
 --- !u!224 &1845415008 stripped
 RectTransform:
@@ -11429,6 +11431,8 @@ MonoBehaviour:
   clockTickingAudioSource: {fileID: 1938475617}
   iceCrackParticleSystem: {fileID: 201103893946865826, guid: 1d43b1e304cd647cd9efe8e2b5850a0a, type: 3}
   iceBreakParticleSystem: {fileID: 2705653447207242337, guid: 29661e01a9dad4bcc989a5f51be98bc7, type: 3}
+  bombExplosionConfig: {fileID: 11400000, guid: 9506292085d34f6785fc36c8b6e0caef, type: 2}
+  bombExplosionParticleSystem: {fileID: 338879994}
   poolParent: {fileID: 1938475611}
 --- !u!114 &1938475613
 MonoBehaviour:

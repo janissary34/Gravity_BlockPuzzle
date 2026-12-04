@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BombExplosionConfig
   m_EditorClassIdentifier: 
   debrisMaterial: {fileID: 2100000, guid: 7c2f5cdfc9c4450a9938e69f3dd6cee1, type: 2}
-  flashMaterial: {fileID: 0}
+  flashMaterial: {fileID: 2100000, guid: 68257b3845f814518b0b51e18b18d248, type: 2}
   sortingOrder: 60
   anticipationScale: 1.18
   anticipationDuration: 0.14
@@ -24,9 +24,48 @@ MonoBehaviour:
   debrisLifetime: {x: 0.45, y: 0.8}
   debrisGravityModifier: 1.4
   debrisDrag: 2.5
+  fireColors:
+    serializedVersion: 2
+    key0: {r: 1, g: 0.95, b: 0.55, a: 1}
+    key1: {r: 1, g: 0.65, b: 0.12, a: 1}
+    key2: {r: 0.95, g: 0.25, b: 0.08, a: 0}
+    key3: {r: 0, g: 0, b: 0, a: 0}
+    key4: {r: 0, g: 0, b: 0, a: 0}
+    key5: {r: 0, g: 0, b: 0, a: 0}
+    key6: {r: 0, g: 0, b: 0, a: 0}
+    key7: {r: 0, g: 0, b: 0, a: 0}
+    ctime0: 0
+    ctime1: 29491
+    ctime2: 65535
+    ctime3: 0
+    ctime4: 0
+    ctime5: 0
+    ctime6: 0
+    ctime7: 0
+    atime0: 0
+    atime1: 65535
+    atime2: 0
+    atime3: 0
+    atime4: 0
+    atime5: 0
+    atime6: 0
+    atime7: 0
+    m_Mode: 0
+    m_ColorSpace: -1
+    m_NumColorKeys: 3
+    m_NumAlphaKeys: 2
+  emberCoolColor: {r: 0.35, g: 0.12, b: 0.08, a: 1}
+  blockChunkFraction: 0.15
   flashSize: 3.2
   flashLifetime: 0.28
   flashColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+  smokeCount: 9
+  smokeSpeed: {x: 0.4, y: 1.4}
+  smokeSize: {x: 0.9, y: 1.7}
+  smokeLifetime: {x: 0.7, y: 1.1}
+  smokeGrowth: 1.8
+  smokeColor: {r: 0.22, g: 0.2, b: 0.2, a: 0.7}
+  smokeMaterial: {fileID: 0}
   cameraShakeDuration: 0.32
   cameraShakeStrength: 0.28
   cameraShakeVibrato: 22
