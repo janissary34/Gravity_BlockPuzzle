@@ -827,16 +827,13 @@ namespace GravityPuzzle
                 return false;
 
             PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null || !board.TryEnterOpenFreefallAtMapExit(piece, wakeGravity: false))
+            if (board == null || !board.TryEnterOpenFreefallAtMapExit(piece, shredderConfig, wakeGravity: false))
             {
                 Debug.LogError(
                     "[ShredderFreefall] Accepted map exit could not enter isolated freefall.",
                     piece);
                 return false;
             }
-
-            board.JointSpringPresenter?.PrepareForShredder(piece);
-            board.BreakJointsForPiece(piece, wakeGravity: false);
 
             // There is deliberately no transform-driven approach phase here.
             // The exact grid-exit pose becomes the initial Dynamic pose and

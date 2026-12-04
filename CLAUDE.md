@@ -26,7 +26,7 @@
 - `Core/Events` kanalları ve `Gameplay/Gravity/GridGravityPlanner` kullanılmıyor. Gerçek gravity planlayıcısı `PuzzleDragController.TryCommitIndependentGravityGroup`.
 - `BlockPiece.prefab` composite'i Outlines; spawn'da `RuntimePieceFactory.ConfigureComposite` Polygons'a çevirir. Prefab değerine güvenme.
 - `ShredderPhysicsFreefall` (layer 9) yalnız kendisiyle çarpışır; freefall'da engel/harita teması yok (ADR-005, kasıtlı).
-- Joint'ler map-exit'te değil, ancak cutter capture'da kırılır (`BlockShredder.TryCaptureFreefallPieceAtCutter`).
+- Joint'ler map-exit'te kırılır (`PrototypeBoard.TryEnterOpenFreefallAtMapExit`); spiral kırılma efekti de o anda oynar.
 - `RuntimePieceFactoryBootstrap` ve `PrototypeBoard` içinde `#if UNITY_EDITOR` `AssetDatabase` fallback'leri var; Editor'de çalışan referans build'de null olabilir.
 - Script execution order'lar 0 (yalnız `TweenBootstrap` -1000). Farklı nesnelerin Awake/OnEnable sırasına güvenme.
 - Statik erişimciler (`PrototypeBoard.Active`, `*.Instance`, `BoosterInventoryRuntime`, `PuzzlePiece.ActivePieces`, statik `*Pool`) mevcut borçtur; yenisini ekleme.

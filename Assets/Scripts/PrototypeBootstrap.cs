@@ -1299,7 +1299,10 @@ namespace GravityPuzzle
         /// operation. No intermediate system may retain a Reserved footprint
         /// or animate a transform between those two states.
         /// </summary>
-        public bool TryEnterOpenFreefallAtMapExit(PuzzlePiece piece, bool wakeGravity = true)
+        public bool TryEnterOpenFreefallAtMapExit(
+            PuzzlePiece piece,
+            ShredderConfig springReleaseConfig,
+            bool wakeGravity = true)
         {
             if (!TryGetPieceModel(piece, out PieceModel model) ||
                 model.State != PieceState.HandoffToPhysics ||
@@ -1313,7 +1316,7 @@ namespace GravityPuzzle
                 return false;
             }
 
-            JointSpringPresenter?.PrepareForShredder(piece);
+            JointSpringPresenter?.ReleaseSpringsAtFreefallEntry(piece, springReleaseConfig);
             BreakJointsForPiece(piece, wakeGravity: false);
 
             BoardOccupancyChanged?.Invoke();
