@@ -43,16 +43,35 @@ namespace GravityPuzzle.Tests.Editor
             // Hammer records stable joint ids before it rebuilds the struck
             // piece's topology. The endpoint may be transferred to a fragment
             // in between, but the original edge must still be removable.
-            graph.TransferEndpoint(
-                10,
-                new GridCoordinate(0, 0),
-                30,
-                new GridCoordinate(0, 0),
-                true);
+            graph.ApplyJointEdits(
+                new[] { new PieceJointGraph.Joint(77, 30, 20, new GridCoordinate(0, 0), new GridCoordinate(1, 0)) },
+                null);
 
             Assert.That(graph.RemoveJointsById(new[] { 77 }), Is.EqualTo(1));
             Assert.That(graph.AreInSameGroup(30, 20), Is.False);
             Assert.That(graph.JointCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void JointEditsRebaseByIdWithoutTouchingAnotherEdgeOnTheSameBlock()
+        {
+            // A hammer edit that moves the anchor up by one block maps the
+            // upper endpoint onto the lower endpoint's old local block. The
+            // id-based edit must not rewrite the other edge as well.
+            PieceJointGraph graph = CreateGraph(
+                new PieceJointGraph.Joint(1, 10, 20, new GridCoordinate(0, 0), new GridCoordinate(1, 0)),
+                new PieceJointGraph.Joint(2, 10, 20, new GridCoordinate(0, 4), new GridCoordinate(1, 4)));
+
+            graph.ApplyJointEdits(
+                new[] { new PieceJointGraph.Joint(2, 10, 20, new GridCoordinate(0, 0), new GridCoordinate(1, 4)) },
+                new[] { 1 });
+
+            List<PieceJointGraph.Joint> joints = new List<PieceJointGraph.Joint>();
+            graph.CollectJoints(joints);
+            Assert.That(joints.Count, Is.EqualTo(1));
+            Assert.That(joints[0].Id, Is.EqualTo(2));
+            Assert.That(joints[0].BlockA, Is.EqualTo(new GridCoordinate(0, 0)));
+            Assert.That(graph.AreInSameGroup(10, 20), Is.True);
         }
 
         [Test]
@@ -154,7 +173,9 @@ namespace GravityPuzzle.Tests.Editor
             graph.TryAddJoint(new PieceJointGraph.Joint(2, 20, 30, new GridCoordinate(0, 0), new GridCoordinate(0, 1)));
             Assert.That(eventCount, Is.EqualTo(2));
 
-            graph.TransferEndpoint(10, new GridCoordinate(0, 0), 30, new GridCoordinate(1, 1), true);
+            graph.ApplyJointEdits(
+                new[] { new PieceJointGraph.Joint(1, 30, 20, new GridCoordinate(1, 1), new GridCoordinate(1, 0)) },
+                null);
             Assert.That(eventCount, Is.EqualTo(3));
 
             graph.RemoveJointsAtEndpoint(30, new GridCoordinate(1, 1));

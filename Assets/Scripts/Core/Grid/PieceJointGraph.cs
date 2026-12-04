@@ -181,39 +181,42 @@ namespace GravityPuzzle.Core.Grid
         }
 
         /// <summary>
-        /// Transfers a surviving endpoint to a hammer-created fragment. If no
-        /// fragment still owns the endpoint's complete block, the edge is
-        /// removed instead. This preserves graph topology without giving a
-        /// runtime fragment an authored piece identity.
+        /// Applies hammer topology edits as one change: each replacement
+        /// overwrites the edge with the same id (registering its members) and
+        /// each removed id drops its edge. Ids keep identity stable, so
+        /// endpoint edits cannot be confused with another edge on the same
+        /// member and block.
         /// </summary>
-        public void TransferEndpoint(
-            int previousMemberId,
-            GridCoordinate previousBlock,
-            int nextMemberId,
-            GridCoordinate nextBlock,
-            bool endpointSurvived)
+        public void ApplyJointEdits(IReadOnlyList<Joint> replacements, IReadOnlyList<int> removedJointIds)
         {
             bool changed = false;
-            for (int index = joints.Count - 1; index >= 0; index--)
+            if (replacements != null)
             {
-                Joint joint = joints[index];
-                bool matchesA = joint.MemberA == previousMemberId && joint.BlockA.Equals(previousBlock);
-                bool matchesB = joint.MemberB == previousMemberId && joint.BlockB.Equals(previousBlock);
-                if (!matchesA && !matchesB)
-                    continue;
-
-                if (!endpointSurvived)
+                for (int replacementIndex = 0; replacementIndex < replacements.Count; replacementIndex++)
                 {
+                    Joint replacement = replacements[replacementIndex];
+                    int index = IndexOfJoint(replacement.Id);
+                    if (index < 0 || replacement.MemberA == replacement.MemberB)
+                        continue;
+
+                    AddRegisteredMember(replacement.MemberA);
+                    AddRegisteredMember(replacement.MemberB);
+                    joints[index] = replacement;
+                    changed = true;
+                }
+            }
+
+            if (removedJointIds != null)
+            {
+                for (int removedIndex = 0; removedIndex < removedJointIds.Count; removedIndex++)
+                {
+                    int index = IndexOfJoint(removedJointIds[removedIndex]);
+                    if (index < 0)
+                        continue;
+
                     joints.RemoveAt(index);
                     changed = true;
-                    continue;
                 }
-
-                AddRegisteredMember(nextMemberId);
-                joints[index] = matchesA
-                    ? new Joint(joint.Id, nextMemberId, joint.MemberB, nextBlock, joint.BlockB)
-                    : new Joint(joint.Id, joint.MemberA, nextMemberId, joint.BlockA, nextBlock);
-                changed = true;
             }
 
             if (changed)
@@ -319,13 +322,18 @@ namespace GravityPuzzle.Core.Grid
 
         private bool ContainsJoint(int jointId)
         {
+            return IndexOfJoint(jointId) >= 0;
+        }
+
+        private int IndexOfJoint(int jointId)
+        {
             for (int index = 0; index < joints.Count; index++)
             {
                 if (joints[index].Id == jointId)
-                    return true;
+                    return index;
             }
 
-            return false;
+            return -1;
         }
     }
 }

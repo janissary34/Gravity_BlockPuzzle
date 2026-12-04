@@ -734,6 +734,9 @@ namespace GravityPuzzle
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
         private readonly List<PuzzlePiece> jointGroupPieceBuffer = new List<PuzzlePiece>();
         private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
+        private readonly List<PieceJointGraph.Joint> hammerJointReplacements = new List<PieceJointGraph.Joint>();
+        private readonly List<int> hammerRemovedJointIds = new List<int>();
+        private readonly List<PieceModel> hammerSingleModelBuffer = new List<PieceModel>(1);
         private readonly List<int> shredderSupportVisitIds = new List<int>(32);
         private readonly List<GridCoordinate> trimmedGravityTargetAnchors = new List<GridCoordinate>();
         private int jointBlockSize = GravityGridMetrics.FineCellsPerGridCell;
@@ -1689,7 +1692,7 @@ namespace GravityPuzzle
                 pieceJointGraph.RegisterMember(fragmentModels[index].Id);
             }
 
-            TransferJointsToHammerFragments(sourceModel, fragmentModels);
+            RemapHammeredJointEndpoints(sourceModel.Id, sourceModel.Anchor, fragmentModels);
 
             BoardOccupancyChanged?.Invoke();
             return true;
@@ -1742,6 +1745,11 @@ namespace GravityPuzzle
                     this);
                 return false;
             }
+
+            hammerSingleModelBuffer.Clear();
+            hammerSingleModelBuffer.Add(existingModel);
+            RemapHammeredJointEndpoints(existingModel.Id, previousAnchor, hammerSingleModelBuffer);
+            hammerSingleModelBuffer.Clear();
 
             PuzzleDragController.WakeUpGravity();
             BoardOccupancyChanged?.Invoke();
@@ -2971,64 +2979,73 @@ namespace GravityPuzzle
             return null;
         }
 
-        private void TransferJointsToHammerFragments(
-            PieceModel sourceModel,
-            IReadOnlyList<PieceModel> fragments)
+        /// <summary>
+        /// Rebases every joint endpoint of a hammer-edited member. Endpoint
+        /// blocks are local to the model anchor, and a hammer edit can move
+        /// that anchor (an edge row removed) or split the member into
+        /// fragments. Each endpoint follows the candidate that still owns its
+        /// complete world block; otherwise the joint is removed.
+        /// </summary>
+        private void RemapHammeredJointEndpoints(
+            int sourceMemberId,
+            GridCoordinate sourceAnchor,
+            IReadOnlyList<PieceModel> candidates)
         {
-            if (sourceModel == null || fragments == null)
+            if (candidates == null)
                 return;
 
             pieceJointGraph.CollectJoints(jointBuffer);
+            hammerJointReplacements.Clear();
+            hammerRemovedJointIds.Clear();
             for (int jointIndex = 0; jointIndex < jointBuffer.Count; jointIndex++)
             {
                 PieceJointGraph.Joint joint = jointBuffer[jointIndex];
-                TransferJointEndpointToHammerFragment(
-                    sourceModel,
-                    fragments,
-                    joint.MemberA,
-                    joint.BlockA);
-                TransferJointEndpointToHammerFragment(
-                    sourceModel,
-                    fragments,
-                    joint.MemberB,
-                    joint.BlockB);
-            }
-        }
-
-        private void TransferJointEndpointToHammerFragment(
-            PieceModel sourceModel,
-            IReadOnlyList<PieceModel> fragments,
-            int endpointMemberId,
-            GridCoordinate endpointBlock)
-        {
-            if (endpointMemberId != sourceModel.Id)
-                return;
-
-            GridCoordinate worldBlock = sourceModel.Anchor.Offset(endpointBlock);
-            for (int fragmentIndex = 0; fragmentIndex < fragments.Count; fragmentIndex++)
-            {
-                PieceModel fragment = fragments[fragmentIndex];
-                if (!ContainsCompleteJointBlock(fragment, worldBlock))
+                if (!joint.ContainsMember(sourceMemberId))
                     continue;
 
-                GridCoordinate fragmentBlock = new GridCoordinate(
-                    worldBlock.X - fragment.Anchor.X,
-                    worldBlock.Y - fragment.Anchor.Y);
-                pieceJointGraph.TransferEndpoint(
-                    endpointMemberId,
-                    endpointBlock,
-                    fragment.Id,
-                    fragmentBlock,
-                    true);
-                return;
+                int memberA = joint.MemberA;
+                GridCoordinate blockA = joint.BlockA;
+                int memberB = joint.MemberB;
+                GridCoordinate blockB = joint.BlockB;
+                if ((memberA == sourceMemberId &&
+                     !TryRemapJointEndpoint(sourceAnchor, candidates, ref memberA, ref blockA)) ||
+                    (memberB == sourceMemberId &&
+                     !TryRemapJointEndpoint(sourceAnchor, candidates, ref memberB, ref blockB)) ||
+                    memberA == memberB)
+                {
+                    hammerRemovedJointIds.Add(joint.Id);
+                    continue;
+                }
+
+                hammerJointReplacements.Add(new PieceJointGraph.Joint(joint.Id, memberA, memberB, blockA, blockB));
             }
 
-            pieceJointGraph.TransferEndpoint(
-                endpointMemberId,
-                endpointBlock,
-                endpointMemberId,
-                endpointBlock,
-                false);
+            pieceJointGraph.ApplyJointEdits(hammerJointReplacements, hammerRemovedJointIds);
+            hammerJointReplacements.Clear();
+            hammerRemovedJointIds.Clear();
+        }
+
+        private bool TryRemapJointEndpoint(
+            GridCoordinate sourceAnchor,
+            IReadOnlyList<PieceModel> candidates,
+            ref int memberId,
+            ref GridCoordinate block)
+        {
+            GridCoordinate worldBlock = sourceAnchor.Offset(block);
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                PieceModel candidate = candidates[index];
+                if (!ContainsCompleteJointBlock(candidate, worldBlock))
+                    continue;
+
+                memberId = candidate.Id;
+                block = new GridCoordinate(
+                    worldBlock.X - candidate.Anchor.X,
+                    worldBlock.Y - candidate.Anchor.Y);
+                return true;
+            }
+
+            return false;
         }
 
         private bool ContainsCompleteJointBlock(PieceModel model, GridCoordinate worldBlock)
