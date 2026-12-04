@@ -91,6 +91,9 @@ namespace GravityPuzzle.Gameplay.Reveal
         private sealed class BoxContentRuntime
         {
             public int AuthoredIndex;
+            // Contents joined by authored joints share one group and are
+            // activated together, so a combined block is never split.
+            public int JointGroup;
             public PieceDefinition Definition;
             public bool IsActivated;
             public bool HasLeftBox;
@@ -117,6 +120,9 @@ namespace GravityPuzzle.Gameplay.Reveal
         private readonly Dictionary<int, BoxRuntime> activatedBoxByPieceId =
             new Dictionary<int, BoxRuntime>();
         private readonly List<PieceDefinition> remainingBoxContent = new List<PieceDefinition>();
+        private readonly List<BoxContentRuntime> exposureGroupContents = new List<BoxContentRuntime>();
+        private readonly List<PieceDefinition> exposureGroupDefinitions = new List<PieceDefinition>();
+        private readonly List<PuzzlePiece> exposureGroupPieces = new List<PuzzlePiece>();
         private PrototypeBoard board;
         private GravityLevelDefinition level;
         private int alignmentSubdivisions = 1;
@@ -645,9 +651,93 @@ namespace GravityPuzzle.Gameplay.Reveal
                 box.Contents.Add(new BoxContentRuntime
                 {
                     AuthoredIndex = index,
+                    JointGroup = index,
                     Definition = box.Definition.hiddenPieces[index]
                 });
             }
+
+            AssignContentJointGroups(box);
+        }
+
+        /// <summary>
+        /// Labels each content record with its authored joint component inside
+        /// this Box. Cold path: runs once per Box at level initialization.
+        /// </summary>
+        private void AssignContentJointGroups(BoxRuntime box)
+        {
+            if (level == null || level.joints == null || level.joints.Count == 0 || box.Contents.Count < 2)
+                return;
+
+            // Relabelling every member on each merge keeps labels complete,
+            // so one pass over the authored joints is sufficient.
+            for (int index = 0; index < level.joints.Count; index++)
+            {
+                JointDefinition joint = level.joints[index];
+                if (joint == null || joint.endpointA == null || joint.endpointB == null)
+                    continue;
+
+                BoxContentRuntime contentA = FindContentByPieceId(box, joint.endpointA.pieceId);
+                BoxContentRuntime contentB = FindContentByPieceId(box, joint.endpointB.pieceId);
+                if (contentA == null || contentB == null || contentA.JointGroup == contentB.JointGroup)
+                    continue;
+
+                int keep = Math.Min(contentA.JointGroup, contentB.JointGroup);
+                int replace = Math.Max(contentA.JointGroup, contentB.JointGroup);
+                for (int contentIndex = 0; contentIndex < box.Contents.Count; contentIndex++)
+                {
+                    if (box.Contents[contentIndex].JointGroup == replace)
+                        box.Contents[contentIndex].JointGroup = keep;
+                }
+            }
+        }
+
+        private static BoxContentRuntime FindContentByPieceId(BoxRuntime box, string pieceId)
+        {
+            if (string.IsNullOrEmpty(pieceId))
+                return null;
+
+            for (int index = 0; index < box.Contents.Count; index++)
+            {
+                PieceDefinition definition = box.Contents[index].Definition;
+                if (definition != null && definition.pieceId == pieceId)
+                    return box.Contents[index];
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Collects every content record of <paramref name="seed"/>'s joint
+        /// group. Returns false unless the whole group is inactive, presentable
+        /// and fully exposed; a combined block activates only as one unit.
+        /// </summary>
+        private bool TryCollectExposedContentGroup(
+            BoxRuntime box,
+            BoxContentRuntime seed,
+            IBoxRevealExposurePresentation exposurePresentation)
+        {
+            exposureGroupContents.Clear();
+            exposureGroupDefinitions.Clear();
+            for (int index = 0; index < box.Contents.Count; index++)
+            {
+                BoxContentRuntime content = box.Contents[index];
+                if (content.JointGroup != seed.JointGroup)
+                    continue;
+
+                if (content.IsActivated || content.Definition == null ||
+                    !exposurePresentation.CanPresentContent(content.AuthoredIndex) ||
+                    !IsDefinitionFullyExposed(content.Definition, box, box.Exposure))
+                {
+                    exposureGroupContents.Clear();
+                    exposureGroupDefinitions.Clear();
+                    return false;
+                }
+
+                exposureGroupContents.Add(content);
+                exposureGroupDefinitions.Add(content.Definition);
+            }
+
+            return exposureGroupContents.Count > 0;
         }
 
         private void HandleBoxExposure(BoxRuntime box, float opening)
@@ -668,31 +758,18 @@ namespace GravityPuzzle.Gameplay.Reveal
             bool activatedAnyContent = false;
             for (int index = 0; index < box.Contents.Count; index++)
             {
-                BoxContentRuntime content = box.Contents[index];
-                if (content.IsActivated || content.Definition == null ||
-                    !exposurePresentation.CanPresentContent(content.AuthoredIndex) ||
-                    !IsDefinitionFullyExposed(content.Definition, box, box.Exposure))
+                BoxContentRuntime seed = box.Contents[index];
+                if (seed.IsActivated ||
+                    !TryCollectExposedContentGroup(box, seed, exposurePresentation) ||
+                    !board.TryActivateRevealPieces(exposureGroupDefinitions, exposureGroupPieces) ||
+                    exposureGroupPieces.Count != exposureGroupContents.Count)
                 {
                     continue;
                 }
 
-                if (!board.TryActivateRevealPiece(content.Definition, out PuzzlePiece piece))
-                    continue;
+                for (int memberIndex = 0; memberIndex < exposureGroupContents.Count; memberIndex++)
+                    RegisterActivatedContent(box, exposureGroupContents[memberIndex], exposureGroupPieces[memberIndex]);
 
-                content.IsActivated = true;
-                content.RuntimePieceId = piece.SourcePieceId;
-                activatedBoxContentByPieceId[content.RuntimePieceId] = content;
-                activatedBoxByPieceId[content.RuntimePieceId] = box;
-                if (board.BoardSnapshot != null &&
-                    board.BoardSnapshot.TryGetPiece(content.RuntimePieceId, out PieceModel activatedModel) &&
-                    IsRestingOnObstacle(activatedModel))
-                {
-                    ReleaseContentPresentation(box, content, piece);
-                }
-                else
-                {
-                    RestoreInsideBoxPresentation(box, content, piece);
-                }
                 activatedAnyContent = true;
             }
 
@@ -701,6 +778,24 @@ namespace GravityPuzzle.Gameplay.Reveal
             // path once after the batch so it can plan that fall immediately.
             if (activatedAnyContent)
                 board?.WakeUpGravity();
+        }
+
+        private void RegisterActivatedContent(BoxRuntime box, BoxContentRuntime content, PuzzlePiece piece)
+        {
+            content.IsActivated = true;
+            content.RuntimePieceId = piece.SourcePieceId;
+            activatedBoxContentByPieceId[content.RuntimePieceId] = content;
+            activatedBoxByPieceId[content.RuntimePieceId] = box;
+            if (board.BoardSnapshot != null &&
+                board.BoardSnapshot.TryGetPiece(content.RuntimePieceId, out PieceModel activatedModel) &&
+                IsRestingOnObstacle(activatedModel))
+            {
+                ReleaseContentPresentation(box, content, piece);
+            }
+            else
+            {
+                RestoreInsideBoxPresentation(box, content, piece);
+            }
         }
 
         private void RefreshBoxContentPresentation()

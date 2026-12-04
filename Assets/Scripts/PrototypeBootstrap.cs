@@ -737,6 +737,10 @@ namespace GravityPuzzle
         private readonly List<int> shredderSupportVisitIds = new List<int>(32);
         private readonly List<GridCoordinate> trimmedGravityTargetAnchors = new List<GridCoordinate>();
         private int jointBlockSize = GravityGridMetrics.FineCellsPerGridCell;
+        // Authored joints whose endpoints are reveal content. They are
+        // resolved when that content rents its runtime roots, never earlier.
+        private GravityLevelDefinition jointLevel;
+        private readonly Dictionary<string, int> revealBatchIndexByPieceId = new Dictionary<string, int>();
         private RevealAreaCoordinator revealAreaCoordinator;
         private readonly StateMachine<GameState> gameStateMachine = new StateMachine<GameState>(
             GameState.Initialize,
@@ -1155,11 +1159,13 @@ namespace GravityPuzzle
 
         /// <summary>
         /// Resolves authored joint endpoints to the initial board model ids.
-        /// Only active level pieces participate; editor validation prevents
-        /// joints from crossing reveal-area ownership boundaries.
+        /// Only active level pieces participate here; joints between hidden
+        /// reveal content are resolved by <see cref="TryActivateRevealPieces"/>
+        /// when both endpoints activate in the same batch.
         /// </summary>
         public void ConfigurePieceJoints(GravityLevelDefinition level)
         {
+            jointLevel = level;
             List<int> memberIds = new List<int>();
             List<PieceJointGraph.Joint> runtimeJoints = new List<PieceJointGraph.Joint>();
             if (level == null || BoardSnapshot == null || level.pieces == null)
@@ -1805,14 +1811,22 @@ namespace GravityPuzzle
         /// Adds hidden reveal content to the existing board snapshot. The
         /// roots are rented from the typed BlockPiece pool and the method
         /// rolls back the complete batch if any authored footprint is invalid.
+        /// Authored joints whose two endpoints are both in the batch are
+        /// registered with the new roots, so combined content stays combined.
+        /// When <paramref name="activatedPieces"/> is supplied it receives one
+        /// root per definition with block cells, in definition order.
         /// </summary>
-        public bool TryActivateRevealPieces(IReadOnlyList<PieceDefinition> definitions)
+        public bool TryActivateRevealPieces(
+            IReadOnlyList<PieceDefinition> definitions,
+            List<PuzzlePiece> activatedPieces = null)
         {
+            activatedPieces?.Clear();
             if (BoardSnapshot == null || definitions == null)
                 return false;
 
             List<PuzzlePiece> createdPieces = new List<PuzzlePiece>(definitions.Count);
             List<PieceModel> createdModels = new List<PieceModel>(definitions.Count);
+            List<PieceDefinition> createdDefinitions = new List<PieceDefinition>(definitions.Count);
             for (int index = 0; index < definitions.Count; index++)
             {
                 PieceDefinition definition = definitions[index];
@@ -1830,30 +1844,60 @@ namespace GravityPuzzle
 
                 createdPieces.Add(piece);
                 createdModels.Add(model);
+                createdDefinitions.Add(definition);
             }
 
             for (int index = 0; index < createdModels.Count; index++)
                 pieceJointGraph.RegisterMember(createdModels[index].Id);
 
+            RegisterRevealBatchJoints(createdDefinitions, createdModels);
+            activatedPieces?.AddRange(createdPieces);
             BoardOccupancyChanged?.Invoke();
             return true;
         }
 
-        /// <summary>
-        /// Activates one exposed Box definition through the same pooled-root
-        /// and authoritative-grid transaction used by final reveal activation.
-        /// </summary>
-        public bool TryActivateRevealPiece(PieceDefinition definition, out PuzzlePiece piece)
+        private void RegisterRevealBatchJoints(
+            IReadOnlyList<PieceDefinition> batchDefinitions,
+            IReadOnlyList<PieceModel> batchModels)
         {
-            piece = null;
-            if (!HasBlockCells(definition) ||
-                !TryCreateAndRegisterRevealPiece(definition, out PuzzlePiece createdPiece, out PieceModel model))
-                return false;
+            if (jointLevel == null || jointLevel.joints == null || jointLevel.joints.Count == 0 ||
+                batchDefinitions.Count < 2)
+                return;
 
-            pieceJointGraph.RegisterMember(model.Id);
-            piece = createdPiece;
-            BoardOccupancyChanged?.Invoke();
-            return true;
+            revealBatchIndexByPieceId.Clear();
+            for (int index = 0; index < batchDefinitions.Count; index++)
+            {
+                string pieceId = batchDefinitions[index].pieceId;
+                if (!string.IsNullOrEmpty(pieceId))
+                    revealBatchIndexByPieceId[pieceId] = index;
+            }
+
+            for (int index = 0; index < jointLevel.joints.Count; index++)
+            {
+                JointDefinition joint = jointLevel.joints[index];
+                if (joint == null || joint.endpointA == null || joint.endpointB == null ||
+                    string.IsNullOrEmpty(joint.endpointA.pieceId) ||
+                    string.IsNullOrEmpty(joint.endpointB.pieceId) ||
+                    !revealBatchIndexByPieceId.TryGetValue(joint.endpointA.pieceId, out int batchA) ||
+                    !revealBatchIndexByPieceId.TryGetValue(joint.endpointB.pieceId, out int batchB) ||
+                    batchA == batchB ||
+                    !TryResolveJointLocalBlock(batchDefinitions[batchA], batchModels[batchA], joint.endpointA.localBlockOrigin, out GridCoordinate blockA) ||
+                    !TryResolveJointLocalBlock(batchDefinitions[batchB], batchModels[batchB], joint.endpointB.localBlockOrigin, out GridCoordinate blockB))
+                {
+                    continue;
+                }
+
+                // The authored list index is the joint id, matching
+                // ConfigurePieceJoints, so ids never collide across batches.
+                pieceJointGraph.TryAddJoint(new PieceJointGraph.Joint(
+                    index,
+                    batchModels[batchA].Id,
+                    batchModels[batchB].Id,
+                    blockA,
+                    blockB));
+            }
+
+            revealBatchIndexByPieceId.Clear();
         }
 
         private bool TryCreateAndRegisterRevealPiece(
