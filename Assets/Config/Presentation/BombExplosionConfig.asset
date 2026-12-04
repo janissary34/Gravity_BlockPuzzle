@@ -24,8 +24,6 @@ MonoBehaviour:
   debrisLifetime: {x: 0.45, y: 0.8}
   debrisGravityModifier: 1.4
   debrisDrag: 2.5
-  sparkFraction: 0.4
-  sparkColor: {r: 1, g: 0.72, b: 0.2, a: 1}
   flashSize: 3.2
   flashLifetime: 0.28
   flashColor: {r: 1, g: 0.93, b: 0.7, a: 1}

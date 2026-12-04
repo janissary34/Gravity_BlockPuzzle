@@ -26,6 +26,7 @@ namespace GravityPuzzle.Presentation.VFX
         private readonly Camera gameplayCamera;
         private readonly ParticleSystem debrisEffect;
         private readonly ParticleSystem flashEffect;
+        private readonly ParticleSystem smokeEffect;
 
         private Vector3 pendingBurstCenter;
         private Color pendingBombColor;
@@ -53,6 +54,7 @@ namespace GravityPuzzle.Presentation.VFX
 
             debrisEffect = CreateEffect(particleTemplate, parent, "Bomb Explosion Debris", config.DebrisMaterial);
             flashEffect = CreateEffect(particleTemplate, parent, "Bomb Explosion Flash", config.FlashMaterial);
+            smokeEffect = CreateEffect(particleTemplate, parent, "Bomb Explosion Smoke", config.SmokeMaterial);
             if (particleTemplate.gameObject.scene.IsValid())
             {
                 particleTemplate.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -60,6 +62,7 @@ namespace GravityPuzzle.Presentation.VFX
             }
             ConfigureDebris(debrisEffect);
             ConfigureFlash(flashEffect);
+            ConfigureSmoke(smokeEffect);
         }
 
         public float Play(Transform bombRoot, Vector3 burstCenter, Color bombColor, Action hideBomb)
@@ -101,6 +104,7 @@ namespace GravityPuzzle.Presentation.VFX
             pendingHideBomb = null;
             hideBomb?.Invoke();
 
+            EmitSmoke(pendingBurstCenter);
             EmitFlash(pendingBurstCenter);
             EmitDebris(pendingBurstCenter, pendingBombColor);
             ShakeCamera();
@@ -119,7 +123,7 @@ namespace GravityPuzzle.Presentation.VFX
             Vector2 size = config.DebrisSize;
             Vector2 lifetime = config.DebrisLifetime;
             Color blockColor = new Color(bombColor.r, bombColor.g, bombColor.b, 1f);
-            Color sparkColor = config.SparkColor;
+            Gradient fireColors = config.FireColors;
             ParticleSystem.EmitParams emitParams = new ParticleSystem.EmitParams
             {
                 position = center,
@@ -136,8 +140,39 @@ namespace GravityPuzzle.Presentation.VFX
                 emitParams.startSize = UnityEngine.Random.Range(size.x, size.y);
                 emitParams.startLifetime = UnityEngine.Random.Range(lifetime.x, lifetime.y);
                 emitParams.rotation = UnityEngine.Random.Range(0f, 360f);
-                emitParams.startColor = UnityEngine.Random.value < config.SparkFraction ? sparkColor : blockColor;
+                emitParams.startColor = UnityEngine.Random.value < config.BlockChunkFraction
+                    ? blockColor
+                    : fireColors.Evaluate(UnityEngine.Random.value);
                 debrisEffect.Emit(emitParams, 1);
+            }
+        }
+
+        private void EmitSmoke(Vector3 center)
+        {
+            if (smokeEffect == null || config.SmokeCount <= 0)
+                return;
+
+            smokeEffect.gameObject.SetActive(true);
+            smokeEffect.Play(true);
+
+            Vector2 speed = config.SmokeSpeed;
+            Vector2 size = config.SmokeSize;
+            Vector2 lifetime = config.SmokeLifetime;
+            ParticleSystem.EmitParams emitParams = new ParticleSystem.EmitParams
+            {
+                position = center,
+                applyShapeToPosition = false,
+                startColor = config.SmokeColor
+            };
+
+            for (int index = 0; index < config.SmokeCount; index++)
+            {
+                Vector2 direction = UnityEngine.Random.insideUnitCircle;
+                emitParams.velocity = direction * UnityEngine.Random.Range(speed.x, speed.y);
+                emitParams.startSize = UnityEngine.Random.Range(size.x, size.y);
+                emitParams.startLifetime = UnityEngine.Random.Range(lifetime.x, lifetime.y);
+                emitParams.rotation = UnityEngine.Random.Range(0f, 360f);
+                smokeEffect.Emit(emitParams, 1);
             }
         }
 
@@ -239,9 +274,39 @@ namespace GravityPuzzle.Presentation.VFX
             sizeOverLifetime.enabled = true;
             sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
 
+            // Fire particles cool towards a dark ember tint while fading out.
             ParticleSystem.ColorOverLifetimeModule colorOverLifetime = effect.colorOverLifetime;
             colorOverLifetime.enabled = true;
-            colorOverLifetime.color = CreateAlphaFade(1f, .75f);
+            colorOverLifetime.color = CreateFade(Color.white, config.EmberCoolColor, 1f, .6f);
+        }
+
+        private void ConfigureSmoke(ParticleSystem effect)
+        {
+            ConfigureCommon(effect, config.SmokeCount);
+            ParticleSystem.MainModule main = effect.main;
+            main.gravityModifier = 0f;
+
+            ParticleSystem.LimitVelocityOverLifetimeModule limitVelocity = effect.limitVelocityOverLifetime;
+            limitVelocity.enabled = true;
+            limitVelocity.limit = config.SmokeSpeed.y;
+            limitVelocity.drag = config.DebrisDrag;
+            limitVelocity.multiplyDragByParticleSize = false;
+            limitVelocity.multiplyDragByParticleVelocity = false;
+
+            ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = effect.sizeOverLifetime;
+            sizeOverLifetime.enabled = true;
+            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(
+                config.SmokeGrowth,
+                AnimationCurve.EaseInOut(0f, 1f / config.SmokeGrowth, 1f, 1f));
+
+            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = effect.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            colorOverLifetime.color = CreateFade(Color.white, Color.white, 1f, .3f);
+
+            // Smoke sits just below the fire and flash.
+            ParticleSystemRenderer renderer = effect.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null)
+                renderer.sortingOrder = config.SortingOrder - 1;
         }
 
         private void ConfigureFlash(ParticleSystem effect)
@@ -259,17 +324,17 @@ namespace GravityPuzzle.Presentation.VFX
 
             ParticleSystem.ColorOverLifetimeModule colorOverLifetime = effect.colorOverLifetime;
             colorOverLifetime.enabled = true;
-            colorOverLifetime.color = CreateAlphaFade(1f, .2f);
+            colorOverLifetime.color = CreateFade(Color.white, Color.white, 1f, .2f);
         }
 
-        private static ParticleSystem.MinMaxGradient CreateAlphaFade(float startAlpha, float holdUntil)
+        private static ParticleSystem.MinMaxGradient CreateFade(Color startTint, Color endTint, float startAlpha, float holdUntil)
         {
             Gradient fade = new Gradient();
             fade.SetKeys(
                 new[]
                 {
-                    new GradientColorKey(Color.white, 0f),
-                    new GradientColorKey(Color.white, 1f)
+                    new GradientColorKey(startTint, 0f),
+                    new GradientColorKey(endTint, 1f)
                 },
                 new[]
                 {
