@@ -1413,8 +1413,7 @@ namespace GravityPuzzle.Editor
             {
                 JointDefinition joint = level.joints[index];
                 if (joint == null || joint.endpointA == null || joint.endpointB == null ||
-                    !TryGetActivePiece(joint.endpointA.pieceId, out PieceDefinition pieceA) ||
-                    !TryGetActivePiece(joint.endpointB.pieceId, out PieceDefinition pieceB) ||
+                    !TryGetJointPieces(joint, out PieceDefinition pieceA, out PieceDefinition pieceB) ||
                     pieceA == pieceB ||
                     !TryGetBlockModule(pieceA, joint.endpointA.localBlockOrigin, out BlockModule moduleA) ||
                     !TryGetBlockModule(pieceB, joint.endpointB.localBlockOrigin, out BlockModule moduleB) ||
@@ -1435,7 +1434,7 @@ namespace GravityPuzzle.Editor
 
         private string PieceNameForId(string pieceId)
         {
-            return TryGetActivePiece(pieceId, out PieceDefinition piece) ? piece.name : "Missing piece";
+            return TryGetJointPiece(pieceId, out PieceDefinition piece, out _) ? piece.name : "Missing piece";
         }
 
         private void DrawValidation()
@@ -1559,11 +1558,10 @@ namespace GravityPuzzle.Editor
                     continue;
                 }
 
-                if (!TryGetActivePiece(joint.endpointA.pieceId, out PieceDefinition pieceA) ||
-                    !TryGetActivePiece(joint.endpointB.pieceId, out PieceDefinition pieceB) ||
+                if (!TryGetJointPieces(joint, out PieceDefinition pieceA, out PieceDefinition pieceB) ||
                     pieceA == pieceB)
                 {
-                    validationMessages.Add($"Joint #{index + 1} must connect two different pieces in the active level area.");
+                    validationMessages.Add($"Joint #{index + 1} must connect two different pieces owned by the board or by the same Box/Elevator.");
                     continue;
                 }
 
@@ -2004,8 +2002,7 @@ namespace GravityPuzzle.Editor
             {
                 JointDefinition joint = level.joints[index];
                 if (joint == null || joint.endpointA == null || joint.endpointB == null ||
-                    !TryGetActivePiece(joint.endpointA.pieceId, out PieceDefinition pieceA) ||
-                    !TryGetActivePiece(joint.endpointB.pieceId, out PieceDefinition pieceB) ||
+                    !TryGetJointPieces(joint, out PieceDefinition pieceA, out PieceDefinition pieceB) ||
                     !TryGetBlockModule(pieceA, joint.endpointA.localBlockOrigin, out BlockModule moduleA) ||
                     !TryGetBlockModule(pieceB, joint.endpointB.localBlockOrigin, out BlockModule moduleB))
                 {
@@ -4072,15 +4069,79 @@ namespace GravityPuzzle.Editor
             }
         }
 
-        private bool TryGetActivePiece(string pieceId, out PieceDefinition piece)
+        /// <summary>
+        /// Resolves both joint endpoints. Joints may join board pieces or the
+        /// content of one Box/Elevator: locking a reveal area moves its pieces
+        /// into hiddenPieces and their joints must survive that capture. An
+        /// edge crossing ownership boundaries is invalid.
+        /// </summary>
+        private bool TryGetJointPieces(
+            JointDefinition joint,
+            out PieceDefinition pieceA,
+            out PieceDefinition pieceB)
+        {
+            pieceB = null;
+            if (!TryGetJointPiece(joint.endpointA.pieceId, out pieceA, out object ownerA))
+                return false;
+
+            return TryGetJointPiece(joint.endpointB.pieceId, out pieceB, out object ownerB) &&
+                   ReferenceEquals(ownerA, ownerB);
+        }
+
+        private bool TryGetJointPiece(string pieceId, out PieceDefinition piece, out object owner)
         {
             piece = null;
+            owner = null;
             if (string.IsNullOrEmpty(pieceId))
                 return false;
 
-            for (int index = 0; index < level.pieces.Count; index++)
+            if (TryFindPieceById(level.pieces, pieceId, out piece))
             {
-                PieceDefinition candidate = level.pieces[index];
+                owner = level;
+                return true;
+            }
+
+            if (level.boxes != null)
+            {
+                for (int index = 0; index < level.boxes.Count; index++)
+                {
+                    BoxRevealDefinition box = level.boxes[index];
+                    if (box != null && TryFindPieceById(box.hiddenPieces, pieceId, out piece))
+                    {
+                        owner = box;
+                        return true;
+                    }
+                }
+            }
+
+            if (level.elevators != null)
+            {
+                for (int index = 0; index < level.elevators.Count; index++)
+                {
+                    ElevatorRevealDefinition elevator = level.elevators[index];
+                    if (elevator != null && TryFindPieceById(elevator.hiddenPieces, pieceId, out piece))
+                    {
+                        owner = elevator;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryFindPieceById(
+            IReadOnlyList<PieceDefinition> pieces,
+            string pieceId,
+            out PieceDefinition piece)
+        {
+            piece = null;
+            if (pieces == null)
+                return false;
+
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                PieceDefinition candidate = pieces[index];
                 if (candidate != null && candidate.pieceId == pieceId)
                 {
                     piece = candidate;
