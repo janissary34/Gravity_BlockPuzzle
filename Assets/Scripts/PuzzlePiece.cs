@@ -656,6 +656,21 @@ namespace GravityPuzzle
         public void HideBoxRevealContentVisual()
         {
             CaptureBoxRevealPresentation();
+            HideAllPresentationRenderers();
+        }
+
+        /// <summary>
+        /// Hides every visual of an expired bomb at its burst moment. The board
+        /// has already failed; grid, colliders and lifecycle are untouched and
+        /// the level reloads before this root is reused.
+        /// </summary>
+        public void HideForBombExplosion()
+        {
+            HideAllPresentationRenderers();
+        }
+
+        private void HideAllPresentationRenderers()
+        {
             if (boxRevealRenderers != null)
             {
                 for (int index = 0; index < boxRevealRenderers.Length; index++)

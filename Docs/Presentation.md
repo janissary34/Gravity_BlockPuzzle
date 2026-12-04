@@ -60,6 +60,14 @@ Bomb overlays, Key/Lock icons, the Key flight renderer, and ice layers all use
 direct collection indexing: slot zero may be the whole-piece renderer even when
 the active overlay list is empty.
 
+When an armed bomb's countdown expires, `PrototypeBoard` fails the level in the
+same frame and asks the bootstrap-supplied `IBombExplosionPresentation`
+(`BombExplosionPresentation`, tuned by `BombExplosionConfig`) to play a swell,
+debris burst, flash and camera shake. The explosion hides the bomb's renderers
+only; grid, colliders and lifecycle stay untouched. Its returned delay sets
+`PrototypeBoard.IsFailResultReady`, which gates only the fail popup in
+`LevelTimerUI`. Gameplay never waits on the explosion tween.
+
 Bomb and ice overlays have separate ownership and cleanup. Ice refresh and release
 must not fade or clear the bomb icon or its counter; bomb cleanup is performed
 explicitly on presentation rebuild, Hammer defuse, destruction, and pool reset.

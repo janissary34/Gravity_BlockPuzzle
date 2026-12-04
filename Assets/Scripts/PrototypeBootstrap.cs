@@ -10,6 +10,7 @@ using GravityPuzzle.Gameplay.Shredder;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
+using GravityPuzzle.Presentation.VFX;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -706,6 +707,8 @@ namespace GravityPuzzle
         private Vector2 nextLevelButtonDefaultAnchoredPos;
         private bool hasNextLevelButtonDefaultAnchoredPos;
         private bool boardFailed;
+        private float failResultRevealTime;
+        private IBombExplosionPresentation bombExplosionPresentation;
         private float bombElapsedSeconds;
         public float BombElapsedSeconds => bombElapsedSeconds;
         private bool sequentialLevelsEnabled = true;
@@ -811,6 +814,11 @@ namespace GravityPuzzle
         public bool IsLevelRunning => GameState == GameState.Ready || GameState == GameState.Playing;
         public bool HasFailed => boardFailed;
         public bool WasTimerExpiryFailure { get; private set; }
+        /// <summary>
+        /// False while a failure presentation (such as a bomb explosion) still
+        /// owns the screen. The board is already failed; only the result UI waits.
+        /// </summary>
+        public bool IsFailResultReady => boardFailed && Time.unscaledTime >= failResultRevealTime;
         public bool HasUsedTimerExpiryContinue => timerExpiryContinueCount > 0;
         public int TimerExpiryContinueCount => timerExpiryContinueCount;
         public GameState GameState => gameStateMachine.Current;
@@ -971,6 +979,12 @@ namespace GravityPuzzle
             return frozenShredderCoordinator.TryApplyHammerHit(sectionIndex);
         }
 
+        /// <summary>Supplies the presentation played when a bomb countdown expires.</summary>
+        public void ConfigureBombExplosionPresentation(IBombExplosionPresentation presentation)
+        {
+            bombExplosionPresentation = presentation;
+        }
+
         public void ConfigureRevealAreas(RevealAreaCoordinator coordinator)
         {
             if (revealAreaCoordinator != null)
@@ -1095,6 +1109,7 @@ namespace GravityPuzzle
             timerPauseOwners.Clear();
             finalShredderOutcomeLocked = false;
             WasTimerExpiryFailure = false;
+            failResultRevealTime = 0f;
             timerExpiryContinueCount = 0;
             bombElapsedSeconds = 0f;
         }
@@ -3492,19 +3507,35 @@ namespace GravityPuzzle
                     continue;
 
                 Debug.Log($"[BombBlock] '{piece.name}' was not shredded before its timer expired.", piece);
-                FailLevel();
+                FailLevel(resultRevealDelay: PlayBombExplosion(piece));
                 return true;
             }
 
             return false;
         }
 
-        private void FailLevel(bool wasTimerExpiry = false)
+        private float PlayBombExplosion(PuzzlePiece bomb)
+        {
+            if (bombExplosionPresentation == null)
+                return 0f;
+
+            Vector3 burstCenter = bomb.TryGetBombVisualImpactPoint(out Vector2 iconCenter)
+                ? (Vector3)iconCenter
+                : bomb.CollisionBounds.center;
+            return bombExplosionPresentation.Play(
+                bomb.transform,
+                burstCenter,
+                bomb.VisualColor,
+                bomb.HideForBombExplosion);
+        }
+
+        private void FailLevel(bool wasTimerExpiry = false, float resultRevealDelay = 0f)
         {
             if (boardFailed || boardCleared)
                 return;
 
             boardFailed = true;
+            failResultRevealTime = Time.unscaledTime + Mathf.Max(0f, resultRevealDelay);
             WasTimerExpiryFailure = wasTimerExpiry;
             TryTransitionGameState(GameState.Result);
             Debug.Log("LEVEL FAILED!");

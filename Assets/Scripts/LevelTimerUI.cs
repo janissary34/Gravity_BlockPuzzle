@@ -300,6 +300,11 @@ namespace GravityPuzzle
             if (levelFailureHandled)
                 return;
 
+            // A failure presentation (bomb explosion) still owns the screen;
+            // the Update fallback reveals the result once the board allows it.
+            if (board != null && !board.IsFailResultReady)
+                return;
+
             levelFailureHandled = true;
 
             if (board != null && board.WasTimerExpiryFailure)

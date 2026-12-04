@@ -114,6 +114,10 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Higher-emission prefab template prewarmed once per possible ice block.")]
         [SerializeField] private ParticleSystem iceBreakParticleSystem;
 
+        [Header("Bomb Explosion")]
+        [Tooltip("Expired-bomb explosion tuning and particle template. Empty keeps an instant fail result with no explosion.")]
+        [SerializeField] private BombExplosionConfig bombExplosionConfig;
+
         [Tooltip("Optional parent for inactive pooled pieces. Uses this object when empty.")]
         [SerializeField] private Transform poolParent;
 
@@ -226,6 +230,12 @@ namespace GravityPuzzle.Bootstrap
             RuntimePieceFactory.SetRootProvider(new PooledRuntimePieceRootProvider(poolService));
             RuntimePieceFactory.SetVisualConfig(pieceVisualConfig);
             int iceEffectCapacity = CountIcePieces(selectedLevel);
+            if (bombExplosionConfig != null && prototypeBoard != null && HasBombPiece(selectedLevel))
+            {
+                prototypeBoard.ConfigureBombExplosionPresentation(
+                    new BombExplosionPresentation(bombExplosionConfig, gameplayCamera, parent));
+            }
+
             RuntimePieceFactory.SetIceParticleVfx(new IceBlockParticleVfxPool(
                 this,
                 iceCrackParticleSystem,
@@ -436,6 +446,17 @@ namespace GravityPuzzle.Bootstrap
             }
 
             return Mathf.Max(1, count);
+        }
+
+        private static bool HasBombPiece(GravityLevelDefinition level)
+        {
+            foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
+            {
+                if (piece != null && piece.specialBlockType == PieceSpecialBlockType.Bomb)
+                    return true;
+            }
+
+            return false;
         }
 
         private void Start()
