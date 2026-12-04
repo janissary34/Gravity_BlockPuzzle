@@ -26,6 +26,7 @@ namespace GravityPuzzle
         // enclosing CompositeCollider2D AABB. This keeps notched shapes from
         // claiming empty space in a mouth lane.
         private readonly List<Bounds> activeCellBoundsBuffer = new List<Bounds>(32);
+        private readonly List<PieceModel> groupModelBuffer = new List<PieceModel>(8);
 
         private void Awake()
         {
@@ -52,23 +53,91 @@ namespace GravityPuzzle
         /// </summary>
         public bool ContainsMapExitFootprint(PuzzlePiece piece)
         {
-            if (piece == null || piece.IsShredderInteractionLocked || piece.IsMovementLocked)
+            if (!TryGetMapExitMemberModel(piece, out PrototypeBoard board, out GravityLevelDefinition level, out PieceModel model) ||
+                !TryEvaluateMapExitMember(board, level, model, groupModels: null, out bool hasShredderEntryCell) ||
+                !hasShredderEntryCell)
+            {
+                return false;
+            }
+
+            return IsMapExitMemberAdmitted(piece, model, level, hasShredderEntryCell);
+        }
+
+        /// <summary>
+        /// Admission for a whole joint group leaving together (ADR-008). Each
+        /// member's exposed branches may rest on the exit lane, on empty space,
+        /// or on another member; any other support keeps the group on the grid.
+        /// At least one member must reach the final row inside this lane.
+        /// </summary>
+        public bool ContainsMapExitGroupFootprint(IReadOnlyList<PuzzlePiece> group)
+        {
+            groupModelBuffer.Clear();
+            if (group == null || group.Count < 2)
                 return false;
 
-            PrototypeBoard board = PrototypeBoard.Active;
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (board == null || board.BoardSnapshot == null || level == null ||
-                !board.TryGetPieceModel(piece, out PieceModel model) ||
-                (model.State != PieceState.Placed && model.State != PieceState.Dragging && model.State != PieceState.Falling))
-                return false;
+            PrototypeBoard board = null;
+            GravityLevelDefinition level = null;
+            for (int index = 0; index < group.Count; index++)
+            {
+                if (!TryGetMapExitMemberModel(group[index], out board, out level, out PieceModel model))
+                {
+                    groupModelBuffer.Clear();
+                    return false;
+                }
 
-            bool hasShredderEntryCell = false;
+                groupModelBuffer.Add(model);
+            }
+
+            bool admitted = true;
+            bool groupHasShredderEntryCell = false;
+            for (int index = 0; index < groupModelBuffer.Count && admitted; index++)
+            {
+                PieceModel model = groupModelBuffer[index];
+                admitted = TryEvaluateMapExitMember(board, level, model, groupModelBuffer, out bool hasShredderEntryCell) &&
+                           IsMapExitMemberAdmitted(group[index], model, level, hasShredderEntryCell);
+                groupHasShredderEntryCell |= hasShredderEntryCell;
+            }
+
+            groupModelBuffer.Clear();
+            return admitted && groupHasShredderEntryCell;
+        }
+
+        private static bool TryGetMapExitMemberModel(
+            PuzzlePiece piece,
+            out PrototypeBoard board,
+            out GravityLevelDefinition level,
+            out PieceModel model)
+        {
+            board = PrototypeBoard.Active;
+            level = GravityLevelRuntime.FindLevelToPlay();
+            model = null;
+            if (piece == null || piece.IsShredderInteractionLocked || piece.IsMovementLocked ||
+                board == null || board.BoardSnapshot == null || level == null ||
+                !board.TryGetPieceModel(piece, out model))
+            {
+                return false;
+            }
+
+            return model.State == PieceState.Placed ||
+                   model.State == PieceState.Dragging ||
+                   model.State == PieceState.Falling;
+        }
+
+        private bool TryEvaluateMapExitMember(
+            PrototypeBoard board,
+            GravityLevelDefinition level,
+            PieceModel model,
+            List<PieceModel> groupModels,
+            out bool hasShredderEntryCell)
+        {
+            hasShredderEntryCell = false;
             GravityBoardGrid grid = board.BoardSnapshot.Grid;
             for (int index = 0; index < model.LocalCells.Count; index++)
             {
                 GridCoordinate cell = model.GetWorldCell(index);
                 GridCoordinate below = cell.Offset(Down);
-                if (grid.TryGetOccupantId(below, out int occupantId) && occupantId == model.Id)
+                if (grid.TryGetOccupantId(below, out int occupantId) &&
+                    (occupantId == model.Id || ContainsModelId(groupModels, occupantId)))
                     continue;
 
                 if (cell.Y == 0 && IsInsideShredderLane(level, cell))
@@ -90,13 +159,34 @@ namespace GravityPuzzle
                     return false;
             }
 
-            if (!hasShredderEntryCell)
+            return true;
+        }
+
+        private static bool ContainsModelId(List<PieceModel> models, int id)
+        {
+            if (models == null)
                 return false;
 
+            for (int index = 0; index < models.Count; index++)
+            {
+                if (models[index].Id == id)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private bool IsMapExitMemberAdmitted(
+            PuzzlePiece piece,
+            PieceModel model,
+            GravityLevelDefinition level,
+            bool hasShredderEntryCell)
+        {
             // A falling piece is admitted only once its visual cells arrive at
             // the exit boundary (not high above the board) and nothing off-board
-            // physically blocks its entry columns.
-            if (model.State == PieceState.Falling)
+            // physically blocks its entry columns. Group members above the exit
+            // row ride on the member that arrived there.
+            if (hasShredderEntryCell && model.State == PieceState.Falling)
             {
                 float boardBottomY = -level.boardRows * .5f;
                 float maxAdmitLowestY = boardBottomY + FallingMapExitBoardArrivalTolerance;
@@ -106,10 +196,7 @@ namespace GravityPuzzle
             }
 
             BlockShredder shredder = BlockShredder.Instance;
-            if (shredder != null && !shredder.CanAdmitPieceAtMapExit(piece, this))
-                return false;
-
-            return true;
+            return shredder == null || shredder.CanAdmitPieceAtMapExit(piece, this);
         }
 
 

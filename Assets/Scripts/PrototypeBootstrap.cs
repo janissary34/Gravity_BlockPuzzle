@@ -726,6 +726,7 @@ namespace GravityPuzzle
         private readonly FrozenShredderCoordinator frozenShredderCoordinator =
             new FrozenShredderCoordinator(PuzzleDragController.WakeUpGravity);
         private readonly List<int> jointGroupMemberIds = new List<int>();
+        private readonly List<PieceModel> freefallGroupModelBuffer = new List<PieceModel>(8);
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
         private readonly List<PuzzlePiece> jointGroupPieceBuffer = new List<PuzzlePiece>();
@@ -1322,6 +1323,50 @@ namespace GravityPuzzle
             BoardOccupancyChanged?.Invoke();
             if (wakeGravity)
                 PuzzleDragController.WakeUpGravity();
+            return true;
+        }
+
+        /// <summary>
+        /// Group form of the map-exit transaction (ADR-008): every reserved
+        /// joint-group member leaves the grid and enters OpenFreefall together.
+        /// Joints stay intact; they break when each member is captured at the
+        /// cutter, so the combined block never separates mid-air.
+        /// </summary>
+        public bool TryEnterOpenFreefallGroupAtMapExit(IReadOnlyList<PuzzlePiece> group)
+        {
+            freefallGroupModelBuffer.Clear();
+            if (group == null || group.Count == 0)
+                return false;
+
+            for (int index = 0; index < group.Count; index++)
+            {
+                if (!TryGetPieceModel(group[index], out PieceModel model) ||
+                    model.State != PieceState.HandoffToPhysics ||
+                    !BoardSnapshot.Grid.IsFullyReservedBy(model))
+                {
+                    freefallGroupModelBuffer.Clear();
+                    return false;
+                }
+
+                freefallGroupModelBuffer.Add(model);
+            }
+
+            // Prevalidated: HandoffToPhysics -> OpenFreefall is the same
+            // transition the single-piece path commits.
+            for (int index = 0; index < freefallGroupModelBuffer.Count; index++)
+            {
+                PieceModel model = freefallGroupModelBuffer[index];
+                BoardSnapshot.Grid.ClearPiece(model);
+                if (!TryTransitionPieceState(model, PieceState.OpenFreefall))
+                {
+                    Debug.LogError(
+                        $"[ShredderFreefall] Joint-group member {model.Id} could not enter OpenFreefall after prevalidation.",
+                        this);
+                }
+            }
+
+            freefallGroupModelBuffer.Clear();
+            BoardOccupancyChanged?.Invoke();
             return true;
         }
 

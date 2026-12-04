@@ -423,6 +423,67 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CombinedBlock_EntersFreefallTogether_AndStaysJoinedUntilCutter()
+        {
+            var sim = CreateMinimalSimulation(4, 6, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 24);
+
+            // Vertical combined block resting at the map exit: the upper member rests
+            // only on its partner, so the whole group must leave together (ADR-008).
+            var lower = CreateSimulatedBlock(30, 4, 0, 4, 4, sim.level, sim.tweenConfig);
+            var upper = CreateSimulatedBlock(31, 4, 4, 4, 4, sim.level, sim.tweenConfig);
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { lower.model }), Is.True);
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { upper.model }), Is.True);
+
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            modelList.Add(lower.model);
+            modelList.Add(upper.model);
+            IList issueList = (IList)Activator.CreateInstance(
+                typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
+            Array joints = Array.CreateInstance(JointStructType, 1);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 30, 31, Coord(0, 0), Coord(0, 0)), 0);
+            JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { new[] { 30, 31 }, joints });
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+
+            PropertyInfo jointCount = JointGraphType.GetProperty("JointCount");
+            bool sawSharedFreefall = false;
+            float elapsed = 0f;
+            while (elapsed < 2.0f)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+
+                bool lowerFree = lower.piece != null && (bool)GetProp(lower.piece, "IsInOpenFreefall");
+                bool upperFree = upper.piece != null && (bool)GetProp(upper.piece, "IsInOpenFreefall");
+                if (lowerFree)
+                {
+                    Assert.That(upperFree, Is.True,
+                        $"Upper member must enter freefall in the same step as its partner (t={elapsed:F2}s).");
+                }
+
+                if (!lowerFree || !upperFree)
+                    continue;
+
+                sawSharedFreefall = true;
+                Assert.That((int)jointCount.GetValue(jointGraph), Is.EqualTo(1),
+                    $"Joint must stay intact while both members are in freefall (t={elapsed:F2}s).");
+                Assert.That(TryGetCellExtents(lower.piece, out _, out float lowerMaxY), Is.True);
+                Assert.That(TryGetCellExtents(upper.piece, out float upperMinY, out _), Is.True);
+                Assert.That(Mathf.Abs(upperMinY - lowerMaxY), Is.LessThan(0.04f),
+                    $"Combined block opened a gap in freefall at t={elapsed:F2}s (upperMinY={upperMinY:F3}, lowerMaxY={lowerMaxY:F3}).");
+            }
+
+            Assert.That(sawSharedFreefall, Is.True, "Combined block never entered freefall together.");
+        }
+
+        [UnityTest]
         public IEnumerator CombinedBlock_StackedAboveFallingPiece_EntersFallSynchronouslyWithoutOverlap()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);

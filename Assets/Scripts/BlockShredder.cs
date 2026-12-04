@@ -80,6 +80,7 @@ namespace GravityPuzzle
         private readonly List<ShredderPhysicsIsland> activePhysicsIslands =
             new List<ShredderPhysicsIsland>();
         private readonly List<ExitHandoff> activeFreefallPieces = new List<ExitHandoff>();
+        private readonly List<PuzzlePiece> mapExitGroupBuffer = new List<PuzzlePiece>(8);
 
         private sealed class ExitHandoff
         {
@@ -90,6 +91,10 @@ namespace GravityPuzzle
             // Map-exit X; open freefall is a straight vertical drop.
             public float EntryX;
             public bool LateralDriftReported;
+            // Members of one joint group share the key and descend in lockstep
+            // (ADR-008); a lone piece's key is its own entry sequence.
+            public long FreefallGroup;
+            public float PendingDescentSpeed;
         }
         private sealed class FeedScratchBuffers
         {
@@ -379,9 +384,10 @@ namespace GravityPuzzle
                     continue;
                 }
 
-                LimitFreefallDescentAboveObstacles(freefall.Piece, freefall.Zone, index);
+                LimitFreefallDescentAboveObstacles(freefall, index);
             }
 
+            EnforceFreefallGroupLockstep();
             RefreshOffBoardBlockedRows(wakeIfCleared: true);
         }
 
@@ -583,8 +589,11 @@ namespace GravityPuzzle
             return zone.ShredY - wheelRadius * ratio;
         }
 
-        private void LimitFreefallDescentAboveObstacles(PuzzlePiece piece, ShredderCatchZone zone, int freefallIndex)
+        private void LimitFreefallDescentAboveObstacles(ExitHandoff freefall, int freefallIndex)
         {
+            PuzzlePiece piece = freefall.Piece;
+            ShredderCatchZone zone = freefall.Zone;
+            freefall.PendingDescentSpeed = float.PositiveInfinity;
             Rigidbody2D body = piece.Body;
             if (body == null || zone == null || shredderConfig == null)
                 return;
@@ -635,7 +644,8 @@ namespace GravityPuzzle
             for (int i = 0; i < freefallIndex; i++)
             {
                 PuzzlePiece other = activeFreefallPieces[i].Piece;
-                if (other == null || other == piece || !other.IsInOpenFreefall)
+                if (other == null || other == piece || !other.IsInOpenFreefall ||
+                    activeFreefallPieces[i].FreefallGroup == freefall.FreefallGroup)
                     continue;
 
                 other.GetActiveCellBounds(ceilingFeedCells);
@@ -675,8 +685,40 @@ namespace GravityPuzzle
                     desiredSpeed = Mathf.Max(targetFeedSpeed, seamArrivalSpeed);
             }
 
+            freefall.PendingDescentSpeed = desiredSpeed;
             body.velocity = new Vector2(0f, -desiredSpeed);
             body.angularVelocity = 0f;
+        }
+
+        /// <summary>
+        /// A joint group stays rigid in freefall (ADR-008): every member takes
+        /// the slowest speed any member was allowed this step, so the combined
+        /// block never opens a gap or overlaps itself before the cutter.
+        /// </summary>
+        private void EnforceFreefallGroupLockstep()
+        {
+            for (int index = 0; index < activeFreefallPieces.Count; index++)
+            {
+                ExitHandoff freefall = activeFreefallPieces[index];
+                float groupSpeed = freefall.PendingDescentSpeed;
+                bool hasPartner = false;
+                for (int other = 0; other < activeFreefallPieces.Count; other++)
+                {
+                    ExitHandoff partner = activeFreefallPieces[other];
+                    if (other == index || partner.FreefallGroup != freefall.FreefallGroup)
+                        continue;
+
+                    hasPartner = true;
+                    groupSpeed = Mathf.Min(groupSpeed, partner.PendingDescentSpeed);
+                }
+
+                Rigidbody2D body = freefall.Piece != null ? freefall.Piece.Body : null;
+                if (!hasPartner || body == null || float.IsPositiveInfinity(groupSpeed) ||
+                    groupSpeed >= freefall.PendingDescentSpeed)
+                    continue;
+
+                body.velocity = new Vector2(0f, -groupSpeed);
+            }
         }
 
         /// <summary>
@@ -819,6 +861,22 @@ namespace GravityPuzzle
                 !zone.ContainsMapExitFootprint(piece))
                 return false;
 
+            // A combined block whose whole group can leave rides down intact;
+            // otherwise only this piece leaves and its joints break here.
+            PrototypeBoard groupBoard = PrototypeBoard.Active;
+            if (groupBoard != null)
+            {
+                groupBoard.CollectJointGroupPieces(piece, mapExitGroupBuffer);
+                if (mapExitGroupBuffer.Count > 1 && zone.ContainsMapExitGroupFootprint(mapExitGroupBuffer))
+                {
+                    bool capturedGroup = TryCaptureJointGroupAtMapExit(groupBoard, mapExitGroupBuffer, zone);
+                    mapExitGroupBuffer.Clear();
+                    return capturedGroup;
+                }
+
+                mapExitGroupBuffer.Clear();
+            }
+
             float handoffSpeed = piece.GridFallView != null
                 ? piece.GridFallView.ConsumeHandoffSpeedThisFrame()
                 : 0f;
@@ -840,12 +898,14 @@ namespace GravityPuzzle
             // Rigidbody2D is the sole movement owner until the cutter seam.
             Physics2D.SyncTransforms();
             piece.ApplyLifecyclePhysicsProfile(PieceState.OpenFreefall, shredderConfig, handoffSpeed);
+            long entrySequence = nextFreefallEntrySequence++;
             activeFreefallPieces.Add(new ExitHandoff
             {
                 Piece = piece,
                 Zone = zone,
-                EntrySequence = nextFreefallEntrySequence++,
+                EntrySequence = entrySequence,
                 EntryX = piece.Body != null ? piece.Body.position.x : piece.transform.position.x,
+                FreefallGroup = entrySequence,
             });
 
             // Immediately sort & clamp against active obstacles below so a capture arriving
@@ -855,7 +915,7 @@ namespace GravityPuzzle
             {
                 if (activeFreefallPieces[index].Piece == piece)
                 {
-                    LimitFreefallDescentAboveObstacles(piece, zone, index);
+                    LimitFreefallDescentAboveObstacles(activeFreefallPieces[index], index);
                     break;
                 }
             }
@@ -863,6 +923,89 @@ namespace GravityPuzzle
             RefreshOffBoardBlockedRows(wakeIfCleared: false);
             PuzzleDragController.WakeUpGravity();
             return true;
+        }
+
+        /// <summary>
+        /// Map-exit handoff for a whole joint group (ADR-008). Every member is
+        /// reserved, leaves the grid and becomes Dynamic in the same step with
+        /// one shared entry speed, and its joints stay intact until each member
+        /// is captured at the cutter.
+        /// </summary>
+        private bool TryCaptureJointGroupAtMapExit(
+            PrototypeBoard board,
+            List<PuzzlePiece> group,
+            ShredderCatchZone zone)
+        {
+            float handoffSpeed = 0f;
+            for (int index = 0; index < group.Count; index++)
+            {
+                PuzzlePiece member = group[index];
+                if (member.GridFallView != null)
+                    handoffSpeed = Mathf.Max(handoffSpeed, member.GridFallView.ConsumeHandoffSpeedThisFrame());
+                PuzzleDragController.CancelGridFallForShredderCapture(member);
+            }
+
+            for (int index = 0; index < group.Count; index++)
+            {
+                if (group[index].TryBeginShredderExitHandoff())
+                    continue;
+
+                RollBackJointGroupExitHandoff(board, group, index);
+                return false;
+            }
+
+            if (!board.TryEnterOpenFreefallGroupAtMapExit(group))
+            {
+                RollBackJointGroupExitHandoff(board, group, group.Count);
+                return false;
+            }
+
+            Physics2D.SyncTransforms();
+            long freefallGroup = nextFreefallEntrySequence;
+            for (int index = 0; index < group.Count; index++)
+            {
+                PuzzlePiece member = group[index];
+                member.ApplyLifecyclePhysicsProfile(PieceState.OpenFreefall, shredderConfig, handoffSpeed);
+                activeFreefallPieces.Add(new ExitHandoff
+                {
+                    Piece = member,
+                    Zone = zone,
+                    EntrySequence = nextFreefallEntrySequence++,
+                    EntryX = member.Body != null ? member.Body.position.x : member.transform.position.x,
+                    FreefallGroup = freefallGroup,
+                });
+            }
+
+            // Clamp against obstacles below at once, as the single-piece path does.
+            SortActiveFreefallPiecesTopologically();
+            for (int index = 0; index < activeFreefallPieces.Count; index++)
+            {
+                if (activeFreefallPieces[index].FreefallGroup == freefallGroup)
+                    LimitFreefallDescentAboveObstacles(activeFreefallPieces[index], index);
+            }
+
+            EnforceFreefallGroupLockstep();
+            RefreshOffBoardBlockedRows(wakeIfCleared: false);
+            PuzzleDragController.WakeUpGravity();
+            return true;
+        }
+
+        private static void RollBackJointGroupExitHandoff(
+            PrototypeBoard board,
+            List<PuzzlePiece> group,
+            int reservedCount)
+        {
+            Debug.LogError(
+                "[ShredderFreefall] Joint-group map exit failed after admission; rolling back the reservation.",
+                group.Count > 0 ? group[0] : null);
+            if (reservedCount <= 0)
+                return;
+
+            // Only the reserved prefix is rolled back. RemoveRange keeps the
+            // caller's buffer the sole owner of the member list.
+            if (reservedCount < group.Count)
+                group.RemoveRange(reservedCount, group.Count - reservedCount);
+            board.TryAbortShredderPhysicsIsland(group);
         }
 
         public bool HasActiveOffBoardPieces => activeFreefallPieces.Count > 0 || activeFeedPieces.Count > 0;

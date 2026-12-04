@@ -66,6 +66,21 @@ admission also requires every other exposed branch of the footprint to have an
 empty cell below it; a branch resting on an obstacle, another piece, or the
 floor beside the lane keeps the piece under grid gravity.
 
+A combined block leaves as one unit (ADR-008). When a joint-group member reaches
+the exit, `BlockShredder.TryCapturePiece` asks
+`ShredderCatchZone.ContainsMapExitGroupFootprint` whether the whole group may
+leave: each member's exposed branches may rest on the lane, on empty space, or on
+another member. If so, every member is reserved and
+`PrototypeBoard.TryEnterOpenFreefallGroupAtMapExit` moves them all to
+`OpenFreefall` in one step with one shared entry speed, and the joints stay
+intact. `BlockShredder` gives each group a shared `FreefallGroup` key and, after
+the per-piece descent limits, sets every member to the slowest allowed speed, so
+the block cannot open a gap in the air. Each member's joints break when it is
+captured at the cutter, and its spring is handed to the feed as for any shredder
+handoff. If the group cannot leave (for example a member rests on an obstacle),
+only the arriving piece leaves, its joints break at map exit, and its spring
+plays the release effect at once.
+
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer
 profiles, applying a full profile only after that lifecycle changes. `Grid` is
