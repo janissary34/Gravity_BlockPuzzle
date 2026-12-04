@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7bc8c50f7c6c4f88b13b7ec01af0de10, type: 3}
   m_Name: BombExplosionConfig
   m_EditorClassIdentifier: 
-  particleTemplate: {fileID: 0}
   debrisMaterial: {fileID: 2100000, guid: 7c2f5cdfc9c4450a9938e69f3dd6cee1, type: 2}
   flashMaterial: {fileID: 0}
   sortingOrder: 60

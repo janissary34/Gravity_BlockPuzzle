@@ -12,8 +12,6 @@ namespace GravityPuzzle.Config
     public sealed class BombExplosionConfig : ScriptableObject
     {
         [Header("Particles")]
-        [Tooltip("Any ParticleSystem prefab. Two instances are prewarmed (debris + flash) and fully reconfigured from these values.")]
-        [SerializeField] private ParticleSystem particleTemplate;
         [Tooltip("Debris material. Empty keeps the template material.")]
         [SerializeField] private Material debrisMaterial;
         [Tooltip("Flash material, ideally a soft round glow. Empty keeps the template material.")]
@@ -53,7 +51,6 @@ namespace GravityPuzzle.Config
         [Tooltip("Seconds after the burst before the fail result is revealed.")]
         [Min(0f)] [SerializeField] private float failResultDelay = .85f;
 
-        public ParticleSystem ParticleTemplate => particleTemplate;
         public Material DebrisMaterial => debrisMaterial;
         public Material FlashMaterial => flashMaterial;
         public int SortingOrder => sortingOrder;

@@ -32,18 +32,32 @@ namespace GravityPuzzle.Presentation.VFX
         private Action pendingHideBomb;
         private bool isPlaying;
 
-        public BombExplosionPresentation(BombExplosionConfig config, Camera gameplayCamera, Transform parent)
+        /// <param name="particleTemplate">
+        /// Any ParticleSystem, scene object or prefab. Two instances are prewarmed
+        /// (debris + flash) and fully reconfigured from <paramref name="config"/>;
+        /// a scene template is disabled so it never plays on its own.
+        /// </param>
+        public BombExplosionPresentation(
+            BombExplosionConfig config,
+            ParticleSystem particleTemplate,
+            Camera gameplayCamera,
+            Transform parent)
         {
             this.config = config;
             this.gameplayCamera = gameplayCamera;
-            if (config == null || config.ParticleTemplate == null)
+            if (config == null || particleTemplate == null)
             {
-                Debug.LogWarning("[BombExplosion] BombExplosionConfig or its particle template is missing; only the camera shake and fail delay will play.");
+                Debug.LogWarning("[BombExplosion] BombExplosionConfig or the bomb explosion particle template is missing; only the camera shake and fail delay will play.");
                 return;
             }
 
-            debrisEffect = CreateEffect(config.ParticleTemplate, parent, "Bomb Explosion Debris", config.DebrisMaterial);
-            flashEffect = CreateEffect(config.ParticleTemplate, parent, "Bomb Explosion Flash", config.FlashMaterial);
+            debrisEffect = CreateEffect(particleTemplate, parent, "Bomb Explosion Debris", config.DebrisMaterial);
+            flashEffect = CreateEffect(particleTemplate, parent, "Bomb Explosion Flash", config.FlashMaterial);
+            if (particleTemplate.gameObject.scene.IsValid())
+            {
+                particleTemplate.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                particleTemplate.gameObject.SetActive(false);
+            }
             ConfigureDebris(debrisEffect);
             ConfigureFlash(flashEffect);
         }

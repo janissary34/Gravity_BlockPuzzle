@@ -118,6 +118,9 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Expired-bomb explosion tuning and particle template. Empty keeps an instant fail result with no explosion.")]
         [SerializeField] private BombExplosionConfig bombExplosionConfig;
 
+        [Tooltip("Any ParticleSystem (scene object or prefab). Two copies are prewarmed and reconfigured from BombExplosionConfig.")]
+        [SerializeField] private ParticleSystem bombExplosionParticleSystem;
+
         [Tooltip("Optional parent for inactive pooled pieces. Uses this object when empty.")]
         [SerializeField] private Transform poolParent;
 
@@ -233,7 +236,11 @@ namespace GravityPuzzle.Bootstrap
             if (bombExplosionConfig != null && prototypeBoard != null && HasBombPiece(selectedLevel))
             {
                 prototypeBoard.ConfigureBombExplosionPresentation(
-                    new BombExplosionPresentation(bombExplosionConfig, gameplayCamera, parent));
+                    new BombExplosionPresentation(
+                        bombExplosionConfig,
+                        bombExplosionParticleSystem,
+                        gameplayCamera,
+                        parent));
             }
 
             RuntimePieceFactory.SetIceParticleVfx(new IceBlockParticleVfxPool(
