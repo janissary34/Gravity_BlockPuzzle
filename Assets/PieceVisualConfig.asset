@@ -261,6 +261,8 @@ MonoBehaviour:
   - {r: 0.7, g: 0.7, b: 0.75, a: 1}
   scissorBadgeSprite: {fileID: 21300000, guid: b9be0cd06c6a40cdbc1ff9f81f81a78c, type: 3}
   ropeBandSprite: {fileID: 21300000, guid: ae4d4655847d4d9a827c4c924404a332, type: 3}
+  scissorFlightBladeBackSprite: {fileID: 21300000, guid: ca1aa2fac5754458be1b83b025c87357, type: 3}
+  scissorFlightBladeFrontSprite: {fileID: 21300000, guid: 4c6a3305eb8b4cc58c408b8cee002554, type: 3}
   scissorBadgeFill: 0.8
   ropeBandThicknessFraction: 0.1
   ropeBandSpacingFraction: 0.2

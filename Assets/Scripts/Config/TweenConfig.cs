@@ -101,6 +101,17 @@ namespace GravityPuzzle.Config
         [Min(1f)] [SerializeField] private float lockBreakScale = 1.45f;
         [SerializeField] private Ease lockBreakEase = Ease.OutQuad;
 
+        [Header("Scissor / Rope Presentation")]
+        [Tooltip("Degrees each blade of an arrived Scissor first opens wider before it snips.")]
+        [Min(0f)] [SerializeField] private float scissorSnipOpenAngle = 8f;
+        [Tooltip("Seconds the arrived Scissor takes to open wider.")]
+        [Min(.001f)] [SerializeField] private float scissorSnipOpenDuration = .08f;
+        [Tooltip("Degrees each blade turns from its resting pose to closed. The rope is cut when the blades close.")]
+        [Min(0f)] [SerializeField] private float scissorSnipCloseAngle = 24f;
+        [Tooltip("Seconds the arrived Scissor takes to close its blades.")]
+        [Min(.001f)] [SerializeField] private float scissorSnipCloseDuration = .1f;
+        [SerializeField] private Ease scissorSnipEase = Ease.InQuad;
+
         [Header("Rocket Booster Presentation")]
         [Min(.001f)] [SerializeField] private float rocketEntranceDuration = .75f;
         [SerializeField] private Ease rocketEntranceEase = Ease.OutCubic;
@@ -272,6 +283,11 @@ namespace GravityPuzzle.Config
         public float LockBreakDuration => lockBreakDuration;
         public float LockBreakScale => lockBreakScale;
         public Ease LockBreakEase => lockBreakEase;
+        public float ScissorSnipOpenAngle => scissorSnipOpenAngle;
+        public float ScissorSnipOpenDuration => scissorSnipOpenDuration;
+        public float ScissorSnipCloseAngle => scissorSnipCloseAngle;
+        public float ScissorSnipCloseDuration => scissorSnipCloseDuration;
+        public Ease ScissorSnipEase => scissorSnipEase;
         public float RocketEntranceDuration => rocketEntranceDuration;
         public Ease RocketEntranceEase => rocketEntranceEase;
         public float RocketTargetPauseDuration => rocketTargetPauseDuration;

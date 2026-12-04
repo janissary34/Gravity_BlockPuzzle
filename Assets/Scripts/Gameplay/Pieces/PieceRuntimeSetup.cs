@@ -147,7 +147,9 @@ namespace GravityPuzzle.Gameplay.Pieces
             float ropeBandThicknessFraction,
             float ropeBandSpacingFraction,
             float ropeBandWidthFill,
-            Material material)
+            Material material,
+            Sprite scissorFlightBladeBackSprite = null,
+            Sprite scissorFlightBladeFrontSprite = null)
         {
             ScissorLinkId = scissorLinkId;
             ScissorBadgeColor = scissorBadgeColor;
@@ -160,6 +162,8 @@ namespace GravityPuzzle.Gameplay.Pieces
             RopeBandSpacingFraction = ropeBandSpacingFraction;
             RopeBandWidthFill = ropeBandWidthFill;
             Material = material;
+            ScissorFlightBladeBackSprite = scissorFlightBladeBackSprite;
+            ScissorFlightBladeFrontSprite = scissorFlightBladeFrontSprite;
         }
 
         /// <summary>A Scissor piece's own Piece Id; null for other types.</summary>
@@ -176,5 +180,8 @@ namespace GravityPuzzle.Gameplay.Pieces
         public float RopeBandSpacingFraction { get; }
         public float RopeBandWidthFill { get; }
         public Material Material { get; }
+        /// <summary>Optional blade halves (pivot at the crossing) that let a flying Scissor snip.</summary>
+        public Sprite ScissorFlightBladeBackSprite { get; }
+        public Sprite ScissorFlightBladeFrontSprite { get; }
     }
 }

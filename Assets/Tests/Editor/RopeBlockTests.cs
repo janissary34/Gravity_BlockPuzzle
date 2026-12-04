@@ -253,13 +253,13 @@ namespace GravityPuzzle.Tests.Editor
 
             List<string> arrivals = new List<string>();
             Action<string> onArrived = arrivals.Add;
-            Assert.That(presentation.PlayScissorArrival("s1", slots[2], owner.transform, sprite, null, Color.red,
+            Assert.That(presentation.PlayScissorArrival("s1", slots[2], null, owner.transform, sprite, null, null, Color.red,
                 new Vector3(-3f, 3f, 0f), Vector3.one, tweenConfig, onArrived), Is.True);
-            Assert.That(presentation.PlayScissorArrival("s2", slots[3], owner.transform, sprite, null, Color.blue,
+            Assert.That(presentation.PlayScissorArrival("s2", slots[3], null, owner.transform, sprite, null, null, Color.blue,
                 new Vector3(3f, 3f, 0f), Vector3.one, tweenConfig, onArrived), Is.True);
-            Assert.That(presentation.PlayScissorArrival("s1", slots[4], owner.transform, sprite, null, Color.red,
+            Assert.That(presentation.PlayScissorArrival("s1", slots[4], null, owner.transform, sprite, null, null, Color.red,
                 Vector3.zero, Vector3.one, tweenConfig, onArrived), Is.False, "One flight per Scissor.");
-            Assert.That(presentation.PlayScissorArrival("s3", slots[4], owner.transform, sprite, null, Color.red,
+            Assert.That(presentation.PlayScissorArrival("s3", slots[4], null, owner.transform, sprite, null, null, Color.red,
                 Vector3.zero, Vector3.one, tweenConfig, onArrived), Is.False, "No band, no flight.");
 
             DOTween.CompleteAll(true);
@@ -274,6 +274,44 @@ namespace GravityPuzzle.Tests.Editor
                 Assert.That(presentation.Owns(slots[index]), Is.False);
                 Assert.That(slots[index].enabled, Is.False);
             }
+        }
+
+        [Test]
+        public void RopeBadgePresentation_SnipClosesBladesBeforeReportingArrival()
+        {
+            TweenConfig tweenConfig = AssetDatabase.LoadAssetAtPath<TweenConfig>("Assets/TweenConfig.asset");
+            Assert.That(tweenConfig, Is.Not.Null, "Expected Assets/TweenConfig.asset to exist.");
+
+            GameObject owner = Track(new GameObject("RopeOwner"));
+            GameObject slotRoot = Track(new GameObject("Slots"));
+            slotRoot.transform.SetParent(owner.transform, false);
+            Sprite sprite = Track(Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f), new Vector2(.5f, .5f), 4f));
+            SpriteRenderer[] slots = new SpriteRenderer[3];
+            for (int index = 0; index < slots.Length; index++)
+            {
+                GameObject slot = new GameObject("Slot" + index);
+                slot.transform.SetParent(slotRoot.transform, false);
+                slots[index] = slot.AddComponent<SpriteRenderer>();
+                slots[index].enabled = false;
+            }
+
+            RopeBadgePresentation presentation = new RopeBadgePresentation(slotRoot.transform, 10);
+            presentation.ShowBand("s1", slots[0], owner.transform, sprite, null, Color.red, Vector3.zero, new Vector2(1f, .1f), 0, 1);
+            string arrived = null;
+            Assert.That(presentation.PlayScissorArrival("s1", slots[1], slots[2], owner.transform, sprite, sprite, null,
+                Color.red, new Vector3(2f, 2f, 0f), Vector3.one, tweenConfig, id => arrived = id), Is.True);
+            Assert.That(slots[2].transform.parent, Is.SameAs(slots[1].transform), "The front blade rides on the back blade.");
+
+            DOTween.CompleteAll(true);
+
+            Assert.That(arrived, Is.EqualTo("s1"));
+            float close = tweenConfig.ScissorSnipCloseAngle;
+            Assert.That(Mathf.DeltaAngle(0f, slots[1].transform.eulerAngles.z), Is.EqualTo(close).Within(.5f));
+            Assert.That(Mathf.DeltaAngle(0f, slots[2].transform.eulerAngles.z), Is.EqualTo(-close).Within(.5f));
+
+            presentation.Clear();
+            Assert.That(presentation.Owns(slots[1]) || presentation.Owns(slots[2]), Is.False);
+            Assert.That(slots[2].transform.parent, Is.SameAs(slotRoot.transform));
         }
 
         // ------------------------------------------------------------ Helpers

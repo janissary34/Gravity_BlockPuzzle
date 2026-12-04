@@ -807,7 +807,9 @@ namespace GravityPuzzle.Gameplay.Pieces
                 pieceVisualConfig != null ? pieceVisualConfig.RopeBandThicknessFraction : .1f,
                 pieceVisualConfig != null ? pieceVisualConfig.RopeBandSpacingFraction : .2f,
                 pieceVisualConfig != null ? pieceVisualConfig.RopeBandWidthFill : .94f,
-                GetFallbackSpriteMaterial());
+                GetFallbackSpriteMaterial(),
+                pieceVisualConfig != null ? pieceVisualConfig.ScissorFlightBladeBackSprite : null,
+                pieceVisualConfig != null ? pieceVisualConfig.ScissorFlightBladeFrontSprite : null);
         }
 
         private static Color ResolveScissorRopeColor(GravityLevelDefinition level, string scissorPieceId)

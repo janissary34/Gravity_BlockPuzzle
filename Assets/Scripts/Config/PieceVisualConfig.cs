@@ -85,6 +85,10 @@ namespace GravityPuzzle.Config
         [Header("Scissor / Rope Presentation")]
         [Tooltip("Icon rendered at the centre of Scissor blocks. It flies to its Rope block when the Scissor block is destroyed.")]
         [SerializeField] private Sprite scissorBadgeSprite;
+        [Tooltip("Back blade (tip up-right, handle down-left) of the flying Scissor. Its pivot must be the blade crossing so the blades can close around it. Leave both blades empty to fly the whole icon without a snip.")]
+        [SerializeField] private Sprite scissorFlightBladeBackSprite;
+        [Tooltip("Front blade (tip up-left, handle down-right) of the flying Scissor, drawn over the back blade. Its pivot must be the blade crossing.")]
+        [SerializeField] private Sprite scissorFlightBladeFrontSprite;
         [Tooltip("Straight rope band drawn across a Rope block, one per linked Scissor. Sliced sprites (with borders) keep their caps; others are stretched.")]
         [SerializeField] private Sprite ropeBandSprite;
         [Tooltip("Fraction of one authored block that the Scissor icon fills.")]
@@ -185,6 +189,8 @@ namespace GravityPuzzle.Config
         }
         public Sprite ScissorBadgeSprite => scissorBadgeSprite;
         public Sprite RopeBandSprite => ropeBandSprite;
+        public Sprite ScissorFlightBladeBackSprite => scissorFlightBladeBackSprite;
+        public Sprite ScissorFlightBladeFrontSprite => scissorFlightBladeFrontSprite;
         public float ScissorBadgeFill => scissorBadgeFill;
         public float RopeBandThicknessFraction => ropeBandThicknessFraction;
         public float RopeBandSpacingFraction => ropeBandSpacingFraction;

@@ -23,7 +23,8 @@ must also coexist with Key/Lock in one level without sharing state.
 * The ADR-006 arrival contract is generalised per rope: the coordinator
   consumes a Scissor on the board's authoritative piece-destruction
   notification, then each Rope holding that rope plays a flight. The rope is
-  cut only when **that** flight completes (`OnComplete` reports the Scissor id).
+  cut only when **that** flight, including its closing snip, completes
+  (`OnComplete` reports the Scissor id).
   The Rope stays `IsRopeLocked` until its last rope is cut; then gravity wakes.
 * If a flight cannot be presented (no sprite, no band, frozen, no free slot,
   no `TweenConfig`) the rope is cut immediately. Flights are killed only when

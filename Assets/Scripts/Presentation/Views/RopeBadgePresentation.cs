@@ -52,8 +52,12 @@ namespace GravityPuzzle.Presentation.Views
                     bands[index].Renderer.sortingOrder = sortingOrder;
                 if (bands[index].Companion != null)
                     bands[index].Companion.sortingOrder = sortingOrder;
+                if (bands[index].FrontCompanion != null)
+                    bands[index].FrontCompanion.sortingOrder = sortingOrder + 1;
                 if (flights[index].Renderer != null)
                     flights[index].Renderer.sortingOrder = sortingOrder;
+                if (flights[index].FrontRenderer != null)
+                    flights[index].FrontRenderer.sortingOrder = sortingOrder + 1;
             }
         }
 
@@ -67,7 +71,8 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < bands.Length; index++)
             {
                 if (renderer == bands[index].Renderer || renderer == bands[index].Companion ||
-                    renderer == flights[index].Renderer)
+                    renderer == bands[index].FrontCompanion ||
+                    renderer == flights[index].Renderer || renderer == flights[index].FrontRenderer)
                     return true;
             }
 
@@ -249,6 +254,7 @@ namespace GravityPuzzle.Presentation.Views
             band.BreakSequence = DOTween.Sequence();
             AppendBreak(band.BreakSequence, band.Renderer, config);
             AppendBreak(band.BreakSequence, band.Companion, config);
+            AppendFade(band.BreakSequence, band.FrontCompanion, config);
             band.BreakSequence
                 .OnComplete(band.BreakCompleted)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
@@ -271,16 +277,20 @@ namespace GravityPuzzle.Presentation.Views
 
         /// <summary>
         /// Plays a Scissor jumping from <paramref name="worldStart"/> onto the
-        /// band of <paramref name="scissorId"/>, then snipping. <paramref name="onArrived"/>
-        /// receives that id only if the sequence completes; a kill (pool return
-        /// or Clear) never reports an arrival. Several flights may run at once.
-        /// Returns false when nothing can be played.
+        /// band of <paramref name="scissorId"/>. With a front blade it then
+        /// opens and snips shut around the rope; otherwise the whole icon
+        /// turns. <paramref name="onArrived"/> receives that id only when the
+        /// snip completes; a kill (pool return or Clear) never reports an
+        /// arrival. Several flights may run at once. Returns false when
+        /// nothing can be played.
         /// </summary>
         public bool PlayScissorArrival(
             string scissorId,
             SpriteRenderer slot,
+            SpriteRenderer frontSlot,
             Transform owner,
-            Sprite scissorSprite,
+            Sprite backSprite,
+            Sprite frontSprite,
             Material material,
             Color color,
             Vector3 worldStart,
@@ -289,7 +299,7 @@ namespace GravityPuzzle.Presentation.Views
             Action<string> onArrived)
         {
             int bandIndex = FindBand(scissorId);
-            if (slot == null || owner == null || scissorSprite == null || config == null ||
+            if (slot == null || owner == null || backSprite == null || config == null ||
                 bandIndex < 0 || bands[bandIndex].Renderer == null || FindFlight(scissorId) >= 0)
                 return false;
 
@@ -301,7 +311,7 @@ namespace GravityPuzzle.Presentation.Views
             ConfigureSlot(
                 slot,
                 owner,
-                scissorSprite,
+                backSprite,
                 material,
                 color,
                 bandRenderer.sortingLayerID,
@@ -309,7 +319,8 @@ namespace GravityPuzzle.Presentation.Views
                 "Scissor Flight");
 
             // The flight runs in the Rope's local space so it still lands on a
-            // Rope that moves meanwhile.
+            // Rope that moves meanwhile. Blade sprites pivot on their crossing,
+            // so the blades close exactly on the rope.
             Vector3 localTarget = bandRenderer.transform.localPosition;
             localTarget.z -= .01f;
             Vector3 localStart = owner.InverseTransformPoint(worldStart);
@@ -317,23 +328,69 @@ namespace GravityPuzzle.Presentation.Views
             slot.transform.localPosition = localStart;
             slot.transform.localScale = localScale;
 
+            // The front blade rides on the back blade, so one jump moves both.
+            bool snips = frontSlot != null && frontSprite != null && frontSlot != slot;
+            if (snips)
+            {
+                ConfigureSlot(
+                    frontSlot,
+                    slot.transform,
+                    frontSprite,
+                    material,
+                    color,
+                    bandRenderer.sortingLayerID,
+                    bandRenderer.sortingOrder + 3,
+                    "Scissor Flight Front");
+                frontSlot.transform.localPosition = new Vector3(0f, 0f, -.001f);
+                frontSlot.transform.localScale = Vector3.one;
+            }
+
             arrivalHandler = onArrived;
             FlightEntry flight = flights[flightIndex];
             flight.ScissorId = scissorId;
             flight.Renderer = slot;
+            flight.FrontRenderer = snips ? frontSlot : null;
             float ownerScale = Mathf.Max(Mathf.Abs(owner.lossyScale.y), .0001f);
-            flight.Sequence = DOTween.Sequence()
+            Sequence sequence = DOTween.Sequence()
                 .Append(slot.transform
                     .DOLocalJump(localTarget, config.KeyFlightArcHeight / ownerScale, 1, config.KeyFlightDuration)
-                    .SetEase(config.KeyFlightEase))
-                .Append(slot.transform.DOLocalRotate(
+                    .SetEase(config.KeyFlightEase));
+            if (snips)
+                AppendSnip(sequence, slot.transform, frontSlot.transform, config);
+            else
+                sequence.Append(slot.transform.DOLocalRotate(
                     new Vector3(0f, 0f, config.KeyTurnAngle),
                     config.KeyTurnDuration,
-                    RotateMode.LocalAxisAdd))
+                    RotateMode.LocalAxisAdd));
+
+            flight.Sequence = sequence
                 .OnComplete(flight.Completed)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
             return true;
+        }
+
+        /// <summary>
+        /// Opens the blades a little wider, then closes them. The back blade
+        /// turns counter-clockwise to close; the front blade rides on it, so it
+        /// turns clockwise by twice the angle to end mirrored.
+        /// </summary>
+        private static void AppendSnip(Sequence sequence, Transform back, Transform front, TweenConfig config)
+        {
+            float open = config.ScissorSnipOpenAngle;
+            float close = config.ScissorSnipCloseAngle;
+            sequence.Append(back
+                .DOLocalRotate(new Vector3(0f, 0f, -open), config.ScissorSnipOpenDuration, RotateMode.LocalAxisAdd)
+                .SetEase(Ease.OutQuad));
+            sequence.Join(front
+                .DOLocalRotate(new Vector3(0f, 0f, 2f * open), config.ScissorSnipOpenDuration, RotateMode.LocalAxisAdd)
+                .SetEase(Ease.OutQuad));
+            sequence.Append(back
+                .DOLocalRotate(new Vector3(0f, 0f, open + close), config.ScissorSnipCloseDuration, RotateMode.LocalAxisAdd)
+                .SetEase(config.ScissorSnipEase));
+            sequence.Join(front
+                .DOLocalRotate(new Vector3(0f, 0f, -2f * (open + close)), config.ScissorSnipCloseDuration, RotateMode.LocalAxisAdd)
+                .SetEase(config.ScissorSnipEase));
         }
 
         public void ClearFlights()
@@ -357,16 +414,25 @@ namespace GravityPuzzle.Presentation.Views
         {
             string scissorId = flight.ScissorId;
             SpriteRenderer renderer = flight.Renderer;
+            SpriteRenderer frontRenderer = flight.FrontRenderer;
             flight.Sequence = null;
             flight.ScissorId = null;
             flight.Renderer = null;
+            flight.FrontRenderer = null;
 
             // The arrived Scissor rests on its band so both snap together.
             int bandIndex = FindBand(scissorId);
             if (bandIndex >= 0 && bands[bandIndex].Companion == null)
+            {
                 bands[bandIndex].Companion = renderer;
+                bands[bandIndex].FrontCompanion = frontRenderer;
+            }
             else
+            {
+                // The front blade is parented to the back blade: return it first.
+                Release(ref frontRenderer);
                 Release(ref renderer);
+            }
 
             arrivalHandler?.Invoke(scissorId);
         }
@@ -408,6 +474,16 @@ namespace GravityPuzzle.Presentation.Views
             sequence.Join(target
                 .DOScale(target.localScale * config.LockBreakScale, config.LockBreakDuration)
                 .SetEase(config.LockBreakEase));
+            sequence.Join(renderer
+                .DOFade(0f, config.LockBreakDuration)
+                .SetEase(config.LockBreakEase));
+        }
+
+        private static void AppendFade(Sequence sequence, SpriteRenderer renderer, TweenConfig config)
+        {
+            if (renderer == null)
+                return;
+
             sequence.Join(renderer
                 .DOFade(0f, config.LockBreakDuration)
                 .SetEase(config.LockBreakEase));
@@ -477,6 +553,7 @@ namespace GravityPuzzle.Presentation.Views
             public string ScissorId;
             public SpriteRenderer Renderer;
             public SpriteRenderer Companion;
+            public SpriteRenderer FrontCompanion;
             public Sequence BreakSequence;
 
             public BandEntry(RopeBadgePresentation owner)
@@ -489,6 +566,7 @@ namespace GravityPuzzle.Presentation.Views
             {
                 KillSequence(ref BreakSequence);
                 owner.Release(ref Renderer);
+                owner.Release(ref FrontCompanion);
                 owner.Release(ref Companion);
                 ScissorId = null;
             }
@@ -507,6 +585,7 @@ namespace GravityPuzzle.Presentation.Views
             public readonly TweenCallback Completed;
             public string ScissorId;
             public SpriteRenderer Renderer;
+            public SpriteRenderer FrontRenderer;
             public Sequence Sequence;
 
             public FlightEntry(RopeBadgePresentation owner)
@@ -518,6 +597,7 @@ namespace GravityPuzzle.Presentation.Views
             public void Release()
             {
                 KillSequence(ref Sequence);
+                owner.Release(ref FrontRenderer);
                 owner.Release(ref Renderer);
                 ScissorId = null;
             }

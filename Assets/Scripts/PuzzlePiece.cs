@@ -349,6 +349,8 @@ namespace GravityPuzzle
         private TweenCallback keyArrivedCallback;
         private RopeBadgePresentation ropeBadge;
         private Sprite scissorBadgeSprite;
+        private Sprite scissorFlightBladeBackSprite;
+        private Sprite scissorFlightBladeFrontSprite;
         private float scissorBadgeFill = .8f;
         private Color scissorBadgeColor = Color.white;
         private Sprite ropeBandSprite;
@@ -3034,6 +3036,8 @@ namespace GravityPuzzle
         {
             RopeScissorRuntimeSetup ropeSetup = setup.RopeScissor;
             scissorBadgeSprite = ropeSetup.ScissorBadgeSprite;
+            scissorFlightBladeBackSprite = ropeSetup.ScissorFlightBladeBackSprite;
+            scissorFlightBladeFrontSprite = ropeSetup.ScissorFlightBladeFrontSprite;
             scissorBadgeFill = ropeSetup.ScissorBadgeFill > 0f ? ropeSetup.ScissorBadgeFill : .8f;
             scissorBadgeColor = ropeSetup.ScissorBadgeColor;
             ropeBandSprite = ropeSetup.RopeBandSprite;
@@ -3356,12 +3360,22 @@ namespace GravityPuzzle
                 !TryGetAvailableIceSlot(out SpriteRenderer slot))
                 return false;
 
+            // Two blade halves let the arrived Scissor snip; without them (or
+            // without a second free slot) the whole icon flies and turns.
+            bool canSnip = scissorFlightBladeBackSprite != null && scissorFlightBladeFrontSprite != null;
+            SpriteRenderer frontSlot = null;
+            if (canSnip && !TryGetAvailableIceSlot(out frontSlot, slot))
+                frontSlot = null;
+            bool snips = frontSlot != null;
+
             int ropeIndex = activeRopeScissorIds.IndexOf(scissorId);
             bool isPlaying = ropeBadge.PlayScissorArrival(
                 scissorId,
                 slot,
+                frontSlot,
                 transform,
-                scissorBadgeSprite,
+                snips ? scissorFlightBladeBackSprite : scissorBadgeSprite,
+                snips ? scissorFlightBladeFrontSprite : null,
                 ropeScissorMaterial,
                 activeRopeColors[ropeIndex],
                 worldStart,
@@ -4832,10 +4846,16 @@ namespace GravityPuzzle
         /// </summary>
         private bool TryGetAvailableIceSlot(out SpriteRenderer renderer)
         {
+            return TryGetAvailableIceSlot(out renderer, null);
+        }
+
+        /// <summary>Same as above, skipping <paramref name="alreadyTaken"/> (a slot borrowed but not yet assigned).</summary>
+        private bool TryGetAvailableIceSlot(out SpriteRenderer renderer, SpriteRenderer alreadyTaken)
+        {
             for (int index = 0; index < iceSlots.Count; index++)
             {
                 SpriteRenderer candidate = iceSlots[index];
-                if (candidate == null || candidate == wholePieceRenderer || candidate == bombOverlayRenderer ||
+                if (candidate == null || candidate == alreadyTaken || candidate == wholePieceRenderer || candidate == bombOverlayRenderer ||
                     (keyLockBadge != null && keyLockBadge.Owns(candidate)) ||
                     (ropeBadge != null && ropeBadge.Owns(candidate)) ||
                     candidate == bombDefuseLeftRenderer || candidate == bombDefuseRightRenderer ||
