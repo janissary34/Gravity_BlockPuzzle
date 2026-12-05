@@ -34,36 +34,11 @@ namespace GravityPuzzle.Editor
         {
             new CommonPieceTemplate("Single", new[] { new Vector2Int(0, 0) }),
             new CommonPieceTemplate("Double", new[] { new Vector2Int(0, 0), new Vector2Int(1, 0) }),
-            new CommonPieceTemplate("3L", CreateLCells(3)),
-            new CommonPieceTemplate("HS", CreateHorseshoeCells(3, 3)),
-            new CommonPieceTemplate("Square", new[]
-            {
-                new Vector2Int(0, 0), new Vector2Int(1, 0),
-                new Vector2Int(0, 1), new Vector2Int(1, 1)
-            }),
-            new CommonPieceTemplate("T", new[]
-            {
-                new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1),
-                new Vector2Int(1, 0)
-            }),
-            new CommonPieceTemplate("Plus", new[]
-            {
-                new Vector2Int(1, 2),
-                new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(2, 1),
-                new Vector2Int(1, 0)
-            }),
-            new CommonPieceTemplate("4L", CreateLCells(4)),
-            new CommonPieceTemplate("5L", CreateLCells(5)),
-            new CommonPieceTemplate("Z Horizontal", new[]
-            {
-                new Vector2Int(0, 1), new Vector2Int(1, 1),
-                new Vector2Int(1, 0), new Vector2Int(2, 0)
-            }),
-            new CommonPieceTemplate("Z Vertical", new[]
-            {
-                new Vector2Int(1, 2), new Vector2Int(1, 1),
-                new Vector2Int(0, 1), new Vector2Int(0, 0)
-            })
+            new CommonPieceTemplate("Double Vertical", new[] { new Vector2Int(0, 0), new Vector2Int(0, 1) }),
+            new CommonPieceTemplate("3L", CreateLCells(3, false, false)),
+            new CommonPieceTemplate("3L Mirrored", CreateLCells(3, true, false)),
+            new CommonPieceTemplate("3L Top", CreateLCells(3, false, true)),
+            new CommonPieceTemplate("3L Top Mirrored", CreateLCells(3, true, true))
         };
 
         private GravityLevelDefinition level;
@@ -4313,25 +4288,19 @@ namespace GravityPuzzle.Editor
             public Vector2Int GridCell { get; }
         }
 
-        private static Vector2Int[] CreateLCells(int armLength)
+        // Corner flags pick which bounding-box corner joins the two arms (y up).
+        private static Vector2Int[] CreateLCells(int armLength, bool cornerRight, bool cornerTop)
         {
+            int last = armLength - 1;
+            int cornerX = cornerRight ? last : 0;
+            int cornerY = cornerTop ? last : 0;
             List<Vector2Int> cells = new List<Vector2Int>(armLength * 2 - 1);
             for (int y = 0; y < armLength; y++)
-                cells.Add(new Vector2Int(0, y));
-            for (int x = 1; x < armLength; x++)
-                cells.Add(new Vector2Int(x, 0));
-            return cells.ToArray();
-        }
-
-        private static Vector2Int[] CreateHorseshoeCells(int width, int height)
-        {
-            List<Vector2Int> cells = new List<Vector2Int>(width + (height - 1) * 2);
-            for (int x = 0; x < width; x++)
-                cells.Add(new Vector2Int(x, 0));
-            for (int y = 1; y < height; y++)
+                cells.Add(new Vector2Int(cornerX, y));
+            for (int x = 0; x < armLength; x++)
             {
-                cells.Add(new Vector2Int(0, y));
-                cells.Add(new Vector2Int(width - 1, y));
+                if (x != cornerX)
+                    cells.Add(new Vector2Int(x, cornerY));
             }
             return cells.ToArray();
         }
