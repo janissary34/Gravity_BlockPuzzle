@@ -247,6 +247,28 @@ namespace GravityPuzzle.Presentation.Views
             releasingSprings.Remove(view);
         }
 
+        // Ice covers the seam: springs of a joint stay hidden while either
+        // member is frozen and reappear once the ice is released.
+        public void RefreshFrozenSpringVisibility()
+        {
+            if (boardState == null)
+                return;
+
+            foreach (var entry in activeSpringViews)
+            {
+                JointSpringView view = entry.Value;
+                if (view != null)
+                    view.SetHidden(IsAnyMemberFrozen(view.MemberA, view.MemberB));
+            }
+        }
+
+        private bool IsAnyMemberFrozen(int memberA, int memberB)
+        {
+            PuzzlePiece pieceA = boardState.FindActivePiece(memberA);
+            PuzzlePiece pieceB = boardState.FindActivePiece(memberB);
+            return (pieceA != null && pieceA.IsFrozen) || (pieceB != null && pieceB.IsFrozen);
+        }
+
         public void ReconcileSpringViews()
         {
             if (jointGraph == null || activeLevel == null || boardState == null)
@@ -350,6 +372,7 @@ namespace GravityPuzzle.Presentation.Views
                         view.transform.localScale = Vector3.one * scale;
                     }
 
+                        view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
                     activeSpringViews[key] = view;
                 }
                 else if (!loggedPoolExhaustion)
@@ -365,6 +388,7 @@ namespace GravityPuzzle.Presentation.Views
                 view.SetSprite(chosenSprite);
                 view.SetSorting(targetSortingLayer, targetSortingOrder);
                 view.SetFlipX(flipX);
+                view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
 
                 if (anchorPiece != null)
                 {

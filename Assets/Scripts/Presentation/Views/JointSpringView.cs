@@ -81,6 +81,12 @@ namespace GravityPuzzle.Presentation.Views
                 spriteRenderer.flipX = flip;
         }
 
+        public void SetHidden(bool hidden)
+        {
+            if (spriteRenderer != null)
+                spriteRenderer.enabled = !hidden;
+        }
+
         public void SetSorting(int sortingLayerID, int sortingOrder)
         {
             if (spriteRenderer != null)

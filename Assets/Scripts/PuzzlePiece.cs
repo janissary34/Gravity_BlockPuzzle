@@ -3517,6 +3517,8 @@ namespace GravityPuzzle
 
                 IsFrozen = shouldBeFrozen;
                 RefreshWholePiecePresentation();
+                if (wasFrozen != shouldBeFrozen)
+                    PrototypeBoard.Active?.JointSpringPresenter?.RefreshFrozenSpringVisibility();
                 if (shouldBeFrozen)
                 {
                     if (bombOverlayRenderer != null)
