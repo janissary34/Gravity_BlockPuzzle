@@ -492,3 +492,4 @@ MonoBehaviour:
   verticalSpringEndA: {x: 0.155, y: 0.149}
   verticalSpringEndB: {x: 0.167, y: 0.86}
   verticalSpringEndsAuthored: 1
+  verticalSpringSeamCentering: 1

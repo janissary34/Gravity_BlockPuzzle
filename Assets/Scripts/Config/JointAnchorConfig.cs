@@ -30,6 +30,10 @@ namespace GravityPuzzle.Config
         [SerializeField] private Vector2 verticalSpringEndA = new Vector2(.25f, .15f);
         [SerializeField] private Vector2 verticalSpringEndB = new Vector2(.25f, .85f);
         [SerializeField] private bool verticalSpringEndsAuthored;
+        [Tooltip("How far a vertical spring is moved from its stud fit toward the seam centre. Studs sit in the upper part of each brick, so a pure stud fit rides above the seam. 0 = on studs, 1 = centred on seam.")]
+        [SerializeField, Range(0f, 1f)] private float verticalSpringSeamCentering = 1f;
+
+        public float VerticalSpringSeamCentering => verticalSpringSeamCentering;
 
         public bool TryGetStuds(Sprite sprite, out List<Vector2> studs)
         {

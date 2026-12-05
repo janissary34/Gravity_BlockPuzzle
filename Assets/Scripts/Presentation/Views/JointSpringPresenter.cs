@@ -506,8 +506,11 @@ namespace GravityPuzzle.Presentation.Views
                             TryFitSpring(verticalSprite, a1, b1, vertEndA, vertEndB, out Vector3 vp1, out Quaternion vr1, out float vs1) &&
                             TryFitSpring(verticalSprite, a2, b2, vertEndA, vertEndB, out Vector3 vp2, out Quaternion vr2, out float vs2))
                         {
-                            studMidpoint1 = vp1 + userNudge; studMidpoint1.z = -0.15f;
-                            studMidpoint2 = vp2 + userNudge; studMidpoint2.z = -0.15f;
+                            float centering = anchorConfig.VerticalSpringSeamCentering;
+                            Vector3 seamShift1 = across * (Vector3.Dot(seamMidpoint - (a1 + b1) * .5f, across) * centering);
+                            Vector3 seamShift2 = across * (Vector3.Dot(seamMidpoint - (a2 + b2) * .5f, across) * centering);
+                            studMidpoint1 = vp1 + seamShift1 + userNudge; studMidpoint1.z = -0.15f;
+                            studMidpoint2 = vp2 + seamShift2 + userNudge; studMidpoint2.z = -0.15f;
                             rotation = vr1; rotation2 = vr2; scale1 = vs1; scale2 = vs2;
                             chosenSprite = verticalSprite;
                             placementStatus = "authored vertical anchors";
