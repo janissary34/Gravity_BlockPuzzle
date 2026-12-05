@@ -200,6 +200,30 @@ namespace GravityPuzzle.Presentation.Views
                 .SetAutoKill(true);
         }
 
+        /// <summary>
+        /// The arrived Key finished turning: the Lock and Key icons fade out
+        /// in place, then both renderers are returned. Without a config they
+        /// are returned immediately.
+        /// </summary>
+        public void PlayUnlockFade(TweenConfig config, Transform owner)
+        {
+            KillFlight();
+            KillBreak();
+            if (config == null || owner == null || (badgeRenderer == null && flightRenderer == null))
+            {
+                Clear();
+                return;
+            }
+
+            breakSequence = DOTween.Sequence();
+            AppendFade(breakSequence, badgeRenderer, config);
+            AppendFade(breakSequence, flightRenderer, config);
+            breakSequence
+                .OnComplete(Clear)
+                .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
         public void Clear()
         {
             KillFlight();
@@ -234,6 +258,16 @@ namespace GravityPuzzle.Presentation.Views
             sequence.Join(renderer
                 .DOFade(0f, config.LockBreakDuration)
                 .SetEase(config.LockBreakEase));
+        }
+
+        private static void AppendFade(Sequence sequence, SpriteRenderer renderer, TweenConfig config)
+        {
+            if (renderer == null)
+                return;
+
+            sequence.Join(renderer
+                .DOFade(0f, config.LockUnlockFadeDuration)
+                .SetEase(config.LockUnlockFadeEase));
         }
 
         private static void ConfigureSlot(
