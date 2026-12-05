@@ -75,6 +75,12 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
+        public void SetFlipX(bool flip)
+        {
+            if (spriteRenderer != null)
+                spriteRenderer.flipX = flip;
+        }
+
         public void SetSorting(int sortingLayerID, int sortingOrder)
         {
             if (spriteRenderer != null)
@@ -116,6 +122,7 @@ namespace GravityPuzzle.Presentation.Views
             {
                 spriteRenderer.sprite = defaultSprite;
                 spriteRenderer.color = Color.white;
+                spriteRenderer.flipX = false;
                 spriteRenderer.enabled = false;
             }
         }
