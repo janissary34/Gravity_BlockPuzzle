@@ -4905,18 +4905,24 @@ namespace GravityPuzzle
                     continue;
 
                 DOTween.Kill(renderer);
+                // The punch targets the transform, not the renderer. Complete a
+                // running punch first so it snaps back to rest; otherwise a new
+                // punch would treat the mid-punch scale as its resting size and
+                // successive cracks would leave cells enlarged and overlapping.
+                DOTween.Kill(renderer.transform, true);
                 Vector3 restingScale = renderer.transform.localScale;
 
                 if (tweenConfig == null)
                     continue;
 
-                Sequence crack = DOTween.Sequence().Append(
-                    renderer.transform.DOPunchScale(
+                // A bare tween (not a Sequence) keeps the transform as its
+                // target, so the Kill above can find and complete it.
+                renderer.transform.DOPunchScale(
                         restingScale * tweenConfig.IceCrackScaleMultiplier,
                         tweenConfig.IceCrackDuration,
                         tweenConfig.IceCrackVibrato,
-                        tweenConfig.IceCrackElasticity));
-                crack.SetLink(renderer.gameObject, LinkBehaviour.KillOnDisable)
+                        tweenConfig.IceCrackElasticity)
+                    .SetLink(renderer.gameObject, LinkBehaviour.KillOnDisable)
                     .SetAutoKill(true);
             }
         }
@@ -4943,6 +4949,7 @@ namespace GravityPuzzle
 
                 hasIce = true;
                 DOTween.Kill(renderer);
+                DOTween.Kill(renderer.transform, true);
                 release.Join(renderer.transform.DOPunchScale(
                     renderer.transform.localScale * tweenConfig.IceReleaseScaleMultiplier,
                     tweenConfig.IceReleaseDuration,
@@ -5090,6 +5097,7 @@ namespace GravityPuzzle
                     continue;
 
                 DOTween.Kill(renderer);
+                DOTween.Kill(renderer.transform);
                 renderer.enabled = false;
                 renderer.transform.SetParent(iceSlotsRoot, false);
             }
