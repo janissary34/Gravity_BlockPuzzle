@@ -35,6 +35,8 @@ namespace GravityPuzzle.Editor
             new CommonPieceTemplate("Single", new[] { new Vector2Int(0, 0) }),
             new CommonPieceTemplate("Double", new[] { new Vector2Int(0, 0), new Vector2Int(1, 0) }),
             new CommonPieceTemplate("Double Vertical", new[] { new Vector2Int(0, 0), new Vector2Int(0, 1) }),
+            new CommonPieceTemplate("Triple", new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0) }),
+            new CommonPieceTemplate("Triple Vertical", new[] { new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2) }),
             new CommonPieceTemplate("L", CreateLCells(2, false, false)),
             new CommonPieceTemplate("L Mirrored", CreateLCells(2, true, false)),
             new CommonPieceTemplate("L Top", CreateLCells(2, false, true)),
