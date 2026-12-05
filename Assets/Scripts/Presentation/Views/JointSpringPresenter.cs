@@ -295,7 +295,6 @@ namespace GravityPuzzle.Presentation.Views
                     out float scale1,
                     out float scale2,
                     out Sprite chosenSprite,
-                    out bool mirrorFirst,
                     out string placementStatus))
                 {
                     continue;
@@ -309,8 +308,8 @@ namespace GravityPuzzle.Presentation.Views
                 currentSpringKeys.Add(key1);
                 currentSpringKeys.Add(key2);
 
-                UpdateOrSpawnSpring(key1, joint, studMidpoint1, rotation, isVertical, anchorPiece, scale1, chosenSprite, mirrorFirst);
-                UpdateOrSpawnSpring(key2, joint, studMidpoint2, rotation2, isVertical, anchorPiece, scale2, chosenSprite, false);
+                UpdateOrSpawnSpring(key1, joint, studMidpoint1, rotation, isVertical, anchorPiece, scale1, chosenSprite);
+                UpdateOrSpawnSpring(key2, joint, studMidpoint2, rotation2, isVertical, anchorPiece, scale2, chosenSprite);
             }
 
             // Return removed joints to pool
@@ -340,8 +339,7 @@ namespace GravityPuzzle.Presentation.Views
             bool isVertical,
             PuzzlePiece anchorPiece,
             float scale,
-            Sprite chosenSprite,
-            bool flipX)
+            Sprite chosenSprite)
         {
             int targetSortingLayer = anchorPiece != null ? anchorPiece.PrimarySortingLayerID : 0;
             int targetSortingOrder = Mathf.Max(sortingOrder, 20);
@@ -362,7 +360,6 @@ namespace GravityPuzzle.Presentation.Views
                         scale);
 
                     view.SetSorting(targetSortingLayer, targetSortingOrder);
-                    view.SetFlipX(flipX);
 
                     if (anchorPiece != null)
                     {
@@ -387,7 +384,6 @@ namespace GravityPuzzle.Presentation.Views
             {
                 view.SetSprite(chosenSprite);
                 view.SetSorting(targetSortingLayer, targetSortingOrder);
-                view.SetFlipX(flipX);
                 view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
 
                 if (anchorPiece != null)
@@ -419,10 +415,8 @@ namespace GravityPuzzle.Presentation.Views
             out float scale1,
             out float scale2,
             out Sprite chosenSprite,
-            out bool mirrorFirst,
             out string placementStatus)
         {
-            mirrorFirst = false;
             studMidpoint1 = Vector3.zero;
             studMidpoint2 = Vector3.zero;
             rotation = Quaternion.identity;
@@ -533,8 +527,8 @@ namespace GravityPuzzle.Presentation.Views
                         if (sign < 0f) { Vector3 t = a1; a1 = b1; b1 = t; t = a2; a2 = b2; b2 = t; }
 
                         if (useVerticalSprite &&
-                            TryFitSpring(verticalSprite, a1, b1, vertEndA, vertEndB, true, out Vector3 vp1, out Quaternion vr1, out float vs1) &&
-                            TryFitSpring(verticalSprite, a2, b2, vertEndA, vertEndB, false, out Vector3 vp2, out Quaternion vr2, out float vs2))
+                            TryFitSpring(verticalSprite, a1, b1, vertEndA, vertEndB, out Vector3 vp1, out Quaternion vr1, out float vs1) &&
+                            TryFitSpring(verticalSprite, a2, b2, vertEndA, vertEndB, out Vector3 vp2, out Quaternion vr2, out float vs2))
                         {
                             float centering = anchorConfig.VerticalSpringSeamCentering;
                             Vector3 seamShift1 = across * (Vector3.Dot(seamMidpoint - (a1 + b1) * .5f, across) * centering);
@@ -543,14 +537,11 @@ namespace GravityPuzzle.Presentation.Views
                             studMidpoint2 = vp2 + seamShift2 + userNudge; studMidpoint2.z = -0.15f;
                             rotation = vr1; rotation2 = vr2; scale1 = vs1; scale2 = vs2;
                             chosenSprite = verticalSprite;
-                            // The left spring is mirrored so the pair bows outward symmetrically
-                            // instead of both leaning right.
-                            mirrorFirst = true;
                             placementStatus = "authored vertical anchors";
                         }
                         else if (hasHorizontalAnchors &&
-                            TryFitSpring(springSprite, a1, b1, horizEndA, horizEndB, false, out Vector3 hp1, out Quaternion hr1, out float hs1) &&
-                            TryFitSpring(springSprite, a2, b2, horizEndA, horizEndB, false, out Vector3 hp2, out Quaternion hr2, out float hs2))
+                            TryFitSpring(springSprite, a1, b1, horizEndA, horizEndB, out Vector3 hp1, out Quaternion hr1, out float hs1) &&
+                            TryFitSpring(springSprite, a2, b2, horizEndA, horizEndB, out Vector3 hp2, out Quaternion hr2, out float hs2))
                         {
                             studMidpoint1 = hp1 + userNudge; studMidpoint1.z = -0.15f;
                             studMidpoint2 = hp2 + userNudge; studMidpoint2.z = -0.15f;
@@ -599,14 +590,13 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
-        private static bool TryFitSpring(Sprite sprite, Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB, bool flipX,
+        private static bool TryFitSpring(Sprite sprite, Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB,
             out Vector3 position, out Quaternion rotation, out float scale)
         {
             position = Vector3.zero; rotation = Quaternion.identity; scale = 0f;
             if (sprite == null || sprite.pixelsPerUnit <= 0f) return false;
             Vector2 localA = JointAnchorConfig.SpriteLocalPoint(sprite, anchorA);
             Vector2 localB = JointAnchorConfig.SpriteLocalPoint(sprite, anchorB);
-            if (flipX) { localA.x = -localA.x; localB.x = -localB.x; }
             Vector2 localDelta = localB - localA;
             Vector2 worldDelta = b - a;
             if (localDelta.sqrMagnitude < .000001f || worldDelta.sqrMagnitude < .000001f) return false;
