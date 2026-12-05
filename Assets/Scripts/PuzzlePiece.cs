@@ -3015,18 +3015,23 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Opens this Lock (Key arrival or Hammer hit) and plays the break
-        /// presentation. A Lock already carried away by the Rocket stays
-        /// locked until it despawns. Returns false when nothing changed.
+        /// Opens this Lock. After its Key finished turning inside it
+        /// (<paramref name="keyTurnedInLock"/>) the Lock and Key icons vanish
+        /// at once; otherwise (Hammer hit, or no presentable Key flight) they
+        /// play the break presentation. A Lock already carried away by the
+        /// Rocket stays locked until it despawns. Returns false when nothing changed.
         /// </summary>
-        public bool TryReleaseKeyLock()
+        public bool TryReleaseKeyLock(bool keyTurnedInLock)
         {
             if (!IsKeyLocked || IsShredderInteractionLocked)
                 return false;
 
             IsKeyLocked = false;
             keyArrivalHandler = null;
-            keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+            if (keyTurnedInLock)
+                keyLockBadge?.Clear();
+            else
+                keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
             if (Body != null)
                 Body.WakeUp();
             return true;

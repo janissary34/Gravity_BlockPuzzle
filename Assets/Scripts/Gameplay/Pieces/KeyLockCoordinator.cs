@@ -55,7 +55,7 @@ namespace GravityPuzzle.Gameplay.Pieces
 
                 // Without a presentable flight the Lock must still open.
                 if (!lockPiece.TryBeginKeyArrival(flightStart, keyArrivedHandler))
-                    anyOpenedImmediately |= lockPiece.TryReleaseKeyLock();
+                    anyOpenedImmediately |= lockPiece.TryReleaseKeyLock(false);
             }
 
             if (anyOpenedImmediately)
@@ -92,7 +92,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         /// </summary>
         public bool TryBreakLockWithHammer(PuzzlePiece lockPiece, IReadOnlyList<PuzzlePiece> activePieces)
         {
-            if (lockPiece == null || !lockPiece.TryReleaseKeyLock())
+            if (lockPiece == null || !lockPiece.TryReleaseKeyLock(false))
                 return false;
 
             if (!consumedKeyIds.Add(lockPiece.KeyLinkId))
@@ -114,7 +114,7 @@ namespace GravityPuzzle.Gameplay.Pieces
 
         private void HandleKeyArrived(PuzzlePiece lockPiece)
         {
-            if (lockPiece != null && lockPiece.TryReleaseKeyLock())
+            if (lockPiece != null && lockPiece.TryReleaseKeyLock(true))
                 wakeGravity?.Invoke();
         }
     }

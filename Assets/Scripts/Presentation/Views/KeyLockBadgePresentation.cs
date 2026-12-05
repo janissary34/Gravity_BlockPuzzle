@@ -13,6 +13,9 @@ namespace GravityPuzzle.Presentation.Views
     /// </summary>
     public sealed class KeyLockBadgePresentation
     {
+        // Lays the upright Key icon horizontal; geometry, not tuning.
+        private const float KeyLayDownAngle = 90f;
+
         private readonly Transform slotRoot;
         private SpriteRenderer badgeRenderer;
         private SpriteRenderer flightRenderer;
@@ -89,7 +92,8 @@ namespace GravityPuzzle.Presentation.Views
 
         /// <summary>
         /// Plays a Key jumping from <paramref name="worldStart"/> to this
-        /// piece's Lock badge, then turning inside it. <paramref name="onArrived"/>
+        /// piece's Lock badge while lying down horizontally, then turning about
+        /// its long axis inside it. <paramref name="onArrived"/>
         /// runs only if the sequence completes; a kill (pool return or Clear)
         /// never reports an arrival. Returns false when nothing can be played.
         /// </summary>
@@ -129,15 +133,21 @@ namespace GravityPuzzle.Presentation.Views
             slot.transform.localScale = localScale;
             flightRenderer = slot;
 
+            // The Key icon stands upright with its bit at the bottom. In flight it
+            // lies down so the bit points at the Lock, then turns about its own
+            // long axis inside the Lock like a key turning in a keyhole.
+            float layDownAngle = localTarget.x >= localStart.x ? KeyLayDownAngle : -KeyLayDownAngle;
             float ownerScale = Mathf.Max(Mathf.Abs(owner.lossyScale.y), .0001f);
             flightSequence = DOTween.Sequence()
                 .Append(slot.transform
                     .DOLocalJump(localTarget, config.KeyFlightArcHeight / ownerScale, 1, config.KeyFlightDuration)
                     .SetEase(config.KeyFlightEase))
-                .Append(slot.transform.DOLocalRotate(
-                    new Vector3(0f, 0f, config.KeyTurnAngle),
-                    config.KeyTurnDuration,
-                    RotateMode.LocalAxisAdd))
+                .Join(slot.transform
+                    .DOLocalRotate(new Vector3(0f, 0f, layDownAngle), config.KeyFlightDuration)
+                    .SetEase(config.KeyFlightEase))
+                .Append(slot.transform
+                    .DOLocalRotate(new Vector3(0f, config.KeyTurnAngle, 0f), config.KeyTurnDuration, RotateMode.LocalAxisAdd)
+                    .SetEase(config.KeyTurnEase))
                 .OnComplete(onArrived)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);

@@ -91,11 +91,12 @@ namespace GravityPuzzle.Config
         [Tooltip("World-space height of the Key icon's jump arc.")]
         [Min(0f)] [SerializeField] private float keyFlightArcHeight = 1.2f;
         [SerializeField] private Ease keyFlightEase = Ease.InOutSine;
-        [Tooltip("Seconds the arrived Key turns inside the Lock before the Lock breaks.")]
-        [Min(.001f)] [SerializeField] private float keyTurnDuration = .14f;
-        [Tooltip("Z rotation, in degrees, of the arrived Key's turn.")]
-        [SerializeField] private float keyTurnAngle = -90f;
-        [Tooltip("Seconds the broken Lock and Key icons grow and fade after the Lock opens.")]
+        [Tooltip("Seconds the arrived Key turns inside the Lock before the Lock vanishes.")]
+        [Min(.001f)] [SerializeField] private float keyTurnDuration = .35f;
+        [Tooltip("Degrees the arrived, horizontal Key turns about its own long axis, like a key in a keyhole.")]
+        [SerializeField] private float keyTurnAngle = 180f;
+        [SerializeField] private Ease keyTurnEase = Ease.InOutSine;
+        [Tooltip("Seconds Hammer-broken Key/Lock icons and cut Scissor/Rope icons grow and fade.")]
         [Min(.001f)] [SerializeField] private float lockBreakDuration = .28f;
         [Tooltip("Scale multiplier the broken Lock and Key icons reach while fading.")]
         [Min(1f)] [SerializeField] private float lockBreakScale = 1.45f;
@@ -280,6 +281,7 @@ namespace GravityPuzzle.Config
         public Ease KeyFlightEase => keyFlightEase;
         public float KeyTurnDuration => keyTurnDuration;
         public float KeyTurnAngle => keyTurnAngle;
+        public Ease KeyTurnEase => keyTurnEase;
         public float LockBreakDuration => lockBreakDuration;
         public float LockBreakScale => lockBreakScale;
         public Ease LockBreakEase => lockBreakEase;
