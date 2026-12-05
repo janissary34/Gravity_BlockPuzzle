@@ -40,7 +40,12 @@ namespace GravityPuzzle.Editor
             new CommonPieceTemplate("L", CreateLCells(2, false, false)),
             new CommonPieceTemplate("L Mirrored", CreateLCells(2, true, false)),
             new CommonPieceTemplate("L Top", CreateLCells(2, false, true)),
-            new CommonPieceTemplate("L Top Mirrored", CreateLCells(2, true, true))
+            new CommonPieceTemplate("L Top Mirrored", CreateLCells(2, true, true)),
+            new CommonPieceTemplate("Square", new[]
+            {
+                new Vector2Int(0, 0), new Vector2Int(1, 0),
+                new Vector2Int(0, 1), new Vector2Int(1, 1)
+            })
         };
 
         private GravityLevelDefinition level;
