@@ -248,18 +248,12 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         // Ice covers the seam: springs of a joint stay hidden while either
-        // member is frozen and reappear once the ice is released.
-        public void RefreshFrozenSpringVisibility()
+        // member is frozen. Frozen bricks are hidden too, so stud anchors are
+        // unavailable while frozen; re-fit every spring when a freeze state
+        // changes so thawed joints return to their stud placement.
+        public void OnPieceFreezeChanged()
         {
-            if (boardState == null)
-                return;
-
-            foreach (var entry in activeSpringViews)
-            {
-                JointSpringView view = entry.Value;
-                if (view != null)
-                    view.SetHidden(IsAnyMemberFrozen(view.MemberA, view.MemberB));
-            }
+            ReconcileSpringViews();
         }
 
         private bool IsAnyMemberFrozen(int memberA, int memberB)
