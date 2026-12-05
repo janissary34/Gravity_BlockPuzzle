@@ -3526,8 +3526,7 @@ namespace GravityPuzzle
                     keyLockBadge?.ClearBadge();
                     ropeBadge?.ClearStatic();
 
-                    if (iceRenderers.Count == 0 &&
-                        (wholePieceIceSprite == null || preferModularIcePresentation))
+                    if (iceRenderers.Count == 0 && UsesModularIcePresentation)
                         BuildIceVisuals();
 
                     int remainingCount = frozenUntilDestroyedCount - destroyedPieceCount;
@@ -5297,11 +5296,37 @@ namespace GravityPuzzle
             }
         }
 
+        /// <summary>
+        /// Frozen shapes without dedicated whole-piece ice art are drawn as
+        /// one ice layer per cell (<see cref="BuildIceVisuals"/>).
+        /// </summary>
+        private bool UsesModularIcePresentation =>
+            wholePieceIceSprite == null || preferModularIcePresentation;
+
+        /// <summary>
+        /// A configured ice overlay sprite is the complete frozen cell surface.
+        /// The palette brick underneath would only leak its colour through the
+        /// overlay's rounded corners, so it stays hidden until the ice thaws.
+        /// </summary>
+        private bool HidesBrickBeneathModularIce =>
+            IsFrozen && iceOverlaySprite != null && UsesModularIcePresentation;
+
         private void RefreshWholePiecePresentation()
         {
             if (wholePieceRenderer == null || collisionCellVisuals == null ||
                 collisionCellVisuals.Count == 0)
                 return;
+
+            if (HidesBrickBeneathModularIce)
+            {
+                for (int index = 0; index < joinedPieceRenderers.Count; index++)
+                    ResetWholePieceRenderer(joinedPieceRenderers[index]);
+                joinedPieceRenderers.Clear();
+                wholePieceRenderer.enabled = false;
+                SetModularCellPresentationVisible(false);
+                RuntimePieceFactory.RefreshOutline(this);
+                return;
+            }
 
             bool useModularNormal = !IsFrozen && preferModularNormalPresentation;
             bool useModularIce = IsFrozen && preferModularIcePresentation;

@@ -189,11 +189,17 @@ namespace GravityPuzzle.Gameplay.Pieces
                 return;
             }
 
+            Material fallbackBaseMaterial = GetFallbackSpriteMaterial();
+            if (isFrozenIce && HasIceCoverSprite())
+            {
+                AppendIceOverlayPreviewVisuals(parts, fallbackBaseMaterial, results, true);
+                return;
+            }
+
             Sprite sprite = modularSprite != null ? modularSprite : PrototypeBootstrap.GetSquareSprite();
             if (sprite == null || sprite.bounds.size.x <= 0f || sprite.bounds.size.y <= 0f)
                 return;
 
-            Material fallbackBaseMaterial = GetFallbackSpriteMaterial();
             Material material = presentationMaterial != null ? presentationMaterial : fallbackBaseMaterial;
             Color color = presentationMaterial != null ? Color.white : visualColor;
             for (int index = 0; index < parts.Count; index++)
@@ -215,13 +221,30 @@ namespace GravityPuzzle.Gameplay.Pieces
             }
 
             if (isFrozenIce)
-                AppendIceOverlayPreviewVisuals(parts, fallbackBaseMaterial, results);
+                AppendIceOverlayPreviewVisuals(parts, fallbackBaseMaterial, results, false);
         }
 
+        /// <summary>
+        /// Mirrors <c>PuzzlePiece</c>: a configured ice overlay sprite is the
+        /// complete frozen cell surface, so no palette brick is drawn under it.
+        /// </summary>
+        private static bool HasIceCoverSprite()
+        {
+            Sprite overlaySprite = pieceVisualConfig != null ? pieceVisualConfig.IceOverlaySprite : null;
+            return overlaySprite != null &&
+                   overlaySprite.bounds.size.x > 0f &&
+                   overlaySprite.bounds.size.y > 0f;
+        }
+
+        /// <param name="asSurface">
+        /// True when the ice layers replace the brick preview: they then take
+        /// the base slot order and cast the cavity shadow themselves.
+        /// </param>
         private static void AppendIceOverlayPreviewVisuals(
             IReadOnlyList<PiecePartGeometry> parts,
             Material fallbackMaterial,
-            List<RuntimePiecePreviewVisual> results)
+            List<RuntimePiecePreviewVisual> results,
+            bool asSurface)
         {
             if (parts == null || parts.Count == 0 || results == null)
                 return;
@@ -255,8 +278,8 @@ namespace GravityPuzzle.Gameplay.Pieces
                         SpriteDrawMode.Simple,
                         Vector2.one,
                         false,
-                        sortingOrderOffset: 1,
-                        isOverlay: true));
+                        sortingOrderOffset: asSurface ? 0 : 1,
+                        isOverlay: !asSurface));
                 }
 
                 return;
@@ -1773,6 +1796,12 @@ namespace GravityPuzzle.Gameplay.Pieces
             bool useModularIce = isFrozenIce &&
                                  (pieceVisualConfig.UseUnifiedModularIce || visual.PreferModularIce);
             bool usesWholeIceSprite = isFrozenIce && visual.IceSprite != null && !useModularIce;
+            if (isFrozenIce && !usesWholeIceSprite && HasIceCoverSprite())
+            {
+                AppendIceOverlayPreviewVisuals(parts, GetFallbackSpriteMaterial(), results, true);
+                return true;
+            }
+
             Sprite sprite = usesWholeIceSprite
                 ? visual.IceSprite
                 : visual.NormalSprite;
@@ -1829,7 +1858,7 @@ namespace GravityPuzzle.Gameplay.Pieces
                 tiledSize,
                 transform.FlipX));
             if (isFrozenIce && !usesWholeIceSprite)
-                AppendIceOverlayPreviewVisuals(parts, fallbackBaseMaterial, results);
+                AppendIceOverlayPreviewVisuals(parts, fallbackBaseMaterial, results, false);
 
             return true;
         }
