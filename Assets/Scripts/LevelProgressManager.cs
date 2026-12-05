@@ -337,9 +337,11 @@ namespace GravityPuzzle
                 return;
             }
 
-            // Progress is game state, not player input. Keep the authored visual
-            // state intact and disable navigation instead of creating runtime UI.
-            progressSlider.interactable = true;
+            // Progress is game state, not player input: only shredding may move it.
+            // Drop the colour transition first so disabling input does not apply the
+            // Selectable's disabled tint to the authored visuals.
+            progressSlider.transition = Selectable.Transition.None;
+            progressSlider.interactable = false;
             Navigation navigation = progressSlider.navigation;
             navigation.mode = Navigation.Mode.None;
             progressSlider.navigation = navigation;
