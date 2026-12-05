@@ -91,6 +91,13 @@ namespace GravityPuzzle.Config
         [Tooltip("World-space height of the Key icon's jump arc.")]
         [Min(0f)] [SerializeField] private float keyFlightArcHeight = 1.2f;
         [SerializeField] private Ease keyFlightEase = Ease.InOutSine;
+        [Tooltip("Seconds the arrived Key takes to slide its bit in behind the Lock icon.")]
+        [Min(.001f)] [SerializeField] private float keyInsertDuration = .12f;
+        [SerializeField] private Ease keyInsertEase = Ease.OutQuad;
+        [Tooltip("Where the inserted Key's tip stops, as a fraction of the Lock icon's half width from its centre (0 = centre, 1 = far edge). Keep below 1 so the tip stays hidden.")]
+        [Range(-1f, 1f)] [SerializeField] private float keyInsertedTipOffset = .2f;
+        [Tooltip("Keyhole height relative to the Lock icon centre, as a fraction of the icon height (negative = below).")]
+        [Range(-.5f, .5f)] [SerializeField] private float keyholeHeightOffset = -.1f;
         [Tooltip("Seconds the arrived Key turns inside the Lock before the Lock vanishes.")]
         [Min(.001f)] [SerializeField] private float keyTurnDuration = .35f;
         [Tooltip("Degrees the arrived, horizontal Key turns about its own long axis, like a key in a keyhole.")]
@@ -280,6 +287,10 @@ namespace GravityPuzzle.Config
         public float KeyFlightArcHeight => keyFlightArcHeight;
         public Ease KeyFlightEase => keyFlightEase;
         public float KeyTurnDuration => keyTurnDuration;
+        public float KeyInsertDuration => keyInsertDuration;
+        public Ease KeyInsertEase => keyInsertEase;
+        public float KeyInsertedTipOffset => keyInsertedTipOffset;
+        public float KeyholeHeightOffset => keyholeHeightOffset;
         public float KeyTurnAngle => keyTurnAngle;
         public Ease KeyTurnEase => keyTurnEase;
         public float LockBreakDuration => lockBreakDuration;

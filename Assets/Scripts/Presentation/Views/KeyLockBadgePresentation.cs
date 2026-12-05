@@ -21,12 +21,15 @@ namespace GravityPuzzle.Presentation.Views
         private SpriteRenderer flightRenderer;
         private Sequence flightSequence;
         private Sequence breakSequence;
+        private readonly TweenCallback moveKeyBehindLockCallback;
+        private bool isKeyBehindLock;
         private Vector3 lastBadgeWorldPosition;
         private bool hasBadgePosition;
 
         public KeyLockBadgePresentation(Transform slotRoot)
         {
             this.slotRoot = slotRoot;
+            moveKeyBehindLockCallback = MoveKeyBehindLock;
         }
 
         public bool HasBadge => badgeRenderer != null;
@@ -37,7 +40,7 @@ namespace GravityPuzzle.Presentation.Views
             if (badgeRenderer != null)
                 badgeRenderer.sortingOrder = sortingOrder;
             if (flightRenderer != null)
-                flightRenderer.sortingOrder = sortingOrder;
+                flightRenderer.sortingOrder = GetFlightSortingOrder(sortingOrder);
         }
 
         /// <summary>
@@ -113,6 +116,7 @@ namespace GravityPuzzle.Presentation.Views
 
             KillFlight();
             Release(ref flightRenderer);
+            isKeyBehindLock = false;
             ConfigureSlot(
                 slot,
                 owner,
@@ -120,31 +124,50 @@ namespace GravityPuzzle.Presentation.Views
                 material,
                 color,
                 badgeRenderer.sortingLayerID,
-                badgeRenderer.sortingOrder + 1,
+                GetFlightSortingOrder(badgeRenderer.sortingOrder),
                 "Key Flight");
 
             // The flight runs in the Lock's local space so it still lands on a
             // Lock that moves meanwhile (for example one carried by the Rocket).
-            Vector3 localTarget = badgeRenderer.transform.localPosition;
-            localTarget.z -= .01f;
+            Vector3 lockCentre = badgeRenderer.transform.localPosition;
             Vector3 localStart = owner.InverseTransformPoint(worldStart);
-            localStart.z = localTarget.z;
+            localStart.z = lockCentre.z - .01f;
             slot.transform.localPosition = localStart;
             slot.transform.localScale = localScale;
             flightRenderer = slot;
 
             // The Key icon stands upright with its bit at the bottom. In flight it
-            // lies down so the bit points at the Lock, then turns about its own
-            // long axis inside the Lock like a key turning in a keyhole.
-            float layDownAngle = localTarget.x >= localStart.x ? KeyLayDownAngle : -KeyLayDownAngle;
+            // lies down so the bit points at the Lock and lands with its tip at
+            // the Lock's near edge. It then slides in behind the Lock, which hides
+            // the inserted bit, and turns about its own long axis like a key
+            // turning in a keyhole.
+            float direction = lockCentre.x >= localStart.x ? 1f : -1f;
+            float layDownAngle = KeyLayDownAngle * direction;
+            Bounds lockBounds = badgeRenderer.sprite.bounds;
+            Vector3 lockScale = badgeRenderer.transform.localScale;
+            float lockHalfWidth = lockBounds.extents.x * Mathf.Abs(lockScale.x);
+            Bounds keyBounds = keySprite.bounds;
+            float keyCentreToTip = (keyBounds.center.y - keyBounds.min.y) * Mathf.Abs(localScale.y);
+            float keyholeY = lockCentre.y + (lockBounds.center.y + config.KeyholeHeightOffset * lockBounds.size.y) * lockScale.y;
+            float insertedTipX = lockCentre.x + direction * config.KeyInsertedTipOffset * lockHalfWidth;
+            Vector3 insertedPosition = new Vector3(insertedTipX - direction * keyCentreToTip, keyholeY, localStart.z);
+            Vector3 entryPosition = new Vector3(
+                lockCentre.x - direction * (lockHalfWidth + keyCentreToTip),
+                keyholeY,
+                localStart.z);
+
             float ownerScale = Mathf.Max(Mathf.Abs(owner.lossyScale.y), .0001f);
             flightSequence = DOTween.Sequence()
                 .Append(slot.transform
-                    .DOLocalJump(localTarget, config.KeyFlightArcHeight / ownerScale, 1, config.KeyFlightDuration)
+                    .DOLocalJump(entryPosition, config.KeyFlightArcHeight / ownerScale, 1, config.KeyFlightDuration)
                     .SetEase(config.KeyFlightEase))
                 .Join(slot.transform
                     .DOLocalRotate(new Vector3(0f, 0f, layDownAngle), config.KeyFlightDuration)
                     .SetEase(config.KeyFlightEase))
+                .AppendCallback(moveKeyBehindLockCallback)
+                .Append(slot.transform
+                    .DOLocalMove(insertedPosition, config.KeyInsertDuration)
+                    .SetEase(config.KeyInsertEase))
                 .Append(slot.transform
                     .DOLocalRotate(new Vector3(0f, config.KeyTurnAngle, 0f), config.KeyTurnDuration, RotateMode.LocalAxisAdd)
                     .SetEase(config.KeyTurnEase))
@@ -184,6 +207,19 @@ namespace GravityPuzzle.Presentation.Views
             Release(ref badgeRenderer);
             Release(ref flightRenderer);
             hasBadgePosition = false;
+            isKeyBehindLock = false;
+        }
+
+        private int GetFlightSortingOrder(int lockSortingOrder)
+        {
+            return isKeyBehindLock ? lockSortingOrder - 1 : lockSortingOrder + 1;
+        }
+
+        private void MoveKeyBehindLock()
+        {
+            isKeyBehindLock = true;
+            if (flightRenderer != null && badgeRenderer != null)
+                flightRenderer.sortingOrder = GetFlightSortingOrder(badgeRenderer.sortingOrder);
         }
 
         private static void AppendBreak(Sequence sequence, SpriteRenderer renderer, TweenConfig config)
