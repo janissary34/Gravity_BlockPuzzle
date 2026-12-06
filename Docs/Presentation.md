@@ -45,6 +45,21 @@ does not look like a button press or collapse their button artwork.
 
 ## Piece renderer ownership
 
+Every piece visual (part slot sprites, `Ice Presentation Slots`, counters, outline
+loops, lift shadows) lives under the prefab's `Visual Root` child; collision slots
+stay directly under the piece root. Runtime code parents piece visuals to
+`PuzzlePiece.PresentationRoot`, never to the piece root. Presentation may scale or
+offset `Visual Root`; the piece root transform, body and collision slots stay the
+grid/physics representation. `Visual Root` must be at rest (identity) whenever
+the piece is not selected. Run `Gravity Puzzle/Refactor/Add BlockPiece Visual Root`
+after re-authoring the prefab hierarchy.
+
+`PieceLiftView` gives a selected piece its "held in hand" feedback: `Visual Root`
+grows about the piece centre (a combined group uses the group's shared centre) and
+pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneath
+them. Deselection drops it back; spawn, despawn and fragment reset restore it
+immediately. `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour.
+
 `PuzzlePiece` keeps authored presentation renderers in `Ice Presentation Slots` on the pooled `BlockPiece` prefab.
 
 The first renderer in this collection is reserved for the intact whole-piece silhouette (`wholePieceRenderer`). It must not be borrowed by bomb, ice, frost, release, or other overlay effects.
@@ -108,8 +123,8 @@ boundary loops, and emits explicit fixed-segment arcs at convex corners. Concave
 corners use intersecting offset edges. Sprite alpha, Sprite physics shapes,
 `CompositeCollider2D` paths, and collider skin are never read for this presentation.
 
-`BlockPiece.prefab` owns one root outline renderer and seven disabled child renderers
-named `Outline Loop 1` through `Outline Loop 7`. `PuzzlePiece` caches that fixed
+`BlockPiece.prefab` owns eight outline renderers named `Outline Loop 0` (the
+primary contour, `PuzzlePiece.primaryOutline`) through `Outline Loop 7`. `PuzzlePiece` caches that fixed
 pool once in `Awake`; every loop is independently configured, reset, hidden for Box
 reveal and shredder presentation, and restored with the same colour, width, and
 sorting state. The eight-renderer capacity is an authored presentation limit: if a

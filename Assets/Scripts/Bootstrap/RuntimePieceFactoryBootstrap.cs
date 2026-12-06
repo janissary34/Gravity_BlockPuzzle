@@ -512,10 +512,10 @@ namespace GravityPuzzle.Bootstrap
             PieceGridFallView gridFallView = prefab.GetComponent<PieceGridFallView>();
             if (prefab.GetComponent<Rigidbody2D>() == null ||
                 prefab.GetComponent<CompositeCollider2D>() == null ||
-                prefab.GetComponent<LineRenderer>() == null ||
+                !prefab.HasAuthoredPrimaryOutline ||
                 gridFallView == null)
             {
-                error = "BlockPiece prefab is missing a required root component (Rigidbody2D, CompositeCollider2D, LineRenderer or PieceGridFallView).";
+                error = "BlockPiece prefab is missing a required component (root Rigidbody2D, CompositeCollider2D, PieceGridFallView, or its primary outline LineRenderer).";
                 return false;
             }
 

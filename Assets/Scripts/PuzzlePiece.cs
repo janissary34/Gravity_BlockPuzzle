@@ -16,7 +16,7 @@ namespace GravityPuzzle
     /// Identifies the root of one complete movable puzzle piece.
     /// Its child colliders form the body and the smaller hook geometry.
     /// </summary>
-    [RequireComponent(typeof(Rigidbody2D), typeof(CompositeCollider2D), typeof(LineRenderer))]
+    [RequireComponent(typeof(Rigidbody2D), typeof(CompositeCollider2D))]
     public sealed class PuzzlePiece : MonoBehaviour, IPoolable, IPoolReturnReceiver<PuzzlePiece>, IRopeScissorPiece
     {
         public readonly struct TargetableCell
@@ -69,6 +69,8 @@ namespace GravityPuzzle
         public PieceGridFallView GridFallView { get; private set; }
         public CompositeCollider2D CompositeCollider => compositeCollider;
         public LineRenderer Outline => rootOutline;
+        /// <summary>True when the prefab provides its primary outline; valid before Awake.</summary>
+        public bool HasAuthoredPrimaryOutline => primaryOutline != null || GetComponent<LineRenderer>() != null;
         internal RuntimePieceOutlineGrid OutlineGrid => outlineGrid;
         internal int OutlineRendererCount => outlineRenderers.Count;
         public bool IsSelected => isSelected;
@@ -227,6 +229,11 @@ namespace GravityPuzzle
         private CompositeCollider2D compositeCollider;
         private bool isBatchingCompositeGeometry;
         private LineRenderer rootOutline;
+        [Tooltip("Primary contour outline. It lives under the visual root so presentation transforms move it with the piece visuals.")]
+        [SerializeField] private LineRenderer primaryOutline;
+        private PieceLiftView liftView;
+        private Vector2 liftPivotOverride;
+        private bool hasLiftPivotOverride;
         // The prefab owns these renderers. They are cached once because a grid
         // silhouette can have an outer loop plus interior or island loops.
         private readonly List<LineRenderer> outlineRenderers = new List<LineRenderer>(8);
@@ -420,7 +427,8 @@ namespace GravityPuzzle
             GridFallView = GetComponent<PieceGridFallView>();
             shredderDissolvePresentation = GetComponent<ShredderDissolvePresentation>();
             compositeCollider = GetComponent<CompositeCollider2D>();
-            rootOutline = GetComponent<LineRenderer>();
+            liftView = GetComponent<PieceLiftView>();
+            rootOutline = primaryOutline != null ? primaryOutline : GetComponent<LineRenderer>();
             if (rootOutline != null)
                 outlineRenderers.Add(rootOutline);
             LineRenderer[] cachedOutlineRenderers = GetComponentsInChildren<LineRenderer>(true);
@@ -606,6 +614,7 @@ namespace GravityPuzzle
             hammerIceHitCount = 0;
             useFullCollisionGeometry = false;
             isSelected = false;
+            ResetLiftPresentation();
             isBoosterTargeted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
@@ -630,6 +639,7 @@ namespace GravityPuzzle
             shredderHandoffMode = ShredderHandoffMode.None;
             keepShredderGridReservationUntilDespawn = false;
             isSelected = false;
+            ResetLiftPresentation();
             isBoosterTargeted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
@@ -1496,6 +1506,65 @@ namespace GravityPuzzle
             this.isSelected = isSelected;
 
             ApplyOutlinePresentation();
+            ApplyLiftPresentation();
+        }
+
+        /// <summary>
+        /// Parent of every piece visual. Presentation may scale or offset it;
+        /// the piece root, body and collision slots stay authoritative.
+        /// </summary>
+        internal Transform PresentationRoot => liftView != null ? liftView.VisualRoot : transform;
+
+        /// <summary>
+        /// Makes the next lift scale about <paramref name="worldPivot"/> so a
+        /// combined group grows as one shape instead of overlapping members.
+        /// </summary>
+        public void SetLiftPivotWorld(Vector2 worldPivot)
+        {
+            liftPivotOverride = transform.InverseTransformPoint(worldPivot);
+            hasLiftPivotOverride = true;
+        }
+
+        /// <summary>World-space bounds of the piece's cell presentation.</summary>
+        public bool TryGetPresentationWorldBounds(out Bounds bounds)
+        {
+            if (collisionCellVisuals == null || collisionCellVisuals.Count == 0)
+            {
+                bounds = default;
+                return false;
+            }
+
+            GetModularPresentationBounds(out Vector2 center, out Vector2 size);
+            Vector3 scale = transform.lossyScale;
+            bounds = new Bounds(
+                transform.TransformPoint(center),
+                new Vector3(size.x * Mathf.Abs(scale.x), size.y * Mathf.Abs(scale.y), 0f));
+            return true;
+        }
+
+        private void ApplyLiftPresentation()
+        {
+            if (liftView == null)
+                return;
+
+            if (!isSelected)
+            {
+                hasLiftPivotOverride = false;
+                liftView.Drop();
+                return;
+            }
+
+            Vector2 pivot = liftPivotOverride;
+            if (!hasLiftPivotOverride && collisionCellVisuals != null)
+                GetModularPresentationBounds(out pivot, out _);
+            liftView.Lift(pivot);
+        }
+
+        private void ResetLiftPresentation()
+        {
+            hasLiftPivotOverride = false;
+            if (liftView != null)
+                liftView.ResetImmediate();
         }
 
         /// <summary>
@@ -1861,6 +1930,7 @@ namespace GravityPuzzle
             destructionReported = false;
             useFullCollisionGeometry = false;
             isSelected = false;
+            ResetLiftPresentation();
             isBoosterTargeted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
@@ -2910,7 +2980,7 @@ namespace GravityPuzzle
 
                 keyLockBadge.ShowBadge(
                     slot,
-                    transform,
+                    PresentationRoot,
                     sprite,
                     keyLockBadgeMaterial,
                     keyLockBadgeColor,
@@ -2950,7 +3020,7 @@ namespace GravityPuzzle
         {
             IsKey = false;
             keyBadgeDetached = true;
-            keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+            keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
         }
 
         /// <summary>
@@ -2987,7 +3057,7 @@ namespace GravityPuzzle
             keyArrivalHandler = onArrived;
             bool isPlaying = keyLockBadge.PlayKeyArrival(
                 slot,
-                transform,
+                PresentationRoot,
                 keyBadgeSprite,
                 keyLockBadgeMaterial,
                 keyLockBadgeColor,
@@ -3029,9 +3099,9 @@ namespace GravityPuzzle
             IsKeyLocked = false;
             keyArrivalHandler = null;
             if (keyTurnedInLock)
-                keyLockBadge?.PlayUnlockFade(GridFallView != null ? GridFallView.Config : null, transform);
+                keyLockBadge?.PlayUnlockFade(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
             else
-                keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+                keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
             if (Body != null)
                 Body.WakeUp();
             return true;
@@ -3195,7 +3265,7 @@ namespace GravityPuzzle
                     {
                         ropeBadge.ShowScissorBadge(
                             slot,
-                            transform,
+                            PresentationRoot,
                             scissorBadgeSprite,
                             ropeScissorMaterial,
                             scissorBadgeColor,
@@ -3260,7 +3330,7 @@ namespace GravityPuzzle
                 ropeBadge.ShowBand(
                     scissorId,
                     slot,
-                    transform,
+                    PresentationRoot,
                     ropeBandSprite,
                     ropeScissorMaterial,
                     activeRopeColors[index],
@@ -3366,7 +3436,7 @@ namespace GravityPuzzle
         {
             IsScissor = false;
             scissorBadgeDetached = true;
-            ropeBadge?.PlayScissorBadgeBreak(GridFallView != null ? GridFallView.Config : null, transform);
+            ropeBadge?.PlayScissorBadgeBreak(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
         }
 
         public bool TryBeginScissorArrival(
@@ -3393,7 +3463,7 @@ namespace GravityPuzzle
                 scissorId,
                 slot,
                 frontSlot,
-                transform,
+                PresentationRoot,
                 snips ? scissorFlightBladeBackSprite : scissorBadgeSprite,
                 snips ? scissorFlightBladeFrontSprite : null,
                 ropeScissorMaterial,
@@ -3424,7 +3494,7 @@ namespace GravityPuzzle
             activeRopeScissorIds.RemoveAt(index);
             activeRopeColors.RemoveAt(index);
             activeRopeLayoutSlots.RemoveAt(index);
-            ropeBadge?.PlayBandCut(scissorId, GridFallView != null ? GridFallView.Config : null, transform);
+            ropeBadge?.PlayBandCut(scissorId, GridFallView != null ? GridFallView.Config : null, PresentationRoot);
             if (activeRopeScissorIds.Count == 0)
                 OpenRope();
             return true;
@@ -3440,7 +3510,7 @@ namespace GravityPuzzle
             for (int index = 0; index < activeRopeScissorIds.Count; index++)
             {
                 releasedScissorIds?.Add(activeRopeScissorIds[index]);
-                ropeBadge?.PlayBandCut(activeRopeScissorIds[index], config, transform);
+                ropeBadge?.PlayBandCut(activeRopeScissorIds[index], config, PresentationRoot);
             }
 
             activeRopeScissorIds.Clear();
@@ -4560,7 +4630,7 @@ namespace GravityPuzzle
                 return;
             }
 
-            renderer.transform.SetParent(transform, false);
+            renderer.transform.SetParent(PresentationRoot, false);
             renderer.transform.position = new Vector3(
                 overlayCenter.x,
                 overlayCenter.y,
@@ -4716,7 +4786,7 @@ namespace GravityPuzzle
 
             iceCounterText.text = FormatCounterText(Mathf.Max(0, remainingCount));
 
-            iceCounterText.transform.SetParent(transform, false);
+            iceCounterText.transform.SetParent(PresentationRoot, false);
             iceCounterText.transform.localPosition = new Vector3(
                 localCenter.x + iceCounterOffset.x,
                 localCenter.y + iceCounterOffset.y,
@@ -4779,7 +4849,7 @@ namespace GravityPuzzle
 
             counterText.text = FormatCounterText(Mathf.Max(0, remainingCount));
 
-            counterText.transform.SetParent(transform, false);
+            counterText.transform.SetParent(PresentationRoot, false);
             counterText.transform.localPosition = targetLocalPos;
             counterText.transform.localRotation = Quaternion.identity;
             counterText.transform.localScale = Vector3.one;
@@ -4983,7 +5053,7 @@ namespace GravityPuzzle
                 !TryGetAvailableIceSlot(out SpriteRenderer releaseRenderer))
                 return;
 
-            releaseRenderer.transform.SetParent(transform, false);
+            releaseRenderer.transform.SetParent(PresentationRoot, false);
             releaseRenderer.transform.localPosition = wholePieceRenderer.transform.localPosition;
             releaseRenderer.transform.localRotation = wholePieceRenderer.transform.localRotation;
             releaseRenderer.transform.localScale = wholePieceRenderer.transform.localScale;
@@ -5198,7 +5268,7 @@ namespace GravityPuzzle
             Vector2 clipMaximum,
             string rendererName)
         {
-            renderer.transform.SetParent(transform, false);
+            renderer.transform.SetParent(PresentationRoot, false);
             renderer.transform.localPosition = source.transform.localPosition;
             renderer.transform.localRotation = source.transform.localRotation;
             renderer.transform.localScale = source.transform.localScale;
@@ -5370,7 +5440,7 @@ namespace GravityPuzzle
             if (sprite.bounds.size.x <= 0f || sprite.bounds.size.y <= 0f)
                 return;
 
-            wholePieceRenderer.transform.SetParent(transform, false);
+            wholePieceRenderer.transform.SetParent(PresentationRoot, false);
             wholePieceRenderer.transform.localPosition = center;
             bool swapsDimensions = wholePieceTransform.QuarterTurns % 2 != 0;
             wholePieceRenderer.transform.localRotation = Quaternion.Euler(
@@ -5462,7 +5532,7 @@ namespace GravityPuzzle
                     continue;
 
                 Vector2 targetSize = Vector2.Scale(segment.Size, unitSize);
-                renderer.transform.SetParent(transform, false);
+                renderer.transform.SetParent(PresentationRoot, false);
                 renderer.transform.localPosition = center + Vector2.Scale(segment.Offset, unitSize);
                 renderer.transform.localRotation = Quaternion.identity;
                 renderer.sprite = segment.Sprite;

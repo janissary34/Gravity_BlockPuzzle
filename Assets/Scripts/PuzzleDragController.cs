@@ -2082,10 +2082,18 @@ namespace GravityPuzzle
                 TakeGridPresentationOwnershipForDrag(groupPiece);
                 if (TryGetCommittedGridPresentationPosition(groupPiece, out Vector2 committedPosition))
                     groupPiece.SetGridPresentationPosition(committedPosition, synchronizeTransforms: false);
-                groupPiece.SetSelected(true);
             }
             if (selectedJointGroupPieces.Count > 1)
+            {
                 Physics2D.SyncTransforms();
+                AssignGroupLiftPivot(selectedJointGroupPieces);
+            }
+            for (int groupIndex = 0; groupIndex < selectedJointGroupPieces.Count; groupIndex++)
+            {
+                PuzzlePiece groupPiece = selectedJointGroupPieces[groupIndex];
+                if (groupPiece != null && groupPiece.Body != null)
+                    groupPiece.SetSelected(true);
+            }
 
             dragTarget = body.position;
             pendingDragIntent = Vector2.zero;
@@ -2106,6 +2114,39 @@ namespace GravityPuzzle
             dragTarget = body.position;
             pendingDragIntent = Vector2.zero;
             lastResolvedDragPosition = body.position;
+        }
+
+        /// <summary>
+        /// A combined group lifts about its shared centre so its members grow
+        /// as one shape. Members move rigidly while dragged, so a pivot taken
+        /// in each member's local space stays valid for the whole drag.
+        /// </summary>
+        private static void AssignGroupLiftPivot(List<PuzzlePiece> groupPieces)
+        {
+            bool hasBounds = false;
+            Bounds groupBounds = default;
+            for (int index = 0; index < groupPieces.Count; index++)
+            {
+                PuzzlePiece groupPiece = groupPieces[index];
+                if (groupPiece == null || !groupPiece.TryGetPresentationWorldBounds(out Bounds pieceBounds))
+                    continue;
+
+                if (hasBounds)
+                {
+                    groupBounds.Encapsulate(pieceBounds);
+                }
+                else
+                {
+                    groupBounds = pieceBounds;
+                    hasBounds = true;
+                }
+            }
+
+            if (!hasBounds)
+                return;
+
+            for (int index = 0; index < groupPieces.Count; index++)
+                groupPieces[index]?.SetLiftPivotWorld(groupBounds.center);
         }
 
         private static PuzzlePiece TryResolveGridPieceAt(Vector2 worldPosition)
