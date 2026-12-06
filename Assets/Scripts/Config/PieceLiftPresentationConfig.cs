@@ -4,8 +4,8 @@ using UnityEngine;
 namespace GravityPuzzle.Config
 {
     /// <summary>
-    /// Tuning for the presentation-only "held in hand" lift of a selected piece:
-    /// its visual root grows slightly and a soft drop shadow appears beneath it.
+    /// Tuning for presentation-only feedback on a held piece: the "held in hand"
+    /// lift (slight growth plus a soft drop shadow) and the shake of a rejected drop.
     /// </summary>
     [CreateAssetMenu(fileName = "PieceLiftPresentationConfig", menuName = "Gravity Puzzle/Config/Piece Lift Presentation")]
     public sealed class PieceLiftPresentationConfig : ScriptableObject
@@ -23,6 +23,13 @@ namespace GravityPuzzle.Config
         [SerializeField] private Vector2 shadowOffset = new Vector2(.06f, -.1f);
         [SerializeField] private Color shadowColor = new Color(0f, 0f, 0f, .3f);
 
+        [Header("Rejected Drop Shake")]
+        [Tooltip("World-space horizontal amplitude of the shake played when a drop is rejected.")]
+        [Min(0f)] [SerializeField] private float rejectShakeAmplitude = .08f;
+        [Min(.001f)] [SerializeField] private float rejectShakeDuration = .22f;
+        [Tooltip("Full side-to-side swings during the shake. The amplitude fades out linearly.")]
+        [Min(1)] [SerializeField] private int rejectShakeCycles = 3;
+
         public float LiftedScale => liftedScale;
         public float LiftDuration => liftDuration;
         public Ease LiftEase => liftEase;
@@ -30,5 +37,8 @@ namespace GravityPuzzle.Config
         public Ease DropEase => dropEase;
         public Vector2 ShadowOffset => shadowOffset;
         public Color ShadowColor => shadowColor;
+        public float RejectShakeAmplitude => rejectShakeAmplitude;
+        public float RejectShakeDuration => rejectShakeDuration;
+        public int RejectShakeCycles => rejectShakeCycles;
     }
 }

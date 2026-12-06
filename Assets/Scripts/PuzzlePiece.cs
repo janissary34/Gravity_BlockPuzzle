@@ -1560,6 +1560,13 @@ namespace GravityPuzzle
             liftView.Lift(pivot);
         }
 
+        /// <summary>Presentation-only side-to-side shake for a rejected drop.</summary>
+        public void PlayRejectShake()
+        {
+            if (liftView != null)
+                liftView.PlayRejectShake();
+        }
+
         private void ResetLiftPresentation()
         {
             hasLiftPivotOverride = false;

@@ -142,7 +142,8 @@ namespace GravityPuzzle.Infrastructure.Services
             if (config != null) Play(buttonClicks.Next(), config.ButtonClickVolume);
         }
 
-        public static void PieceSelected()
+        /// <summary>Played once when a dragged piece is released onto a valid board position.</summary>
+        public static void PieceDropped()
         {
             if (config != null) Play(pieceDrops.Next(), config.PieceDropVolume);
         }

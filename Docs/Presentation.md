@@ -58,7 +58,11 @@ after re-authoring the prefab hierarchy.
 grows about the piece centre (a combined group uses the group's shared centre) and
 pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneath
 them. Deselection drops it back; spawn, despawn and fragment reset restore it
-immediately. `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour.
+immediately. A rejected drop (the release could not commit and the piece is
+restored) plays a short side-to-side shake on `Visual Root` for every group member,
+composed with the lift; it fades to zero so the piece always ends at rest.
+`PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour, and the
+shake amplitude, duration and cycle count.
 
 `PuzzlePiece` keeps authored presentation renderers in `Ice Presentation Slots` on the pooled `BlockPiece` prefab.
 

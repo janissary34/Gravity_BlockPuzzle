@@ -2065,7 +2065,6 @@ namespace GravityPuzzle
             // One pulse per pick-up. Pulsing from the per-frame drag path ran a
             // native vibrator call every frame on Android and stalled the drag.
             HapticFeedbackRuntime.PieceSelected();
-            SoundFeedbackRuntime.PieceSelected();
             PrototypeBoard.Active.CollectJointGroupPieces(piece, selectedJointGroupPieces);
             // A queued gravity plan or a still-owned fall tween can otherwise
             // restore an old body pose after this drag has started.
@@ -2245,7 +2244,10 @@ namespace GravityPuzzle
             if (TryCommitCanonicalSnapRelease(selectedPiece, isCombined, out Vector2 releasePosition))
             {
                 if (allowDropFeedback)
+                {
                     HapticFeedbackRuntime.ValidDrop();
+                    SoundFeedbackRuntime.PieceDropped();
+                }
 
                 PuzzlePiece releasePiece = selectedPiece;
                 if (isCombined)
@@ -2262,7 +2264,11 @@ namespace GravityPuzzle
 
             bool restored = TryRestoreDragEndFallback(selectedPiece, selectedJointGroupPieces, isCombined, currentModel.Anchor);
             if (allowDropFeedback)
+            {
                 HapticFeedbackRuntime.InvalidDrop();
+                for (int groupIndex = 0; groupIndex < selectedJointGroupPieces.Count; groupIndex++)
+                    selectedJointGroupPieces[groupIndex]?.PlayRejectShake();
+            }
 
             if (!restored)
             {

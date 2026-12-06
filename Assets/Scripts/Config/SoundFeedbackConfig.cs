@@ -12,7 +12,7 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float buttonClickVolume = 1f;
 
         [Header("Pieces")]
-        [Tooltip("Played when a piece is grabbed/picked up for dragging.")]
+        [Tooltip("Played when a dragged piece is released onto a valid board position.")]
         [SerializeField] private AudioClip[] pieceDropClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float pieceDropVolume = 1f;
 

@@ -23,9 +23,14 @@ namespace GravityPuzzle.Presentation.Views
         private SpriteRenderer[] shadowSources = new SpriteRenderer[0];
         private DOGetter<float> scaleGetter;
         private DOSetter<float> scaleSetter;
+        private DOGetter<float> shakeGetter;
+        private DOSetter<float> shakeSetter;
         private Tween scaleTween;
+        private Tween shakeTween;
         private Vector2 pivot;
         private float currentScale = 1f;
+        private float shakeProgress;
+        private float shakeOffsetX;
         private int activeShadowCount;
         private bool isLifted;
         private bool warnedShadowCapacity;
@@ -36,6 +41,8 @@ namespace GravityPuzzle.Presentation.Views
         {
             scaleGetter = GetScale;
             scaleSetter = ApplyScale;
+            shakeGetter = GetShakeProgress;
+            shakeSetter = ApplyShakeProgress;
             CacheShadowSources();
         }
 
@@ -47,6 +54,7 @@ namespace GravityPuzzle.Presentation.Views
 
             isLifted = true;
             pivot = localPivot;
+            StopShake();
             ApplyScale(currentScale);
             ShowShadows();
             AnimateScale(config.LiftedScale, config.LiftDuration, config.LiftEase);
@@ -62,11 +70,28 @@ namespace GravityPuzzle.Presentation.Views
             AnimateScale(1f, config.DropDuration, config.DropEase);
         }
 
+        /// <summary>Shakes the visuals side to side once, fading out; used when a drop is rejected.</summary>
+        public void PlayRejectShake()
+        {
+            if (isLifted || visualRoot == null || config == null)
+                return;
+
+            shakeTween?.Kill();
+            shakeProgress = 0f;
+            shakeTween = DOTween.To(shakeGetter, shakeSetter, 1f, config.RejectShakeDuration)
+                .SetEase(Ease.Linear)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable);
+        }
+
         /// <summary>Restores the resting pose without animation (pool reuse, despawn, shredder handoff).</summary>
         public void ResetImmediate()
         {
             scaleTween?.Kill();
             scaleTween = null;
+            shakeTween?.Kill();
+            shakeTween = null;
+            shakeProgress = 0f;
+            shakeOffsetX = 0f;
             isLifted = false;
             HideShadows();
             currentScale = 1f;
@@ -87,12 +112,39 @@ namespace GravityPuzzle.Presentation.Views
 
         private float GetScale() => currentScale;
 
+        private float GetShakeProgress() => shakeProgress;
+
         private void ApplyScale(float scale)
         {
             currentScale = scale;
-            float pivotShift = 1f - scale;
-            visualRoot.localScale = new Vector3(scale, scale, 1f);
-            visualRoot.localPosition = new Vector3(pivot.x * pivotShift, pivot.y * pivotShift, 0f);
+            ApplyVisualRootTransform();
+        }
+
+        // The swing is a sine whose amplitude fades linearly to zero, so the
+        // shake always ends exactly at the resting position.
+        private void ApplyShakeProgress(float progress)
+        {
+            shakeProgress = progress;
+            float rootScaleX = transform.lossyScale.x;
+            float amplitude = rootScaleX != 0f ? config.RejectShakeAmplitude / rootScaleX : 0f;
+            shakeOffsetX = amplitude * (1f - progress) *
+                Mathf.Sin(progress * config.RejectShakeCycles * 2f * Mathf.PI);
+            ApplyVisualRootTransform();
+        }
+
+        private void StopShake()
+        {
+            shakeTween?.Kill();
+            shakeTween = null;
+            shakeProgress = 0f;
+            shakeOffsetX = 0f;
+        }
+
+        private void ApplyVisualRootTransform()
+        {
+            float pivotShift = 1f - currentScale;
+            visualRoot.localScale = new Vector3(currentScale, currentScale, 1f);
+            visualRoot.localPosition = new Vector3(pivot.x * pivotShift + shakeOffsetX, pivot.y * pivotShift, 0f);
         }
 
         private void ShowShadows()
