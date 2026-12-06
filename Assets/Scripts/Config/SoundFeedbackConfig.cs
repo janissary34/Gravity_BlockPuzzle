@@ -59,7 +59,8 @@ namespace GravityPuzzle.Config
         [Header("Joint Springs")]
         [Tooltip("Played when a combined block's springs break apart (map exit or shredder). Several springs in one frame play once.")]
         [SerializeField] private AudioClip[] springBreakClips = new AudioClip[0];
-        [Range(0f, 1f)] [SerializeField] private float springBreakVolume = 1f;
+        [Tooltip("Values above 1 boost the clip beyond its recorded level.")]
+        [Range(0f, 2f)] [SerializeField] private float springBreakVolume = 1f;
 
         [Header("Bomb")]
         [Tooltip("Played at the burst moment when an expired Bomb block explodes.")]
