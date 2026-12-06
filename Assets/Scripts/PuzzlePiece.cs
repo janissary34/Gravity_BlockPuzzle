@@ -7,6 +7,7 @@ using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Infrastructure.Pooling;
+using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
 using GravityPuzzle.Presentation.VFX;
 
@@ -3614,7 +3615,10 @@ namespace GravityPuzzle
 
                     int remainingCount = frozenUntilDestroyedCount - destroyedPieceCount;
                     if (previousFrozenRemaining >= 0 && remainingCount < previousFrozenRemaining)
+                    {
                         PlayIceCrackFeedback();
+                        SoundFeedbackRuntime.IceCounterStep();
+                    }
 
                     iceReleaseAnimating = false;
                     previousFrozenRemaining = remainingCount;
@@ -3633,9 +3637,14 @@ namespace GravityPuzzle
                     if ((wasFrozen || iceRenderers.Count > 0) && !iceReleaseAnimating)
                     {
                         if (rehideBoxReveal)
+                        {
                             ClearIceVisuals();
+                        }
                         else
+                        {
                             PlayIceReleaseAnimation();
+                            SoundFeedbackRuntime.IceBroken();
+                        }
                     }
                     else if (!iceReleaseAnimating)
                     {

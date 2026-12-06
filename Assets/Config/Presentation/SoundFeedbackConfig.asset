@@ -45,6 +45,13 @@ MonoBehaviour:
   boxBreakClips:
   - {fileID: 8300000, guid: cd16a221171174f01be1892f9f02cf97, type: 3}
   boxBreakVolume: 1
+  iceCounterStepClips:
+  - {fileID: 8300000, guid: d95fbeb2fde4c4a8a82a9be8ddfcf1db, type: 3}
+  iceCounterStepVolume: 0.45
+  iceBreakClips:
+  - {fileID: 8300000, guid: 0136d186b2f4646fb981ce3afdc0d080, type: 3}
+  - {fileID: 8300000, guid: 76d63e80637c84537a0a83d0f952ceae, type: 3}
+  iceBreakVolume: 1
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1

@@ -26,6 +26,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastElevatorOpenFrame = -1;
         private static int lastBoxCounterStepFrame = -1;
         private static int lastBoxBreakFrame = -1;
+        private static int lastIceCounterStepFrame = -1;
+        private static int lastIceBreakFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence barFills = new ShuffledClipSequence();
@@ -36,6 +38,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence boxCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -81,6 +85,8 @@ namespace GravityPuzzle.Infrastructure.Services
             lastElevatorOpenFrame = -1;
             lastBoxCounterStepFrame = -1;
             lastBoxBreakFrame = -1;
+            lastIceCounterStepFrame = -1;
+            lastIceBreakFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -92,6 +98,8 @@ namespace GravityPuzzle.Infrastructure.Services
             boxCounterSteps.Reset(config != null ? config.BoxCounterStepClips : null);
             boxBreaks.Reset(config != null ? config.BoxBreakClips : null);
             shredderPieceCompletions.Reset(config != null ? config.ShredderPieceCompletedClips : null);
+            iceCounterSteps.Reset(config != null ? config.IceCounterStepClips : null);
+            iceBreaks.Reset(config != null ? config.IceBreakClips : null);
 
             if (clockTickingSource != null)
             {
@@ -220,6 +228,34 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastBoxBreakFrame = frame;
             Play(boxBreaks.Next(), config.BoxBreakVolume);
+        }
+
+        /// <summary>Every ice counter drops together, so the cue plays once per frame.</summary>
+        public static void IceCounterStep()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastIceCounterStepFrame)
+                return;
+
+            lastIceCounterStepFrame = frame;
+            Play(iceCounterSteps.Next(), config.IceCounterStepVolume);
+        }
+
+        /// <summary>Plays when an ice block fully melts; several melting in one frame play once.</summary>
+        public static void IceBroken()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastIceBreakFrame)
+                return;
+
+            lastIceBreakFrame = frame;
+            Play(iceBreaks.Next(), config.IceBreakVolume);
         }
 
         /// <summary>
@@ -356,7 +392,7 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
         /// <summary>
-        /// Plays every clip once in random order, then reshuffles. With three or more clips the
+        /// Plays every clip once in random order, then reshuffles. With two or more clips the
         /// first clip of a new round never repeats the last clip of the previous round.
         /// </summary>
         private sealed class ShuffledClipSequence
@@ -399,7 +435,7 @@ namespace GravityPuzzle.Infrastructure.Services
                     (order[index], order[swapIndex]) = (order[swapIndex], order[index]);
                 }
 
-                if (order.Length > 2 && order[0] == lastIndex)
+                if (order.Length > 1 && order[0] == lastIndex)
                     (order[0], order[order.Length - 1]) = (order[order.Length - 1], order[0]);
 
                 cursor = 0;

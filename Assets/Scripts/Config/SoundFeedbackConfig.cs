@@ -50,6 +50,14 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] boxBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float boxBreakVolume = 1f;
 
+        [Header("Ice")]
+        [Tooltip("Played once per frame when ice counters go down by one. Keep it quiet: it fires on every piece destruction while ice is on the board.")]
+        [SerializeField] private AudioClip[] iceCounterStepClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float iceCounterStepVolume = .45f;
+        [Tooltip("Played once per frame when an ice block fully melts. With two or more clips the same clip never plays twice in a row.")]
+        [SerializeField] private AudioClip[] iceBreakClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float iceBreakVolume = 1f;
+
         [Header("Shredder")]
         [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
@@ -82,6 +90,10 @@ namespace GravityPuzzle.Config
         public float BoxCounterStepVolume => boxCounterStepVolume;
         public AudioClip[] BoxBreakClips => boxBreakClips;
         public float BoxBreakVolume => boxBreakVolume;
+        public AudioClip[] IceCounterStepClips => iceCounterStepClips;
+        public float IceCounterStepVolume => iceCounterStepVolume;
+        public AudioClip[] IceBreakClips => iceBreakClips;
+        public float IceBreakVolume => iceBreakVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
         public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;
