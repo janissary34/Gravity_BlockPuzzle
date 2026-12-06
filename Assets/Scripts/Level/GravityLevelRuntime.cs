@@ -238,8 +238,8 @@ namespace GravityPuzzle
         }
 
         public const int InitialPlayerCoinAmount = 9999;
-        public const int CoinRewardPerLevel = 40;
         private const string SpentCoinPrefsKey = "GravityPuzzle.PlayerCoins.Spent.v2";
+        private const string EarnedCoinPrefsKey = "GravityPuzzle.PlayerCoins.Earned.v1";
 
         public static event Action<int> PlayerCoinAmountChanged;
 
@@ -309,17 +309,29 @@ namespace GravityPuzzle
             : 0;
 
         /// <summary>
-        /// Player's coin total at the start of the active campaign level minus any spent coins.
-        /// Starts at 1000 on Level 1 and increases by 40 for each completed level.
+        /// Player's coin balance: the starting grant plus every level reward
+        /// credited through <see cref="AwardPlayerCoins"/>, minus spent coins.
         /// </summary>
         public static int CurrentPlayerCoinAmount
         {
             get
             {
-                int earned = InitialPlayerCoinAmount + (CurrentLevelNumber - 1) * CoinRewardPerLevel;
+                int earned = Mathf.Max(0, PlayerPrefs.GetInt(EarnedCoinPrefsKey, 0));
                 int spent = Mathf.Max(0, PlayerPrefs.GetInt(SpentCoinPrefsKey, 0));
-                return Mathf.Max(0, earned - spent);
+                return Mathf.Max(0, InitialPlayerCoinAmount + earned - spent);
             }
+        }
+
+        /// <summary>Credits <paramref name="amount"/> coins to the player's balance.</summary>
+        public static void AwardPlayerCoins(int amount)
+        {
+            if (amount <= 0)
+                return;
+
+            int nextEarned = Mathf.Max(0, PlayerPrefs.GetInt(EarnedCoinPrefsKey, 0)) + amount;
+            PlayerPrefs.SetInt(EarnedCoinPrefsKey, nextEarned);
+            PlayerPrefs.Save();
+            PlayerCoinAmountChanged?.Invoke(CurrentPlayerCoinAmount);
         }
 
         /// <summary>

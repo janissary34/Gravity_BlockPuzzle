@@ -779,6 +779,9 @@ namespace GravityPuzzle
         [Tooltip("Win Panel içindeki, tamamlanan campaign levelini gösteren TMP metni.")]
         [SerializeField] private TMP_Text completedLevelText;
 
+        [Tooltip("Coin ödülünün sayma ve HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
+        [SerializeField] private WinCoinRewardPresentation winCoinRewardPresentation;
+
         [Header("Win Audio")]
         [Tooltip("Audio clip played when the win panel opens (e.g. Level Up Fanfare).")]
         [SerializeField] private AudioClip winFanfareAudioClip;
@@ -3454,6 +3457,7 @@ namespace GravityPuzzle
                     // they finish alongside the win panel instead of gating it.
                     progress?.CompleteForBoardClear();
                     boardCleared = true;
+                    AwardLevelCoinReward();
                     TryTransitionGameState(GameState.LevelComplete);
                     winPanelRevealPending = true;
                     winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);
@@ -3657,6 +3661,27 @@ namespace GravityPuzzle
             winPanel.SetActive(true);
             RestartWinParticleEffects();
             PlayWinFanfare();
+            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
+            {
+                int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+                winCoinRewardPresentation.Play(awardedCoinReward, balance - awardedCoinReward, balance);
+            }
+        }
+
+        private int awardedCoinReward;
+
+        /// <summary>
+        /// Credits the level reward once, at board clear, so leaving the win
+        /// panel early can never lose it. The HUD is held at the old balance
+        /// until the reward presentation flies the coins in.
+        /// </summary>
+        private void AwardLevelCoinReward()
+        {
+            awardedCoinReward = GravityLevelRuntime.CurrentLevelCoinAmount;
+            int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+            GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
+            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
+                winCoinRewardPresentation.HoldHudAt(previousBalance);
         }
 
         private void CacheWinPanelLayoutReferences()
