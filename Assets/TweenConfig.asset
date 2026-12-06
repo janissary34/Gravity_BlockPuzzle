@@ -22,14 +22,7 @@ MonoBehaviour:
   gridFallMaxUnitsPerSecond: 25
   shredDuration: 0.3
   shredEase: 5
-  iceCrackDuration: 0.16
-  iceCrackScaleMultiplier: 0.06
-  iceCrackVibrato: 5
-  iceCrackElasticity: 0.55
   iceReleaseDuration: 0.2
-  iceReleaseScaleMultiplier: 0.16
-  iceReleaseVibrato: 6
-  iceReleaseElasticity: 0.55
   progressSliderFillDuration: 0.12
   progressSliderFillEase: 6
   progressVoxelFlightDuration: 0.55

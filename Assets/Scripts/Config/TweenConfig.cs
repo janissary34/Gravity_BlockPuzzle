@@ -23,14 +23,7 @@ namespace GravityPuzzle.Config
         [SerializeField] private Ease shredEase = Ease.InQuad;
 
         [Header("Ice Presentation")]
-        [Min(.001f)] [SerializeField] private float iceCrackDuration = .16f;
-        [Min(0f)] [SerializeField] private float iceCrackScaleMultiplier = .12f;
-        [Min(1)] [SerializeField] private int iceCrackVibrato = 5;
-        [Range(0f, 1f)] [SerializeField] private float iceCrackElasticity = .55f;
         [Min(.001f)] [SerializeField] private float iceReleaseDuration = .2f;
-        [Min(0f)] [SerializeField] private float iceReleaseScaleMultiplier = .16f;
-        [Min(1)] [SerializeField] private int iceReleaseVibrato = 6;
-        [Range(0f, 1f)] [SerializeField] private float iceReleaseElasticity = .55f;
 
         [Header("Progress Presentation")]
         [Min(.001f)] [SerializeField] private float progressSliderFillDuration = .12f;
@@ -238,14 +231,7 @@ namespace GravityPuzzle.Config
 
         public float ShredDuration => shredDuration;
         public Ease ShredEase => shredEase;
-        public float IceCrackDuration => iceCrackDuration;
-        public float IceCrackScaleMultiplier => iceCrackScaleMultiplier;
-        public int IceCrackVibrato => iceCrackVibrato;
-        public float IceCrackElasticity => iceCrackElasticity;
         public float IceReleaseDuration => iceReleaseDuration;
-        public float IceReleaseScaleMultiplier => iceReleaseScaleMultiplier;
-        public int IceReleaseVibrato => iceReleaseVibrato;
-        public float IceReleaseElasticity => iceReleaseElasticity;
         public float ProgressSliderFillDuration => progressSliderFillDuration;
         public Ease ProgressSliderFillEase => progressSliderFillEase;
         public float ProgressVoxelFlightDuration => progressVoxelFlightDuration;

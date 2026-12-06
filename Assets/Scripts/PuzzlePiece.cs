@@ -4977,37 +4977,8 @@ namespace GravityPuzzle
 
         private void PlayIceCrackFeedback()
         {
-            TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
             GetIceEffectPresentation(out Vector3 position, out int sortingLayerId, out int sortingOrder);
             iceParticleVfxHandle?.PlayCrack(position, sortingLayerId, sortingOrder);
-
-            for (int index = 0; index < iceRenderers.Count; index++)
-            {
-                SpriteRenderer renderer = iceRenderers[index];
-                if (renderer == null || !renderer.enabled)
-                    continue;
-
-                DOTween.Kill(renderer);
-                // The punch targets the transform, not the renderer. Complete a
-                // running punch first so it snaps back to rest; otherwise a new
-                // punch would treat the mid-punch scale as its resting size and
-                // successive cracks would leave cells enlarged and overlapping.
-                DOTween.Kill(renderer.transform, true);
-                Vector3 restingScale = renderer.transform.localScale;
-
-                if (tweenConfig == null)
-                    continue;
-
-                // A bare tween (not a Sequence) keeps the transform as its
-                // target, so the Kill above can find and complete it.
-                renderer.transform.DOPunchScale(
-                        restingScale * tweenConfig.IceCrackScaleMultiplier,
-                        tweenConfig.IceCrackDuration,
-                        tweenConfig.IceCrackVibrato,
-                        tweenConfig.IceCrackElasticity)
-                    .SetLink(renderer.gameObject, LinkBehaviour.KillOnDisable)
-                    .SetAutoKill(true);
-            }
         }
 
         private void PlayIceReleaseAnimation()
@@ -5032,12 +5003,6 @@ namespace GravityPuzzle
 
                 hasIce = true;
                 DOTween.Kill(renderer);
-                DOTween.Kill(renderer.transform, true);
-                release.Join(renderer.transform.DOPunchScale(
-                    renderer.transform.localScale * tweenConfig.IceReleaseScaleMultiplier,
-                    tweenConfig.IceReleaseDuration,
-                    tweenConfig.IceReleaseVibrato,
-                    tweenConfig.IceReleaseElasticity));
                 release.Join(renderer.DOFade(0f, tweenConfig.IceReleaseDuration));
             }
 
