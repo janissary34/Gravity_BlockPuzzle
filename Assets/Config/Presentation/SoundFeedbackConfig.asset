@@ -48,6 +48,9 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 0136d186b2f4646fb981ce3afdc0d080, type: 3}
   - {fileID: 8300000, guid: 76d63e80637c84537a0a83d0f952ceae, type: 3}
   iceBreakVolume: 1
+  keyUnlockClips:
+  - {fileID: 8300000, guid: 8b5464b4f75cc483cbc6fa6a3ebd4090, type: 3}
+  keyUnlockVolume: 1
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1

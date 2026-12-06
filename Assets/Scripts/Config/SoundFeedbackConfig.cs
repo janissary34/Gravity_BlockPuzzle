@@ -51,6 +51,11 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] iceBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float iceBreakVolume = 1f;
 
+        [Header("Key Lock")]
+        [Tooltip("Played when a Key flies into its Lock and the Lock opens.")]
+        [SerializeField] private AudioClip[] keyUnlockClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float keyUnlockVolume = 1f;
+
         [Header("Shredder")]
         [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
@@ -84,6 +89,8 @@ namespace GravityPuzzle.Config
         public float IceCounterStepVolume => iceCounterStepVolume;
         public AudioClip[] IceBreakClips => iceBreakClips;
         public float IceBreakVolume => iceBreakVolume;
+        public AudioClip[] KeyUnlockClips => keyUnlockClips;
+        public float KeyUnlockVolume => keyUnlockVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
         public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;

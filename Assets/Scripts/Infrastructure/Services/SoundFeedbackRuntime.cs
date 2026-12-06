@@ -27,6 +27,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastBoxBreakFrame = -1;
         private static int lastIceCounterStepFrame = -1;
         private static int lastIceBreakFrame = -1;
+        private static int lastKeyUnlockFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
@@ -38,6 +39,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -84,6 +86,7 @@ namespace GravityPuzzle.Infrastructure.Services
             lastBoxBreakFrame = -1;
             lastIceCounterStepFrame = -1;
             lastIceBreakFrame = -1;
+            lastKeyUnlockFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -96,6 +99,7 @@ namespace GravityPuzzle.Infrastructure.Services
             shredderPieceCompletions.Reset(config != null ? config.ShredderPieceCompletedClips : null);
             iceCounterSteps.Reset(config != null ? config.IceCounterStepClips : null);
             iceBreaks.Reset(config != null ? config.IceBreakClips : null);
+            keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
 
             if (clockTickingSource != null)
             {
@@ -239,6 +243,20 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastIceBreakFrame = frame;
             Play(iceBreaks.Next(), config.IceBreakVolume);
+        }
+
+        /// <summary>Plays when a Key turns in its Lock; several Locks opening in one frame play once.</summary>
+        public static void KeyUnlocked()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastKeyUnlockFrame)
+                return;
+
+            lastKeyUnlockFrame = frame;
+            Play(keyUnlocks.Next(), config.KeyUnlockVolume);
         }
 
         /// <summary>

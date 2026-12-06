@@ -3113,7 +3113,10 @@ namespace GravityPuzzle
             IsKeyLocked = false;
             keyArrivalHandler = null;
             if (keyTurnedInLock)
+            {
                 keyLockBadge?.PlayUnlockFade(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
+                SoundFeedbackRuntime.KeyUnlocked();
+            }
             else
                 keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
             if (Body != null)
