@@ -15,7 +15,7 @@ namespace GravityPuzzle.Editor
     public static class BlockPieceVisualRootAuthoring
     {
         private const string PrefabPath = "Assets/MainPrefabs/BlockPiece.prefab";
-        private const string ConfigPath = "Assets/Config/Presentation/PieceHandlingPresentationConfig.asset";
+        private const string ConfigPath = "Assets/Config/Presentation/PieceLiftPresentationConfig.asset";
         private const string VisualRootName = "Visual Root";
         private const string PrimaryOutlineName = "Outline Loop 0";
         private const string ShadowRootName = "Lift Shadows";
@@ -54,18 +54,18 @@ namespace GravityPuzzle.Editor
                 pieceObject.FindProperty("primaryOutline").objectReferenceValue = primaryOutline;
                 pieceObject.ApplyModifiedPropertiesWithoutUndo();
 
-                PieceVisualRootView visualRootView = root.GetComponent<PieceVisualRootView>();
-                if (visualRootView == null)
-                    visualRootView = root.AddComponent<PieceVisualRootView>();
+                PieceLiftView liftView = root.GetComponent<PieceLiftView>();
+                if (liftView == null)
+                    liftView = root.AddComponent<PieceLiftView>();
 
-                SerializedObject visualRootObject = new SerializedObject(visualRootView);
-                visualRootObject.FindProperty("config").objectReferenceValue = LoadOrCreateConfig();
-                visualRootObject.FindProperty("visualRoot").objectReferenceValue = visualRoot;
-                SerializedProperty shadowArray = visualRootObject.FindProperty("shadowRenderers");
+                SerializedObject liftObject = new SerializedObject(liftView);
+                liftObject.FindProperty("config").objectReferenceValue = LoadOrCreateConfig();
+                liftObject.FindProperty("visualRoot").objectReferenceValue = visualRoot;
+                SerializedProperty shadowArray = liftObject.FindProperty("shadowRenderers");
                 shadowArray.arraySize = shadows.Length;
                 for (int index = 0; index < shadows.Length; index++)
                     shadowArray.GetArrayElementAtIndex(index).objectReferenceValue = shadows[index];
-                visualRootObject.ApplyModifiedPropertiesWithoutUndo();
+                liftObject.ApplyModifiedPropertiesWithoutUndo();
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log("[BlockPieceVisualRoot] BlockPiece visuals now live under 'Visual Root'.");
@@ -146,13 +146,13 @@ namespace GravityPuzzle.Editor
             return shadows;
         }
 
-        private static PieceHandlingPresentationConfig LoadOrCreateConfig()
+        private static PieceLiftPresentationConfig LoadOrCreateConfig()
         {
-            PieceHandlingPresentationConfig config = AssetDatabase.LoadAssetAtPath<PieceHandlingPresentationConfig>(ConfigPath);
+            PieceLiftPresentationConfig config = AssetDatabase.LoadAssetAtPath<PieceLiftPresentationConfig>(ConfigPath);
             if (config != null)
                 return config;
 
-            config = ScriptableObject.CreateInstance<PieceHandlingPresentationConfig>();
+            config = ScriptableObject.CreateInstance<PieceLiftPresentationConfig>();
             AssetDatabase.CreateAsset(config, ConfigPath);
             AssetDatabase.SaveAssets();
             return config;
