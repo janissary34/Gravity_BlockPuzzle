@@ -231,7 +231,7 @@ namespace GravityPuzzle
         private LineRenderer rootOutline;
         [Tooltip("Primary contour outline. It lives under the visual root so presentation transforms move it with the piece visuals.")]
         [SerializeField] private LineRenderer primaryOutline;
-        private PieceLiftView liftView;
+        private PieceVisualRootView visualRootView;
         private Vector2 liftPivotOverride;
         private bool hasLiftPivotOverride;
         // The prefab owns these renderers. They are cached once because a grid
@@ -427,7 +427,7 @@ namespace GravityPuzzle
             GridFallView = GetComponent<PieceGridFallView>();
             shredderDissolvePresentation = GetComponent<ShredderDissolvePresentation>();
             compositeCollider = GetComponent<CompositeCollider2D>();
-            liftView = GetComponent<PieceLiftView>();
+            visualRootView = GetComponent<PieceVisualRootView>();
             rootOutline = primaryOutline != null ? primaryOutline : GetComponent<LineRenderer>();
             if (rootOutline != null)
                 outlineRenderers.Add(rootOutline);
@@ -1513,7 +1513,7 @@ namespace GravityPuzzle
         /// Parent of every piece visual. Presentation may scale or offset it;
         /// the piece root, body and collision slots stay authoritative.
         /// </summary>
-        internal Transform PresentationRoot => liftView != null ? liftView.VisualRoot : transform;
+        internal Transform PresentationRoot => visualRootView != null ? visualRootView.VisualRoot : transform;
 
         /// <summary>
         /// Makes the next lift scale about <paramref name="worldPivot"/> so a
@@ -1544,27 +1544,37 @@ namespace GravityPuzzle
 
         private void ApplyLiftPresentation()
         {
-            if (liftView == null)
+            if (visualRootView == null)
                 return;
 
             if (!isSelected)
             {
                 hasLiftPivotOverride = false;
-                liftView.Drop();
+                visualRootView.Drop();
                 return;
             }
 
             Vector2 pivot = liftPivotOverride;
             if (!hasLiftPivotOverride && collisionCellVisuals != null)
                 GetModularPresentationBounds(out pivot, out _);
-            liftView.Lift(pivot);
+            visualRootView.Lift(pivot);
+        }
+
+        /// <summary>
+        /// Plays the landing squash about <paramref name="worldBottomPivot"/>,
+        /// the bottom centre of this piece or of its whole combined group.
+        /// </summary>
+        public void PlayLandingSquash(Vector2 worldBottomPivot, float arrivalSpeed)
+        {
+            if (visualRootView != null)
+                visualRootView.PlayLanding(transform.InverseTransformPoint(worldBottomPivot), arrivalSpeed);
         }
 
         private void ResetLiftPresentation()
         {
             hasLiftPivotOverride = false;
-            if (liftView != null)
-                liftView.ResetImmediate();
+            if (visualRootView != null)
+                visualRootView.ResetImmediate();
         }
 
         /// <summary>

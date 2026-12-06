@@ -6,15 +6,16 @@ using UnityEngine;
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// Presentation-only "held in hand" feedback for a selected piece. It scales
-    /// the piece's visual root about a pivot and shows a drop shadow under the
-    /// piece's visible sprites. The piece root, its body and its collision slots
-    /// are never touched, so grid and physics state are unaffected.
+    /// Single owner of the piece's visual root transform. It composes two
+    /// presentation-only effects: the "held in hand" lift (uniform growth about
+    /// a pivot plus a drop shadow) and the landing squash (non-uniform squash
+    /// about the piece's bottom). The piece root, its body and its collision
+    /// slots are never touched, so grid and physics state are unaffected.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class PieceLiftView : MonoBehaviour
+    public sealed class PieceVisualRootView : MonoBehaviour
     {
-        [SerializeField] private PieceLiftPresentationConfig config;
+        [SerializeField] private PieceHandlingPresentationConfig config;
         [Tooltip("Parent of every piece visual. Collision slots must stay outside it.")]
         [SerializeField] private Transform visualRoot;
         [Tooltip("Pooled, disabled shadow renderers under the visual root.")]
@@ -23,9 +24,14 @@ namespace GravityPuzzle.Presentation.Views
         private SpriteRenderer[] shadowSources = new SpriteRenderer[0];
         private DOGetter<float> scaleGetter;
         private DOSetter<float> scaleSetter;
+        private DOGetter<float> squashGetter;
+        private DOSetter<float> squashSetter;
         private Tween scaleTween;
+        private Tween squashTween;
         private Vector2 pivot;
+        private Vector2 squashPivot;
         private float currentScale = 1f;
+        private float currentSquash;
         private int activeShadowCount;
         private bool isLifted;
         private bool warnedShadowCapacity;
@@ -36,6 +42,8 @@ namespace GravityPuzzle.Presentation.Views
         {
             scaleGetter = GetScale;
             scaleSetter = ApplyScale;
+            squashGetter = GetSquash;
+            squashSetter = ApplySquash;
             CacheShadowSources();
         }
 
@@ -47,6 +55,7 @@ namespace GravityPuzzle.Presentation.Views
 
             isLifted = true;
             pivot = localPivot;
+            KillSquash();
             ApplyScale(currentScale);
             ShowShadows();
             AnimateScale(config.LiftedScale, config.LiftDuration, config.LiftEase);
@@ -62,19 +71,46 @@ namespace GravityPuzzle.Presentation.Views
             AnimateScale(1f, config.DropDuration, config.DropEase);
         }
 
+        /// <summary>
+        /// Squashes the visuals about <paramref name="localBottomPivot"/> (piece
+        /// root local space) and springs them back. Stronger for faster arrivals.
+        /// </summary>
+        public void PlayLanding(Vector2 localBottomPivot, float arrivalSpeed)
+        {
+            if (isLifted || visualRoot == null || config == null)
+                return;
+
+            squashPivot = localBottomPivot;
+            squashTween?.Kill();
+            ApplySquash(config.GetLandingSquash(arrivalSpeed));
+            squashTween = DOTween.To(squashGetter, squashSetter, 0f, config.LandingRecoverDuration)
+                .SetEase(config.LandingRecoverEase)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable);
+        }
+
         /// <summary>Restores the resting pose without animation (pool reuse, despawn, shredder handoff).</summary>
         public void ResetImmediate()
         {
             scaleTween?.Kill();
             scaleTween = null;
+            squashTween?.Kill();
+            squashTween = null;
             isLifted = false;
             HideShadows();
             currentScale = 1f;
+            currentSquash = 0f;
             if (visualRoot != null)
             {
                 visualRoot.localScale = Vector3.one;
                 visualRoot.localPosition = Vector3.zero;
             }
+        }
+
+        private void KillSquash()
+        {
+            squashTween?.Kill();
+            squashTween = null;
+            currentSquash = 0f;
         }
 
         private void AnimateScale(float target, float duration, Ease ease)
@@ -87,12 +123,32 @@ namespace GravityPuzzle.Presentation.Views
 
         private float GetScale() => currentScale;
 
+        private float GetSquash() => currentSquash;
+
         private void ApplyScale(float scale)
         {
             currentScale = scale;
-            float pivotShift = 1f - scale;
-            visualRoot.localScale = new Vector3(scale, scale, 1f);
-            visualRoot.localPosition = new Vector3(pivot.x * pivotShift, pivot.y * pivotShift, 0f);
+            ApplyVisualRootTransform();
+        }
+
+        private void ApplySquash(float squash)
+        {
+            currentSquash = squash;
+            ApplyVisualRootTransform();
+        }
+
+        // Squash about the bottom pivot, then lift about the lift pivot:
+        // x -> pivot + lift * (squashPivot + squash * (x - squashPivot) - pivot).
+        private void ApplyVisualRootTransform()
+        {
+            float lift = currentScale;
+            float squashX = 1f + currentSquash * config.LandingWidenRatio;
+            float squashY = 1f - currentSquash;
+            visualRoot.localScale = new Vector3(lift * squashX, lift * squashY, 1f);
+            visualRoot.localPosition = new Vector3(
+                pivot.x * (1f - lift) + lift * squashPivot.x * (1f - squashX),
+                pivot.y * (1f - lift) + lift * squashPivot.y * (1f - squashY),
+                0f);
         }
 
         private void ShowShadows()
@@ -128,7 +184,7 @@ namespace GravityPuzzle.Presentation.Views
                     {
                         warnedShadowCapacity = true;
                         Debug.LogWarning(
-                            $"[PieceLift] '{name}' has more visible sprites than its {shadowRenderers.Length} shadow renderers; extra shadows are skipped.",
+                            $"[PieceVisualRoot] '{name}' has more visible sprites than its {shadowRenderers.Length} shadow renderers; extra shadows are skipped.",
                             this);
                     }
                     break;
