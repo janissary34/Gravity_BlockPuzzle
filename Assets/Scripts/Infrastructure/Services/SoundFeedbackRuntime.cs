@@ -29,6 +29,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastIceBreakFrame = -1;
         private static int lastKeyUnlockFrame = -1;
         private static int lastSpringBreakFrame = -1;
+        private static int lastScissorCutFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
@@ -44,6 +45,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence springBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence bombExplosions = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence coinsCollected = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence scissorCuts = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -92,6 +94,7 @@ namespace GravityPuzzle.Infrastructure.Services
             lastIceBreakFrame = -1;
             lastKeyUnlockFrame = -1;
             lastSpringBreakFrame = -1;
+            lastScissorCutFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -108,6 +111,7 @@ namespace GravityPuzzle.Infrastructure.Services
             springBreaks.Reset(config != null ? config.SpringBreakClips : null);
             bombExplosions.Reset(config != null ? config.BombExplosionClips : null);
             coinsCollected.Reset(config != null ? config.CoinCollectedClips : null);
+            scissorCuts.Reset(config != null ? config.ScissorCutClips : null);
 
             if (clockTickingSource != null)
             {
@@ -251,6 +255,20 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastIceBreakFrame = frame;
             Play(iceBreaks.Next(), config.IceBreakVolume);
+        }
+
+        /// <summary>Plays when a Scissor snips its rope; several snips in one frame play once.</summary>
+        public static void ScissorCut()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastScissorCutFrame)
+                return;
+
+            lastScissorCutFrame = frame;
+            Play(scissorCuts.Next(), config.ScissorCutVolume);
         }
 
         /// <summary>Plays when a reward coin reaches the HUD coin counter.</summary>

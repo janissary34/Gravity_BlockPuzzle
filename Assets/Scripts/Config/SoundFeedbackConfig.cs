@@ -56,6 +56,11 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] keyUnlockClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float keyUnlockVolume = 1f;
 
+        [Header("Rope Scissor")]
+        [Tooltip("Played when a flown-in Scissor snips its rope, as the blades close. Several in one frame play once.")]
+        [SerializeField] private AudioClip[] scissorCutClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float scissorCutVolume = 1f;
+
         [Header("Joint Springs")]
         [Tooltip("Played when a combined block's springs break apart (map exit or shredder). Several springs in one frame play once.")]
         [SerializeField] private AudioClip[] springBreakClips = new AudioClip[0];
@@ -107,6 +112,8 @@ namespace GravityPuzzle.Config
         public float IceBreakVolume => iceBreakVolume;
         public AudioClip[] KeyUnlockClips => keyUnlockClips;
         public float KeyUnlockVolume => keyUnlockVolume;
+        public AudioClip[] ScissorCutClips => scissorCutClips;
+        public float ScissorCutVolume => scissorCutVolume;
         public AudioClip[] SpringBreakClips => springBreakClips;
         public float SpringBreakVolume => springBreakVolume;
         public AudioClip[] BombExplosionClips => bombExplosionClips;

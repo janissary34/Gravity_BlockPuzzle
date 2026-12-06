@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.Views
@@ -358,7 +359,7 @@ namespace GravityPuzzle.Presentation.Views
             if (snips)
                 AppendSnip(sequence, slot.transform, frontSlot.transform, config);
             else
-                sequence.Append(slot.transform.DOLocalRotate(
+                sequence.AppendCallback(playScissorCutSound).Append(slot.transform.DOLocalRotate(
                     new Vector3(0f, 0f, config.KeyTurnAngle),
                     config.KeyTurnDuration,
                     RotateMode.LocalAxisAdd));
@@ -369,6 +370,8 @@ namespace GravityPuzzle.Presentation.Views
                 .SetAutoKill(true);
             return true;
         }
+
+        private static readonly TweenCallback playScissorCutSound = SoundFeedbackRuntime.ScissorCut;
 
         /// <summary>
         /// Opens the blades a little wider, then closes them. The back blade
@@ -385,6 +388,7 @@ namespace GravityPuzzle.Presentation.Views
             sequence.Join(front
                 .DOLocalRotate(new Vector3(0f, 0f, 2f * open), config.ScissorSnipOpenDuration, RotateMode.LocalAxisAdd)
                 .SetEase(Ease.OutQuad));
+            sequence.AppendCallback(playScissorCutSound);
             sequence.Append(back
                 .DOLocalRotate(new Vector3(0f, 0f, open + close), config.ScissorSnipCloseDuration, RotateMode.LocalAxisAdd)
                 .SetEase(config.ScissorSnipEase));
