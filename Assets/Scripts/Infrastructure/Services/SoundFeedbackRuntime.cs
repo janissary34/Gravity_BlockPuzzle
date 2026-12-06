@@ -39,6 +39,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence boxCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence barFills = new ShuffledClipSequence();
+        private static float nextBarFillSoundTime;
         private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
@@ -98,6 +100,8 @@ namespace GravityPuzzle.Infrastructure.Services
             boxCounterSteps.Reset(config != null ? config.BoxCounterStepClips : null);
             boxBreaks.Reset(config != null ? config.BoxBreakClips : null);
             shredderPieceCompletions.Reset(config != null ? config.ShredderPieceCompletedClips : null);
+            barFills.Reset(config != null ? config.BarFillClips : null);
+            nextBarFillSoundTime = 0f;
             iceCounterSteps.Reset(config != null ? config.IceCounterStepClips : null);
             iceBreaks.Reset(config != null ? config.IceBreakClips : null);
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
@@ -308,6 +312,24 @@ namespace GravityPuzzle.Infrastructure.Services
                 return;
 
             Play(bombExplosions.Next(), config.BombExplosionVolume);
+        }
+
+        /// <summary>
+        /// Plays while shredded voxels fill the progress bar, rate-limited. It
+        /// uses the shredder combo source, so it carries the current combo pitch
+        /// and other cues keep theirs.
+        /// </summary>
+        public static void ProgressBarFilled()
+        {
+            if (config == null)
+                return;
+
+            float now = Time.unscaledTime;
+            if (now < nextBarFillSoundTime)
+                return;
+
+            nextBarFillSoundTime = now + config.BarFillMinInterval;
+            Play(shredderComboSource != null ? shredderComboSource : source, barFills.Next(), config.BarFillVolume);
         }
 
         /// <summary>

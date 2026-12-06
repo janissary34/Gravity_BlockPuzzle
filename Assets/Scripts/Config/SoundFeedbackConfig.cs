@@ -16,6 +16,13 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] pieceDropClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float pieceDropVolume = 1f;
 
+        [Header("Progress")]
+        [Tooltip("Played while shredded voxels fill the level progress bar. It plays on the shredder combo source, so it rises in pitch with the shredder combo.")]
+        [SerializeField] private AudioClip[] barFillClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float barFillVolume = 1f;
+        [Tooltip("Minimum real-time interval between bar-fill one-shots so a large burst cannot flood the mix.")]
+        [Min(0f)] [SerializeField] private float barFillMinInterval = 0.12f;
+
         [Header("Timer")]
         [Tooltip("Looping clock-ticking track played during the final urgency seconds of an active countdown.")]
         [SerializeField] private AudioClip clockTickingClip;
@@ -92,6 +99,9 @@ namespace GravityPuzzle.Config
         public float ButtonClickVolume => buttonClickVolume;
         public AudioClip[] PieceDropClips => pieceDropClips;
         public float PieceDropVolume => pieceDropVolume;
+        public AudioClip[] BarFillClips => barFillClips;
+        public float BarFillVolume => barFillVolume;
+        public float BarFillMinInterval => barFillMinInterval;
         public AudioClip ClockTickingClip => clockTickingClip;
         public float ClockTickingVolume => clockTickingVolume;
         public AudioClip[] HammerBreakClips => hammerBreakClips;
