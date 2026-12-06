@@ -57,7 +57,6 @@ namespace GravityPuzzle
         private bool hasLastCanonicalDragAnchor;
         private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
         private readonly List<PuzzlePiece> selectionResetGroupBuffer = new List<PuzzlePiece>();
-        private readonly List<PuzzlePiece> landingGroupBuffer = new List<PuzzlePiece>(8);
         private Vector2 grabOffset;
         // Pointer motion is consumed once per input frame. Keeping it as a
         // delta prevents a rejected move from turning into a later path seek.
@@ -1166,7 +1165,6 @@ namespace GravityPuzzle
                 return;
 
             coordinatedFallReleaseMode.Remove(piece.SourcePieceId);
-            float arrivalSpeed = piece.GridFallView != null ? piece.GridFallView.ArrivalSpeedThisFrame : 0f;
             SnapPieceToCommittedGridPosition(piece);
             PrototypeBoard board = PrototypeBoard.Active;
             board?.TrySetPieceState(piece, PieceState.Placed);
@@ -1188,63 +1186,6 @@ namespace GravityPuzzle
             // Immediately advance gravity for any piece waiting above it,
             // so the upper piece starts falling in the exact same frame!
             AdvanceGridGravityPresentation();
-            PlayLandingFeedbackIfResting(board, piece, arrivalSpeed);
-        }
-
-        /// <summary>
-        /// Presentation-only landing squash. Runs after shredder capture and
-        /// gravity advance so a piece that keeps falling or enters the shredder
-        /// never squashes. A combined group squashes as one shape.
-        /// </summary>
-        private void PlayLandingFeedbackIfResting(PrototypeBoard board, PuzzlePiece piece, float arrivalSpeed)
-        {
-            if (board == null || piece == null)
-                return;
-
-            board.CollectJointGroupPieces(piece, landingGroupBuffer);
-            bool hasBounds = false;
-            Bounds groupBounds = default;
-            for (int index = 0; index < landingGroupBuffer.Count; index++)
-            {
-                PuzzlePiece member = landingGroupBuffer[index];
-                if (!IsRestingOnBoard(board, member))
-                {
-                    landingGroupBuffer.Clear();
-                    return;
-                }
-
-                if (!member.TryGetPresentationWorldBounds(out Bounds memberBounds))
-                    continue;
-
-                if (hasBounds)
-                {
-                    groupBounds.Encapsulate(memberBounds);
-                }
-                else
-                {
-                    groupBounds = memberBounds;
-                    hasBounds = true;
-                }
-            }
-
-            if (hasBounds)
-            {
-                Vector2 bottomPivot = new Vector2(groupBounds.center.x, groupBounds.min.y);
-                for (int index = 0; index < landingGroupBuffer.Count; index++)
-                    landingGroupBuffer[index].PlayLandingSquash(bottomPivot, arrivalSpeed);
-            }
-
-            landingGroupBuffer.Clear();
-        }
-
-        private static bool IsRestingOnBoard(PrototypeBoard board, PuzzlePiece piece)
-        {
-            return piece != null &&
-                   !piece.IsSelected &&
-                   !piece.IsShredderInteractionLocked &&
-                   (piece.GridFallView == null || !piece.GridFallView.IsAnimating) &&
-                   board.TryGetPieceModel(piece, out PieceModel model) &&
-                   model.State == PieceState.Placed;
         }
 
         private bool HasFallingJointPartner(PrototypeBoard board, PuzzlePiece piece)
@@ -2400,11 +2341,6 @@ namespace GravityPuzzle
             if (pendingGridReleasePresentationCount > 0)
                 return;
 
-            float arrivalSpeed = piece != null && piece.GridFallView != null
-                ? piece.GridFallView.ArrivalSpeedThisFrame
-                : 0f;
-            PuzzlePiece landedPiece = gridReleasePresentationPiece;
-
             // Align the non-simulated Rigidbody pose with the tween's final
             // transform once, after every member reaches the committed grid
             // position. This prevents a stale body pose at the next handoff.
@@ -2422,8 +2358,6 @@ namespace GravityPuzzle
                 CapturePiecesAtShredderBoundary();
                 AdvanceGridGravityPresentation();
             }
-
-            PlayLandingFeedbackIfResting(PrototypeBoard.Active, landedPiece, arrivalSpeed);
         }
 
         private bool IsGridReleasePresentationAnimating()

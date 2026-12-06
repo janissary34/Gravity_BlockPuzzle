@@ -54,18 +54,11 @@ grid/physics representation. `Visual Root` must be at rest (identity) whenever
 the piece is not selected. Run `Gravity Puzzle/Refactor/Add BlockPiece Visual Root`
 after re-authoring the prefab hierarchy.
 
-`PieceVisualRootView` is the only writer of `Visual Root`'s transform. It composes
-two effects. The lift gives a selected piece its "held in hand" feedback: `Visual
-Root` grows about the piece centre (a combined group uses the group's shared centre)
-and pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneath
-them; deselection drops it back. The landing squash plays when a piece comes to rest:
-`PuzzleDragController` triggers it from both grid-fall completion paths, after
-shredder capture and gravity advance, only for pieces (or whole combined groups) that
-are `Placed`, unselected and not animating, squashing about the group's bottom centre
-and scaling the amount by arrival speed. Blocks read as rigid wood: the squash is a
-small, short knock with a non-overshooting ease, never an elastic wobble. Spawn, despawn and fragment reset restore
-`Visual Root` immediately. `PieceHandlingPresentationConfig` owns all lift, shadow and
-landing values.
+`PieceLiftView` gives a selected piece its "held in hand" feedback: `Visual Root`
+grows about the piece centre (a combined group uses the group's shared centre) and
+pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneath
+them. Deselection drops it back; spawn, despawn and fragment reset restore it
+immediately. `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour.
 
 `PuzzlePiece` keeps authored presentation renderers in `Ice Presentation Slots` on the pooled `BlockPiece` prefab.
 
