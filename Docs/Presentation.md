@@ -252,6 +252,7 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 * **Additive Friction Contact Glow**:
   * Handled by pooled `ShredderContactGlowView` (`ShredderContactGlowPool`), prewarmed at bootstrap.
   * Uses an additive Universal2D shader (`ShredderContactGlow.shader`, `Blend One One`) and high-frequency friction pulsation to blow out pixel contrast right at the contact seam, disguising the horizontal clipping boundary.
+  * When a feed finishes a whole piece, the glow does not vanish: `PlayFinishFlash` grows it (wider and much taller), whitens it and fades it out (`ShredderConfig` Piece Finish Flash values). Flashes are larger for later steps of the shredder completion combo, whose step `SoundFeedbackRuntime.ShredderPieceCompleted` returns. The flash owns the view from then on and returns it to the pool when it ends.
   * Rented once per piece feed coroutine and tracked against `TryGetCutterContactSurface` bounds without per-frame garbage allocations, then safely returned in the feed coroutine's `finally` block.
 
 

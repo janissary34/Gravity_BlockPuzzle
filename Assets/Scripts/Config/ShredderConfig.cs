@@ -78,6 +78,18 @@ namespace GravityPuzzle.Config
         [SerializeField] private ShredderContactGlowView contactGlowPrefab;
         [Min(1)] [SerializeField] private int contactGlowPoolCapacity = 4;
 
+        [Header("Piece Finish Flash")]
+        [Tooltip("When a piece is fully shredded, its contact glow flares out instead of vanishing.")]
+        [SerializeField] private bool enablePieceFinishFlash = true;
+        [Min(.001f)] [SerializeField] private float pieceFinishFlashDuration = .18f;
+        [SerializeField] private DG.Tweening.Ease pieceFinishFlashEase = DG.Tweening.Ease.OutQuad;
+        [Tooltip("Glow width multiplier reached at the end of the flash.")]
+        [Min(1f)] [SerializeField] private float pieceFinishFlashWidthScale = 1.3f;
+        [Tooltip("Glow height multiplier reached at the end of the flash.")]
+        [Min(1f)] [SerializeField] private float pieceFinishFlashHeightScale = 3f;
+        [Tooltip("Extra size per shredder combo step (see SoundFeedbackConfig combo settings).")]
+        [Min(0f)] [SerializeField] private float pieceFinishFlashComboScalePerStep = .08f;
+
         [Header("Temporary Physics Island")]
         [Tooltip("World-space clearance below the map bottom before an exiting piece leaves the grid reservation and enters freefall physics.")]
         [Min(0f)] [SerializeField] private float physicsHandoffDistanceBelowMap = 1.5f;
@@ -219,6 +231,12 @@ namespace GravityPuzzle.Config
         public ShredderFeedMask FeedMaskPrefab => feedMaskPrefab;
         public ShredderContactGlowView ContactGlowPrefab => contactGlowPrefab;
         public int ContactGlowPoolCapacity => contactGlowPoolCapacity;
+        public bool EnablePieceFinishFlash => enablePieceFinishFlash;
+        public float PieceFinishFlashDuration => pieceFinishFlashDuration;
+        public DG.Tweening.Ease PieceFinishFlashEase => pieceFinishFlashEase;
+        public float PieceFinishFlashWidthScale => pieceFinishFlashWidthScale;
+        public float PieceFinishFlashHeightScale => pieceFinishFlashHeightScale;
+        public float PieceFinishFlashComboScalePerStep => pieceFinishFlashComboScalePerStep;
         public float FeedMaskVerticalOffset => feedMaskVerticalOffset;
         public Vector2 FeedMaskScale => feedMaskScale;
         /// <summary>Authored low-friction material used only during a shredder feed.</summary>

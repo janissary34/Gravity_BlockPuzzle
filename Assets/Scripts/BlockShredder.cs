@@ -74,6 +74,8 @@ namespace GravityPuzzle
         public static BlockShredder Instance { get; private set; }
         public ShredderConfig Config => shredderConfig;
 
+        private static readonly Action<ShredderContactGlowView> returnContactGlowToPool = ShredderContactGlowPool.Return;
+
         private ShredderFeedMask activeFeedMask;
         private int activeFeedCount;
         private float nextParticleShredSoundTime;
@@ -2016,15 +2018,26 @@ namespace GravityPuzzle
                     }
 
                     EmitFinalDebrisBurst(lastContactCenter, lastContactWidth, tileColor);
+                    int comboStep = SoundFeedbackRuntime.ShredderPieceCompleted();
                     if (activeGlowView != null)
-                        activeGlowView.Hide();
+                    {
+                        if (shredderConfig != null && shredderConfig.EnablePieceFinishFlash)
+                        {
+                            // The flash now owns the view and returns it to the pool itself.
+                            activeGlowView.PlayFinishFlash(shredderConfig, comboStep, returnContactGlowToPool);
+                            activeGlowView = null;
+                        }
+                        else
+                        {
+                            activeGlowView.Hide();
+                        }
+                    }
                     if (isShreddingSoundActive)
                     {
                         isShreddingSoundActive = false;
                         StopContinuousShredSound();
                     }
                     feedCompletedNormally = true;
-                    SoundFeedbackRuntime.ShredderPieceCompleted();
                     break;
                 }
             }

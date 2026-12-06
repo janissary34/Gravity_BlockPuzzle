@@ -1,3 +1,7 @@
+using System;
+using DG.Tweening;
+using DG.Tweening.Core;
+using GravityPuzzle.Config;
 using GravityPuzzle.Infrastructure.Pooling;
 using UnityEngine;
 
@@ -18,9 +22,22 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private int presentationSortingOrder = 29;
 
         private Vector2 nativeSpriteSize = Vector2.one;
+        private DOGetter<float> flashGetter;
+        private DOSetter<float> flashSetter;
+        private TweenCallback flashCompleteCallback;
+        private Tween flashTween;
+        private Action<ShredderContactGlowView> flashFinished;
+        private Vector3 flashStartScale;
+        private Vector3 flashEndScale;
+        private Color flashStartColor;
+        private float flashProgress;
 
         private void Awake()
         {
+            flashGetter = () => flashProgress;
+            flashSetter = ApplyFlash;
+            flashCompleteCallback = CompleteFlash;
+
             if (spriteRenderer == null)
                 spriteRenderer = GetComponent<SpriteRenderer>();
 
@@ -75,6 +92,62 @@ namespace GravityPuzzle.Presentation.Views
             spriteRenderer.color = hotGlow;
         }
 
+        /// <summary>
+        /// Flares the glow out from its current pose: it grows, turns white and
+        /// fades. Ownership passes to the flash, which hands the view to
+        /// <paramref name="onFinished"/> (normally the pool) when it ends.
+        /// </summary>
+        public void PlayFinishFlash(ShredderConfig config, int comboStep, Action<ShredderContactGlowView> onFinished)
+        {
+            StopFlash();
+            if (spriteRenderer == null || config == null || !spriteRenderer.enabled)
+            {
+                onFinished?.Invoke(this);
+                return;
+            }
+
+            float sizeBoost = 1f + Mathf.Max(0, comboStep) * config.PieceFinishFlashComboScalePerStep;
+            flashStartScale = transform.localScale;
+            flashEndScale = new Vector3(
+                flashStartScale.x * config.PieceFinishFlashWidthScale * sizeBoost,
+                flashStartScale.y * config.PieceFinishFlashHeightScale * sizeBoost,
+                1f);
+            flashStartColor = spriteRenderer.color;
+            flashFinished = onFinished;
+            flashProgress = 0f;
+            flashTween = DOTween.To(flashGetter, flashSetter, 1f, config.PieceFinishFlashDuration)
+                .SetEase(config.PieceFinishFlashEase)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .OnComplete(flashCompleteCallback);
+        }
+
+        private void ApplyFlash(float progress)
+        {
+            flashProgress = progress;
+            transform.localScale = Vector3.LerpUnclamped(flashStartScale, flashEndScale, progress);
+            // The additive glow shader multiplies colour by alpha, so fading alpha fades the flash.
+            Color color = Color.Lerp(flashStartColor, Color.white, Mathf.Clamp01(progress * 2f));
+            color.a = flashStartColor.a * (1f - progress);
+            spriteRenderer.color = color;
+        }
+
+        private void CompleteFlash()
+        {
+            flashTween = null;
+            Hide();
+            Action<ShredderContactGlowView> finished = flashFinished;
+            flashFinished = null;
+            finished?.Invoke(this);
+        }
+
+        private void StopFlash()
+        {
+            flashTween?.Kill();
+            flashTween = null;
+            flashFinished = null;
+            flashProgress = 0f;
+        }
+
         public void Hide()
         {
             if (spriteRenderer != null)
@@ -83,11 +156,13 @@ namespace GravityPuzzle.Presentation.Views
 
         public void OnSpawn()
         {
+            StopFlash();
             Hide();
         }
 
         public void OnDespawn()
         {
+            StopFlash();
             Hide();
             transform.position = Vector3.zero;
             transform.localScale = Vector3.one;

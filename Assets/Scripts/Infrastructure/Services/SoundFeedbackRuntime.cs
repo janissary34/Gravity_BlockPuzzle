@@ -219,15 +219,17 @@ namespace GravityPuzzle.Infrastructure.Services
         /// Plays the piece-completed cue once per frame. Completions that follow
         /// each other within the combo window rise in pitch on the dedicated
         /// combo source, so other one-shots on the shared source keep their pitch.
+        /// Returns the combo step (0 = first in a chain) so visuals can follow
+        /// the same chain; completions in the same frame share one step.
         /// </summary>
-        public static void ShredderPieceCompleted()
+        public static int ShredderPieceCompleted()
         {
             if (config == null)
-                return;
+                return 0;
 
             int frame = Time.frameCount;
             if (frame == lastShredderCompletionFrame)
-                return;
+                return shredderComboStep;
 
             lastShredderCompletionFrame = frame;
             float now = Time.unscaledTime;
@@ -240,11 +242,12 @@ namespace GravityPuzzle.Infrastructure.Services
             if (shredderComboSource == null)
             {
                 Play(clip, config.ShredderPieceCompletedVolume);
-                return;
+                return shredderComboStep;
             }
 
             shredderComboSource.pitch = Mathf.Pow(2f, shredderComboStep * config.ShredderComboSemitoneStep / 12f);
             Play(shredderComboSource, clip, config.ShredderPieceCompletedVolume);
+            return shredderComboStep;
         }
 
         /// <summary>

@@ -46,7 +46,7 @@ MonoBehaviour:
   feedMaskPrefab: {fileID: 7388911840364374829, guid: bce66f74d48164638a9b3d050d7db5c3, type: 3}
   feedPhysicsMaterial: {fileID: 6200000, guid: 9eb6102580d2f4baa88e6b9e2ee5187f, type: 2}
   contactGlowPrefab: {fileID: 5501872390192847104, guid: e3d2c1b0a987654321fedcba09876543, type: 3}
-  contactGlowPoolCapacity: 4
+  contactGlowPoolCapacity: 6
   physicsHandoffDistanceBelowMap: 1
   physicsFreefallDistanceBelowHandoff: 0.5
   physicsFreefallGravityScale: 0
