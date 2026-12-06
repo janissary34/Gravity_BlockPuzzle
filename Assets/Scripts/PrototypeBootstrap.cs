@@ -779,7 +779,7 @@ namespace GravityPuzzle
         [Tooltip("Win Panel içindeki, tamamlanan campaign levelini gösteren TMP metni.")]
         [SerializeField] private TMP_Text completedLevelText;
 
-        [Tooltip("Coin ödülünün sayma ve HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
+        [Tooltip("Claim'e basınca coin'lerin HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
         [SerializeField] private WinCoinRewardPresentation winCoinRewardPresentation;
 
         [Header("Win Audio")]
@@ -3661,11 +3661,8 @@ namespace GravityPuzzle
             winPanel.SetActive(true);
             RestartWinParticleEffects();
             PlayWinFanfare();
-            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
-            {
-                int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
-                winCoinRewardPresentation.Play(awardedCoinReward, balance - awardedCoinReward, balance);
-            }
+            if (winCoinRewardPresentation != null)
+                winCoinRewardPresentation.RaiseHudAboveOverlay();
         }
 
         private int awardedCoinReward;
@@ -3673,7 +3670,7 @@ namespace GravityPuzzle
         /// <summary>
         /// Credits the level reward once, at board clear, so leaving the win
         /// panel early can never lose it. The HUD is held at the old balance
-        /// until the reward presentation flies the coins in.
+        /// until the claim flies the coins in.
         /// </summary>
         private void AwardLevelCoinReward()
         {
@@ -3759,6 +3756,17 @@ namespace GravityPuzzle
             // Give a crisp, brief window (0.12s) so the button's click feedback
             // completes naturally rather than killing tweens abruptly on frame 0.
             yield return new WaitForSecondsRealtime(0.12f);
+
+            // The reward is already credited; the claim only waits, on time,
+            // for the symbolic coins to reach the HUD counter.
+            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
+            {
+                int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+                float claimDuration = winCoinRewardPresentation.PlayClaim(balance - awardedCoinReward, balance);
+                awardedCoinReward = 0;
+                if (claimDuration > 0f)
+                    yield return new WaitForSecondsRealtime(claimDuration);
+            }
 
             if (TryQueueBoosterRewardForCompletedLevel())
             {

@@ -1,5 +1,6 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,37 +8,43 @@ using UnityEngine.UI;
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// Presentation of the level coin reward on the win panel. The balance is
-    /// already credited by gameplay; this only counts the panel amount up, flies
-    /// coins from the panel icon to the HUD counter and ticks the HUD from the
-    /// previous balance to the new one. Lives on an always-active full-screen
-    /// layer drawn above the win panel, so its coin images are prewarmed at scene load.
+    /// Presentation of the level coin reward. The balance is already credited
+    /// by gameplay; this keeps the HUD counter at the old balance and above the
+    /// win panel's dark background, then on claim flies a few symbolic coins
+    /// from the panel icon to the HUD. Each arrival ticks the counter toward the
+    /// new balance, punches it, plays a small gold sparkle and a coin sound.
+    /// Lives on an always-active full-screen layer drawn above the win panel,
+    /// so its images are prewarmed at scene load.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class WinCoinRewardPresentation : MonoBehaviour
     {
         [SerializeField] private CoinRewardPresentationConfig config;
-        [Tooltip("Win panel coin amount text that counts up.")]
-        [SerializeField] private TMP_Text panelAmountText;
         [Tooltip("Win panel coin icon the coins burst from.")]
         [SerializeField] private RectTransform flightSource;
         [Tooltip("HUD coin icon the coins fly to and punch.")]
         [SerializeField] private RectTransform hudTarget;
         [Tooltip("HUD coin balance text that ticks up as coins arrive.")]
         [SerializeField] private TMP_Text hudAmountText;
-        [Tooltip("Inactive coin Image child of this layer, cloned at prewarm.")]
+        [Tooltip("Canvas on the HUD coin object; raised above the win panel's dark background while the panel is open.")]
+        [SerializeField] private Canvas hudCoinCanvas;
+        [Tooltip("Inactive small coin Image child of this layer, cloned at prewarm.")]
         [SerializeField] private Image coinTemplate;
+        [Tooltip("Inactive gold sparkle Image child of this layer, cloned at prewarm.")]
+        [SerializeField] private Image sparkleTemplate;
 
         private RectTransform flightLayer;
         private Camera flightLayerCamera;
         private Camera sourceCamera;
         private Camera targetCamera;
         private RectTransform[] coins;
+        private Image[] sparkles;
         private Vector3 hudBaseScale = Vector3.one;
-        private Sequence sequence;
+        private Color sparkleBaseColor = Color.white;
         private Tween hudPunch;
-        private float panelCountValue;
-        private int reward;
+        private bool hudRaised;
+        private bool hudBaseOverrideSorting;
+        private int hudBaseSortingOrder;
         private int fromBalance;
         private int toBalance;
         private int arrivedCoins;
@@ -52,12 +59,13 @@ namespace GravityPuzzle.Presentation.Views
             if (hudTarget != null)
                 hudBaseScale = hudTarget.localScale;
 
-            PrewarmCoins();
+            Prewarm();
         }
 
         private void OnDisable()
         {
             Finish();
+            LowerHud();
         }
 
         /// <summary>Keeps the HUD at the balance before the reward until the coins land.</summary>
@@ -67,31 +75,40 @@ namespace GravityPuzzle.Presentation.Views
                 hudAmountText.SetText("{0}", balance);
         }
 
-        public void Play(int rewardAmount, int previousBalance, int newBalance)
+        /// <summary>Draws the HUD coin counter above the win panel's dark background.</summary>
+        public void RaiseHudAboveOverlay()
+        {
+            if (hudCoinCanvas == null || config == null || hudRaised)
+                return;
+
+            hudBaseOverrideSorting = hudCoinCanvas.overrideSorting;
+            hudBaseSortingOrder = hudCoinCanvas.sortingOrder;
+            hudCoinCanvas.overrideSorting = true;
+            hudCoinCanvas.sortingOrder = config.HudCoinSortingOrder;
+            hudRaised = true;
+        }
+
+        /// <summary>
+        /// Flies the claim coins to the HUD. Returns the seconds until the last
+        /// coin has landed (0 when nothing plays), so the caller can wait on time
+        /// instead of on a tween callback.
+        /// </summary>
+        public float PlayClaim(int previousBalance, int newBalance)
         {
             Finish();
-            if (config == null || coins == null || rewardAmount <= 0)
+            if (config == null || coins == null)
             {
-                Debug.LogWarning($"[WinCoinRewardPresentation] Skipped on '{name}': config, coins or reward missing.", this);
-                return;
+                HoldHudAt(newBalance);
+                return 0f;
             }
 
-            reward = rewardAmount;
             fromBalance = previousBalance;
             toBalance = newBalance;
             arrivedCoins = 0;
             playing = true;
-            panelCountValue = 0f;
-            SetPanelAmount(0);
             HoldHudAt(previousBalance);
-
-            sequence = DOTween.Sequence()
-                .SetUpdate(true)
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
-                .AppendInterval(config.CountDelay)
-                .Append(DOTween.To(() => panelCountValue, SetPanelCount, reward, config.CountDuration)
-                    .SetEase(config.CountEase))
-                .AppendCallback(LaunchCoins);
+            LaunchCoins();
+            return config.ClaimDuration;
         }
 
         private void LaunchCoins()
@@ -101,6 +118,7 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < coins.Length; index++)
             {
                 RectTransform coin = coins[index];
+                int coinIndex = index;
                 Vector2 burst = source + Random.insideUnitCircle * config.BurstRadius;
                 coin.localPosition = source;
                 coin.localScale = Vector3.zero;
@@ -114,19 +132,21 @@ namespace GravityPuzzle.Presentation.Views
                     .AppendInterval(index * config.FlightStagger)
                     .Append(coin.DOLocalMove(target, config.FlightDuration).SetEase(config.FlightEase))
                     .Join(coin.DOScale(config.ArrivalScale, config.FlightDuration).SetEase(config.FlightEase))
-                    .OnComplete(() => HandleCoinArrived(coin));
+                    .OnComplete(() => HandleCoinArrived(coinIndex, target));
             }
         }
 
-        private void HandleCoinArrived(RectTransform coin)
+        private void HandleCoinArrived(int coinIndex, Vector2 target)
         {
-            coin.gameObject.SetActive(false);
+            coins[coinIndex].gameObject.SetActive(false);
             arrivedCoins++;
             int balance = arrivedCoins >= coins.Length
                 ? toBalance
                 : Mathf.RoundToInt(Mathf.Lerp(fromBalance, toBalance, (float)arrivedCoins / coins.Length));
             HoldHudAt(balance);
             PunchHud();
+            PlaySparkle(sparkles[coinIndex], target);
+            SoundFeedbackRuntime.CoinCollected();
 
             if (arrivedCoins >= coins.Length)
                 playing = false;
@@ -145,22 +165,48 @@ namespace GravityPuzzle.Presentation.Views
                 .SetLink(hudTarget.gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        /// <summary>Snaps every value to its final state and returns coins to the pool.</summary>
+        private void PlaySparkle(Image sparkle, Vector2 target)
+        {
+            if (sparkle == null)
+                return;
+
+            RectTransform rect = sparkle.rectTransform;
+            rect.localPosition = target;
+            rect.localScale = Vector3.zero;
+            rect.localRotation = Quaternion.identity;
+            sparkle.color = sparkleBaseColor;
+            sparkle.gameObject.SetActive(true);
+
+            float duration = config.SparkleDuration;
+            DOTween.Sequence()
+                .SetUpdate(true)
+                .SetLink(sparkle.gameObject, LinkBehaviour.KillOnDisable)
+                .Append(rect.DOScale(config.SparkleScale, duration * .4f).SetEase(Ease.OutQuad))
+                .Append(rect.DOScale(0f, duration * .6f).SetEase(Ease.InQuad))
+                .Insert(0f, rect.DOLocalRotate(new Vector3(0f, 0f, config.SparkleRotation), duration))
+                .Insert(duration * .4f, sparkle.DOFade(0f, duration * .6f))
+                .OnComplete(() => sparkle.gameObject.SetActive(false));
+        }
+
+        /// <summary>Snaps the counter to its final value and returns every image to the pool.</summary>
         private void Finish()
         {
-            sequence?.Kill();
-            sequence = null;
             hudPunch?.Kill();
             hudPunch = null;
             if (hudTarget != null)
                 hudTarget.localScale = hudBaseScale;
 
-            if (coins != null)
+            DeactivateAll(coins);
+            if (sparkles != null)
             {
-                for (int index = 0; index < coins.Length; index++)
+                for (int index = 0; index < sparkles.Length; index++)
                 {
-                    coins[index].DOKill();
-                    coins[index].gameObject.SetActive(false);
+                    if (sparkles[index] == null)
+                        continue;
+
+                    sparkles[index].rectTransform.DOKill();
+                    sparkles[index].DOKill();
+                    sparkles[index].gameObject.SetActive(false);
                 }
             }
 
@@ -168,23 +214,32 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             playing = false;
-            SetPanelAmount(reward);
             HoldHudAt(toBalance);
         }
 
-        private void SetPanelCount(float value)
+        private void LowerHud()
         {
-            panelCountValue = value;
-            SetPanelAmount(Mathf.RoundToInt(value));
+            if (!hudRaised || hudCoinCanvas == null)
+                return;
+
+            hudCoinCanvas.overrideSorting = hudBaseOverrideSorting;
+            hudCoinCanvas.sortingOrder = hudBaseSortingOrder;
+            hudRaised = false;
         }
 
-        private void SetPanelAmount(int amount)
+        private static void DeactivateAll(RectTransform[] rects)
         {
-            if (panelAmountText != null)
-                panelAmountText.SetText("{0}", amount);
+            if (rects == null)
+                return;
+
+            for (int index = 0; index < rects.Length; index++)
+            {
+                rects[index].DOKill();
+                rects[index].gameObject.SetActive(false);
+            }
         }
 
-        private void PrewarmCoins()
+        private void Prewarm()
         {
             if (config == null || coinTemplate == null || flightSource == null || hudTarget == null)
             {
@@ -192,15 +247,38 @@ namespace GravityPuzzle.Presentation.Views
                 return;
             }
 
+            int count = config.CoinCount;
+            coins = new RectTransform[count];
+            sparkles = new Image[count];
             coinTemplate.raycastTarget = false;
             coinTemplate.gameObject.SetActive(false);
-            coins = new RectTransform[config.CoinCount];
             coins[0] = coinTemplate.rectTransform;
-            for (int index = 1; index < coins.Length; index++)
+            if (sparkleTemplate != null)
             {
-                Image clone = Instantiate(coinTemplate, flightLayer);
-                clone.name = coinTemplate.name + " " + index;
-                coins[index] = clone.rectTransform;
+                sparkleTemplate.raycastTarget = false;
+                sparkleTemplate.gameObject.SetActive(false);
+                sparkleBaseColor = sparkleTemplate.color;
+                sparkles[0] = sparkleTemplate;
+            }
+
+            for (int index = 1; index < count; index++)
+            {
+                Image coin = Instantiate(coinTemplate, flightLayer);
+                coin.name = coinTemplate.name + " " + index;
+                coins[index] = coin.rectTransform;
+                if (sparkleTemplate != null)
+                {
+                    Image sparkle = Instantiate(sparkleTemplate, flightLayer);
+                    sparkle.name = sparkleTemplate.name + " " + index;
+                    sparkles[index] = sparkle;
+                }
+            }
+
+            // Sparkles draw above the arriving coins.
+            if (sparkleTemplate != null)
+            {
+                for (int index = 0; index < count; index++)
+                    sparkles[index].rectTransform.SetAsLastSibling();
             }
         }
 

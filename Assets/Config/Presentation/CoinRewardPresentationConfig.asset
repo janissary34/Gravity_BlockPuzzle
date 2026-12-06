@@ -12,16 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c2475343f8c42f2ae385d50bfc715c9, type: 3}
   m_Name: CoinRewardPresentationConfig
   m_EditorClassIdentifier: 
-  countDelay: 0.35
-  countDuration: 0.6
-  countEase: 6
-  coinCount: 8
-  burstRadius: 90
+  hudCoinSortingOrder: 600
+  coinCount: 4
+  burstRadius: 70
   burstDuration: 0.2
   burstEase: 6
-  flightDuration: 0.55
+  flightDuration: 0.5
   flightEase: 5
-  flightStagger: 0.06
+  flightStagger: 0.1
   arrivalScale: 0.7
+  holdAfterLastArrival: 0.25
   hudPunchScale: 0.18
   hudPunchDuration: 0.18
+  sparkleScale: 1.2
+  sparkleDuration: 0.35
+  sparkleRotation: 90

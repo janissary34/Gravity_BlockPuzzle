@@ -43,6 +43,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence springBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence bombExplosions = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence coinsCollected = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -106,6 +107,7 @@ namespace GravityPuzzle.Infrastructure.Services
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
             springBreaks.Reset(config != null ? config.SpringBreakClips : null);
             bombExplosions.Reset(config != null ? config.BombExplosionClips : null);
+            coinsCollected.Reset(config != null ? config.CoinCollectedClips : null);
 
             if (clockTickingSource != null)
             {
@@ -249,6 +251,15 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastIceBreakFrame = frame;
             Play(iceBreaks.Next(), config.IceBreakVolume);
+        }
+
+        /// <summary>Plays when a reward coin reaches the HUD coin counter.</summary>
+        public static void CoinCollected()
+        {
+            if (config == null)
+                return;
+
+            Play(coinsCollected.Next(), config.CoinCollectedVolume);
         }
 
         /// <summary>Plays when a Key turns in its Lock; several Locks opening in one frame play once.</summary>

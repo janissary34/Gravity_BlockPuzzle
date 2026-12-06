@@ -57,6 +57,18 @@ MonoBehaviour:
   bombExplosionClips:
   - {fileID: 8300000, guid: 75f7a52e08d354badb7092fc2f764018, type: 3}
   bombExplosionVolume: 0.75
+  coinCollectedClips:
+  - {fileID: 8300000, guid: 90908aef522a84d2fa527a6fbe554774, type: 3}
+  - {fileID: 8300000, guid: 45927023c69ad4b07888d15833f7e8fe, type: 3}
+  - {fileID: 8300000, guid: 70311b1927d464ec5bb4950775443b3d, type: 3}
+  - {fileID: 8300000, guid: c8f7ef49736254b7d9ba2062680c73fb, type: 3}
+  - {fileID: 8300000, guid: 4e722ea4ab371462683cc5ad40c39555, type: 3}
+  - {fileID: 8300000, guid: 8956564bcc9f342869fac205804940e2, type: 3}
+  - {fileID: 8300000, guid: ec9fb30b77d134cf39d2ba4963036184, type: 3}
+  - {fileID: 8300000, guid: 10141da50fb9f43b49dabd80c6f26dd7, type: 3}
+  - {fileID: 8300000, guid: ed84ee7cce8764a4eb8e2650c50bcc42, type: 3}
+  - {fileID: 8300000, guid: fbe2c874fd60d4503b0f185e87a5d27b, type: 3}
+  coinCollectedVolume: 0.8
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1
