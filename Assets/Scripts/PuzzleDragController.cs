@@ -63,6 +63,7 @@ namespace GravityPuzzle
         // Pointer motion is consumed once per input frame. Keeping it as a
         // delta prevents a rejected move from turning into a later path seek.
         private Vector2 dragTarget;
+        private Vector2 dragStartTarget;
         private Vector2 pendingDragIntent;
         // Input that has not yet crossed a fine-grid cell. This is presentation
         // state only; grid anchors remain the sole gameplay authority.
@@ -2113,6 +2114,7 @@ namespace GravityPuzzle
 
             grabOffset = body.position - pointerPosition;
             dragTarget = body.position;
+            dragStartTarget = dragTarget;
             pendingDragIntent = Vector2.zero;
             lastResolvedDragPosition = body.position;
         }
@@ -2245,7 +2247,7 @@ namespace GravityPuzzle
 
             if (TryCommitCanonicalSnapRelease(selectedPiece, isCombined, out Vector2 releasePosition))
             {
-                if (allowDropFeedback && !TryPlayBlockedDragFeedback(releasePosition))
+                if (allowDropFeedback && !TryPlayBlockedDragFeedback(currentModel))
                 {
                     HapticFeedbackRuntime.ValidDrop();
                     SoundFeedbackRuntime.PieceDropped();
@@ -2285,14 +2287,18 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// A drop that lands far from where the pointer was taking the piece
-        /// means an obstacle stopped it on the way: it gets the rejected-drop
-        /// haptic and shake instead of the drop sound.
+        /// A piece that could not move at all (it drops back in its start cell
+        /// although the pointer travelled far enough) gets the rejected-drop
+        /// haptic and shake instead of the drop sound. A piece that moved, even
+        /// if it lagged behind the pointer, never shakes.
         /// </summary>
-        private bool TryPlayBlockedDragFeedback(Vector2 releasePosition)
+        private bool TryPlayBlockedDragFeedback(PieceModel releasedModel)
         {
-            float blockedGap = (dragTarget - releasePosition).magnitude;
-            if (!selectedPiece.IsBlockedDragAttempt(blockedGap))
+            if (!hasSelectedPieceStartAnchor || !releasedModel.Anchor.Equals(selectedPieceStartAnchor))
+                return false;
+
+            float attemptedDistance = (dragTarget - dragStartTarget).magnitude;
+            if (!selectedPiece.IsBlockedDragAttempt(attemptedDistance))
                 return false;
 
             HapticFeedbackRuntime.InvalidDrop();

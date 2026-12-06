@@ -22,4 +22,4 @@ MonoBehaviour:
   rejectShakeAmplitude: 0.12
   rejectShakeDuration: 0.3
   rejectShakeCycles: 3
-  blockedDragMinDistance: 1
+  blockedDragMinDistance: 0.5

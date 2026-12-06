@@ -62,8 +62,8 @@ immediately. A rejected drop (the release could not commit and the piece is
 restored) plays a short side-to-side shake on `Visual Root` for every group member,
 composed with the lift; it fades to zero so the piece always ends at rest. The same
 shake (with the invalid-drop haptic, and no drop sound) plays for a blocked drag: the
-piece drops at least `BlockedDragMinDistance` away from where the pointer was taking
-it, because an obstacle stopped it on the way.
+piece could not move at all and ends in its start cell although the pointer travelled
+at least `BlockedDragMinDistance`. A piece that moved never shakes.
 `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour, and the
 shake amplitude, duration, cycle count and blocked-drag distance.
 

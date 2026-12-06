@@ -29,8 +29,8 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float rejectShakeDuration = .3f;
         [Tooltip("Full side-to-side swings during the shake. The amplitude fades out linearly.")]
         [Min(1)] [SerializeField] private int rejectShakeCycles = 3;
-        [Tooltip("World-space gap (1 = one board cell) between where the pointer was taking the piece and where it dropped that counts as blocked by an obstacle and plays the shake.")]
-        [Min(0f)] [SerializeField] private float blockedDragMinDistance = 1f;
+        [Tooltip("World-space pointer travel (1 = one board cell) that makes a drag ending in its start cell count as a blocked attempt and play the shake.")]
+        [Min(0f)] [SerializeField] private float blockedDragMinDistance = .5f;
 
         public float LiftedScale => liftedScale;
         public float LiftDuration => liftDuration;
