@@ -191,7 +191,8 @@ namespace GravityPuzzle
 
             if (activeBooster == this)
             {
-                CancelRocketSelection();
+                if (!IsFirstUseLessonAwaitingTarget())
+                    CancelRocketSelection();
                 return;
             }
 
@@ -240,6 +241,18 @@ namespace GravityPuzzle
         }
 
         /// <summary>Cancels whichever rocket instance currently owns targeting.</summary>
+        /// <summary>
+        /// The forced first-use lesson owns the armed state until the exact
+        /// target is hit: player taps elsewhere must not drop the target focus.
+        /// </summary>
+        private static bool IsFirstUseLessonAwaitingTarget()
+        {
+            IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
+            return gate != null &&
+                   gate.IsFirstUseActive(BoosterRewardType.Rocket) &&
+                   !gate.IsResolvingEffect(BoosterRewardType.Rocket);
+        }
+
         public static void CancelActiveSelection()
         {
             if (activeBooster != null)
@@ -354,7 +367,8 @@ namespace GravityPuzzle
             {
                 // An invalid target click is an explicit cancellation; it does
                 // not consume a rocket use.
-                CancelRocketSelection();
+                if (!IsFirstUseLessonAwaitingTarget())
+                    CancelRocketSelection();
                 return;
             }
 
@@ -385,7 +399,8 @@ namespace GravityPuzzle
 
             // Empty-space taps and rejected targets cancel targeting without
             // consuming the booster, so the player can resume normal play.
-            CancelRocketSelection();
+            if (!IsFirstUseLessonAwaitingTarget())
+                CancelRocketSelection();
         }
 
         private void CommitTargetSelection(IBoosterFirstUseTutorialGate tutorialGate)

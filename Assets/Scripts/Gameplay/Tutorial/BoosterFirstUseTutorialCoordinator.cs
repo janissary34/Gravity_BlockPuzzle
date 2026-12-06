@@ -270,7 +270,10 @@ namespace GravityPuzzle.Gameplay.Tutorial
 
         public bool AllowsBoosterActivation(BoosterRewardType boosterType)
         {
-            return state != BoosterFirstUseTutorialState.AwaitingBoosterTap ||
+            // Another booster must not steal the armed lesson booster while
+            // the exact board target is still pending.
+            return (state != BoosterFirstUseTutorialState.AwaitingBoosterTap &&
+                    state != BoosterFirstUseTutorialState.AwaitingExactTarget) ||
                    (activeConfig != null && activeConfig.BoosterType == boosterType);
         }
 

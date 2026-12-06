@@ -209,7 +209,8 @@ namespace GravityPuzzle
 
             if (activeBooster == this)
             {
-                CancelHammerSelection();
+                if (!IsFirstUseLessonAwaitingTarget())
+                    CancelHammerSelection();
                 return;
             }
 
@@ -257,6 +258,18 @@ namespace GravityPuzzle
         }
 
         /// <summary>Cancels whichever hammer instance currently owns targeting.</summary>
+        /// <summary>
+        /// The forced first-use lesson owns the armed state until the exact
+        /// target is hit: player taps elsewhere must not drop the target focus.
+        /// </summary>
+        private static bool IsFirstUseLessonAwaitingTarget()
+        {
+            IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
+            return gate != null &&
+                   gate.IsFirstUseActive(BoosterRewardType.Hammer) &&
+                   !gate.IsResolvingEffect(BoosterRewardType.Hammer);
+        }
+
         public static void CancelActiveSelection()
         {
             if (activeBooster != null)
@@ -366,7 +379,8 @@ namespace GravityPuzzle
 
             if (!PuzzleDragController.TryScreenToBoardWorld(screenPosition, out Vector2 worldPosition))
             {
-                CancelHammerSelection();
+                if (!IsFirstUseLessonAwaitingTarget())
+                    CancelHammerSelection();
                 return;
             }
 
@@ -411,7 +425,8 @@ namespace GravityPuzzle
             // A target attempt always resolves the armed state. This lets the
             // player back out by tapping off the board or an empty board cell,
             // while retaining the booster use for a later attempt.
-            CancelHammerSelection();
+            if (!IsFirstUseLessonAwaitingTarget())
+                CancelHammerSelection();
         }
 
         private void CommitTargetSelection(IBoosterFirstUseTutorialGate tutorialGate)
