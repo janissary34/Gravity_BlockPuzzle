@@ -28,7 +28,7 @@ MonoBehaviour:
   debrisSize: {x: 0.12, y: 0.22}
   glowIntensity: 1.4
   sparkEmissionRate: 20
-  debrisInitialDownwardSpeed: 2.0
+  debrisInitialDownwardSpeed: 2
   debrisHorizontalSpeed: 0.25
   debrisGravityModifier: 0.35
   debrisAngularVelocity: 540
@@ -47,6 +47,12 @@ MonoBehaviour:
   feedPhysicsMaterial: {fileID: 6200000, guid: 9eb6102580d2f4baa88e6b9e2ee5187f, type: 2}
   contactGlowPrefab: {fileID: 5501872390192847104, guid: e3d2c1b0a987654321fedcba09876543, type: 3}
   contactGlowPoolCapacity: 6
+  enablePieceFinishFlash: 1
+  pieceFinishFlashDuration: 0.28
+  pieceFinishFlashEase: 6
+  pieceFinishFlashWidthScale: 1.3
+  pieceFinishFlashHeightScale: 6
+  pieceFinishFlashComboScalePerStep: 0.08
   physicsHandoffDistanceBelowMap: 1
   physicsFreefallDistanceBelowHandoff: 0.5
   physicsFreefallGravityScale: 0
@@ -79,8 +85,30 @@ MonoBehaviour:
   hubSortingOrder: 27
   voxelEjectionDirection: {x: 0, y: -1.2}
   voxelEjectionSpreadAngle: 40
+  springReleaseDuration: 0.2
+  springReleaseTravel: 0.18
+  springReleaseLift: 0.16
+  springReleaseRotation: 55
+  springReleaseLead: 0.3
   feedSpeed: 2
   tremorIntensity: 0.045
   tremorFrequency: 55
   feedShakeAmplitude: 1.2
+  feedEntryDeceleration: 18
+  frozenShredderOverlayPrefab: {fileID: 0}
+  frozenShredderOverlayPoolCapacity: 4
+  frozenShredderIceSprite: {fileID: 0}
+  frozenShredderIceTint: {r: 0.72, g: 0.9, b: 1, a: 0.82}
+  frozenWheelTint: {r: 0.65, g: 0.85, b: 1, a: 1}
+  frozenShredderOverlayPadding: 0.06
+  frozenShredderIceSortingOrder: 30
+  frozenShredderCounterSortingOrder: 31
+  frozenShredderCounterFont: {fileID: 0}
+  frozenShredderCounterFontSize: 0.6
+  frozenShredderCounterColor: {r: 1, g: 1, b: 1, a: 1}
+  frozenShredderHitDuration: 0.25
+  frozenShredderHitShakeStrength: 0.08
+  frozenShredderCounterPunch: 0.35
+  frozenShredderThawDuration: 0.35
+  frozenShredderThawScale: 1.15
   finalPieceTimerGraceSeconds: 1.8

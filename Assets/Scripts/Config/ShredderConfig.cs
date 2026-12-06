@@ -81,7 +81,7 @@ namespace GravityPuzzle.Config
         [Header("Piece Finish Flash")]
         [Tooltip("When a piece is fully shredded, its contact glow flares out instead of vanishing.")]
         [SerializeField] private bool enablePieceFinishFlash = true;
-        [Min(.001f)] [SerializeField] private float pieceFinishFlashDuration = .18f;
+        [Min(.001f)] [SerializeField] private float pieceFinishFlashDuration = .28f;
         [SerializeField] private DG.Tweening.Ease pieceFinishFlashEase = DG.Tweening.Ease.OutQuad;
         [Tooltip("Glow width multiplier reached at the end of the flash.")]
         [Min(1f)] [SerializeField] private float pieceFinishFlashWidthScale = 1.3f;

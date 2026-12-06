@@ -2023,6 +2023,9 @@ namespace GravityPuzzle
                     {
                         if (shredderConfig != null && shredderConfig.EnablePieceFinishFlash)
                         {
+                            // The last cell has usually already left the seam, which hides
+                            // the glow; re-show it at the final contact before it flares.
+                            activeGlowView.UpdateGlow(lastContactCenter, lastContactWidth, tileColor, shredderConfig.GlowIntensity);
                             // The flash now owns the view and returns it to the pool itself.
                             activeGlowView.PlayFinishFlash(shredderConfig, comboStep, returnContactGlowToPool);
                             activeGlowView = null;
