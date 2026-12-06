@@ -107,6 +107,9 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Dedicated looping 2D AudioSource for the final-10-second clock ticking urgency cue.")]
         [SerializeField] private AudioSource clockTickingAudioSource;
 
+        [Tooltip("Dedicated 2D AudioSource for the shredder piece-completed cue. Its pitch rises with the combo, so it must not be shared with other cues. When empty the cue plays on the shared source without the combo pitch.")]
+        [SerializeField] private AudioSource shredderComboAudioSource;
+
         [Header("Ice Block Particles")]
         [Tooltip("Prefab template prewarmed once per possible ice block. A separate instance plays at every ice block.")]
         [SerializeField] private ParticleSystem iceCrackParticleSystem;
@@ -150,7 +153,7 @@ namespace GravityPuzzle.Bootstrap
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             if (soundFeedbackAudioSource == null)
                 soundFeedbackAudioSource = GetComponent<AudioSource>();
-            SoundFeedbackRuntime.Configure(soundFeedbackConfig, soundFeedbackAudioSource, clockTickingAudioSource);
+            SoundFeedbackRuntime.Configure(soundFeedbackConfig, soundFeedbackAudioSource, clockTickingAudioSource, shredderComboAudioSource);
 
             if (gameplayCamera == null)
             {
@@ -290,7 +293,7 @@ namespace GravityPuzzle.Bootstrap
         {
             GravityLevelRuntime.PlayerCoinAmountChanged -= HandlePlayerCoinAmountChanged;
             HapticFeedbackRuntime.StopAll();
-            SoundFeedbackRuntime.Release(soundFeedbackAudioSource, clockTickingAudioSource);
+            SoundFeedbackRuntime.Release(soundFeedbackAudioSource, clockTickingAudioSource, shredderComboAudioSource);
         }
 
         private void HandlePlayerCoinAmountChanged(int coinAmount)

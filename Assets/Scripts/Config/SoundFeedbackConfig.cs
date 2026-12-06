@@ -50,6 +50,17 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] boxBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float boxBreakVolume = 1f;
 
+        [Header("Shredder")]
+        [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
+        [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float shredderPieceCompletedVolume = 1f;
+        [Tooltip("Pitch rise, in semitones, for each completion that follows the previous one within the combo window.")]
+        [Min(0f)] [SerializeField] private float shredderComboSemitoneStep = 1f;
+        [Tooltip("Highest combo step; later completions keep this pitch.")]
+        [Min(0)] [SerializeField] private int shredderComboMaxSteps = 7;
+        [Tooltip("Seconds without a completion after which the combo pitch returns to the base pitch.")]
+        [Min(0f)] [SerializeField] private float shredderComboResetSeconds = 1.2f;
+
         public AudioClip[] ButtonClickClips => buttonClickClips;
         public float ButtonClickVolume => buttonClickVolume;
         public AudioClip[] PieceDropClips => pieceDropClips;
@@ -71,5 +82,10 @@ namespace GravityPuzzle.Config
         public float BoxCounterStepVolume => boxCounterStepVolume;
         public AudioClip[] BoxBreakClips => boxBreakClips;
         public float BoxBreakVolume => boxBreakVolume;
+        public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
+        public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
+        public float ShredderComboSemitoneStep => shredderComboSemitoneStep;
+        public int ShredderComboMaxSteps => shredderComboMaxSteps;
+        public float ShredderComboResetSeconds => shredderComboResetSeconds;
     }
 }

@@ -45,3 +45,9 @@ MonoBehaviour:
   boxBreakClips:
   - {fileID: 8300000, guid: cd16a221171174f01be1892f9f02cf97, type: 3}
   boxBreakVolume: 1
+  shredderPieceCompletedClips:
+  - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
+  shredderPieceCompletedVolume: 1
+  shredderComboSemitoneStep: 1
+  shredderComboMaxSteps: 7
+  shredderComboResetSeconds: 1.2

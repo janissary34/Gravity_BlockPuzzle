@@ -2024,6 +2024,7 @@ namespace GravityPuzzle
                         StopContinuousShredSound();
                     }
                     feedCompletedNormally = true;
+                    SoundFeedbackRuntime.ShredderPieceCompleted();
                     break;
                 }
             }

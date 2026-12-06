@@ -15,6 +15,10 @@ namespace GravityPuzzle.Infrastructure.Services
         private static SoundFeedbackConfig config;
         private static AudioSource source;
         private static AudioSource clockTickingSource;
+        private static AudioSource shredderComboSource;
+        private static int shredderComboStep;
+        private static float lastShredderCompletionTime = float.NegativeInfinity;
+        private static int lastShredderCompletionFrame = -1;
         private static bool preferenceLoaded;
         private static bool soundEnabled = true;
         private static bool clockTickingRequested;
@@ -31,6 +35,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence elevatorOpens = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -46,7 +51,8 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void Configure(
             SoundFeedbackConfig value,
             AudioSource audioSource,
-            AudioSource clockTickSource = null)
+            AudioSource clockTickSource = null,
+            AudioSource shredderComboAudioSource = null)
         {
             if (clockTickingSource != null && clockTickingSource != clockTickSource && clockTickingSource.isPlaying)
                 clockTickingSource.Stop();
@@ -54,6 +60,15 @@ namespace GravityPuzzle.Infrastructure.Services
             config = value;
             source = audioSource;
             clockTickingSource = clockTickSource;
+            shredderComboSource = shredderComboAudioSource;
+            if (shredderComboSource != null)
+            {
+                shredderComboSource.playOnAwake = false;
+                shredderComboSource.loop = false;
+            }
+            shredderComboStep = 0;
+            lastShredderCompletionTime = float.NegativeInfinity;
+            lastShredderCompletionFrame = -1;
             clockTickingRequested = false;
             nextBarFillSoundTime = 0f;
             lastElevatorOpenFrame = -1;
@@ -69,6 +84,7 @@ namespace GravityPuzzle.Infrastructure.Services
             elevatorOpens.Reset(config != null ? config.ElevatorOpenClips : null);
             boxCounterSteps.Reset(config != null ? config.BoxCounterStepClips : null);
             boxBreaks.Reset(config != null ? config.BoxBreakClips : null);
+            shredderPieceCompletions.Reset(config != null ? config.ShredderPieceCompletedClips : null);
 
             if (clockTickingSource != null)
             {
@@ -101,10 +117,16 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
         /// <summary>Releases the sources when their owning scene object is destroyed.</summary>
-        public static void Release(AudioSource audioSource, AudioSource clockTickSource = null)
+        public static void Release(
+            AudioSource audioSource,
+            AudioSource clockTickSource = null,
+            AudioSource shredderComboAudioSource = null)
         {
             if (source == audioSource)
                 source = null;
+
+            if (shredderComboAudioSource != null && shredderComboSource == shredderComboAudioSource)
+                shredderComboSource = null;
 
             if (clockTickSource != null && clockTickingSource == clockTickSource)
             {
@@ -193,6 +215,38 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
         /// <summary>
+        /// Plays the piece-completed cue once per frame. Completions that follow
+        /// each other within the combo window rise in pitch on the dedicated
+        /// combo source, so other one-shots on the shared source keep their pitch.
+        /// </summary>
+        public static void ShredderPieceCompleted()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastShredderCompletionFrame)
+                return;
+
+            lastShredderCompletionFrame = frame;
+            float now = Time.unscaledTime;
+            shredderComboStep = now - lastShredderCompletionTime > config.ShredderComboResetSeconds
+                ? 0
+                : Mathf.Min(shredderComboStep + 1, config.ShredderComboMaxSteps);
+            lastShredderCompletionTime = now;
+
+            AudioClip clip = shredderPieceCompletions.Next();
+            if (shredderComboSource == null)
+            {
+                Play(clip, config.ShredderPieceCompletedVolume);
+                return;
+            }
+
+            shredderComboSource.pitch = Mathf.Pow(2f, shredderComboStep * config.ShredderComboSemitoneStep / 12f);
+            Play(shredderComboSource, clip, config.ShredderPieceCompletedVolume);
+        }
+
+        /// <summary>
         /// Controls the looping countdown-urgency clock ticking track. Stops immediately
         /// whenever the countdown pauses, freezes, exits the urgency window, or sound is muted.
         /// </summary>
@@ -233,6 +287,13 @@ namespace GravityPuzzle.Infrastructure.Services
                     source.Stop();
             }
 
+            if (shredderComboSource != null)
+            {
+                shredderComboSource.mute = !enabled;
+                if (!enabled)
+                    shredderComboSource.Stop();
+            }
+
             UpdateClockTickingPlayback();
 
             SoundEnabledChanged?.Invoke(enabled);
@@ -265,11 +326,16 @@ namespace GravityPuzzle.Infrastructure.Services
 
         private static void Play(AudioClip clip, float volume)
         {
-            if (clip == null || source == null || !IsSoundEnabled)
+            Play(source, clip, volume);
+        }
+
+        private static void Play(AudioSource target, AudioClip clip, float volume)
+        {
+            if (clip == null || target == null || !IsSoundEnabled)
                 return;
 
             EnsureClipLoaded(clip);
-            source.PlayOneShot(clip, volume);
+            target.PlayOneShot(clip, volume);
         }
 
         private static void EnsureClipLoaded(AudioClip clip)
