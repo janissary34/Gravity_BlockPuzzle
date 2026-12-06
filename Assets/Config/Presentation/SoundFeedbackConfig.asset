@@ -51,6 +51,9 @@ MonoBehaviour:
   keyUnlockClips:
   - {fileID: 8300000, guid: 8b5464b4f75cc483cbc6fa6a3ebd4090, type: 3}
   keyUnlockVolume: 1
+  springBreakClips:
+  - {fileID: 8300000, guid: e73d13af999534404bdb4e9a841f390f, type: 3}
+  springBreakVolume: 1
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1

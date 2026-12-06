@@ -3,6 +3,7 @@ using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Pieces;
 using UnityEngine;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 
 namespace GravityPuzzle.Presentation.Views
 {
@@ -237,6 +238,7 @@ namespace GravityPuzzle.Presentation.Views
         private void ReleaseSpring(JointSpringView view, ShredderConfig config)
         {
             releasingSprings.Add(view);
+            SoundFeedbackRuntime.SpringBroken();
             view.PlayShredderRelease(releaseParent,
                 config != null ? config.SpringReleaseDuration : .2f,
                 config != null ? config.SpringReleaseTravel : .18f,

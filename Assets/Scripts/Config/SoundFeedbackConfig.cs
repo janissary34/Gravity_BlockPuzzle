@@ -56,6 +56,11 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] keyUnlockClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float keyUnlockVolume = 1f;
 
+        [Header("Joint Springs")]
+        [Tooltip("Played when a combined block's springs break apart (map exit or shredder). Several springs in one frame play once.")]
+        [SerializeField] private AudioClip[] springBreakClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float springBreakVolume = 1f;
+
         [Header("Shredder")]
         [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
@@ -91,6 +96,8 @@ namespace GravityPuzzle.Config
         public float IceBreakVolume => iceBreakVolume;
         public AudioClip[] KeyUnlockClips => keyUnlockClips;
         public float KeyUnlockVolume => keyUnlockVolume;
+        public AudioClip[] SpringBreakClips => springBreakClips;
+        public float SpringBreakVolume => springBreakVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
         public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;

@@ -28,6 +28,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastIceCounterStepFrame = -1;
         private static int lastIceBreakFrame = -1;
         private static int lastKeyUnlockFrame = -1;
+        private static int lastSpringBreakFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
@@ -40,6 +41,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence springBreaks = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -87,6 +89,7 @@ namespace GravityPuzzle.Infrastructure.Services
             lastIceCounterStepFrame = -1;
             lastIceBreakFrame = -1;
             lastKeyUnlockFrame = -1;
+            lastSpringBreakFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -100,6 +103,7 @@ namespace GravityPuzzle.Infrastructure.Services
             iceCounterSteps.Reset(config != null ? config.IceCounterStepClips : null);
             iceBreaks.Reset(config != null ? config.IceBreakClips : null);
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
+            springBreaks.Reset(config != null ? config.SpringBreakClips : null);
 
             if (clockTickingSource != null)
             {
@@ -257,6 +261,20 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastKeyUnlockFrame = frame;
             Play(keyUnlocks.Next(), config.KeyUnlockVolume);
+        }
+
+        /// <summary>Plays when combined-block springs break apart; several springs in one frame play once.</summary>
+        public static void SpringBroken()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastSpringBreakFrame)
+                return;
+
+            lastSpringBreakFrame = frame;
+            Play(springBreaks.Next(), config.SpringBreakVolume);
         }
 
         /// <summary>
