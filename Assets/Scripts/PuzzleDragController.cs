@@ -57,6 +57,9 @@ namespace GravityPuzzle
         private bool hasLastCanonicalDragAnchor;
         private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
         private readonly List<PuzzlePiece> selectionResetGroupBuffer = new List<PuzzlePiece>();
+        // Pointer-driven drag target at pick-up. Compared with the final target
+        // to tell a blocked drag attempt from a tap or a real move.
+        private Vector2 dragStartTarget;
         private Vector2 grabOffset;
         // Pointer motion is consumed once per input frame. Keeping it as a
         // delta prevents a rejected move from turning into a later path seek.
@@ -2111,6 +2114,7 @@ namespace GravityPuzzle
 
             grabOffset = body.position - pointerPosition;
             dragTarget = body.position;
+            dragStartTarget = dragTarget;
             pendingDragIntent = Vector2.zero;
             lastResolvedDragPosition = body.position;
         }
@@ -2243,7 +2247,7 @@ namespace GravityPuzzle
 
             if (TryCommitCanonicalSnapRelease(selectedPiece, isCombined, out Vector2 releasePosition))
             {
-                if (allowDropFeedback)
+                if (allowDropFeedback && !TryPlayBlockedDragFeedback(currentModel))
                 {
                     HapticFeedbackRuntime.ValidDrop();
                     SoundFeedbackRuntime.PieceDropped();
@@ -2280,6 +2284,26 @@ namespace GravityPuzzle
             ResetDragSelectionState();
             if (allowGravityAdvance)
                 AdvanceGridGravityPresentation();
+        }
+
+        /// <summary>
+        /// A drag that never left its start cell although the pointer travelled
+        /// far enough reads as "this piece cannot move there": it gets the
+        /// rejected-drop haptic and shake instead of the drop sound.
+        /// </summary>
+        private bool TryPlayBlockedDragFeedback(PieceModel releasedModel)
+        {
+            if (!hasSelectedPieceStartAnchor || !releasedModel.Anchor.Equals(selectedPieceStartAnchor))
+                return false;
+
+            float attemptedDistance = (dragTarget - dragStartTarget).magnitude;
+            if (!selectedPiece.IsBlockedDragAttempt(attemptedDistance))
+                return false;
+
+            HapticFeedbackRuntime.InvalidDrop();
+            for (int groupIndex = 0; groupIndex < selectedJointGroupPieces.Count; groupIndex++)
+                selectedJointGroupPieces[groupIndex]?.PlayRejectShake();
+            return true;
         }
 
         private void StartGridReleasePresentation(PuzzlePiece releasePiece, Vector2 releasePosition)

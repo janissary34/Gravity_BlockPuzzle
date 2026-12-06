@@ -60,9 +60,12 @@ pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneat
 them. Deselection drops it back; spawn, despawn and fragment reset restore it
 immediately. A rejected drop (the release could not commit and the piece is
 restored) plays a short side-to-side shake on `Visual Root` for every group member,
-composed with the lift; it fades to zero so the piece always ends at rest.
+composed with the lift; it fades to zero so the piece always ends at rest. The same
+shake (with the invalid-drop haptic, and no drop sound) plays for a blocked drag: the
+piece ends in its start cell although the pointer travelled at least
+`BlockedDragMinDistance`.
 `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour, and the
-shake amplitude, duration and cycle count.
+shake amplitude, duration, cycle count and blocked-drag distance.
 
 `PuzzlePiece` keeps authored presentation renderers in `Ice Presentation Slots` on the pooled `BlockPiece` prefab.
 
