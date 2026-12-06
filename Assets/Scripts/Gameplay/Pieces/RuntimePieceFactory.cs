@@ -1819,10 +1819,24 @@ namespace GravityPuzzle.Gameplay.Pieces
                                   visual.TileNormalSpriteToBounds &&
                                   transform.QuarterTurns == 0 &&
                                   !transform.FlipX;
+            bool useSlicedIceSprite = usesWholeIceSprite && sprite.border != Vector4.zero;
             Vector3 scale;
             Vector2 tiledSize = Vector2.one;
             SpriteDrawMode drawMode = SpriteDrawMode.Simple;
-            if (useTiledSprite)
+            if (useSlicedIceSprite)
+            {
+                // Matches PuzzlePiece.RefreshWholePiecePresentation.
+                Vector2 localSize = swapsDimensions ? new Vector2(size.y, size.x) : size;
+                float moduleScale = Mathf.Min(localSize.x, localSize.y) /
+                                    Mathf.Min(sprite.bounds.size.x, sprite.bounds.size.y);
+                if (moduleScale <= 0f)
+                    return false;
+
+                scale = new Vector3(moduleScale, moduleScale, 1f);
+                tiledSize = localSize / moduleScale;
+                drawMode = SpriteDrawMode.Sliced;
+            }
+            else if (useTiledSprite)
             {
                 float moduleScale = size.x >= size.y
                     ? size.y / sprite.bounds.size.y

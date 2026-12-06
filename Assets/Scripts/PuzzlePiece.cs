@@ -4988,6 +4988,9 @@ namespace GravityPuzzle
             releaseRenderer.transform.localRotation = wholePieceRenderer.transform.localRotation;
             releaseRenderer.transform.localScale = wholePieceRenderer.transform.localScale;
             releaseRenderer.sprite = wholePieceRenderer.sprite;
+            releaseRenderer.drawMode = wholePieceRenderer.drawMode;
+            if (wholePieceRenderer.drawMode != SpriteDrawMode.Simple)
+                releaseRenderer.size = wholePieceRenderer.size;
             releaseRenderer.color = wholePieceRenderer.color;
             releaseRenderer.sharedMaterial = wholePieceRenderer.sharedMaterial;
             releaseRenderer.flipX = wholePieceRenderer.flipX;
@@ -5099,6 +5102,8 @@ namespace GravityPuzzle
                 DOTween.Kill(renderer);
                 DOTween.Kill(renderer.transform);
                 renderer.enabled = false;
+                // The atlas release layer may have copied a sliced draw mode.
+                renderer.drawMode = SpriteDrawMode.Simple;
                 renderer.transform.SetParent(iceSlotsRoot, false);
             }
             iceRenderers.Clear();
@@ -5389,6 +5394,18 @@ namespace GravityPuzzle
                 wholePieceRenderer.transform.localScale = new Vector3(moduleScale, moduleScale, 1f);
                 wholePieceRenderer.size = size / moduleScale;
             }
+            else if (sprite == wholePieceIceSprite && IsSlicedSprite(sprite))
+            {
+                // A 9-sliced ice sprite (for example the 1x2 bar drawn on a
+                // 1x3 or 1x4 piece) keeps its rim and corners at one-module
+                // proportions and stretches only its interior.
+                Vector2 localSize = swapsDimensions ? new Vector2(size.y, size.x) : size;
+                float moduleScale = Mathf.Min(localSize.x, localSize.y) /
+                                    Mathf.Min(sprite.bounds.size.x, sprite.bounds.size.y);
+                wholePieceRenderer.drawMode = SpriteDrawMode.Sliced;
+                wholePieceRenderer.transform.localScale = new Vector3(moduleScale, moduleScale, 1f);
+                wholePieceRenderer.size = localSize / moduleScale;
+            }
             else
             {
                 wholePieceRenderer.drawMode = SpriteDrawMode.Simple;
@@ -5412,6 +5429,11 @@ namespace GravityPuzzle
             SetModularCellPresentationVisible(false);
             configuredShredderRenderers = new[] { wholePieceRenderer };
             RuntimePieceFactory.RefreshOutline(this);
+        }
+
+        private static bool IsSlicedSprite(Sprite sprite)
+        {
+            return sprite != null && sprite.border != Vector4.zero;
         }
 
         private void RefreshJoinedPiecePresentation()
