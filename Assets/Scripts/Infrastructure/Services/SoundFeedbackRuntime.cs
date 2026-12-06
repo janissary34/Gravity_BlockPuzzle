@@ -22,7 +22,6 @@ namespace GravityPuzzle.Infrastructure.Services
         private static bool preferenceLoaded;
         private static bool soundEnabled = true;
         private static bool clockTickingRequested;
-        private static float nextBarFillSoundTime;
         private static int lastElevatorOpenFrame = -1;
         private static int lastBoxCounterStepFrame = -1;
         private static int lastBoxBreakFrame = -1;
@@ -30,7 +29,6 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastIceBreakFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
-        private static readonly ShuffledClipSequence barFills = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence freezeTimerImpacts = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence rocketLaunches = new ShuffledClipSequence();
@@ -81,7 +79,6 @@ namespace GravityPuzzle.Infrastructure.Services
             lastShredderCompletionTime = float.NegativeInfinity;
             lastShredderCompletionFrame = -1;
             clockTickingRequested = false;
-            nextBarFillSoundTime = 0f;
             lastElevatorOpenFrame = -1;
             lastBoxCounterStepFrame = -1;
             lastBoxBreakFrame = -1;
@@ -90,7 +87,6 @@ namespace GravityPuzzle.Infrastructure.Services
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
-            barFills.Reset(config != null ? config.BarFillClips : null);
             hammerBreaks.Reset(config != null ? config.HammerBreakClips : null);
             freezeTimerImpacts.Reset(config != null ? config.FreezeTimerImpactClips : null);
             rocketLaunches.Reset(config != null ? config.RocketLaunchClips : null);
@@ -161,19 +157,6 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void PieceDropped()
         {
             if (config != null) Play(pieceDrops.Next(), config.PieceDropVolume);
-        }
-
-        public static void ProgressBarFilled()
-        {
-            if (config == null)
-                return;
-
-            float now = Time.unscaledTime;
-            if (now < nextBarFillSoundTime)
-                return;
-
-            nextBarFillSoundTime = now + config.BarFillMinInterval;
-            Play(barFills.Next(), config.BarFillVolume);
         }
 
         public static void HammerBreak()

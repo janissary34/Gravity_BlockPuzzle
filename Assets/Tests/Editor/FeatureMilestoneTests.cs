@@ -275,8 +275,6 @@ namespace GravityPuzzle.Tests.Editor
             SoundFeedbackConfig config = AssetDatabase.LoadAssetAtPath<SoundFeedbackConfig>(
                 "Assets/Config/Presentation/SoundFeedbackConfig.asset");
             Assert.That(config, Is.Not.Null);
-            Assert.That(config.BarFillClips, Is.Not.Null.And.Not.Empty);
-            Assert.That(config.BarFillClips[0], Is.Not.Null);
             Assert.That(config.ClockTickingClip, Is.Not.Null);
             Assert.That(config.FreezeTimerImpactClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.FreezeTimerImpactClips[0], Is.Not.Null);

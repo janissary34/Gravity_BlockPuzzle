@@ -21,10 +21,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 4281a29818897491bbd1f5f16476bcb5, type: 3}
   - {fileID: 8300000, guid: 0462b6c901aaa4e699354381d642f78c, type: 3}
   pieceDropVolume: 1
-  barFillClips:
-  - {fileID: 8300000, guid: 9a58604edbd544ab990b80f7691aa429, type: 3}
-  barFillVolume: 1
-  barFillMinInterval: 0.12
   clockTickingClip: {fileID: 8300000, guid: c4d5d19a63be24d058ad8bbf7156100b, type: 3}
   clockTickingVolume: 1
   hammerBreakClips:
