@@ -71,9 +71,9 @@ MonoBehaviour:
   buttonPressEase: 6
   buttonReleaseDuration: 0.25
   buttonReleaseEase: 24
-  modalPanelRevealDuration: 0.2
+  modalPanelRevealDuration: 0.3
   modalPanelRevealStartScale: 0.8
-  modalPanelRevealEase: 9
+  modalPanelRevealEase: 27
   modalPanelSequenceDelay: 0.1
   keepOnPlayingSlideDuration: 0.42
   keepOnPlayingTopOffset: 1200
