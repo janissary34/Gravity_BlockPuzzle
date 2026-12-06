@@ -23,7 +23,7 @@ MonoBehaviour:
   shredDuration: 0.3
   shredEase: 5
   iceCrackDuration: 0.16
-  iceCrackScaleMultiplier: 0.12
+  iceCrackScaleMultiplier: 0.06
   iceCrackVibrato: 5
   iceCrackElasticity: 0.55
   iceReleaseDuration: 0.2
