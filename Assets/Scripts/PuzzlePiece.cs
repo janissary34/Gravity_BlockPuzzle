@@ -1568,10 +1568,10 @@ namespace GravityPuzzle
                 liftView.PlayRejectShake();
         }
 
-        /// <summary>True when a drag that ended in its start cell travelled far enough to count as a blocked attempt.</summary>
-        public bool IsBlockedDragAttempt(float attemptedWorldDistance)
+        /// <summary>True when the gap between the pointer target and the drop position means an obstacle stopped the drag.</summary>
+        public bool IsBlockedDragAttempt(float blockedWorldGap)
         {
-            return liftView != null && liftView.IsBlockedDragAttempt(attemptedWorldDistance);
+            return liftView != null && liftView.IsBlockedDragAttempt(blockedWorldGap);
         }
 
         private void ResetLiftPresentation()

@@ -70,9 +70,9 @@ namespace GravityPuzzle.Presentation.Views
             AnimateScale(1f, config.DropDuration, config.DropEase);
         }
 
-        public bool IsBlockedDragAttempt(float attemptedWorldDistance)
+        public bool IsBlockedDragAttempt(float blockedWorldGap)
         {
-            return config != null && attemptedWorldDistance >= config.BlockedDragMinDistance;
+            return config != null && blockedWorldGap >= config.BlockedDragMinDistance;
         }
 
         /// <summary>Shakes the visuals side to side once, fading out; used when a drop is rejected.</summary>
