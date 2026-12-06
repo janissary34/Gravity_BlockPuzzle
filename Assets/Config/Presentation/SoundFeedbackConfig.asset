@@ -73,7 +73,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: fbe2c874fd60d4503b0f185e87a5d27b, type: 3}
   coinCollectedVolume: 0.8
   shredderPieceCompletedClips:
-  - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
+  - {fileID: 8300000, guid: b8f06fd2dfc34af8b2266ce2e4e26cd9, type: 3}
   shredderPieceCompletedVolume: 1
   shredderComboSemitoneStep: 2
   shredderComboMaxSteps: 6
