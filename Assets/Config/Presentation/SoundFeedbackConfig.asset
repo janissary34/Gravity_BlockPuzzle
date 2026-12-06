@@ -75,6 +75,6 @@ MonoBehaviour:
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1
-  shredderComboSemitoneStep: 1
-  shredderComboMaxSteps: 7
+  shredderComboSemitoneStep: 2
+  shredderComboMaxSteps: 6
   shredderComboResetSeconds: 1.2
