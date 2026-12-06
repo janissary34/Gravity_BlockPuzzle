@@ -71,13 +71,6 @@ namespace GravityPuzzle.Infrastructure.Services
             source = audioSource;
             clockTickingSource = clockTickSource;
             shredderComboSource = shredderComboAudioSource;
-            if (shredderComboSource != null &&
-                (shredderComboSource == audioSource || shredderComboSource == clockTickSource))
-            {
-                // A shared source would carry the combo pitch into every other cue.
-                Debug.LogWarning("[Sound] The shredder combo AudioSource must be its own AudioSource, not the shared cue or clock source; combo pitch is disabled.");
-                shredderComboSource = null;
-            }
             if (shredderComboSource != null)
             {
                 shredderComboSource.playOnAwake = false;

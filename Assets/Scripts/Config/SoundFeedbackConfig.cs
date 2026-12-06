@@ -82,9 +82,9 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float shredderPieceCompletedVolume = 1f;
         [Tooltip("Pitch rise, in semitones, for each completion that follows the previous one within the combo window.")]
-        [Min(0f)] [SerializeField] private float shredderComboSemitoneStep = 2f;
+        [Min(0f)] [SerializeField] private float shredderComboSemitoneStep = 1f;
         [Tooltip("Highest combo step; later completions keep this pitch.")]
-        [Min(0)] [SerializeField] private int shredderComboMaxSteps = 6;
+        [Min(0)] [SerializeField] private int shredderComboMaxSteps = 7;
         [Tooltip("Seconds without a completion after which the combo pitch returns to the base pitch.")]
         [Min(0f)] [SerializeField] private float shredderComboResetSeconds = 1.2f;
 
