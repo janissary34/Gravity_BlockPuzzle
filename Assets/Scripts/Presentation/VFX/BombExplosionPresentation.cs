@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.VFX
@@ -70,6 +71,7 @@ namespace GravityPuzzle.Presentation.VFX
             if (config == null)
             {
                 hideBomb?.Invoke();
+                SoundFeedbackRuntime.BombExploded();
                 return 0f;
             }
 
@@ -104,6 +106,7 @@ namespace GravityPuzzle.Presentation.VFX
             pendingHideBomb = null;
             hideBomb?.Invoke();
 
+            SoundFeedbackRuntime.BombExploded();
             EmitSmoke(pendingBurstCenter);
             EmitFlash(pendingBurstCenter);
             EmitDebris(pendingBurstCenter, pendingBombColor);

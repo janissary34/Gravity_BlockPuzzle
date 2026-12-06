@@ -42,6 +42,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence springBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence bombExplosions = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
 
@@ -104,6 +105,7 @@ namespace GravityPuzzle.Infrastructure.Services
             iceBreaks.Reset(config != null ? config.IceBreakClips : null);
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
             springBreaks.Reset(config != null ? config.SpringBreakClips : null);
+            bombExplosions.Reset(config != null ? config.BombExplosionClips : null);
 
             if (clockTickingSource != null)
             {
@@ -275,6 +277,15 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastSpringBreakFrame = frame;
             Play(springBreaks.Next(), config.SpringBreakVolume);
+        }
+
+        /// <summary>Plays when an expired Bomb block bursts. A level fails at most once, so no frame guard.</summary>
+        public static void BombExploded()
+        {
+            if (config == null)
+                return;
+
+            Play(bombExplosions.Next(), config.BombExplosionVolume);
         }
 
         /// <summary>

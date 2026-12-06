@@ -54,6 +54,9 @@ MonoBehaviour:
   springBreakClips:
   - {fileID: 8300000, guid: e73d13af999534404bdb4e9a841f390f, type: 3}
   springBreakVolume: 1
+  bombExplosionClips:
+  - {fileID: 8300000, guid: 75f7a52e08d354badb7092fc2f764018, type: 3}
+  bombExplosionVolume: 1
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1

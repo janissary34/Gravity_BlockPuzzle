@@ -61,6 +61,11 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] springBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float springBreakVolume = 1f;
 
+        [Header("Bomb")]
+        [Tooltip("Played at the burst moment when an expired Bomb block explodes.")]
+        [SerializeField] private AudioClip[] bombExplosionClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float bombExplosionVolume = 1f;
+
         [Header("Shredder")]
         [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
@@ -98,6 +103,8 @@ namespace GravityPuzzle.Config
         public float KeyUnlockVolume => keyUnlockVolume;
         public AudioClip[] SpringBreakClips => springBreakClips;
         public float SpringBreakVolume => springBreakVolume;
+        public AudioClip[] BombExplosionClips => bombExplosionClips;
+        public float BombExplosionVolume => bombExplosionVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
         public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;
