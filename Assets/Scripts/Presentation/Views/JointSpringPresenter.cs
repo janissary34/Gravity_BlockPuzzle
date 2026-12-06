@@ -55,6 +55,7 @@ namespace GravityPuzzle.Presentation.Views
         private Transform releaseParent;
         private int configuredPoolCapacity;
         private bool loggedPoolExhaustion;
+        private bool refitPending;
 
         public static int ResolveRequiredSpringCapacity(GravityLevelDefinition level)
         {
@@ -146,8 +147,10 @@ namespace GravityPuzzle.Presentation.Views
         {
             // If joints exist but activeSpringViews is empty (e.g. pieces were not yet instantiated
             // during early bootstrap), reconcile as soon as the live pieces become available.
-            if (activeSpringViews.Count == 0 && jointGraph != null && jointGraph.JointCount > 0 && boardState != null)
+            bool awaitingFirstFit = activeSpringViews.Count == 0 && jointGraph != null && jointGraph.JointCount > 0;
+            if ((refitPending || awaitingFirstFit) && boardState != null)
             {
+                refitPending = false;
                 ReconcileSpringViews();
             }
         }
@@ -250,10 +253,13 @@ namespace GravityPuzzle.Presentation.Views
         // Ice covers the seam: springs of a joint stay hidden while either
         // member is frozen. Frozen bricks are hidden too, so stud anchors are
         // unavailable while frozen; re-fit every spring when a freeze state
-        // changes so thawed joints return to their stud placement.
+        // changes so thawed joints return to their stud placement. The re-fit
+        // waits for LateUpdate: freeze states also change while a level is
+        // still spawning, before the other members' brick visuals exist, and a
+        // fit then would fall back to legacy placement for good.
         public void OnPieceFreezeChanged()
         {
-            ReconcileSpringViews();
+            refitPending = true;
         }
 
         private bool IsAnyMemberFrozen(int memberA, int memberB)
