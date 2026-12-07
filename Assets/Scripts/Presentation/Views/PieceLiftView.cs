@@ -31,14 +31,6 @@ namespace GravityPuzzle.Presentation.Views
         private Tween scaleTween;
         private Tween shakeTween;
         private Tween flashTween;
-        private Tween squashTween;
-        private DOGetter<float> squashGetter;
-        private DOSetter<float> squashSetter;
-        private float squashProgress;
-        private float squashAmount;
-        private Vector2 squashPivot;
-        private float squashScaleX = 1f;
-        private float squashScaleY = 1f;
         private Material[] shadowMaterials = new Material[0];
         private float flashStrength;
         private bool isFlashing;
@@ -61,8 +53,6 @@ namespace GravityPuzzle.Presentation.Views
             flashGetter = GetFlashStrength;
             flashSetter = ApplyFlashStrength;
             stopFlashCallback = StopFlash;
-            squashGetter = GetSquashProgress;
-            squashSetter = ApplySquashProgress;
             CacheShadowSources();
             CacheShadowMaterials();
         }
@@ -77,7 +67,6 @@ namespace GravityPuzzle.Presentation.Views
             pivot = localPivot;
             StopShake();
             StopFlash();
-            StopSquash();
             ApplyScale(currentScale);
             ShowShadows();
             AnimateScale(config.LiftedScale, config.LiftDuration, config.LiftEase);
@@ -147,38 +136,22 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
-        /// Lands a piece that fell at least the configured distance: the visuals
-        /// squash down on the bottom edge and spring back past rest once. Returns
-        /// false (and plays nothing) for short falls or a held piece. The bottom
-        /// edge's world end points are returned for landing effects such as dust.
+        /// World end points of the piece's bottom edge for landing effects such
+        /// as dust, when it fell at least the configured distance and is not held.
         /// </summary>
-        public bool PlayLandingSquash(float fallDistance, out Vector2 bottomLeft, out Vector2 bottomRight)
+        public bool TryGetLandingEdge(float fallDistance, out Vector2 bottomLeft, out Vector2 bottomRight)
         {
             bottomLeft = default;
             bottomRight = default;
-            if (isLifted || visualRoot == null || config == null ||
-                fallDistance < config.LandingMinFallDistance ||
-                !TryGetBottomEdge(out bottomLeft, out bottomRight))
-            {
-                return false;
-            }
-
-            StopSquash();
-            Vector3 localBottom = transform.InverseTransformPoint((bottomLeft + bottomRight) * .5f);
-            squashPivot = new Vector2(localBottom.x, localBottom.y);
-            squashAmount = config.LandingSquashAmount;
-            squashProgress = 0f;
-            squashTween = DOTween.To(squashGetter, squashSetter, 1f, config.LandingSquashDuration)
-                .SetEase(Ease.Linear)
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable);
-            return true;
+            return !isLifted && config != null &&
+                   fallDistance >= config.LandingMinFallDistance &&
+                   TryGetBottomEdge(out bottomLeft, out bottomRight);
         }
 
         /// <summary>Restores the resting pose without animation (pool reuse, despawn, shredder handoff).</summary>
         public void ResetImmediate()
         {
             StopFlash();
-            StopSquash();
             scaleTween?.Kill();
             scaleTween = null;
             shakeTween?.Kill();
@@ -260,42 +233,11 @@ namespace GravityPuzzle.Presentation.Views
             shakeOffsetX = 0f;
         }
 
-        private float GetSquashProgress() => squashProgress;
-
-        // Squash first, then a smaller stretch past rest, fading to exactly 1.
-        private void ApplySquashProgress(float progress)
-        {
-            squashProgress = progress;
-            float curve = (1f - progress) * Mathf.Sin(progress * Mathf.PI * 1.5f);
-            squashScaleY = 1f - squashAmount * curve;
-            squashScaleX = 1f + squashAmount * config.LandingSquashWiden * curve;
-            ApplyVisualRootTransform();
-        }
-
-        private void StopSquash()
-        {
-            squashTween?.Kill();
-            squashTween = null;
-            squashProgress = 0f;
-            if (Mathf.Approximately(squashScaleX, 1f) && Mathf.Approximately(squashScaleY, 1f))
-                return;
-
-            squashScaleX = 1f;
-            squashScaleY = 1f;
-            if (visualRoot != null)
-                ApplyVisualRootTransform();
-        }
-
-        // Lift scales about the lift pivot; the landing squash scales about the
-        // bottom edge. Both are 1 at rest, so they compose without interfering.
         private void ApplyVisualRootTransform()
         {
             float pivotShift = 1f - currentScale;
-            visualRoot.localScale = new Vector3(currentScale * squashScaleX, currentScale * squashScaleY, 1f);
-            visualRoot.localPosition = new Vector3(
-                pivot.x * pivotShift + shakeOffsetX + squashPivot.x * (1f - squashScaleX),
-                pivot.y * pivotShift + squashPivot.y * (1f - squashScaleY),
-                0f);
+            visualRoot.localScale = new Vector3(currentScale, currentScale, 1f);
+            visualRoot.localPosition = new Vector3(pivot.x * pivotShift + shakeOffsetX, pivot.y * pivotShift, 0f);
         }
 
         // World end points of the lowest edge of the visible sprites.

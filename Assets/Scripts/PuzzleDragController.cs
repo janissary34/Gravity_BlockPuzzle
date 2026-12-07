@@ -1197,18 +1197,17 @@ namespace GravityPuzzle
             AdvanceGridGravityPresentation();
         }
 
-        // Presentation only: squash and dust for a piece that came to rest after
-        // a long fall. A piece the shredder just captured keeps falling, so none.
+        // Presentation only: dust for a piece that came to rest after a long
+        // fall. A piece the shredder just captured keeps falling, so none.
         private void PlayLandingFeedback(PuzzlePiece piece)
         {
-            if (piece == null || piece.IsShredderInteractionLocked || piece.GridFallView == null ||
-                piece.GridFallView.IsAnimating)
+            if (landingDust == null || piece == null || piece.IsShredderInteractionLocked ||
+                piece.GridFallView == null || piece.GridFallView.IsAnimating)
             {
                 return;
             }
 
-            // Members of a combined block would squash about separate edges and
-            // visibly part at their joints, so only single pieces play it.
+            // A combined block's members would puff from their inner edges too.
             PrototypeBoard board = PrototypeBoard.Active;
             if (board != null)
             {
@@ -1219,11 +1218,8 @@ namespace GravityPuzzle
                     return;
             }
 
-            if (piece.PlayLandingSquash(piece.GridFallView.LastFallDrop, out Vector2 bottomLeft, out Vector2 bottomRight) &&
-                landingDust != null)
-            {
+            if (piece.TryGetLandingEdge(piece.GridFallView.LastFallDrop, out Vector2 bottomLeft, out Vector2 bottomRight))
                 landingDust.EmitLanding(bottomLeft, bottomRight);
-            }
         }
 
         private bool HasFallingJointPartner(PrototypeBoard board, PuzzlePiece piece)

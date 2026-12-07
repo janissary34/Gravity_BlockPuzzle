@@ -1564,14 +1564,14 @@ namespace GravityPuzzle
 
         /// <summary>Presentation-only side-to-side shake for a rejected drop.</summary>
         /// <summary>
-        /// Landing squash after a grid fall that dropped <paramref name="fallDrop"/>
-        /// world units. False when the fall was too short to play it.
+        /// Bottom edge for landing dust after a grid fall that dropped
+        /// <paramref name="fallDrop"/> world units. False when the fall was too short.
         /// </summary>
-        public bool PlayLandingSquash(float fallDrop, out Vector2 bottomLeft, out Vector2 bottomRight)
+        public bool TryGetLandingEdge(float fallDrop, out Vector2 bottomLeft, out Vector2 bottomRight)
         {
             bottomLeft = default;
             bottomRight = default;
-            return liftView != null && liftView.PlayLandingSquash(fallDrop, out bottomLeft, out bottomRight);
+            return liftView != null && liftView.TryGetLandingEdge(fallDrop, out bottomLeft, out bottomRight);
         }
 
         /// <summary>Short white flash marking a piece just revealed from a Box or Elevator.</summary>

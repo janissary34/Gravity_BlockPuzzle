@@ -147,9 +147,9 @@ reapplies visual state; spawning and fragment rebuilds regenerate the grid outli
 Selecting a piece in the Unity editor draws every generated loop's points and
 segments as magenta Gizmos.
 
-## Landing Squash and Dust
+## Landing Dust
 
-When a single piece comes to rest after a grid fall that dropped at least `PieceLiftPresentationConfig.LandingMinFallDistance` (world units, `PieceGridFallView.LastFallDrop`, retargets included), `PuzzleDragController.CompleteGridGravityPresentation` plays its landing feedback. `PieceLiftView.PlayLandingSquash` squashes `Visual Root` about the bottom edge of the visible sprites and springs once past rest, composed with the lift scale and shake (all 1 at rest). The shared `Landing Dust` particle system (`LandingDustParticleSystem`, built by `Gravity Puzzle/Presentation/Setup Landing Dust`, `LandingDustConfig`) puffs outward along that edge. Nothing plays for a piece the shredder just captured, a piece that keeps falling, a held piece, or members of a combined block (they would part at their joints). Presentation only.
+When a single piece comes to rest after a grid fall that dropped at least `PieceLiftPresentationConfig.LandingMinFallDistance` (world units, `PieceGridFallView.LastFallDrop`, retargets included), `PuzzleDragController.CompleteGridGravityPresentation` asks the piece for its landing edge (`PieceLiftView.TryGetLandingEdge`, the bottom edge of its visible sprites) and the shared `Landing Dust` particle system (`LandingDustParticleSystem`, built by `Gravity Puzzle/Presentation/Setup Landing Dust`, `LandingDustConfig`) puffs outward along it. The piece itself does not squash: blocks are solid. Nothing plays for a piece the shredder just captured, a piece that keeps falling, a held piece, or members of a combined block. Presentation only.
 
 ## Whole-piece and modular fallback selection
 

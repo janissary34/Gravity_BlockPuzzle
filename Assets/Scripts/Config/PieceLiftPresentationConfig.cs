@@ -6,7 +6,7 @@ namespace GravityPuzzle.Config
     /// <summary>
     /// Tuning for presentation-only feedback drawn by PieceLiftView: the "held in
     /// hand" lift (slight growth plus a soft drop shadow), the shake of a rejected
-    /// drop, the landing squash after a long grid fall, and the short white flash of a piece revealed from a Box or Elevator.
+    /// drop, the landing edge used for dust after a long grid fall, and the short white flash of a piece revealed from a Box or Elevator.
     /// </summary>
     [CreateAssetMenu(fileName = "PieceLiftPresentationConfig", menuName = "Gravity Puzzle/Config/Piece Lift Presentation")]
     public sealed class PieceLiftPresentationConfig : ScriptableObject
@@ -33,14 +33,9 @@ namespace GravityPuzzle.Config
         [Tooltip("World-space pointer travel (1 = one board cell) that makes a drag ending in its start cell count as a blocked attempt and play the shake.")]
         [Min(0f)] [SerializeField] private float blockedDragMinDistance = .5f;
 
-        [Header("Landing Squash")]
-        [Tooltip("World distance (1 = one board cell) a grid fall must cover for the landing squash and dust to play.")]
+        [Header("Landing")]
+        [Tooltip("World distance (1 = one board cell) a grid fall must cover for the landing dust to play.")]
         [Min(0f)] [SerializeField] private float landingMinFallDistance = 1.9f;
-        [Tooltip("Peak vertical squash (0.12 = 12% shorter), about the piece's bottom edge.")]
-        [Range(0f, .5f)] [SerializeField] private float landingSquashAmount = .1f;
-        [Tooltip("Horizontal widening as a fraction of the vertical squash.")]
-        [Range(0f, 1.5f)] [SerializeField] private float landingSquashWiden = .5f;
-        [Min(.01f)] [SerializeField] private float landingSquashDuration = .24f;
 
         [Header("Reveal Flash")]
         [Tooltip("Flat-silhouette sprite material (Sprite Solid Flash) drawn over a piece revealed from a Box or Elevator.")]
@@ -61,9 +56,6 @@ namespace GravityPuzzle.Config
         public int RejectShakeCycles => rejectShakeCycles;
         public float BlockedDragMinDistance => blockedDragMinDistance;
         public float LandingMinFallDistance => landingMinFallDistance;
-        public float LandingSquashAmount => landingSquashAmount;
-        public float LandingSquashWiden => landingSquashWiden;
-        public float LandingSquashDuration => landingSquashDuration;
         public Material RevealFlashMaterial => revealFlashMaterial;
         public Color RevealFlashColor => revealFlashColor;
         public float RevealFlashDuration => revealFlashDuration;
