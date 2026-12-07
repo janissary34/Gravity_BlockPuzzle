@@ -89,6 +89,10 @@ namespace GravityPuzzle.Config
         [Min(1f)] [SerializeField] private float pieceFinishFlashHeightScale = 3f;
         [Tooltip("Extra size per shredder combo step (see SoundFeedbackConfig combo settings).")]
         [Min(0f)] [SerializeField] private float pieceFinishFlashComboScalePerStep = .08f;
+        [Tooltip("Size multiplier of the finish flash for the last piece of the level (the final blow).")]
+        [Min(1f)] [SerializeField] private float finalPieceFlashScale = 1.8f;
+        [Tooltip("Duration multiplier of the finish flash for the last piece of the level.")]
+        [Min(1f)] [SerializeField] private float finalPieceFlashDurationScale = 1.6f;
 
         [Header("Temporary Physics Island")]
         [Tooltip("World-space clearance below the map bottom before an exiting piece leaves the grid reservation and enters freefall physics.")]
@@ -237,6 +241,8 @@ namespace GravityPuzzle.Config
         public float PieceFinishFlashWidthScale => pieceFinishFlashWidthScale;
         public float PieceFinishFlashHeightScale => pieceFinishFlashHeightScale;
         public float PieceFinishFlashComboScalePerStep => pieceFinishFlashComboScalePerStep;
+        public float FinalPieceFlashScale => finalPieceFlashScale;
+        public float FinalPieceFlashDurationScale => finalPieceFlashDurationScale;
         public float FeedMaskVerticalOffset => feedMaskVerticalOffset;
         public Vector2 FeedMaskScale => feedMaskScale;
         /// <summary>Authored low-friction material used only during a shredder feed.</summary>

@@ -782,6 +782,9 @@ namespace GravityPuzzle
         [Tooltip("Claim'e basınca coin'lerin HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
         [SerializeField] private WinCoinRewardPresentation winCoinRewardPresentation;
 
+        [Tooltip("Board temizlenince oynayan tam ekran beyaz parlama ('son vuruş'). Boşsa atlanır.")]
+        [SerializeField] private LevelClearFlashPresentation levelClearFlash;
+
         [Header("Win Audio")]
         [Tooltip("Audio clip played when the win panel opens (e.g. Level Up Fanfare).")]
         [SerializeField] private AudioClip winFanfareAudioClip;
@@ -3458,6 +3461,8 @@ namespace GravityPuzzle
                     progress?.CompleteForBoardClear();
                     boardCleared = true;
                     AwardLevelCoinReward();
+                    if (levelClearFlash != null)
+                        levelClearFlash.Play();
                     TryTransitionGameState(GameState.LevelComplete);
                     winPanelRevealPending = true;
                     winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);
@@ -3517,6 +3522,30 @@ namespace GravityPuzzle
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="piece"/> is the only piece not yet despawned
+        /// and no reveal content is pending, i.e. finishing it clears the board.
+        /// Read-only query for presentation (the shredder's final-blow flash).
+        /// </summary>
+        public bool IsFinalRemainingPiece(PuzzlePiece piece)
+        {
+            if (BoardSnapshot == null || !TryGetPieceModel(piece, out PieceModel pieceModel))
+                return false;
+
+            if (revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent)
+                return false;
+
+            IReadOnlyList<PieceModel> models = BoardSnapshot.Pieces;
+            for (int index = 0; index < models.Count; index++)
+            {
+                PieceModel model = models[index];
+                if (model != null && model != pieceModel && model.State != PieceState.Despawned)
+                    return false;
+            }
+
+            return true;
         }
 
         private bool HasRemainingBoardPieces()

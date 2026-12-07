@@ -53,6 +53,8 @@ MonoBehaviour:
   pieceFinishFlashWidthScale: 1.3
   pieceFinishFlashHeightScale: 4
   pieceFinishFlashComboScalePerStep: 0.08
+  finalPieceFlashScale: 1.8
+  finalPieceFlashDurationScale: 1.6
   physicsHandoffDistanceBelowMap: 1
   physicsFreefallDistanceBelowHandoff: 0.5
   physicsFreefallGravityScale: 0

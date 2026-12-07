@@ -97,7 +97,7 @@ namespace GravityPuzzle.Presentation.Views
         /// fades. Ownership passes to the flash, which hands the view to
         /// <paramref name="onFinished"/> (normally the pool) when it ends.
         /// </summary>
-        public void PlayFinishFlash(ShredderConfig config, int comboStep, Action<ShredderContactGlowView> onFinished)
+        public void PlayFinishFlash(ShredderConfig config, int comboStep, bool isFinalPiece, Action<ShredderContactGlowView> onFinished)
         {
             StopFlash();
             if (spriteRenderer == null || config == null || !spriteRenderer.enabled)
@@ -107,6 +107,12 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             float sizeBoost = 1f + Mathf.Max(0, comboStep) * config.PieceFinishFlashComboScalePerStep;
+            float duration = config.PieceFinishFlashDuration;
+            if (isFinalPiece)
+            {
+                sizeBoost *= config.FinalPieceFlashScale;
+                duration *= config.FinalPieceFlashDurationScale;
+            }
             flashStartScale = transform.localScale;
             flashEndScale = new Vector3(
                 flashStartScale.x * config.PieceFinishFlashWidthScale * sizeBoost,
@@ -115,7 +121,7 @@ namespace GravityPuzzle.Presentation.Views
             flashStartColor = spriteRenderer.color;
             flashFinished = onFinished;
             flashProgress = 0f;
-            flashTween = DOTween.To(flashGetter, flashSetter, 1f, config.PieceFinishFlashDuration)
+            flashTween = DOTween.To(flashGetter, flashSetter, 1f, duration)
                 .SetEase(config.PieceFinishFlashEase)
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
                 .OnComplete(flashCompleteCallback);

@@ -118,3 +118,7 @@ MonoBehaviour:
   freezeIndicatorFadeDuration: 0.25
   freezeAtmoFadeInDuration: 0.28
   freezeAtmoFadeOutDuration: 0.7
+  levelClearFlashPeakAlpha: 0.45
+  levelClearFlashInDuration: 0.05
+  levelClearFlashOutDuration: 0.3
+  levelClearFlashOutEase: 6

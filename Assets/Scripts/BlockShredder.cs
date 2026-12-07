@@ -2027,7 +2027,9 @@ namespace GravityPuzzle
                             // the glow; re-show it at the final contact before it flares.
                             activeGlowView.UpdateGlow(lastContactCenter, lastContactWidth, tileColor, shredderConfig.GlowIntensity);
                             // The flash now owns the view and returns it to the pool itself.
-                            activeGlowView.PlayFinishFlash(shredderConfig, comboStep, returnContactGlowToPool);
+                            PrototypeBoard finishBoard = PrototypeBoard.Active;
+                            bool isFinalPiece = finishBoard != null && finishBoard.IsFinalRemainingPiece(piece);
+                            activeGlowView.PlayFinishFlash(shredderConfig, comboStep, isFinalPiece, returnContactGlowToPool);
                             activeGlowView = null;
                         }
                         else
