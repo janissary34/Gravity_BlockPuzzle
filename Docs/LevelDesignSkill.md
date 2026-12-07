@@ -53,7 +53,7 @@ Yeni bir özellik tanıtılırken kural:
 
 ### Tanıtım seviyeleri (kaynak: `Assets/Config/Boosters/*RewardConfig.asset` → `presentationLevel`)
 Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil.
-Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N` plan Excel'indeki (`Docs/GBP_Eslesme_*Levels.xlsx`) level numarasıdır. Plandaki tasarlanmamış slotlar sırada olmadığı için oyundaki numara bu `N`'den küçük olabilir.
+Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N` oyundaki sıradır (`LevelSequence` sırası + 1). Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu veya `Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order` menüsü (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Plan Excel'indeki Level No tasarlanmamış slotları da sayar; eşleşme "Oyun No" sütunundadır.
 
 | Seviye | Özellik | Tür |
 | :--- | :--- | :--- |

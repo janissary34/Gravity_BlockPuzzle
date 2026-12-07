@@ -32,6 +32,10 @@ namespace GravityPuzzle.Editor
                 MessageType.Info);
             levelList.DoLayoutList();
             serializedObject.ApplyModifiedProperties();
+
+            EditorGUILayout.Space();
+            if (GUILayout.Button($"Rename Level Files By Play Order ({CampaignLevelRenamer.CampaignFolder}/LevelN)"))
+                CampaignLevelRenamer.Rename((GravityLevelSequence)target, true);
         }
     }
 }

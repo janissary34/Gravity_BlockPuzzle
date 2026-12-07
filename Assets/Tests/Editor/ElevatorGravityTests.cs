@@ -234,7 +234,8 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void L77LevelAsset_ElevatorHiddenPiecesStayInsideBounds()
         {
-            GravityLevelDefinition level = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>("Assets/Levels/Campaign/Level77.asset");
+            GravityLevelDefinition level = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>(
+                AssetDatabase.GUIDToAssetPath("e1bee3046c19a45b8b0893d7858f1bff")); // campaign level formerly named L77
             Assert.That(level, Is.Not.Null);
             Assert.That(level.elevators, Is.Not.Null.And.Not.Empty);
 
