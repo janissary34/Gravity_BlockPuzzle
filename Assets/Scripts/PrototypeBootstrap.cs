@@ -782,9 +782,6 @@ namespace GravityPuzzle
         [Tooltip("Claim'e basınca coin'lerin HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
         [SerializeField] private WinCoinRewardPresentation winCoinRewardPresentation;
 
-        [Tooltip("Board temizlenince oynayan tam ekran beyaz parlama ('son vuruş'). Boşsa atlanır.")]
-        [SerializeField] private LevelClearFlashPresentation levelClearFlash;
-
         [Header("Win Audio")]
         [Tooltip("Audio clip played when the win panel opens (e.g. Level Up Fanfare).")]
         [SerializeField] private AudioClip winFanfareAudioClip;
@@ -3461,8 +3458,6 @@ namespace GravityPuzzle
                     progress?.CompleteForBoardClear();
                     boardCleared = true;
                     AwardLevelCoinReward();
-                    if (levelClearFlash != null)
-                        levelClearFlash.Play();
                     TryTransitionGameState(GameState.LevelComplete);
                     winPanelRevealPending = true;
                     winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);

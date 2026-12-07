@@ -51,11 +51,6 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float progressMilestoneShineStrength = .85f;
         [Tooltip("Longest time the win panel waits for the final progress flights and slider fill after the board is cleared. It opens earlier when that presentation finishes first.")]
         [Min(0f)] [SerializeField] private float levelCompleteRevealMaxDelay = .3f;
-        [Tooltip("Peak opacity of the white full-screen flash played when the board is cleared.")]
-        [Range(0f, 1f)] [SerializeField] private float levelClearFlashPeakAlpha = .45f;
-        [Min(.001f)] [SerializeField] private float levelClearFlashInDuration = .05f;
-        [Min(.001f)] [SerializeField] private float levelClearFlashOutDuration = .3f;
-        [SerializeField] private Ease levelClearFlashOutEase = Ease.OutQuad;
 
         [Header("Timer Booster Presentation")]
         [Min(.001f)] [SerializeField] private float timerEntranceDuration = .75f;
@@ -266,10 +261,6 @@ namespace GravityPuzzle.Config
         public float ProgressMilestoneShineWidth => progressMilestoneShineWidth;
         public float ProgressMilestoneShineStrength => progressMilestoneShineStrength;
         public float LevelCompleteRevealMaxDelay => levelCompleteRevealMaxDelay;
-        public float LevelClearFlashPeakAlpha => levelClearFlashPeakAlpha;
-        public float LevelClearFlashInDuration => levelClearFlashInDuration;
-        public float LevelClearFlashOutDuration => levelClearFlashOutDuration;
-        public Ease LevelClearFlashOutEase => levelClearFlashOutEase;
         public float TimerEntranceDuration => timerEntranceDuration;
         public Ease TimerEntranceEase => timerEntranceEase;
         public float TimerFreezeFillDuration => timerFreezeFillDuration;
