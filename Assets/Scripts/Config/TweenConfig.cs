@@ -40,6 +40,15 @@ namespace GravityPuzzle.Config
         [Min(1)] [SerializeField] private int progressSliderPunchVibrato = 6;
         [Range(0f, 1f)] [SerializeField] private float progressSliderPunchElasticity = .5f;
         [Min(0f)] [SerializeField] private float progressSliderPulseCooldown = .09f;
+        [Tooltip("Normalized progress points (0-1, ascending) where the bar plays its milestone punch and shine.")]
+        [SerializeField] private float[] progressMilestones = { .25f, .5f, .75f };
+        [SerializeField] private Vector3 progressMilestonePunchScale = new Vector3(.14f, .14f, 0f);
+        [Min(.001f)] [SerializeField] private float progressMilestonePunchDuration = .28f;
+        [Tooltip("Seconds the milestone shine takes to sweep across the filled part of the bar.")]
+        [Min(.001f)] [SerializeField] private float progressMilestoneShineDuration = .45f;
+        [Tooltip("Width of the shine band, as a fraction of the whole bar.")]
+        [Min(.001f)] [SerializeField] private float progressMilestoneShineWidth = .12f;
+        [Range(0f, 1f)] [SerializeField] private float progressMilestoneShineStrength = .85f;
         [Tooltip("Longest time the win panel waits for the final progress flights and slider fill after the board is cleared. It opens earlier when that presentation finishes first.")]
         [Min(0f)] [SerializeField] private float levelCompleteRevealMaxDelay = .3f;
 
@@ -245,6 +254,12 @@ namespace GravityPuzzle.Config
         public int ProgressSliderPunchVibrato => progressSliderPunchVibrato;
         public float ProgressSliderPunchElasticity => progressSliderPunchElasticity;
         public float ProgressSliderPulseCooldown => progressSliderPulseCooldown;
+        public float[] ProgressMilestones => progressMilestones;
+        public Vector3 ProgressMilestonePunchScale => progressMilestonePunchScale;
+        public float ProgressMilestonePunchDuration => progressMilestonePunchDuration;
+        public float ProgressMilestoneShineDuration => progressMilestoneShineDuration;
+        public float ProgressMilestoneShineWidth => progressMilestoneShineWidth;
+        public float ProgressMilestoneShineStrength => progressMilestoneShineStrength;
         public float LevelCompleteRevealMaxDelay => levelCompleteRevealMaxDelay;
         public float TimerEntranceDuration => timerEntranceDuration;
         public Ease TimerEntranceEase => timerEntranceEase;

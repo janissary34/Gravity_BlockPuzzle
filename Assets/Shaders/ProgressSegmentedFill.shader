@@ -7,6 +7,9 @@ Shader "Gravity Puzzle/UI Progress Segmented Fill"
 
         _SegmentTex ("Segment Color Strip", 2D) = "white" {}
         _SpriteUvRect ("Sprite UV Rect", Vector) = (0,0,1,1)
+        _ShinePosition ("Shine Position", Float) = -1
+        _ShineWidth ("Shine Width", Float) = 0.12
+        _ShineStrength ("Shine Strength", Float) = 0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -84,6 +87,9 @@ Shader "Gravity Puzzle/UI Progress Segmented Fill"
             float4 _ClipRect;
             float4 _MainTex_ST;
             float4 _SpriteUvRect;
+            float _ShinePosition;
+            float _ShineWidth;
+            float _ShineStrength;
 
             v2f vert(appdata_t v)
             {
@@ -114,6 +120,10 @@ Shader "Gravity Puzzle/UI Progress Segmented Fill"
 
                 fixed3 coloredRgb = segmentColor.rgb * shadeFactor;
                 coloredRgb = lerp(coloredRgb, fixed3(1.0, 1.0, 1.0), glossFactor);
+
+                // Milestone shine: a soft white band sweeping along the bar.
+                float shine = saturate(1.0 - abs(barT - _ShinePosition) / max(0.0001, _ShineWidth)) * _ShineStrength;
+                coloredRgb = lerp(coloredRgb, fixed3(1.0, 1.0, 1.0), shine);
 
                 half4 color = half4(coloredRgb, spriteSample.a * segmentColor.a);
 

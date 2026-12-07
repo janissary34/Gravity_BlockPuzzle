@@ -118,6 +118,7 @@ namespace GravityPuzzle
         private int activeFlyingVoxelCount;
         private bool hasAuthoredLevelTotal;
         private float nextSliderPulseTime;
+        private int nextMilestoneIndex;
         private bool hasTweenConfig;
         private GameObjectPool<FlyingProgressVoxelView> flyingProgressVoxelPool;
         private int pendingVfxProgressArrivalCount;
@@ -409,7 +410,9 @@ namespace GravityPuzzle
             completionPresentationFinished = false;
             boardClearCompletionRequested = false;
             activeFlyingVoxelCount = 0;
+            nextMilestoneIndex = 0;
             progressSegmentedFillView?.ResetSegments();
+            progressSegmentedFillView?.StopShine();
 
             sliderFillTween?.Kill(false);
             sliderFillTween = null;
@@ -909,6 +912,8 @@ namespace GravityPuzzle
                 progressSegmentedFillView.RecordSegment(startNormalized, endNormalized, Opaque(segmentColor.Value));
             }
 
+            TryPlayMilestoneFeedback(Mathf.Clamp01(currentShreddedUnits / maxUnits));
+
             if (progressSlider != null && hasTweenConfig)
             {
                 progressSlider.minValue = 0f;
@@ -953,6 +958,50 @@ namespace GravityPuzzle
                     TriggerLevelCompleted();
                 }
             }
+        }
+
+        /// <summary>
+        /// When the fill crosses a configured milestone the bar punches harder
+        /// and a shine sweeps along the filled part. Presentation only.
+        /// </summary>
+        private void TryPlayMilestoneFeedback(float normalizedProgress)
+        {
+            if (!hasTweenConfig)
+                return;
+
+            float[] milestones = tweenConfig.ProgressMilestones;
+            if (milestones == null)
+                return;
+
+            bool crossed = false;
+            while (nextMilestoneIndex < milestones.Length && normalizedProgress >= milestones[nextMilestoneIndex])
+            {
+                nextMilestoneIndex++;
+                crossed = true;
+            }
+
+            if (!crossed || normalizedProgress >= 1f)
+                return;
+
+            if (progressSlider != null)
+            {
+                if (sliderPunchTween != null && sliderPunchTween.IsActive())
+                    sliderPunchTween.Kill(true);
+
+                float duration = tweenConfig.ProgressMilestonePunchDuration;
+                sliderPunchTween = progressSlider.transform
+                    .DOPunchScale(tweenConfig.ProgressMilestonePunchScale, duration, 1, 0f)
+                    .SetLink(progressSlider.gameObject, LinkBehaviour.KillOnDisable)
+                    .SetAutoKill(true);
+                // Arrival pulses wait so they do not cut the milestone punch short.
+                nextSliderPulseTime = Time.unscaledTime + duration;
+            }
+
+            progressSegmentedFillView?.PlayShine(
+                normalizedProgress,
+                tweenConfig.ProgressMilestoneShineDuration,
+                tweenConfig.ProgressMilestoneShineWidth,
+                tweenConfig.ProgressMilestoneShineStrength);
         }
 
         private void UpdateProgressVoxelTarget()

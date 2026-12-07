@@ -31,11 +31,20 @@ MonoBehaviour:
   progressVoxelCurveDropMultiplier: 1.6
   progressVoxelUiSize: 0.32
   progressVoxelUiBurstCount: 96
-  progressSliderPunchDuration: 0.12
-  progressSliderPunchScale: {x: 0.045, y: 0.045, z: 0}
-  progressSliderPunchVibrato: 6
-  progressSliderPunchElasticity: 0.5
+  progressSliderPunchDuration: 0.16
+  progressSliderPunchScale: {x: 0.07, y: 0.07, z: 0}
+  progressSliderPunchVibrato: 1
+  progressSliderPunchElasticity: 0
   progressSliderPulseCooldown: 0.09
+  progressMilestones:
+  - 0.25
+  - 0.5
+  - 0.75
+  progressMilestonePunchScale: {x: 0.14, y: 0.14, z: 0}
+  progressMilestonePunchDuration: 0.28
+  progressMilestoneShineDuration: 0.45
+  progressMilestoneShineWidth: 0.12
+  progressMilestoneShineStrength: 0.85
   timerEntranceDuration: 0.75
   timerEntranceEase: 9
   timerFreezeFillDuration: 1.2

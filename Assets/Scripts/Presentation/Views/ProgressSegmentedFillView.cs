@@ -1,3 +1,5 @@
+using DG.Tweening;
+using DG.Tweening.Core;
 using UnityEngine;
 using UnityEngine.Sprites;
 using UnityEngine.UI;
@@ -18,6 +20,9 @@ namespace GravityPuzzle.Presentation.Views
 
         private static readonly int SegmentTexId = Shader.PropertyToID("_SegmentTex");
         private static readonly int SpriteUvRectId = Shader.PropertyToID("_SpriteUvRect");
+        private static readonly int ShinePositionId = Shader.PropertyToID("_ShinePosition");
+        private static readonly int ShineWidthId = Shader.PropertyToID("_ShineWidth");
+        private static readonly int ShineStrengthId = Shader.PropertyToID("_ShineStrength");
 
         [SerializeField] private Shader segmentedFillShader;
         [SerializeField] private Color defaultFillColor = new Color(1f, .72f, .15f, 1f);
@@ -31,6 +36,10 @@ namespace GravityPuzzle.Presentation.Views
         private readonly Color32[] segmentPixels = new Color32[RampResolution];
         private bool isTextureDirty;
         private Sprite cachedSprite;
+        private Tween shineTween;
+        private float shinePosition;
+        private DOGetter<float> shineGetter;
+        private DOSetter<float> shineSetter;
 
         public Color DefaultFillColor => defaultFillColor;
         public bool UseUniformColor => useUniformColor;
@@ -45,6 +54,48 @@ namespace GravityPuzzle.Presentation.Views
         {
             EnsureInitialized();
             RefreshSpriteUvBounds();
+        }
+
+        private void OnDisable()
+        {
+            StopShine();
+        }
+
+        /// <summary>
+        /// Sweeps a soft white band from the start of the bar to
+        /// <paramref name="endNormalized"/> (the current fill), then clears it.
+        /// </summary>
+        public void PlayShine(float endNormalized, float duration, float width, float strength)
+        {
+            EnsureInitialized();
+            if (runtimeMaterial == null)
+                return;
+
+            StopShine();
+            shineGetter ??= () => shinePosition;
+            shineSetter ??= ApplyShinePosition;
+            runtimeMaterial.SetFloat(ShineWidthId, width);
+            runtimeMaterial.SetFloat(ShineStrengthId, strength);
+            ApplyShinePosition(-width);
+            shineTween = DOTween.To(shineGetter, shineSetter, Mathf.Clamp01(endNormalized) + width, duration)
+                .SetEase(Ease.InOutSine)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .OnComplete(StopShine);
+        }
+
+        public void StopShine()
+        {
+            shineTween?.Kill();
+            shineTween = null;
+            if (runtimeMaterial != null)
+                runtimeMaterial.SetFloat(ShineStrengthId, 0f);
+        }
+
+        private void ApplyShinePosition(float position)
+        {
+            shinePosition = position;
+            if (runtimeMaterial != null)
+                runtimeMaterial.SetFloat(ShinePositionId, position);
         }
 
         private void LateUpdate()
