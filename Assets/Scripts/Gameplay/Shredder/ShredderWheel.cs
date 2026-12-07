@@ -14,6 +14,7 @@ namespace GravityPuzzle
         private float idleSpeed = 220f;
         private float shredSpeed = 550f;
         private float currentSpeed = 220f;
+        private float shredSpeedMultiplier = 1f;
         private bool isShredding;
         private bool isContactVibrating;
         // Presentation of a frozen shredder section: no rotation, no tremor.
@@ -84,6 +85,12 @@ namespace GravityPuzzle
             idleSpeed = Mathf.Max(10f, idle);
             shredSpeed = Mathf.Max(idleSpeed, shred);
             currentSpeed = isShredding ? shredSpeed : idleSpeed;
+        }
+
+        /// <summary>Scales the shredding speed (combo intensity); 1 = authored speed.</summary>
+        public void SetShredSpeedMultiplier(float multiplier)
+        {
+            shredSpeedMultiplier = Mathf.Max(1f, multiplier);
         }
 
         public void SetShredding(bool active, bool contactVibrate = false)
@@ -186,7 +193,7 @@ namespace GravityPuzzle
             if (isFrozen)
                 return;
 
-            float targetSpeed = isShredding ? shredSpeed : idleSpeed;
+            float targetSpeed = isShredding ? shredSpeed * shredSpeedMultiplier : idleSpeed;
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, 1200f * Time.deltaTime);
 
             transform.Rotate(0f, 0f, currentSpeed * baseDirection * Time.deltaTime);
@@ -225,6 +232,7 @@ namespace GravityPuzzle
         {
             ResetFrozenState();
             currentSpeed = idleSpeed;
+            shredSpeedMultiplier = 1f;
             isShredding = false;
             isContactVibrating = false;
             transform.localRotation = Quaternion.identity;

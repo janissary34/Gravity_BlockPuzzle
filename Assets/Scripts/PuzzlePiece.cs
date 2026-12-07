@@ -381,6 +381,7 @@ namespace GravityPuzzle
             new List<SpriteRenderer>(16);
         private MaterialPropertyBlock bombDefusePropertyBlock;
         private int previousBombRemaining = -1;
+        private Tween iceCounterPunchTween;
 
         private readonly struct JoinedPieceSegment
         {
@@ -1562,6 +1563,13 @@ namespace GravityPuzzle
         }
 
         /// <summary>Presentation-only side-to-side shake for a rejected drop.</summary>
+        /// <summary>Short white flash marking a piece just revealed from a Box or Elevator.</summary>
+        public void PlayRevealFlash()
+        {
+            if (liftView != null)
+                liftView.PlayRevealFlash();
+        }
+
         public void PlayRejectShake()
         {
             if (liftView != null)
@@ -3617,7 +3625,8 @@ namespace GravityPuzzle
                         BuildIceVisuals();
 
                     int remainingCount = frozenUntilDestroyedCount - destroyedPieceCount;
-                    if (previousFrozenRemaining >= 0 && remainingCount < previousFrozenRemaining)
+                    bool countedDown = previousFrozenRemaining >= 0 && remainingCount < previousFrozenRemaining;
+                    if (countedDown)
                     {
                         PlayIceCrackFeedback();
                         SoundFeedbackRuntime.IceCounterStep();
@@ -3626,6 +3635,8 @@ namespace GravityPuzzle
                     iceReleaseAnimating = false;
                     previousFrozenRemaining = remainingCount;
                     UpdateIceCounter(remainingCount);
+                    if (countedDown)
+                        PlayIceCounterPunch();
                 }
                 else
                 {
@@ -4987,6 +4998,27 @@ namespace GravityPuzzle
             return false;
         }
 
+        private void PlayIceCounterPunch()
+        {
+            TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
+            if (tweenConfig == null || iceCounterText == null)
+                return;
+
+            StopIceCounterPunch();
+            iceCounterPunchTween = iceCounterText.transform
+                .DOPunchScale(Vector3.one * tweenConfig.IceCounterPunchScale, tweenConfig.IceCounterPunchDuration, 1, 0f)
+                .SetLink(iceCounterText.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private void StopIceCounterPunch()
+        {
+            iceCounterPunchTween?.Kill();
+            iceCounterPunchTween = null;
+            if (iceCounterText != null)
+                iceCounterText.transform.localScale = Vector3.one;
+        }
+
         private void PlayIceCrackFeedback()
         {
             GetIceEffectPresentation(out Vector3 position, out int sortingLayerId, out int sortingOrder);
@@ -5152,6 +5184,7 @@ namespace GravityPuzzle
 
         private void ClearIceVisuals()
         {
+            StopIceCounterPunch();
             iceReleaseAnimating = false;
             previousFrozenRemaining = -1;
             foreach (SpriteRenderer renderer in iceRenderers)

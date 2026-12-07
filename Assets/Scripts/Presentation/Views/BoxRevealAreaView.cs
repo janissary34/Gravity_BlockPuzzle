@@ -37,6 +37,8 @@ namespace GravityPuzzle.Presentation.Views
         private RevealPresentationConfig config;
         private Sequence openingSequence;
         private Tween progressTween;
+        private Tween counterPunchTween;
+        private Vector3 counterBaseScale = Vector3.one;
         private float currentHeight;
         private float apertureHeight;
         private Vector4 panelSourceUvRect;
@@ -88,6 +90,7 @@ namespace GravityPuzzle.Presentation.Views
             if (boxCounter != null)
             {
                 counterClosedPosition = boxCounter.transform.localPosition;
+                counterBaseScale = boxCounter.transform.localScale;
                 counterRenderer = boxCounter.GetComponent<MeshRenderer>();
             }
 
@@ -379,7 +382,10 @@ namespace GravityPuzzle.Presentation.Views
             bool didDecrement = lastReportedRemaining >= 0 && clampedRemaining < lastReportedRemaining;
             lastReportedRemaining = clampedRemaining;
             if (didDecrement)
+            {
                 SoundFeedbackRuntime.BoxCounterStep();
+                PunchCounter();
+            }
 
             // The final step is owned by PlayOpening so the burst and unlock
             // completion follow the same uninterrupted animation.
@@ -395,6 +401,26 @@ namespace GravityPuzzle.Presentation.Views
                 .SetEase(config.boxOpenEase)
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
+        }
+
+        private void PunchCounter()
+        {
+            if (boxCounter == null || config == null)
+                return;
+
+            StopCounterPunch();
+            counterPunchTween = boxCounter.transform
+                .DOPunchScale(counterBaseScale * config.boxCounterPunchScale, config.boxCounterPunchDuration, 1, 0f)
+                .SetLink(boxCounter.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private void StopCounterPunch()
+        {
+            counterPunchTween?.Kill();
+            counterPunchTween = null;
+            if (boxCounter != null)
+                boxCounter.transform.localScale = counterBaseScale;
         }
 
         public Transform BeginRocketCarry()
@@ -812,6 +838,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             progressTween?.Kill();
             progressTween = null;
+            StopCounterPunch();
             openingSequence?.Kill();
             openingSequence = null;
             completion = null;

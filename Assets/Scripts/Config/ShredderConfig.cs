@@ -94,6 +94,14 @@ namespace GravityPuzzle.Config
         [Tooltip("Duration multiplier of the finish flash for the last piece of the level.")]
         [Min(1f)] [SerializeField] private float finalPieceFlashDurationScale = 1.6f;
 
+        [Header("Combo Intensity")]
+        [Tooltip("Per shredder combo step, a feeding piece's contact glow gets this much brighter (0.15 = +15% per step).")]
+        [Min(0f)] [SerializeField] private float comboGlowIntensityPerStep = .15f;
+        [Tooltip("Per combo step, this much more cutter debris is emitted (still capped per frame).")]
+        [Min(0f)] [SerializeField] private float comboDebrisPerStep = .15f;
+        [Tooltip("Per combo step, the wheels spin this much faster while shredding.")]
+        [Min(0f)] [SerializeField] private float comboWheelSpeedPerStep = .1f;
+
         [Header("Temporary Physics Island")]
         [Tooltip("World-space clearance below the map bottom before an exiting piece leaves the grid reservation and enters freefall physics.")]
         [Min(0f)] [SerializeField] private float physicsHandoffDistanceBelowMap = 1.5f;
@@ -244,6 +252,9 @@ namespace GravityPuzzle.Config
         public ShredderContactGlowView ContactGlowPrefab => contactGlowPrefab;
         public int ContactGlowPoolCapacity => contactGlowPoolCapacity;
         public bool EnablePieceFinishFlash => enablePieceFinishFlash;
+        public float ComboGlowIntensityPerStep => comboGlowIntensityPerStep;
+        public float ComboDebrisPerStep => comboDebrisPerStep;
+        public float ComboWheelSpeedPerStep => comboWheelSpeedPerStep;
         public float PieceFinishFlashDuration => pieceFinishFlashDuration;
         public DG.Tweening.Ease PieceFinishFlashEase => pieceFinishFlashEase;
         public float PieceFinishFlashWidthScale => pieceFinishFlashWidthScale;

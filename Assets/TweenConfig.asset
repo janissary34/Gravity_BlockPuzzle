@@ -23,6 +23,8 @@ MonoBehaviour:
   shredDuration: 0.3
   shredEase: 5
   iceReleaseDuration: 0.2
+  iceCounterPunchScale: 0.35
+  iceCounterPunchDuration: 0.22
   progressSliderFillDuration: 0.12
   progressSliderFillEase: 6
   progressVoxelFlightDuration: 0.55

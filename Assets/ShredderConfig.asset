@@ -55,6 +55,9 @@ MonoBehaviour:
   pieceFinishFlashComboScalePerStep: 0.08
   finalPieceFlashScale: 1.8
   finalPieceFlashDurationScale: 1.6
+  comboGlowIntensityPerStep: 0.15
+  comboDebrisPerStep: 0.15
+  comboWheelSpeedPerStep: 0.1
   physicsHandoffDistanceBelowMap: 1
   physicsFreefallDistanceBelowHandoff: 0.5
   physicsFreefallGravityScale: 0

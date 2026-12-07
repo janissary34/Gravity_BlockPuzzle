@@ -4,8 +4,9 @@ using UnityEngine;
 namespace GravityPuzzle.Config
 {
     /// <summary>
-    /// Tuning for presentation-only feedback on a held piece: the "held in hand"
-    /// lift (slight growth plus a soft drop shadow) and the shake of a rejected drop.
+    /// Tuning for presentation-only feedback drawn by PieceLiftView: the "held in
+    /// hand" lift (slight growth plus a soft drop shadow), the shake of a rejected
+    /// drop, and the short white flash of a piece revealed from a Box or Elevator.
     /// </summary>
     [CreateAssetMenu(fileName = "PieceLiftPresentationConfig", menuName = "Gravity Puzzle/Config/Piece Lift Presentation")]
     public sealed class PieceLiftPresentationConfig : ScriptableObject
@@ -32,6 +33,13 @@ namespace GravityPuzzle.Config
         [Tooltip("World-space pointer travel (1 = one board cell) that makes a drag ending in its start cell count as a blocked attempt and play the shake.")]
         [Min(0f)] [SerializeField] private float blockedDragMinDistance = .5f;
 
+        [Header("Reveal Flash")]
+        [Tooltip("Flat-silhouette sprite material (Sprite Solid Flash) drawn over a piece revealed from a Box or Elevator.")]
+        [SerializeField] private Material revealFlashMaterial;
+        [Tooltip("Flash colour at its start; alpha is the peak strength.")]
+        [SerializeField] private Color revealFlashColor = new Color(1f, 1f, 1f, .85f);
+        [Min(.01f)] [SerializeField] private float revealFlashDuration = .35f;
+
         public float LiftedScale => liftedScale;
         public float LiftDuration => liftDuration;
         public Ease LiftEase => liftEase;
@@ -43,5 +51,8 @@ namespace GravityPuzzle.Config
         public float RejectShakeDuration => rejectShakeDuration;
         public int RejectShakeCycles => rejectShakeCycles;
         public float BlockedDragMinDistance => blockedDragMinDistance;
+        public Material RevealFlashMaterial => revealFlashMaterial;
+        public Color RevealFlashColor => revealFlashColor;
+        public float RevealFlashDuration => revealFlashDuration;
     }
 }

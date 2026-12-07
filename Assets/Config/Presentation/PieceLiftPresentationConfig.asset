@@ -19,7 +19,10 @@ MonoBehaviour:
   dropEase: 6
   shadowOffset: {x: 0.06, y: -0.1}
   shadowColor: {r: 0, g: 0, b: 0, a: 0.3}
-  rejectShakeAmplitude: 0.06
+  rejectShakeAmplitude: 0.03
   rejectShakeDuration: 0.3
   rejectShakeCycles: 3
   blockedDragMinDistance: 0.5
+  revealFlashMaterial: {fileID: 2100000, guid: 66b14c5e8b3246dbb085eee498c47a90, type: 2}
+  revealFlashColor: {r: 1, g: 1, b: 1, a: 0.85}
+  revealFlashDuration: 0.35

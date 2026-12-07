@@ -109,6 +109,7 @@ namespace GravityPuzzle.Gameplay.Reveal
             public readonly HashSet<int> NextOccupantIds = new HashSet<int>();
             public readonly List<int> EnteredIds = new List<int>();
             public readonly List<int> ExitedIds = new List<int>();
+            public readonly List<int> ContentPieceIds = new List<int>();
         }
 
         private readonly List<BoxRuntime> boxes = new List<BoxRuntime>();
@@ -120,6 +121,7 @@ namespace GravityPuzzle.Gameplay.Reveal
         private readonly Dictionary<int, BoxRuntime> activatedBoxByPieceId =
             new Dictionary<int, BoxRuntime>();
         private readonly List<PieceDefinition> remainingBoxContent = new List<PieceDefinition>();
+        private readonly List<PuzzlePiece> activatedPieceBuffer = new List<PuzzlePiece>();
         private readonly List<BoxContentRuntime> exposureGroupContents = new List<BoxContentRuntime>();
         private readonly List<PieceDefinition> exposureGroupDefinitions = new List<PieceDefinition>();
         private readonly List<PuzzlePiece> exposureGroupPieces = new List<PuzzlePiece>();
@@ -585,13 +587,18 @@ namespace GravityPuzzle.Gameplay.Reveal
                 // Unlocking is set first because activation re-enters this
                 // evaluation through the board-changed notification.
                 elevator.State = RevealAreaState.Unlocking;
-                if (!ActivateContent(elevator.Definition.hiddenPieces ?? EmptyPieces))
+                if (!ActivateContent(elevator.Definition.hiddenPieces ?? EmptyPieces, activatedPieceBuffer))
                 {
                     elevator.State = RevealAreaState.Locked;
                     Debug.LogWarning(
                         $"[Reveal] Elevator '{elevator.Definition.areaId}' could not activate its interior content; it stays closed.");
                     continue;
                 }
+
+                elevator.ContentPieceIds.Clear();
+                for (int pieceIndex = 0; pieceIndex < activatedPieceBuffer.Count; pieceIndex++)
+                    elevator.ContentPieceIds.Add(activatedPieceBuffer[pieceIndex].SourcePieceId);
+                activatedPieceBuffer.Clear();
 
                 BeginOpening(
                     elevator.Definition,
@@ -606,6 +613,10 @@ namespace GravityPuzzle.Gameplay.Reveal
                 return;
 
             elevator.State = RevealAreaState.Unlocked;
+            // Presentation only: mark the content the open doors expose.
+            for (int index = 0; index < elevator.ContentPieceIds.Count; index++)
+                board?.FindActivePiece(elevator.ContentPieceIds[index])?.PlayRevealFlash();
+            elevator.ContentPieceIds.Clear();
             AreaUnlocked?.Invoke(new RevealAreaEvent(elevator.Definition.areaId, RevealAreaKind.Elevator));
             board?.WakeUpGravity();
         }
@@ -625,9 +636,9 @@ namespace GravityPuzzle.Gameplay.Reveal
             completed?.Invoke();
         }
 
-        private bool ActivateContent(IReadOnlyList<PieceDefinition> pieces)
+        private bool ActivateContent(IReadOnlyList<PieceDefinition> pieces, List<PuzzlePiece> activatedPieces = null)
         {
-            return board != null && board.TryActivateRevealPieces(pieces);
+            return board != null && board.TryActivateRevealPieces(pieces, activatedPieces);
         }
 
         private void ConfigureBoxPresentation(BoxRuntime box, IRevealAreaPresentation presentation)
@@ -864,6 +875,7 @@ namespace GravityPuzzle.Gameplay.Reveal
             BoxContentRuntime content,
             PuzzlePiece piece)
         {
+            bool firstRelease = !content.IsPresentationReleased;
             content.IsPresentationReleased = true;
             if (presentations.TryGetValue(box.Definition.areaId, out IRevealAreaPresentation presentation) &&
                 presentation is IBoxRevealExposurePresentation exposurePresentation)
@@ -871,7 +883,12 @@ namespace GravityPuzzle.Gameplay.Reveal
                 exposurePresentation.SetContentPreviewVisible(content.AuthoredIndex, false);
             }
 
-            piece?.RestoreBoxRevealContentVisual();
+            if (piece == null)
+                return;
+
+            piece.RestoreBoxRevealContentVisual();
+            if (firstRelease)
+                piece.PlayRevealFlash();
         }
 
         private void ReleaseBoxContentPresentation(BoxRuntime box)
@@ -886,7 +903,13 @@ namespace GravityPuzzle.Gameplay.Reveal
                     // owns its slots, so only release the live root here.
                     // Touching the pooled view could otherwise alter a new
                     // Box that rented the same visual in the same frame.
-                    board.FindActivePiece(content.RuntimePieceId)?.RestoreBoxRevealContentVisual();
+                    PuzzlePiece piece = board.FindActivePiece(content.RuntimePieceId);
+                    if (piece == null)
+                        continue;
+
+                    piece.RestoreBoxRevealContentVisual();
+                    if (!content.IsPresentationReleased)
+                        piece.PlayRevealFlash();
                 }
             }
         }

@@ -1724,6 +1724,12 @@ namespace GravityPuzzle
             float shakeAmplitude = shredderConfig != null ? shredderConfig.FeedShakeAmplitude : 2.5f;
             float currentFeedSpeed = feedSpeed;
             float debrisAccumulator = 0f;
+            // Combo intensity is fixed for this feed: the step its completion
+            // would get when it entered (0 outside a chain).
+            int feedComboStep = SoundFeedbackRuntime.NextShredderComboStep;
+            float comboGlowScale = 1f + feedComboStep * (shredderConfig != null ? shredderConfig.ComboGlowIntensityPerStep : 0f);
+            float comboDebrisScale = 1f + feedComboStep * (shredderConfig != null ? shredderConfig.ComboDebrisPerStep : 0f);
+            float comboWheelSpeed = 1f + feedComboStep * (shredderConfig != null ? shredderConfig.ComboWheelSpeedPerStep : 0f);
             // The clipping seam sits at the center/upper-middle line of the wheels.
             float visualCutterY = clippingSeamY;
             float debrisContactY = clippingSeamY;
@@ -1803,12 +1809,13 @@ namespace GravityPuzzle
                         if (wheel == null) continue;
                         float wx = wheel.transform.position.x;
                         bool isTouching = wx >= contactMinX && wx <= contactMaxX;
+                        wheel.SetShredSpeedMultiplier(comboWheelSpeed);
                         wheel.SetShredding(true, isTouching);
                     }
 
                     if (activeGlowView != null)
                     {
-                        float glowIntensity = shredderConfig != null ? shredderConfig.GlowIntensity : 1.4f;
+                        float glowIntensity = (shredderConfig != null ? shredderConfig.GlowIntensity : 1.4f) * comboGlowScale;
                         activeGlowView.UpdateGlow(currentContactCenter, contactWidth, tileColor, glowIntensity);
                     }
                 }
@@ -1916,7 +1923,7 @@ namespace GravityPuzzle
                     {
                         int entryBurstCount = Mathf.Min(
                             shredderConfig.MaxDebrisEntryBurstPerFrame,
-                            Mathf.CeilToInt(contactWidth * shredderConfig.DebrisEntryBurstPerWorldUnit));
+                            Mathf.CeilToInt(contactWidth * shredderConfig.DebrisEntryBurstPerWorldUnit * comboDebrisScale));
                         EmitEntryBurstAtContactSurface(
                             cachedCellBoundsBuffer,
                             debrisContactY,
@@ -1926,7 +1933,7 @@ namespace GravityPuzzle
                     }
 
                     debrisAccumulator += feedDeltaTime *
-                                       shredderConfig.DebrisPerSecondPerWorldUnit * contactWidth;
+                                       shredderConfig.DebrisPerSecondPerWorldUnit * contactWidth * comboDebrisScale;
                     int debrisCount = Mathf.Min(
                         shredderConfig.MaxDebrisPerFrame,
                         Mathf.FloorToInt(debrisAccumulator));
@@ -1995,7 +2002,7 @@ namespace GravityPuzzle
                                 contactWorldPos,
                                 Mathf.Max(.05f, r.bounds.size.x),
                                 tileColor,
-                                shredderConfig.DebrisBurstPerCrossedCell);
+                                Mathf.CeilToInt(shredderConfig.DebrisBurstPerCrossedCell * comboDebrisScale));
                         }
                     }
                     else
@@ -2038,7 +2045,7 @@ namespace GravityPuzzle
                         remainingFlightsToEmit = 0;
                     }
 
-                    EmitFinalDebrisBurst(lastContactCenter, lastContactWidth, tileColor);
+                    EmitFinalDebrisBurst(lastContactCenter, lastContactWidth, tileColor, comboDebrisScale);
                     int comboStep = SoundFeedbackRuntime.ShredderPieceCompleted();
                     if (activeGlowView != null)
                     {
@@ -2046,7 +2053,7 @@ namespace GravityPuzzle
                         {
                             // The last cell has usually already left the seam, which hides
                             // the glow; re-show it at the final contact before it flares.
-                            activeGlowView.UpdateGlow(lastContactCenter, lastContactWidth, tileColor, shredderConfig.GlowIntensity);
+                            activeGlowView.UpdateGlow(lastContactCenter, lastContactWidth, tileColor, shredderConfig.GlowIntensity * comboGlowScale);
                             // The flash now owns the view and returns it to the pool itself.
                             PrototypeBoard finishBoard = PrototypeBoard.Active;
                             bool isFinalPiece = finishBoard != null && finishBoard.IsFinalRemainingPiece(piece);
@@ -2319,7 +2326,7 @@ namespace GravityPuzzle
             }
         }
 
-        private void EmitFinalDebrisBurst(Vector2 contactCenter, float contactWidth, Color color)
+        private void EmitFinalDebrisBurst(Vector2 contactCenter, float contactWidth, Color color, float countScale)
         {
             if (debrisParticleSystem == null || shredderConfig == null ||
                 !shredderConfig.EnableContactDebrisPresentation || contactWidth <= 0f)
@@ -2327,7 +2334,7 @@ namespace GravityPuzzle
 
             int count = Mathf.Min(
                 shredderConfig.MaxDebrisPerFrame,
-                Mathf.CeilToInt(contactWidth * shredderConfig.DebrisFinalBurstPerWorldUnit));
+                Mathf.CeilToInt(contactWidth * shredderConfig.DebrisFinalBurstPerWorldUnit * countScale));
             debrisParticleSystem.EmitAtCutter(contactCenter, contactWidth, color, count);
         }
 

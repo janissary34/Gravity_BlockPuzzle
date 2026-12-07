@@ -24,6 +24,9 @@ namespace GravityPuzzle.Config
 
         [Header("Ice Presentation")]
         [Min(.001f)] [SerializeField] private float iceReleaseDuration = .2f;
+        [Tooltip("Extra scale of the punch the ice counter plays each time it counts down.")]
+        [Min(0f)] [SerializeField] private float iceCounterPunchScale = .35f;
+        [Min(.01f)] [SerializeField] private float iceCounterPunchDuration = .22f;
 
         [Header("Progress Presentation")]
         [Min(.001f)] [SerializeField] private float progressSliderFillDuration = .12f;
@@ -241,6 +244,8 @@ namespace GravityPuzzle.Config
         public float ShredDuration => shredDuration;
         public Ease ShredEase => shredEase;
         public float IceReleaseDuration => iceReleaseDuration;
+        public float IceCounterPunchScale => iceCounterPunchScale;
+        public float IceCounterPunchDuration => iceCounterPunchDuration;
         public float ProgressSliderFillDuration => progressSliderFillDuration;
         public Ease ProgressSliderFillEase => progressSliderFillEase;
         public float ProgressVoxelFlightDuration => progressVoxelFlightDuration;

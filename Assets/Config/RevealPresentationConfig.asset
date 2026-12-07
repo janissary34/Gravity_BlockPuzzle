@@ -23,6 +23,8 @@ MonoBehaviour:
   boxCounterOutlineWidth: 0.22
   boxCounterOffset: {x: 0, y: 0}
   boxCounterSortingOrder: 201
+  boxCounterPunchScale: 0.35
+  boxCounterPunchDuration: 0.22
   boxCoverSprite: {fileID: 1117477795, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
   elevatorFrameSprite: {fileID: 429497369, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
   elevatorLeftDoorSprite: {fileID: 2066327055, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}

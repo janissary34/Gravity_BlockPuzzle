@@ -339,6 +339,25 @@ namespace GravityPuzzle.Infrastructure.Services
         /// Returns the combo step (0 = first in a chain) so visuals can follow
         /// the same chain; completions in the same frame share one step.
         /// </summary>
+        /// <summary>
+        /// The combo step the next completion would get if it happened now (0
+        /// once the combo window has passed). Read-only; lets feed visuals
+        /// intensify with the same chain the sound follows.
+        /// </summary>
+        public static int NextShredderComboStep
+        {
+            get
+            {
+                if (config == null ||
+                    Time.unscaledTime - lastShredderCompletionTime > config.ShredderComboResetSeconds)
+                {
+                    return 0;
+                }
+
+                return Mathf.Min(shredderComboStep + 1, config.ShredderComboMaxSteps);
+            }
+        }
+
         public static int ShredderPieceCompleted()
         {
             if (config == null)

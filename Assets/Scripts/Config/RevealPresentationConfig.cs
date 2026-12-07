@@ -26,6 +26,9 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] public float boxCounterOutlineWidth = .22f;
         public Vector2 boxCounterOffset = Vector2.zero;
         public int boxCounterSortingOrder = 201;
+        [Tooltip("Extra scale of the punch the Box counter plays each time it counts down.")]
+        [Min(0f)] public float boxCounterPunchScale = .35f;
+        [Min(.01f)] public float boxCounterPunchDuration = .22f;
 
         [Header("Art")]
         [Tooltip("Sprite shown on generated Box reveal covers.")]

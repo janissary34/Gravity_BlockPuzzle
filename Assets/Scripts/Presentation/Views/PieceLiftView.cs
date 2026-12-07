@@ -25,8 +25,15 @@ namespace GravityPuzzle.Presentation.Views
         private DOSetter<float> scaleSetter;
         private DOGetter<float> shakeGetter;
         private DOSetter<float> shakeSetter;
+        private DOGetter<float> flashGetter;
+        private DOSetter<float> flashSetter;
+        private TweenCallback stopFlashCallback;
         private Tween scaleTween;
         private Tween shakeTween;
+        private Tween flashTween;
+        private Material[] shadowMaterials = new Material[0];
+        private float flashStrength;
+        private bool isFlashing;
         private Vector2 pivot;
         private float currentScale = 1f;
         private float shakeProgress;
@@ -43,7 +50,11 @@ namespace GravityPuzzle.Presentation.Views
             scaleSetter = ApplyScale;
             shakeGetter = GetShakeProgress;
             shakeSetter = ApplyShakeProgress;
+            flashGetter = GetFlashStrength;
+            flashSetter = ApplyFlashStrength;
+            stopFlashCallback = StopFlash;
             CacheShadowSources();
+            CacheShadowMaterials();
         }
 
         /// <summary>Starts the lift about <paramref name="localPivot"/>, given in the piece root's local space.</summary>
@@ -55,6 +66,7 @@ namespace GravityPuzzle.Presentation.Views
             isLifted = true;
             pivot = localPivot;
             StopShake();
+            StopFlash();
             ApplyScale(currentScale);
             ShowShadows();
             AnimateScale(config.LiftedScale, config.LiftDuration, config.LiftEase);
@@ -88,9 +100,45 @@ namespace GravityPuzzle.Presentation.Views
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
+        /// <summary>
+        /// Briefly covers the piece with a flat white silhouette that fades out,
+        /// drawing the eye to a piece revealed from a Box or Elevator. Uses the
+        /// shadow renderers, so a lift during the flash simply ends it.
+        /// </summary>
+        public void PlayRevealFlash()
+        {
+            if (isLifted || visualRoot == null || config == null || config.RevealFlashMaterial == null)
+                return;
+
+            StopFlash();
+            int sortingOrder = int.MinValue;
+            for (int index = 0; index < shadowSources.Length; index++)
+            {
+                SpriteRenderer source = shadowSources[index];
+                if (IsVisibleSprite(source))
+                    sortingOrder = Mathf.Max(sortingOrder, source.sortingOrder);
+            }
+
+            if (sortingOrder == int.MinValue)
+                return;
+
+            CopySpritesToShadowRenderers(Vector3.zero, config.RevealFlashColor, sortingOrder + 1);
+            Material flashMaterial = config.RevealFlashMaterial;
+            for (int index = 0; index < activeShadowCount; index++)
+                shadowRenderers[index].sharedMaterial = flashMaterial;
+
+            isFlashing = true;
+            flashStrength = 1f;
+            flashTween = DOTween.To(flashGetter, flashSetter, 0f, config.RevealFlashDuration)
+                .SetEase(Ease.OutQuad)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .OnComplete(stopFlashCallback);
+        }
+
         /// <summary>Restores the resting pose without animation (pool reuse, despawn, shredder handoff).</summary>
         public void ResetImmediate()
         {
+            StopFlash();
             scaleTween?.Kill();
             scaleTween = null;
             shakeTween?.Kill();
@@ -118,6 +166,33 @@ namespace GravityPuzzle.Presentation.Views
         private float GetScale() => currentScale;
 
         private float GetShakeProgress() => shakeProgress;
+
+        private float GetFlashStrength() => flashStrength;
+
+        private void ApplyFlashStrength(float strength)
+        {
+            flashStrength = strength;
+            Color color = config.RevealFlashColor;
+            color.a *= strength;
+            for (int index = 0; index < activeShadowCount; index++)
+                shadowRenderers[index].color = color;
+        }
+
+        private void StopFlash()
+        {
+            flashTween?.Kill();
+            flashTween = null;
+            if (!isFlashing)
+                return;
+
+            isFlashing = false;
+            HideShadows();
+            for (int index = 0; index < shadowRenderers.Length && index < shadowMaterials.Length; index++)
+            {
+                if (shadowRenderers[index] != null)
+                    shadowRenderers[index].sharedMaterial = shadowMaterials[index];
+            }
+        }
 
         private void ApplyScale(float scale)
         {
@@ -159,7 +234,7 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < shadowSources.Length; index++)
             {
                 SpriteRenderer source = shadowSources[index];
-                if (IsShadowCaster(source))
+                if (IsVisibleSprite(source))
                     sortingOrder = Mathf.Min(sortingOrder, source.sortingOrder);
             }
 
@@ -172,11 +247,20 @@ namespace GravityPuzzle.Presentation.Views
                 rootScale.x != 0f ? offset.x / rootScale.x : 0f,
                 rootScale.y != 0f ? offset.y / rootScale.y : 0f,
                 0f);
+            CopySpritesToShadowRenderers(localOffset, config.ShadowColor, sortingOrder - 1);
+        }
+
+        // Copies every visible sprite onto the pooled shadow renderers, moved by
+        // localOffset (visual root space) and drawn in one colour and order.
+        private void CopySpritesToShadowRenderers(Vector3 localOffset, Color color, int sortingOrder)
+        {
+            HideShadows();
+            Vector3 rootScale = visualRoot.lossyScale;
             Quaternion inverseRootRotation = Quaternion.Inverse(visualRoot.rotation);
             for (int index = 0; index < shadowSources.Length; index++)
             {
                 SpriteRenderer source = shadowSources[index];
-                if (!IsShadowCaster(source))
+                if (!IsVisibleSprite(source))
                     continue;
 
                 if (activeShadowCount >= shadowRenderers.Length)
@@ -207,9 +291,9 @@ namespace GravityPuzzle.Presentation.Views
                     shadow.size = source.size;
                 shadow.flipX = source.flipX;
                 shadow.flipY = source.flipY;
-                shadow.color = config.ShadowColor;
+                shadow.color = color;
                 shadow.sortingLayerID = source.sortingLayerID;
-                shadow.sortingOrder = sortingOrder - 1;
+                shadow.sortingOrder = sortingOrder;
                 shadow.enabled = true;
             }
         }
@@ -233,6 +317,13 @@ namespace GravityPuzzle.Presentation.Views
                    source.sprite != null &&
                    source.color.a > .01f &&
                    source.gameObject.activeInHierarchy;
+        }
+
+        private void CacheShadowMaterials()
+        {
+            shadowMaterials = new Material[shadowRenderers.Length];
+            for (int index = 0; index < shadowRenderers.Length; index++)
+                shadowMaterials[index] = shadowRenderers[index] != null ? shadowRenderers[index].sharedMaterial : null;
         }
 
         private void CacheShadowSources()
