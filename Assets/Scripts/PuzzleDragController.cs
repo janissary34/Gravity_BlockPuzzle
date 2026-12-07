@@ -17,9 +17,6 @@ namespace GravityPuzzle
     [DefaultExecutionOrder(-50)]
     public sealed class PuzzleDragController : MonoBehaviour
     {
-        [Tooltip("Faint landing preview of the held piece. Optional.")]
-        [SerializeField] private DropGhostView dropGhostView;
-
         private Camera gameCamera;
         private PuzzlePiece selectedPiece;
         // Feedback-only selection for a movable member whose combined group
@@ -60,15 +57,6 @@ namespace GravityPuzzle
         private bool hasLastCanonicalDragAnchor;
         private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
         private readonly List<PuzzlePiece> selectionResetGroupBuffer = new List<PuzzlePiece>();
-        private readonly List<GridCoordinate> dropGhostCandidateBuffer = new List<GridCoordinate>(36);
-        private readonly List<PuzzlePiece> dropGhostGroupPieces = new List<PuzzlePiece>();
-        private readonly List<PieceLiftView> dropGhostLiftViews = new List<PieceLiftView>();
-        private readonly List<Vector2> dropGhostRootPositions = new List<Vector2>();
-        // The projection is redone only when one of its inputs changes: the
-        // committed anchor, the nearest visual cell, or board occupancy.
-        private GridCoordinate dropGhostAnchorKey;
-        private GridCoordinate dropGhostVisualKey;
-        private bool hasDropGhostKey;
         // Pointer-driven drag target at pick-up. Compared with the final target
         // to tell a blocked drag attempt from a tap or a real move.
         private Vector2 grabOffset;
@@ -311,8 +299,6 @@ namespace GravityPuzzle
                     FlushPendingGravityWakeup();
                 }
             }
-
-            RefreshDropGhost();
         }
 
         private void BindBoardEvents(PrototypeBoard nextBoard)
@@ -339,7 +325,6 @@ namespace GravityPuzzle
 
         private void HandleBoardOccupancyChanged()
         {
-            hasDropGhostKey = false;
             if (!isAdvancingGravity && !isRetargetingGravity)
                 hasPendingGravityWakeup = true;
         }
@@ -412,7 +397,6 @@ namespace GravityPuzzle
 
         private void ResetDragSelectionState()
         {
-            HideDropGhost();
             selectedPiece = null;
             hasLastResolvedDragPosition = false;
             hasSelectedPieceStartAnchor = false;
@@ -2668,206 +2652,6 @@ namespace GravityPuzzle
                 lastCanonicalDragAnchor = candidateAnchor;
                 hasLastCanonicalDragAnchor = true;
             }
-        }
-
-        private void HideDropGhost()
-        {
-            hasDropGhostKey = false;
-            if (dropGhostView != null)
-                dropGhostView.Hide();
-        }
-
-        /// <summary>
-        /// Shows where the held piece will rest if released now: the canonical
-        /// cell the release snap would pick, then straight down until blocked,
-        /// assuming the rest of the board stays where it is. Read-only; hidden
-        /// when the piece would not fall or would drop into the shredder.
-        /// </summary>
-        private void RefreshDropGhost()
-        {
-            if (dropGhostView == null)
-                return;
-
-            PuzzlePiece piece = selectedPiece;
-            PrototypeBoard board = PrototypeBoard.Active;
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (piece == null || piece.Body == null || piece.IsShredderInteractionLocked || board == null || level == null ||
-                !TryGetSnapshotPiece(piece, out LevelBoardSnapshot snapshot, out PieceModel model) ||
-                model.State != PieceState.Dragging)
-            {
-                HideDropGhost();
-                return;
-            }
-
-            Vector2 currentPosition = hasLastResolvedDragPosition ? lastResolvedDragPosition : piece.Body.position;
-            GridCoordinate visualAnchor = WorldToNearestFineCell(level, currentPosition).Offset(model.PivotOffset);
-            if (hasDropGhostKey && dropGhostAnchorKey.Equals(model.Anchor) && dropGhostVisualKey.Equals(visualAnchor))
-                return;
-
-            dropGhostAnchorKey = model.Anchor;
-            dropGhostVisualKey = visualAnchor;
-            hasDropGhostKey = true;
-
-            board.CollectJointGroupPieces(piece, dropGhostGroupPieces);
-            // Only a drop that falls is previewed; a plain snap lands under the finger.
-            if (!TryProjectDropLanding(board, snapshot, level, piece, model, visualAnchor,
-                    out GridCoordinate snapAnchor, out GridCoordinate landingAnchor) ||
-                landingAnchor.Equals(snapAnchor))
-            {
-                dropGhostView.Hide();
-                return;
-            }
-
-            GridCoordinate landingDelta = new GridCoordinate(
-                landingAnchor.X - model.Anchor.X,
-                landingAnchor.Y - model.Anchor.Y);
-            dropGhostLiftViews.Clear();
-            dropGhostRootPositions.Clear();
-            for (int index = 0; index < dropGhostGroupPieces.Count; index++)
-            {
-                PuzzlePiece member = dropGhostGroupPieces[index];
-                if (member == null || member.LiftView == null ||
-                    !snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel))
-                {
-                    continue;
-                }
-
-                GridCoordinate landingPivot = new GridCoordinate(
-                    memberModel.Anchor.X + landingDelta.X - memberModel.PivotOffset.X,
-                    memberModel.Anchor.Y + landingDelta.Y - memberModel.PivotOffset.Y);
-                dropGhostLiftViews.Add(member.LiftView);
-                dropGhostRootPositions.Add(GravityLevelGridCoordinates.FineCellToWorld(level, landingPivot));
-            }
-
-            dropGhostView.Show(dropGhostLiftViews, dropGhostRootPositions);
-        }
-
-        private bool TryProjectDropLanding(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PuzzlePiece piece,
-            PieceModel model,
-            GridCoordinate visualAnchor,
-            out GridCoordinate snapAnchor,
-            out GridCoordinate landingAnchor)
-        {
-            landingAnchor = default;
-            int alignmentStride = AlignmentStride(level);
-            bool isCombined = dropGhostGroupPieces.Count > 1;
-            GridReleaseSnapPlanner.CollectCanonicalCandidates(
-                visualAnchor,
-                model.Anchor,
-                hasLastCanonicalDragAnchor,
-                lastCanonicalDragAnchor,
-                hasSelectedPieceStartAnchor,
-                selectedPieceStartAnchor,
-                alignmentStride,
-                dropGhostCandidateBuffer);
-
-            // Mirrors TryCommitCanonicalSnapRelease without committing.
-            if (!TryFindTraversableDropCandidate(board, piece, alignmentStride, isCombined, out snapAnchor) &&
-                !(isCombined && TryFindTraversableDropCandidate(board, piece, alignmentStride, false, out snapAnchor)))
-            {
-                return false;
-            }
-
-            landingAnchor = snapAnchor;
-            if (!CanDropGhostGroupFall(board))
-                return true;
-
-            // Gravity rests a piece on a canonical row, so step one fine row at
-            // a time and keep the lowest canonical row reached.
-            GridCoordinate delta = new GridCoordinate(snapAnchor.X - model.Anchor.X, snapAnchor.Y - model.Anchor.Y);
-            int fineRowBudget = Mathf.Max(1, level.FineRows);
-            for (int step = 0; step < fineRowBudget; step++)
-            {
-                delta = delta.Offset(new GridCoordinate(0, -1));
-                bool legal = isCombined
-                    ? board.CanMovePieceGroupBy(piece, delta)
-                    : CanMoveSingleModelTo(board, snapshot.Grid, model, model.Anchor.Offset(delta));
-                if (!legal)
-                    break;
-
-                GridCoordinate reached = model.Anchor.Offset(delta);
-                if (GridReleaseSnapPlanner.IsCanonicalCoordinate(reached.Y, alignmentStride))
-                    landingAnchor = reached;
-            }
-
-            return !WouldDropGhostEnterShredder(board, snapshot, level, landingAnchor.X - model.Anchor.X, landingAnchor.Y - model.Anchor.Y);
-        }
-
-        private bool TryFindTraversableDropCandidate(
-            PrototypeBoard board,
-            PuzzlePiece piece,
-            int alignmentStride,
-            bool requireAllMembersCanonical,
-            out GridCoordinate anchor)
-        {
-            for (int index = 0; index < dropGhostCandidateBuffer.Count; index++)
-            {
-                anchor = dropGhostCandidateBuffer[index];
-                if (requireAllMembersCanonical &&
-                    !board.WouldJointGroupRemainCanonical(piece, anchor, alignmentStride))
-                {
-                    continue;
-                }
-
-                if (board.CanTraversePieceGroupTo(piece, anchor))
-                    return true;
-            }
-
-            anchor = default;
-            return false;
-        }
-
-        private bool CanDropGhostGroupFall(PrototypeBoard board)
-        {
-            for (int index = 0; index < dropGhostGroupPieces.Count; index++)
-            {
-                PuzzlePiece member = dropGhostGroupPieces[index];
-                if (member == null || member.IsMovementLocked ||
-                    !board.TryGetPieceModel(member, out PieceModel memberModel) ||
-                    !board.CanPieceParticipateInGravity(memberModel))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        // A landed cell on the bottom row above an open shredder lane hands the
-        // piece to the shredder instead of resting there, so no ghost is drawn.
-        private bool WouldDropGhostEnterShredder(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            int deltaX,
-            int deltaY)
-        {
-            IReadOnlyList<ShredderCatchZone> zones = ShredderCatchZone.ActiveZones;
-            for (int memberIndex = 0; memberIndex < dropGhostGroupPieces.Count; memberIndex++)
-            {
-                PuzzlePiece member = dropGhostGroupPieces[memberIndex];
-                if (member == null || !snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel))
-                    continue;
-
-                for (int cellIndex = 0; cellIndex < memberModel.LocalCells.Count; cellIndex++)
-                {
-                    GridCoordinate cell = memberModel.GetWorldCell(cellIndex).Offset(new GridCoordinate(deltaX, deltaY));
-                    if (cell.Y != 0 || board.IsShredderFineColumnFrozen(cell.X))
-                        continue;
-
-                    for (int zoneIndex = 0; zoneIndex < zones.Count; zoneIndex++)
-                    {
-                        if (zones[zoneIndex] != null && zones[zoneIndex].ContainsFineCellInLane(level, cell))
-                            return true;
-                    }
-                }
-            }
-
-            return false;
         }
 
         private static int AlignmentStride(GravityLevelDefinition level)

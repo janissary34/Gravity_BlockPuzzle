@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using DG.Tweening;
 using DG.Tweening.Core;
 using GravityPuzzle.Config;
@@ -37,25 +36,6 @@ namespace GravityPuzzle.Presentation.Views
         private bool warnedShadowCapacity;
 
         public Transform VisualRoot => visualRoot != null ? visualRoot : transform;
-
-        /// <summary>The piece's own sprites (shadow renderers excluded); filter with <see cref="IsVisibleSprite"/>.</summary>
-        public IReadOnlyList<SpriteRenderer> SpriteSources => shadowSources;
-
-        /// <summary>Current lift scale of the visual root (1 at rest).</summary>
-        public float CurrentScale => currentScale;
-
-        /// <summary>
-        /// World offset from the piece root that <paramref name="worldPoint"/> on
-        /// the visuals has at rest, with the lift scale and shake removed.
-        /// </summary>
-        public Vector3 RestingOffsetFromRoot(Vector3 worldPoint)
-        {
-            if (visualRoot == null || visualRoot == transform || visualRoot.parent == null)
-                return worldPoint - transform.position;
-
-            // At rest the visual root sits at its parent's origin with unit scale.
-            return visualRoot.parent.TransformPoint(visualRoot.InverseTransformPoint(worldPoint)) - transform.position;
-        }
 
         private void Awake()
         {
@@ -179,7 +159,7 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < shadowSources.Length; index++)
             {
                 SpriteRenderer source = shadowSources[index];
-                if (IsVisibleSprite(source))
+                if (IsShadowCaster(source))
                     sortingOrder = Mathf.Min(sortingOrder, source.sortingOrder);
             }
 
@@ -196,7 +176,7 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < shadowSources.Length; index++)
             {
                 SpriteRenderer source = shadowSources[index];
-                if (!IsVisibleSprite(source))
+                if (!IsShadowCaster(source))
                     continue;
 
                 if (activeShadowCount >= shadowRenderers.Length)
@@ -246,7 +226,7 @@ namespace GravityPuzzle.Presentation.Views
             activeShadowCount = 0;
         }
 
-        public static bool IsVisibleSprite(SpriteRenderer source)
+        private static bool IsShadowCaster(SpriteRenderer source)
         {
             return source != null &&
                    source.enabled &&

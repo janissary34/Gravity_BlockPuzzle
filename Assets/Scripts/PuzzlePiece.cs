@@ -1515,7 +1515,6 @@ namespace GravityPuzzle
         /// the piece root, body and collision slots stay authoritative.
         /// </summary>
         internal Transform PresentationRoot => liftView != null ? liftView.VisualRoot : transform;
-        internal PieceLiftView LiftView => liftView;
 
         /// <summary>
         /// Makes the next lift scale about <paramref name="worldPivot"/> so a
