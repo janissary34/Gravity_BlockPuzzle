@@ -73,13 +73,15 @@ namespace GravityPuzzle.Config
         [SerializeField] private Sprite lockBadgeSprite;
         [Tooltip("Fraction of one authored block that the Key and Lock icons fill.")]
         [SerializeField, Range(.1f, 1f)] private float keyLockBadgeFill = .8f;
-        [Tooltip("Icon colour per Key/Lock pair, in Key order. A Key and its Lock share one colour. Use only neutral, high-contrast colours (white, near-black, brown, grey): any saturated hue matches some block palette colour and the icon disappears on it.")]
-        [SerializeField] private Color[] keyLockPairColors =
+        [Tooltip("Colour of every Key and Lock icon, including the flying Key.")]
+        [SerializeField] private Color keyLockBadgeColor = new Color(1f, .85f, .1f, 1f);
+        [Tooltip("Key and Lock blocks whose palette would hide the icon colour render with the replacement palette instead. Presentation only; the level asset keeps its authored palette.")]
+        [SerializeField] private PaletteReplacement[] keyLockBlockPaletteReplacements =
         {
-            Color.white,
-            new Color(.15f, .15f, .2f, 1f),
-            new Color(.55f, .29f, .11f, 1f),
-            new Color(.7f, .7f, .75f, 1f)
+            new PaletteReplacement("Yellow", "Purple"),
+            new PaletteReplacement("Orange", "Red"),
+            new PaletteReplacement("GreenLight", "GreenDark"),
+            new PaletteReplacement("White", "BlueDark")
         };
 
         [Header("Scissor / Rope Presentation")]
@@ -179,14 +181,27 @@ namespace GravityPuzzle.Config
         public Sprite LockBadgeSprite => lockBadgeSprite;
         public float KeyLockBadgeFill => keyLockBadgeFill;
 
-        /// <summary>Colour shared by a Key and its Lock; pairs beyond the list reuse it cyclically.</summary>
-        public Color GetKeyLockPairColor(int pairIndex)
-        {
-            if (keyLockPairColors == null || keyLockPairColors.Length == 0 || pairIndex < 0)
-                return Color.white;
+        public Color KeyLockBadgeColor => keyLockBadgeColor;
 
-            return keyLockPairColors[pairIndex % keyLockPairColors.Length];
+        /// <summary>
+        /// Palette a Key or Lock block renders with so its icon stays readable;
+        /// returns <paramref name="paletteId"/> when no replacement applies.
+        /// </summary>
+        public string ResolveKeyLockBlockPaletteId(string paletteId)
+        {
+            if (keyLockBlockPaletteReplacements == null || string.IsNullOrWhiteSpace(paletteId))
+                return paletteId;
+
+            for (int index = 0; index < keyLockBlockPaletteReplacements.Length; index++)
+            {
+                PaletteReplacement replacement = keyLockBlockPaletteReplacements[index];
+                if (replacement.FromPaletteId == paletteId && !string.IsNullOrWhiteSpace(replacement.ToPaletteId))
+                    return replacement.ToPaletteId;
+            }
+
+            return paletteId;
         }
+
         public Sprite ScissorBadgeSprite => scissorBadgeSprite;
         public Sprite RopeBandSprite => ropeBandSprite;
         public Sprite ScissorFlightBladeBackSprite => scissorFlightBladeBackSprite;
@@ -321,6 +336,23 @@ namespace GravityPuzzle.Config
 
         public string PaletteId => paletteId;
         public Material Material => material;
+    }
+
+    /// <summary>Swaps one palette id for another in a presentation-only context.</summary>
+    [Serializable]
+    public struct PaletteReplacement
+    {
+        [SerializeField] private string fromPaletteId;
+        [SerializeField] private string toPaletteId;
+
+        public PaletteReplacement(string fromPaletteId, string toPaletteId)
+        {
+            this.fromPaletteId = fromPaletteId;
+            this.toPaletteId = toPaletteId;
+        }
+
+        public string FromPaletteId => fromPaletteId;
+        public string ToPaletteId => toPaletteId;
     }
 
     /// <summary>

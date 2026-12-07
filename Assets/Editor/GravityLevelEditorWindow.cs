@@ -2037,15 +2037,11 @@ namespace GravityPuzzle.Editor
                 fontSize = 14
             };
             bool isKey = piece.specialBlockType == PieceSpecialBlockType.Key;
-            string keyPieceId = isKey ? piece.pieceId : piece.lockKeyPieceId;
             PieceVisualConfig config = AssetDatabase.LoadAssetAtPath<PieceVisualConfig>(
                 "Assets/PieceVisualConfig.asset");
-            int pairIndex = level.GetKeyPairIndex(keyPieceId);
-            Color pairColor = config != null && pairIndex >= 0
-                ? config.GetKeyLockPairColor(pairIndex)
-                : Color.white;
+            Color badgeColor = config != null ? config.KeyLockBadgeColor : Color.white;
 
-            // Dark backing keeps every pair colour readable on any block colour.
+            // Dark backing keeps the icon colour readable on any block colour.
             GUIContent label = new GUIContent(isKey ? "KEY" : "LOCK");
             Vector2 size = textStyle.CalcSize(label);
             Rect backing = new Rect(
@@ -2054,7 +2050,7 @@ namespace GravityPuzzle.Editor
                 size.x + 6f,
                 size.y);
             EditorGUI.DrawRect(backing, new Color(0f, 0f, 0f, .55f));
-            textStyle.normal.textColor = pairColor;
+            textStyle.normal.textColor = badgeColor;
             GUI.Label(bounds, label, textStyle);
         }
 

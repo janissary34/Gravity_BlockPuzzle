@@ -254,11 +254,16 @@ MonoBehaviour:
   keyBadgeSprite: {fileID: 21300000, guid: 9c06a681014a2485c97d90d2fe22de3c, type: 3}
   lockBadgeSprite: {fileID: 21300000, guid: a51bb5cc186d748318383d6a3fc10dd8, type: 3}
   keyLockBadgeFill: 1
-  keyLockPairColors:
-  - {r: 1, g: 1, b: 1, a: 1}
-  - {r: 0.15, g: 0.15, b: 0.2, a: 1}
-  - {r: 0.55, g: 0.29, b: 0.11, a: 1}
-  - {r: 0.7, g: 0.7, b: 0.75, a: 1}
+  keyLockBadgeColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  keyLockBlockPaletteReplacements:
+  - fromPaletteId: Yellow
+    toPaletteId: Purple
+  - fromPaletteId: Orange
+    toPaletteId: Red
+  - fromPaletteId: GreenLight
+    toPaletteId: GreenDark
+  - fromPaletteId: White
+    toPaletteId: BlueDark
   scissorBadgeSprite: {fileID: 21300000, guid: b9be0cd06c6a40cdbc1ff9f81f81a78c, type: 3}
   scissorFlightBladeBackSprite: {fileID: 21300000, guid: ca1aa2fac5754458be1b83b025c87357, type: 3}
   scissorFlightBladeFrontSprite: {fileID: 21300000, guid: 4c6a3305eb8b4cc58c408b8cee002554, type: 3}

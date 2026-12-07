@@ -762,7 +762,7 @@ namespace GravityPuzzle.Gameplay.Pieces
                 pieceVisualConfig != null ? pieceVisualConfig.LockBadgeSprite : null,
                 pieceVisualConfig != null ? pieceVisualConfig.KeyLockBadgeFill : .8f,
                 GetFallbackSpriteMaterial(),
-                ResolveKeyLockColor(level, definition),
+                ResolveKeyLockColor(definition),
                 BuildRopeScissorSetup(level, definition)));
             puzzlePiece.ConfigureOutlineGrid(outlineGrid);
             ConfigureOutline(puzzlePiece);
@@ -788,13 +788,22 @@ namespace GravityPuzzle.Gameplay.Pieces
             }
         }
 
-        private static Color ResolveKeyLockColor(GravityLevelDefinition level, PieceDefinition definition)
+        private static Color ResolveKeyLockColor(PieceDefinition definition)
         {
-            string keyLinkId = ResolveKeyLinkId(definition);
-            if (pieceVisualConfig == null || level == null || string.IsNullOrEmpty(keyLinkId))
+            if (pieceVisualConfig == null || string.IsNullOrEmpty(ResolveKeyLinkId(definition)))
                 return Color.white;
 
-            return pieceVisualConfig.GetKeyLockPairColor(level.GetKeyPairIndex(keyLinkId));
+            return pieceVisualConfig.KeyLockBadgeColor;
+        }
+
+        /// <summary>Key and Lock blocks swap palettes that would hide their icon.</summary>
+        private static string ResolveBlockPaletteId(PieceDefinition definition)
+        {
+            bool isKeyOrLock = definition.specialBlockType == PieceSpecialBlockType.Key ||
+                               definition.specialBlockType == PieceSpecialBlockType.Lock;
+            return isKeyOrLock && pieceVisualConfig != null
+                ? pieceVisualConfig.ResolveKeyLockBlockPaletteId(definition.paletteId)
+                : definition.paletteId;
         }
 
         /// <summary>
@@ -1617,14 +1626,15 @@ namespace GravityPuzzle.Gameplay.Pieces
             bool isFrozenIce = PuzzlePiece.UsesIceCountdown(definition.specialBlockType) &&
                                definition.frozenMoveCount > 0;
             color = definition.color;
-            presentationMaterial = ResolvePaletteMaterial(definition.paletteId);
+            string paletteId = ResolveBlockPaletteId(definition);
+            presentationMaterial = ResolvePaletteMaterial(paletteId);
             if (presentationMaterial != null && IsSupportedSpriteMaterial(presentationMaterial))
             {
                 color = ResolvePresentationMaterialColor(presentationMaterial, definition.color);
             }
             else if (presentationMaterial != null)
             {
-                WarnUnsupportedPaletteMaterial(definition.paletteId, presentationMaterial);
+                WarnUnsupportedPaletteMaterial(paletteId, presentationMaterial);
                 // An unresolved Shader Graph renders Unity's solid magenta
                 // error colour. Keep the authored palette tint and allow the
                 // SpriteRenderer default material to render the brick sprite.
