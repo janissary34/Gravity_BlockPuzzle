@@ -85,11 +85,14 @@ namespace GravityPuzzle.Editor
 
                 File.WriteAllBytes(SpritePath, texture.EncodeToPNG());
                 Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(SpritePath);
+                AssetDatabase.ImportAsset(SpritePath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
             }
 
             TextureImporter importer = AssetImporter.GetAtPath(SpritePath) as TextureImporter;
-            if (importer != null && importer.textureType != TextureImporterType.Sprite)
+            // A 2D project imports new PNGs as sprites already; still apply the
+            // gradient's settings once so the import is deterministic.
+            if (importer != null && (importer.textureType != TextureImporterType.Sprite ||
+                                     !Mathf.Approximately(importer.spritePixelsPerUnit, TextureHeight)))
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
