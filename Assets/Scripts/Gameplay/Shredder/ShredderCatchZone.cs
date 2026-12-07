@@ -306,6 +306,12 @@ namespace GravityPuzzle
             return lowestCellY != float.PositiveInfinity;
         }
 
+        /// <summary>True when the fine cell's centre lies above this shredder lane.</summary>
+        public bool ContainsFineCellInLane(GravityLevelDefinition level, GridCoordinate coordinate)
+        {
+            return IsInsideShredderLane(level, coordinate);
+        }
+
         private bool IsInsideShredderLane(GravityLevelDefinition level, GridCoordinate coordinate)
         {
             Vector2 worldCentre = GravityLevelGridCoordinates.FineCellToWorld(level, coordinate);

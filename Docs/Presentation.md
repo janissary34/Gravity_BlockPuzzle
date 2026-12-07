@@ -67,6 +67,19 @@ at least `BlockedDragMinDistance`. A piece that moved never shakes.
 `PieceLiftPresentationConfig` owns scale, timing, shadow offset and colour, and the
 shake amplitude, duration, cycle count and blocked-drag distance.
 
+While a piece is held, `PuzzleDragController.RefreshDropGhost` projects where it
+would rest if released now: the canonical cell the release snap would pick (same
+candidates and traversal checks, nothing committed), then straight down one fine row
+at a time with the normal placement checks, keeping the lowest canonical row. It
+assumes the rest of the board stays where it is and is redone only when the
+committed anchor, the nearest visual cell or board occupancy changes. The scene
+`Drop Ghost` (`DropGhostView`, built by `Gravity Puzzle/Presentation/Setup Drop
+Ghost`) draws faint copies of every group member's visible sprites at that rest pose
+from renderers prewarmed off one template. No ghost is drawn when the piece would
+not fall, when release would fall back to a restore, or when a landed cell sits on
+the bottom row above an open shredder lane. `DropGhostPresentationConfig` owns
+capacity, tint and sorting. The ghost is presentation only and never feeds gameplay.
+
 `PuzzlePiece` keeps authored presentation renderers in `Ice Presentation Slots` on the pooled `BlockPiece` prefab.
 
 The first renderer in this collection is reserved for the intact whole-piece silhouette (`wholePieceRenderer`). It must not be borrowed by bomb, ice, frost, release, or other overlay effects.
