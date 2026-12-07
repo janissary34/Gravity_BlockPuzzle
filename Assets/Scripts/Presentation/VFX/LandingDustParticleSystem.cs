@@ -82,8 +82,12 @@ namespace GravityPuzzle.Presentation.VFX
 
             ParticleSystem.EmissionModule emission = dustSystem.emission;
             emission.enabled = false;
+            // Emit positions are explicit, but a disabled shape leaves an empty
+            // system with non-finite render bounds, which URP sorting asserts on.
             ParticleSystem.ShapeModule shape = dustSystem.shape;
-            shape.enabled = false;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = .01f;
 
             ParticleSystem.LimitVelocityOverLifetimeModule limit = dustSystem.limitVelocityOverLifetime;
             limit.enabled = true;

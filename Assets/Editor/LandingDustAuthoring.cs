@@ -49,8 +49,11 @@ namespace GravityPuzzle.Editor
             main.loop = false;
             ParticleSystem.EmissionModule emission = system.emission;
             emission.enabled = false;
+            // A disabled shape gives the empty system non-finite render bounds.
             ParticleSystem.ShapeModule shape = system.shape;
-            shape.enabled = false;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = .01f;
 
             // The shredder debris material is assigned from ShredderConfig at runtime.
             BlockShredder shredder = FindInActiveScene<BlockShredder>();
