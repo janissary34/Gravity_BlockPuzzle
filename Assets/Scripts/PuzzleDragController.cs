@@ -5,6 +5,7 @@ using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Gameplay.Pieces;
+using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
 using UnityEngine;
 
@@ -17,6 +18,9 @@ namespace GravityPuzzle
     [DefaultExecutionOrder(-50)]
     public sealed class PuzzleDragController : MonoBehaviour
     {
+        [Tooltip("Dust puffed along a piece's bottom edge after a long grid fall. Optional.")]
+        [SerializeField] private LandingDustParticleSystem landingDust;
+
         private Camera gameCamera;
         private PuzzlePiece selectedPiece;
         // Feedback-only selection for a movable member whose combined group
@@ -1179,16 +1183,47 @@ namespace GravityPuzzle
             if (HasFallingJointPartner(board, piece))
             {
                 hasPendingGravityWakeup = true;
+                PlayLandingFeedback(piece);
                 return;
             }
 
             // Immediately check if this piece reached the shredder mouth so it
             // transitions into freefall without a multi-frame dead stop.
             CapturePiecesAtShredderBoundary();
+            PlayLandingFeedback(piece);
 
             // Immediately advance gravity for any piece waiting above it,
             // so the upper piece starts falling in the exact same frame!
             AdvanceGridGravityPresentation();
+        }
+
+        // Presentation only: squash and dust for a piece that came to rest after
+        // a long fall. A piece the shredder just captured keeps falling, so none.
+        private void PlayLandingFeedback(PuzzlePiece piece)
+        {
+            if (piece == null || piece.IsShredderInteractionLocked || piece.GridFallView == null ||
+                piece.GridFallView.IsAnimating)
+            {
+                return;
+            }
+
+            // Members of a combined block would squash about separate edges and
+            // visibly part at their joints, so only single pieces play it.
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board != null)
+            {
+                board.CollectJointGroupPieces(piece, completionJointGroupBuffer);
+                bool isCombined = completionJointGroupBuffer.Count > 1;
+                completionJointGroupBuffer.Clear();
+                if (isCombined)
+                    return;
+            }
+
+            if (piece.PlayLandingSquash(piece.GridFallView.LastFallDrop, out Vector2 bottomLeft, out Vector2 bottomRight) &&
+                landingDust != null)
+            {
+                landingDust.EmitLanding(bottomLeft, bottomRight);
+            }
         }
 
         private bool HasFallingJointPartner(PrototypeBoard board, PuzzlePiece piece)

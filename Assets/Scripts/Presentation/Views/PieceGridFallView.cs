@@ -21,6 +21,7 @@ namespace GravityPuzzle.Presentation.Views
         private float fallStartSpeed;
         private float fallElapsed;
         private float arrivalSpeed;
+        private float lastFallDrop;
         private int arrivalFrame = -1;
         private float cancelledSpeed;
         private int cancelledFrame = -1;
@@ -48,6 +49,9 @@ namespace GravityPuzzle.Presentation.Views
         /// valid only in the frame it arrived. Lets an immediate shredder
         /// handoff continue the fall without a visible speed drop.
         /// </summary>
+        /// <summary>World height the most recent completed fall run dropped (retargets included).</summary>
+        public float LastFallDrop => lastFallDrop;
+
         public float ArrivalSpeedThisFrame => arrivalFrame == Time.frameCount ? arrivalSpeed : 0f;
 
         /// <summary>
@@ -156,6 +160,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             arrivalSpeed = tweenConfig.GetGridFallSpeed(fallElapsed, fallStartSpeed) * Mathf.Max(0f, -fallDirection.y);
             arrivalFrame = Time.frameCount;
+            lastFallDrop = Mathf.Max(0f, fallRunOrigin.y - fallTarget.y);
             activeFallTween = null;
             transform.position = fallTarget;
             Action onComplete = pendingOnComplete;
