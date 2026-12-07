@@ -62,6 +62,8 @@ namespace GravityPuzzle
         [Header("Grinding Presentation")]
         [Tooltip("One shared world-space particle system that emits square debris along active cutter edges.")]
         [SerializeField] private ShredderDebrisParticleSystem debrisParticleSystem;
+        [Tooltip("Dark gradient under the wheel row so pieces look like they sink into the shredder. Optional.")]
+        [SerializeField] private ShredderMouthShadeView mouthShadeView;
 
         [Header("Audio")]
         [Tooltip("One-shot played when a shredded voxel is handed to the flying particle presentation.")]
@@ -73,6 +75,25 @@ namespace GravityPuzzle
 
         public static BlockShredder Instance { get; private set; }
         public ShredderConfig Config => shredderConfig;
+
+        /// <summary>
+        /// Fits the mouth shade to the level's wheel row: it fades in above the
+        /// clipped feed edge and is fully dark down to the wheel centres.
+        /// </summary>
+        public void ShowMouthShade(float leftEdge, float rightEdge, float wheelTopY, float wheelCenterY)
+        {
+            if (mouthShadeView == null || shredderConfig == null)
+                return;
+
+            float mouthY = wheelTopY - shredderConfig.FeedMaskMouthInset;
+            mouthShadeView.Show(
+                leftEdge,
+                rightEdge,
+                mouthY + shredderConfig.MouthShadeHeightAboveMouth,
+                wheelCenterY,
+                shredderConfig.MouthShadeColor,
+                shredderConfig.MouthShadeSortingOrder);
+        }
 
         private static readonly Action<ShredderContactGlowView> returnContactGlowToPool = ShredderContactGlowPool.Return;
 

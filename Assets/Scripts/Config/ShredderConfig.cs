@@ -200,6 +200,14 @@ namespace GravityPuzzle.Config
         [Min(.01f)] [SerializeField] private float frozenShredderThawDuration = .35f;
         [Min(1f)] [SerializeField] private float frozenShredderThawScale = 1.15f;
 
+        [Header("Mouth Shade")]
+        [Tooltip("Colour of the dark gradient under the wheels; alpha is the darkness at the bottom.")]
+        [SerializeField] private Color mouthShadeColor = new Color(0f, 0f, 0f, .85f);
+        [Tooltip("How far above the clipped feed edge (world units) the shade starts fading in.")]
+        [Min(0f)] [SerializeField] private float mouthShadeHeightAboveMouth = .6f;
+        [Tooltip("Above pieces (5..9), below the wheels (25..27).")]
+        [SerializeField] private int mouthShadeSortingOrder = 24;
+
         [Header("Final Piece Timer Grace")]
         [Tooltip("If the final live piece enters a shredder within this many seconds of 00:00, its feed is allowed to finish and the result becomes a win.")]
         [Min(0f)] [SerializeField] private float finalPieceTimerGraceSeconds = 1f;
@@ -318,5 +326,8 @@ namespace GravityPuzzle.Config
         public float TremorFrequency => tremorFrequency;
         public float FeedShakeAmplitude => feedShakeAmplitude;
         public float FinalPieceTimerGraceSeconds => finalPieceTimerGraceSeconds;
+        public Color MouthShadeColor => mouthShadeColor;
+        public float MouthShadeHeightAboveMouth => mouthShadeHeightAboveMouth;
+        public int MouthShadeSortingOrder => mouthShadeSortingOrder;
     }
 }

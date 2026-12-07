@@ -246,9 +246,11 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 * **Progress Grain Budget**: `ShredderConfig.ProgressVoxelMultiplier` is the direct number of Canvas grains per authored board block. It must not be combined with an implicit per-block multiplier. `TweenConfig.ProgressVoxelUiBurstCount` is only the renderer's per-burst safety cap; it does not define the shredder reward value.
 * **Visual Layering**:
   * Puzzle Pieces: sorting orders 5..9
+  * Mouth Shade: sorting order 24
   * Shredder Wheels (disc, teeth, hub): sorting orders 25..27
   * Contact Debris Particles: sorting order 28
   * Friction Contact Glow: sorting order 29
+* **Mouth Shade**: `ShredderMouthShadeView` (scene child `Mouth Shade` of the BlockShredder, built by `Gravity Puzzle/Art/Setup Shredder Mouth Shade` with the gradient sprite `Assets/Sprites/ShredderMouthShade.png`) is a vertical clear-to-dark gradient above pieces and below the wheels. `GravityLevelRuntime.CreateShredders` fits it through `BlockShredder.ShowMouthShade` from the wheel layout: it spans the wheel row, starts `MouthShadeHeightAboveMouth` above the clipped feed edge and ends at the wheel centres. Colour, height and sorting live in `ShredderConfig` (Mouth Shade).
 * **Additive Friction Contact Glow**:
   * Handled by pooled `ShredderContactGlowView` (`ShredderContactGlowPool`), prewarmed at bootstrap.
   * Uses an additive Universal2D shader (`ShredderContactGlow.shader`, `Blend One One`) and high-frequency friction pulsation to blow out pixel contrast right at the contact seam, disguising the horizontal clipping boundary.

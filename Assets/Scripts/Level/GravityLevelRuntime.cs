@@ -2169,6 +2169,9 @@ namespace GravityPuzzle
                 layout.Radius,
                 shredderConfig);
 
+            if (BlockShredder.Instance != null)
+                BlockShredder.Instance.ShowMouthShade(layout.LeftEdge, layout.RightEdge, layout.TopY, layout.CenterY);
+
             CreateFrozenShredderSections(level, boardState, shredderConfig, layout, wheels);
         }
 
