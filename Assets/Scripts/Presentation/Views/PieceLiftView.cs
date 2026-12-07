@@ -310,7 +310,7 @@ namespace GravityPuzzle.Presentation.Views
             activeShadowCount = 0;
         }
 
-        private static bool IsShadowCaster(SpriteRenderer source)
+        private static bool IsVisibleSprite(SpriteRenderer source)
         {
             return source != null &&
                    source.enabled &&
