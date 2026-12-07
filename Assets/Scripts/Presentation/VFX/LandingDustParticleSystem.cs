@@ -8,7 +8,9 @@ namespace GravityPuzzle.Presentation.VFX
     /// that spread outward along a landed piece's bottom edge and fade. It is
     /// presentation only and emits on request; nothing is spawned per landing.
     /// </summary>
-    [RequireComponent(typeof(ParticleSystem), typeof(ParticleSystemRenderer))]
+    // ParticleSystem adds its own renderer; requiring the renderer too adds a
+    // second, broken one with non-finite bounds.
+    [RequireComponent(typeof(ParticleSystem))]
     public sealed class LandingDustParticleSystem : MonoBehaviour
     {
         [SerializeField] private LandingDustConfig config;

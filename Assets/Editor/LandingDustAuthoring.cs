@@ -39,6 +39,11 @@ namespace GravityPuzzle.Editor
                 dust = Undo.AddComponent<LandingDustParticleSystem>(created);
             }
 
+            // An earlier setup added a second renderer; keep only the first.
+            ParticleSystemRenderer[] renderers = dust.GetComponents<ParticleSystemRenderer>();
+            for (int index = 1; index < renderers.Length; index++)
+                Undo.DestroyObjectImmediate(renderers[index]);
+
             Transform dustTransform = dust.transform;
             dustTransform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             dustTransform.localScale = Vector3.one;
