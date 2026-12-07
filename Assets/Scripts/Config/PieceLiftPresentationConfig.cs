@@ -25,7 +25,7 @@ namespace GravityPuzzle.Config
 
         [Header("Rejected Drop Shake")]
         [Tooltip("World-space horizontal amplitude of the shake played when a drop is rejected.")]
-        [Min(0f)] [SerializeField] private float rejectShakeAmplitude = .12f;
+        [Min(0f)] [SerializeField] private float rejectShakeAmplitude = .06f;
         [Min(.001f)] [SerializeField] private float rejectShakeDuration = .3f;
         [Tooltip("Full side-to-side swings during the shake. The amplitude fades out linearly.")]
         [Min(1)] [SerializeField] private int rejectShakeCycles = 3;
