@@ -37,7 +37,7 @@ public sealed class JointSpringPresenterTests
     [Test]
     public void Level69_RequiredSpringCapacityExceedsLegacyFloorOfSixteen()
     {
-        var level69 = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>("Assets/Level69.asset");
+        var level69 = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>("Assets/Levels/Campaign/Level91.asset");
         Assert.That(level69, Is.Not.Null);
         Assert.That(JointSpringPresenter.ResolveRequiredSpringCapacity(level69), Is.EqualTo(level69.joints.Count * 2));
         Assert.That(JointSpringPresenter.ResolveRequiredSpringCapacity(level69), Is.GreaterThan(16));

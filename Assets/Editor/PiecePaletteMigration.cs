@@ -36,8 +36,8 @@ namespace GravityPuzzle.Editor
                 return;
             }
 
-            // The runtime sequence contains both campaign assets under
-            // Assets/ordered and newer authoring assets under Assets/Levels.
+            // Campaign levels live under Assets/Levels/Campaign, while idea and
+            // test level assets stay elsewhere in the project.
             // Restricting this migration to one folder leaves live campaign
             // levels on the legacy tint/fallback path, so search the project
             // for the explicit level type instead. Existing semantic choices

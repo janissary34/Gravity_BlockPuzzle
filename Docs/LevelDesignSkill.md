@@ -53,6 +53,7 @@ Yeni bir özellik tanıtılırken kural:
 
 ### Tanıtım seviyeleri (kaynak: `Assets/Config/Boosters/*RewardConfig.asset` → `presentationLevel`)
 Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil.
+Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N` plan Excel'indeki (`Docs/GBP_Eslesme_*Levels.xlsx`) level numarasıdır. Plandaki tasarlanmamış slotlar sırada olmadığı için oyundaki numara bu `N`'den küçük olabilir.
 
 | Seviye | Özellik | Tür |
 | :--- | :--- | :--- |
