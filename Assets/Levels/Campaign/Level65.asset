@@ -57,6 +57,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells: []
   - pieceId: 4ea7058daf9c4b2cbc6e934741d25724
     name: Piece 2
@@ -79,6 +80,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 93b900e122704531962f65bbd2b5adbf
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -197,6 +199,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 06b8e37388eb49ccb4ce0447c91b7e08
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: -4}
       type: 0
@@ -283,6 +286,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells: []
   - pieceId: 72da819316de455f8db8cedfbfd35114
     name: Piece 10
@@ -305,6 +309,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 006308c9d2bf42aba56cbfc1469dadd5
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -391,6 +396,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -477,6 +483,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 4, y: 0}
       type: 0
@@ -531,6 +538,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -585,6 +593,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -703,6 +712,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells: []
   - pieceId: f7af17d29c8541d18b5ef29c708f298e
     name: Piece 16
@@ -725,6 +735,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -811,6 +822,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -897,6 +909,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -983,6 +996,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1069,6 +1083,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1155,6 +1170,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1241,6 +1257,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1327,6 +1344,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1381,6 +1399,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -1444,6 +1463,7 @@ MonoBehaviour:
       bombCounterOutlineWidth: 0.18
       bombCounterOffset: {x: 0, y: 0}
       lockKeyPieceId: 
+      ropeScissorPieceIds: []
       cells:
       - localCell: {x: 0, y: 0}
         type: 0
@@ -1530,6 +1550,7 @@ MonoBehaviour:
       bombCounterOutlineWidth: 0.18
       bombCounterOffset: {x: 0, y: 0}
       lockKeyPieceId: 
+      ropeScissorPieceIds: []
       cells:
       - localCell: {x: 0, y: 0}
         type: 0
@@ -1584,6 +1605,7 @@ MonoBehaviour:
       bombCounterOutlineWidth: 0.18
       bombCounterOffset: {x: 0, y: 0}
       lockKeyPieceId: 
+      ropeScissorPieceIds: []
       cells:
       - localCell: {x: 0, y: 0}
         type: 0
@@ -1638,6 +1660,7 @@ MonoBehaviour:
       bombCounterOutlineWidth: 0.18
       bombCounterOffset: {x: 0, y: 0}
       lockKeyPieceId: 
+      ropeScissorPieceIds: []
       cells:
       - localCell: {x: 0, y: 0}
         type: 0
@@ -1756,6 +1779,7 @@ MonoBehaviour:
       bombCounterOutlineWidth: 0.18
       bombCounterOffset: {x: 0, y: 0}
       lockKeyPieceId: 
+      ropeScissorPieceIds: []
       cells:
       - localCell: {x: 0, y: 0}
         type: 0
@@ -1890,5 +1914,6 @@ MonoBehaviour:
     quarterTurns: 0
     color: {r: 0.38, g: 0.42, b: 0.55, a: 1}
   shredders: []
+  frozenShredderSections: []
   inactiveBoardCells: []
   inactiveFineCells: []

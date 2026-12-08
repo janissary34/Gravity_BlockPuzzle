@@ -572,6 +572,9 @@ namespace GravityPuzzle
                 return;
 
             PrototypeBoard activeBoard = PrototypeBoard.Active;
+            if (activeBoard != null && activeBoard.IsEntranceInputLocked)
+                return;
+
             bool isRequiredFirstUse = tutorialGate != null &&
                                       (tutorialGate.IsBoosterHighlighted(BoosterRewardType.FreezeTimer) ||
                                        tutorialGate.IsFirstUseActive(BoosterRewardType.FreezeTimer));

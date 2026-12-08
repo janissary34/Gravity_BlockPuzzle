@@ -24,6 +24,27 @@ public sealed class JointAnchorConfigTests
     }
 
     [Test]
+    public void GeneratedStraightSprites_HaveValidStudLayouts()
+    {
+        var config = AssetDatabase.LoadAssetAtPath<JointAnchorConfig>("Assets/Config/Presentation/JointAnchorConfig.asset");
+        Assert.That(config, Is.Not.Null);
+
+        string[] paths =
+        {
+            "Assets/Art/BrickBlock_3x1_Generated.png",
+            "Assets/Art/BrickBlock_1x3_Generated.png"
+        };
+
+        for (int index = 0; index < paths.Length; index++)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(paths[index]);
+            Assert.That(sprite, Is.Not.Null, paths[index]);
+            Assert.That(config.TryGetStuds(sprite, out var studs), Is.True, paths[index]);
+            Assert.That(studs.Count, Is.EqualTo(12), paths[index]);
+        }
+    }
+
+    [Test]
     public void ReferenceFit_IsIndependentOfTheMarkedBlackEnds()
     {
         var config = ScriptableObject.CreateInstance<JointAnchorConfig>();

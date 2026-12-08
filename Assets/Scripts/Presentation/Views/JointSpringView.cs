@@ -12,6 +12,8 @@ namespace GravityPuzzle.Presentation.Views
         private Action<JointSpringView> returnHandler;
         private Action<JointSpringView> releaseCompleted;
         private Sequence releaseTween;
+        private Tween entranceTween;
+        private Vector3 restingScale = Vector3.one;
         private Sprite defaultSprite;
         private bool defaultSpriteCached;
         public int JointId { get; private set; }
@@ -53,7 +55,8 @@ namespace GravityPuzzle.Presentation.Views
 
             transform.position = worldPosition;
             transform.rotation = Quaternion.Euler(0f, 0f, isVertical ? 90f : 0f);
-            transform.localScale = Vector3.one * scale;
+            restingScale = Vector3.one * scale;
+            transform.localScale = restingScale;
 
             if (spriteRenderer != null)
             {
@@ -105,8 +108,21 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
+        public void PlayLevelEntrance(float delay, float duration, float startScale, Ease ease)
+        {
+            entranceTween?.Kill();
+            transform.localScale = restingScale * Mathf.Clamp01(startScale);
+            entranceTween = transform.DOScale(restingScale, Mathf.Max(.01f, duration))
+                .SetDelay(Mathf.Max(0f, delay))
+                .SetEase(ease)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
         public void OnDespawn()
         {
+            entranceTween?.Kill();
+            entranceTween = null;
             if (releaseTween != null)
             {
                 releaseTween.Kill();

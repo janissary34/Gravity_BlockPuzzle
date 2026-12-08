@@ -132,6 +132,8 @@ namespace GravityPuzzle
         private bool TryActivateFreeze(bool consumeInventory, object presentationPauseOwner = null)
         {
             SynchronizeLevel();
+            if (boundBoard != null && boundBoard.IsEntranceInputLocked)
+                return false;
 
             bool isRequiredFirstUse = BoosterFirstUseTutorialRuntime.Gate != null &&
                                       (BoosterFirstUseTutorialRuntime.Gate.IsBoosterHighlighted(

@@ -36,6 +36,7 @@ namespace GravityPuzzle.Presentation.Views
         private bool isFlashing;
         private Vector2 pivot;
         private float currentScale = 1f;
+        private float idleHintScale = 1f;
         private float shakeProgress;
         private float shakeOffsetX;
         private int activeShadowCount;
@@ -64,6 +65,7 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             isLifted = true;
+            idleHintScale = 1f;
             pivot = localPivot;
             StopShake();
             StopFlash();
@@ -136,6 +138,40 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
+        /// Presentation-only scale-in when the level opens, staggered bottom-to-top.
+        /// Scales only the visual root so piece colliders and grid state are unaffected.
+        /// </summary>
+        public void PlayLevelEntrance(
+            Vector2 localPivot,
+            float delay,
+            float duration,
+            float startScale,
+            Ease ease)
+        {
+            if (visualRoot == null)
+                return;
+
+            StopFlash();
+            StopShake();
+            isLifted = false;
+            idleHintScale = 1f;
+            HideShadows();
+            pivot = localPivot;
+            ApplyScale(Mathf.Clamp01(startScale));
+            scaleTween?.Kill();
+            scaleTween = DOTween.To(scaleGetter, scaleSetter, 1f, Mathf.Max(.01f, duration))
+                .SetDelay(Mathf.Max(0f, delay))
+                .SetEase(ease)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        public bool CanEmitLandingDust(float fallDistance)
+        {
+            return !isLifted && config != null && fallDistance >= config.LandingMinFallDistance;
+        }
+
+        /// <summary>
         /// World end points of the piece's bottom edge for landing effects such
         /// as dust, when it fell at least the configured distance and is not held.
         /// </summary>
@@ -143,8 +179,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             bottomLeft = default;
             bottomRight = default;
-            return !isLifted && config != null &&
-                   fallDistance >= config.LandingMinFallDistance &&
+            return CanEmitLandingDust(fallDistance) &&
                    TryGetBottomEdge(out bottomLeft, out bottomRight);
         }
 
@@ -159,6 +194,7 @@ namespace GravityPuzzle.Presentation.Views
             shakeProgress = 0f;
             shakeOffsetX = 0f;
             isLifted = false;
+            idleHintScale = 1f;
             HideShadows();
             currentScale = 1f;
             if (visualRoot != null)
@@ -233,10 +269,21 @@ namespace GravityPuzzle.Presentation.Views
             shakeOffsetX = 0f;
         }
 
+        public void SetIdleHintScale(float scale, Vector2 localPivot)
+        {
+            if (visualRoot == null || isLifted)
+                return;
+
+            idleHintScale = Mathf.Max(.5f, scale);
+            pivot = localPivot;
+            ApplyVisualRootTransform();
+        }
+
         private void ApplyVisualRootTransform()
         {
-            float pivotShift = 1f - currentScale;
-            visualRoot.localScale = new Vector3(currentScale, currentScale, 1f);
+            float effectiveScale = currentScale * idleHintScale;
+            float pivotShift = 1f - effectiveScale;
+            visualRoot.localScale = new Vector3(effectiveScale, effectiveScale, 1f);
             visualRoot.localPosition = new Vector3(pivot.x * pivotShift + shakeOffsetX, pivot.y * pivotShift, 0f);
         }
 

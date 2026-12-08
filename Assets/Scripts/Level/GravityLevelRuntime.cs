@@ -579,6 +579,18 @@ namespace GravityPuzzle
 
             boardState.InitializeRevealAreas(level);
 
+            Config.TweenConfig entranceConfig = null;
+            for (int pieceIndex = 0; pieceIndex < runtimePieces.Count; pieceIndex++)
+            {
+                if (runtimePieces[pieceIndex] != null && runtimePieces[pieceIndex].GridFallView != null &&
+                    runtimePieces[pieceIndex].GridFallView.Config != null)
+                {
+                    entranceConfig = runtimePieces[pieceIndex].GridFallView.Config;
+                    break;
+                }
+            }
+            boardState.BeginLevelEntrance(entranceConfig);
+
             // Progress UI is authored in the scene; runtime never creates a fallback.
             LevelProgressManager progressManager = LevelProgressManager.EnsureInstance();
             if (progressManager != null)

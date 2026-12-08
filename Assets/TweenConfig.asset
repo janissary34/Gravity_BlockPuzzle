@@ -82,10 +82,10 @@ MonoBehaviour:
   buttonPressEase: 6
   buttonReleaseDuration: 0.25
   buttonReleaseEase: 24
-  modalPanelRevealDuration: 0.3
+  modalPanelRevealDuration: 0.24
   modalPanelRevealStartScale: 0.8
   modalPanelRevealEase: 27
-  modalPanelSequenceDelay: 0.1
+  modalPanelSequenceDelay: 0.06
   keepOnPlayingSlideDuration: 0.42
   keepOnPlayingTopOffset: 1200
   keepOnPlayingSlideEase: 4
@@ -120,3 +120,7 @@ MonoBehaviour:
   freezeIndicatorFadeDuration: 0.25
   freezeAtmoFadeInDuration: 0.28
   freezeAtmoFadeOutDuration: 0.7
+  earlyLevelThreshold: 5
+  earlyLevelIdleDelay: 6
+  standardLevelIdleDelay: 12
+  idleHintDelaySeconds: 8.5

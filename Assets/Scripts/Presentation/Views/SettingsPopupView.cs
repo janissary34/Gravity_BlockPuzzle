@@ -36,6 +36,7 @@ namespace GravityPuzzle.Presentation.Views
         private bool musicEnabled;
         private bool vibrationEnabled;
         private PrototypeBoard pausedBoard;
+        private PrototypeBoard idleHintPausedBoard;
 
         public event Action Closed;
         public event Action<bool> SoundChanged;
@@ -76,8 +77,13 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             PrototypeBoard activeBoard = PrototypeBoard.Active;
-            if (activeBoard != null && activeBoard.TryPauseTimer(this))
-                pausedBoard = activeBoard;
+            if (activeBoard != null)
+            {
+                if (activeBoard.TryPauseTimer(this))
+                    pausedBoard = activeBoard;
+                if (idleHintPausedBoard == null && activeBoard.TryPauseIdleHint(this))
+                    idleHintPausedBoard = activeBoard;
+            }
         }
 
         private void OnDisable()
@@ -161,11 +167,17 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ResumeTimer()
         {
-            if (pausedBoard == null)
-                return;
+            if (pausedBoard != null)
+            {
+                pausedBoard.ResumeTimer(this);
+                pausedBoard = null;
+            }
 
-            pausedBoard.ResumeTimer(this);
-            pausedBoard = null;
+            if (idleHintPausedBoard != null)
+            {
+                idleHintPausedBoard.ResumeIdleHint(this);
+                idleHintPausedBoard = null;
+            }
         }
     }
 }

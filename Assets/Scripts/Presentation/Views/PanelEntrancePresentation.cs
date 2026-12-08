@@ -216,10 +216,12 @@ namespace GravityPuzzle.Presentation.Views
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
 
+            float nextStartTime = 0f;
+            float stepDelay = tweenConfig.ModalPanelSequenceDelay;
             for (int index = 0; index < sequentialContent.Length; index++)
             {
                 RectTransform content = sequentialContent[index];
-                if (content == null)
+                if (content == null || !content.gameObject.activeInHierarchy)
                     continue;
 
                 Vector3 restingContentScale = sequentialContentRestingScales[index];
@@ -227,12 +229,10 @@ namespace GravityPuzzle.Presentation.Views
                 // their turn; unlike the general panel reveal, they do not use
                 // a partially visible starting scale.
                 content.localScale = Vector3.zero;
-                revealSequence.Append(content
+                revealSequence.Insert(nextStartTime, content
                     .DOScale(restingContentScale, tweenConfig.ModalPanelRevealDuration)
                     .SetEase(tweenConfig.ModalPanelRevealEase));
-
-                if (index < sequentialContent.Length - 1)
-                    revealSequence.AppendInterval(tweenConfig.ModalPanelSequenceDelay);
+                nextStartTime += stepDelay;
             }
 
             entranceTween = revealSequence.OnComplete(StartPulseComponents);

@@ -4,11 +4,14 @@ Only verified unresolved issues belong here. Update or remove an entry in the sa
 
 ## Joint spring placement for uncalibrated sprites
 
-The `BrickBlocks` atlas layouts have measured stud positions, but sprites outside that
-atlas and non-simple renderers may still fall back to legacy seam-offset placement.
-The manually adjusted `Spring Calibration Example` supplied approximate reference-fit
-points. Runtime alignment, including vertical joins, has not yet been visually validated.
-Editing the example does not automatically update those reference-fit points.
+The 28 `BrickBlocks` atlas sprites and the generated straight sprites
+(`BrickBlock_3x1_Generated`, `BrickBlock_1x3_Generated`, including `SpriteDrawMode.Tiled`
+4x1/1x4 and joined bars) have measured stud layouts in `JointAnchorConfig.asset`.
+Other atlases or non-simple/unauthored sprites may still fall back to legacy seam-offset
+placement. The manually adjusted `Spring Calibration Example` supplied approximate
+reference-fit points. Runtime alignment, including vertical joins, has not yet been
+visually validated on device. Editing the example does not automatically update those
+reference-fit points.
 
 ## Runtime-created pin objects
 
@@ -32,15 +35,3 @@ normal gameplay input no longer tears a held group mid-drag. However, `ShredderC
 still admits `PieceState.Dragging` directly and `PuzzleDragController.Update` resets
 selection without transitioning other `Dragging` members back to `Placed` if an external
 caller captures a held piece directly.
-
-## Booster buttons can subscribe to a discarded inventory
-
-Status: root cause verified in code; not reproduced on device.
-
-`BoosterInventoryRuntime.Current` lazily creates an inventory on first access
-(`BoosterInventoryService.cs:119-120`), and `RuntimePieceFactoryBootstrap.Awake`
-unconditionally replaces it (`RuntimePieceFactoryBootstrap.cs:101`). Booster UI
-subscribes to `CountChanged` in `OnEnable` (`BoosterButton`, `RocketBooster`,
-`HammerBooster`, `FreezeTimerBooster`, `BoosterTargetingPresentation`). All these
-scripts use the default execution order, so a component enabled before the bootstrap
-keeps listening to the replaced instance and misses count updates.

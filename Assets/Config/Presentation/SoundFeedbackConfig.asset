@@ -61,6 +61,10 @@ MonoBehaviour:
   springBreakClips:
   - {fileID: 8300000, guid: e73d13af999534404bdb4e9a841f390f, type: 3}
   springBreakVolume: 1.4
+  bombFuseBurningClip: {fileID: 8300000, guid: f7f6e74f313344c53b9aeb7c5cd46ae2, type: 3}
+  bombFuseBurningVolume: 1
+  bombFuseBurningStartVolumeScale: 0.25
+  bombFuseBurningSourcePrefab: {fileID: 820000001, guid: a9f3b1c2d4e54f67890123456789abcd, type: 3}
   bombExplosionClips:
   - {fileID: 8300000, guid: 75f7a52e08d354badb7092fc2f764018, type: 3}
   bombExplosionVolume: 0.75

@@ -425,5 +425,75 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(firstPiece, Is.EqualTo(supportP), "Supporting piece in shared column must run before overhanging piece above it.");
             Assert.That(secondPiece, Is.EqualTo(overhangQ));
         }
+
+        [Test]
+        public void BlockShredder_TryCapturePiece_CombinedBlockWithSupportedPartner_DoesNotBreakJointOrExit()
+        {
+            GravityLevelDefinition level = Track(CreateLevel(4, 6, 4));
+            ConfigureRuntimeLevel(level);
+
+            ShredderConfig config = Track(ScriptableObject.CreateInstance<ShredderConfig>());
+            SetNonPublicField(config, "physicsFreefallEntrySpeed", 12.5f);
+            SetNonPublicField(config, "physicsFreefallMaxSpeed", 25f);
+            SetNonPublicField(config, "feedSpeed", 2f);
+            SetNonPublicField(config, "enablePhysicsIsland", false);
+
+            GameObject shredderGo = Track(new GameObject("BlockShredder"));
+            BlockShredder shredder = shredderGo.AddComponent<BlockShredder>();
+            SetNonPublicField(shredder, "shredderConfig", config);
+            InvokeNonPublicMethod(shredder, "Awake");
+
+            GameObject zoneGo = Track(new GameObject("CatchZone"));
+            zoneGo.AddComponent<BoxCollider2D>();
+            ShredderCatchZone zone = zoneGo.AddComponent<ShredderCatchZone>();
+            InvokeNonPublicMethod(zone, "Awake");
+            InvokeNonPublicMethod(zone, "OnEnable");
+            float boardBottomY = -level.boardRows * 0.5f;
+            float shredY = boardBottomY - 1.0f;
+            // Exit lane covers columns 0..3 (x = -2..2); obstacle occupies (0..3, 0..3).
+            zone.Configure(new Vector2(0f, shredY - 5f), new Vector2(4f, 10f), shredY, 0.7f, 0.5f);
+
+            GameObject boardGo = Track(new GameObject("Board"));
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeNonPublicMethod(board, "OnEnable");
+
+            GravityBoardGrid grid = new GravityBoardGrid(16, 24);
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            PieceModel supportedPartnerModel = CreatePieceModel(1, 0, 4, 4, 4);
+            PieceModel exitMemberModel = CreatePieceModel(2, 4, 0, 4, 8);
+            Assert.That(grid.TryPlace(supportedPartnerModel), Is.True);
+            Assert.That(grid.TryPlace(exitMemberModel), Is.True);
+
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { supportedPartnerModel, exitMemberModel },
+                new List<LevelBoardSnapshotIssue>()));
+
+            PieceJointGraph jointGraph = (PieceJointGraph)typeof(PrototypeBoard)
+                .GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(board);
+            jointGraph.Configure(
+                new[] { 1, 2 },
+                new[]
+                {
+                    new PieceJointGraph.Joint(1, 1, 2, new GridCoordinate(0, 0), new GridCoordinate(0, 4))
+                });
+
+            PuzzlePiece supportedPartner = CreateRuntimePieceStub(1, 0, 4, 1f, 1f, level);
+            PuzzlePiece exitMember = CreateRuntimePieceStub(2, 4, 0, 1f, 2f, level);
+
+            Assert.That(zone.ContainsMapExitFootprint(exitMember), Is.True);
+            Assert.That(
+                shredder.TryCapturePiece(exitMember, zone),
+                Is.False,
+                "Combined block member at map exit must not separate or break its joint while a partner rests on an obstacle.");
+            Assert.That(jointGraph.JointCount, Is.EqualTo(1));
+            Assert.That(exitMemberModel.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(supportedPartnerModel.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(exitMember.IsInOpenFreefall, Is.False);
+        }
     }
 }

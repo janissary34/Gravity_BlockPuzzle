@@ -43,7 +43,18 @@ namespace GravityPuzzle.Gameplay.Pieces
             float keyLockBadgeFill,
             Material keyLockBadgeMaterial,
             Color keyLockBadgeColor,
-            RopeScissorRuntimeSetup ropeScissor = default)
+            RopeScissorRuntimeSetup ropeScissor = default,
+            Sprite bombFuseGlowSprite = null,
+            Vector2 bombFuseGlowNormalizedOffset = default,
+            Vector2 bombFuseNormalizedOffset = default,
+            float bombFuseScale = .18f,
+            Sprite bombFuseCordSprite = null,
+            Material bombFuseCordMaterial = null,
+            Material bombFuseOverlayMaterial = null,
+            Vector2 bombFuseCordBaseNormalizedOffset = default,
+            float bombFuseCordLengthFraction = .44f,
+            float bombFuseCordAngleDegrees = 28f,
+            Vector2 bombFuseStubClipMinNormalized = default)
         {
             SourcePieceId = sourcePieceId;
             ProgressUnits = progressUnits;
@@ -82,6 +93,17 @@ namespace GravityPuzzle.Gameplay.Pieces
             KeyLockBadgeMaterial = keyLockBadgeMaterial;
             KeyLockBadgeColor = keyLockBadgeColor;
             RopeScissor = ropeScissor;
+            BombFuseGlowSprite = bombFuseGlowSprite;
+            BombFuseGlowNormalizedOffset = bombFuseGlowNormalizedOffset;
+            BombFuseNormalizedOffset = bombFuseNormalizedOffset == default ? new Vector2(.411f, .354f) : bombFuseNormalizedOffset;
+            BombFuseScale = bombFuseScale > 0f ? bombFuseScale : .18f;
+            BombFuseCordSprite = bombFuseCordSprite;
+            BombFuseCordMaterial = bombFuseCordMaterial;
+            BombFuseOverlayMaterial = bombFuseOverlayMaterial;
+            BombFuseCordBaseNormalizedOffset = bombFuseCordBaseNormalizedOffset == default ? new Vector2(.28f, .34f) : bombFuseCordBaseNormalizedOffset;
+            BombFuseCordLengthFraction = bombFuseCordLengthFraction > 0f ? bombFuseCordLengthFraction : .44f;
+            BombFuseCordAngleDegrees = bombFuseCordAngleDegrees;
+            BombFuseStubClipMinNormalized = bombFuseStubClipMinNormalized == default ? new Vector2(.26f, .315f) : bombFuseStubClipMinNormalized;
         }
 
         public int SourcePieceId { get; }
@@ -94,6 +116,17 @@ namespace GravityPuzzle.Gameplay.Pieces
         public Color IceOverlayTint { get; }
         public Color IceFrostTint { get; }
         public Sprite BombOverlaySprite { get; }
+        public Sprite BombFuseGlowSprite { get; }
+        public Vector2 BombFuseGlowNormalizedOffset { get; }
+        public Vector2 BombFuseNormalizedOffset { get; }
+        public float BombFuseScale { get; }
+        public Sprite BombFuseCordSprite { get; }
+        public Material BombFuseCordMaterial { get; }
+        public Material BombFuseOverlayMaterial { get; }
+        public Vector2 BombFuseCordBaseNormalizedOffset { get; }
+        public float BombFuseCordLengthFraction { get; }
+        public float BombFuseCordAngleDegrees { get; }
+        public Vector2 BombFuseStubClipMinNormalized { get; }
         public float BombOverlayFill { get; }
         public Material BombDefuseSplitMaterial { get; }
         public int BombShredderVoxelSubdivisions { get; }

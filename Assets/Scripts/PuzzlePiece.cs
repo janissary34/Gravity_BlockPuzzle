@@ -2,6 +2,7 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using DG.Tweening.Core;
 using TMPro;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Pieces;
@@ -255,12 +256,27 @@ namespace GravityPuzzle
         private Color iceOverlayTint = new Color(1f, 1f, 1f, .42f);
         private Color iceFrostTint = new Color(1f, 1f, 1f, .18f);
         private Sprite bombOverlaySprite;
+        private Sprite bombFuseGlowSprite;
+        private Vector2 bombFuseGlowNormalizedOffset = new Vector2(.24f, .28f);
+        private Vector2 bombFuseNormalizedOffset = new Vector2(.411f, .354f);
+        private float bombFuseScale = .18f;
+        private Sprite bombFuseCordSprite;
+        private Material bombFuseCordMaterial;
+        private Material bombFuseOverlayMaterial;
+        private Vector2 bombFuseCordBaseNormalizedOffset = new Vector2(.28f, .34f);
+        private float bombFuseCordLengthFraction = .44f;
+        private float bombFuseCordAngleDegrees = 28f;
+        private Vector2 bombFuseStubClipMinNormalized = new Vector2(.26f, .315f);
         private float bombOverlayFill = .936f;
         private Material bombDefuseSplitMaterial;
         private int bombShredderVoxelSubdivisions = 4;
         private Material icePresentationMaterial;
         private IIceBlockParticleVfx iceParticleVfx;
         private IIceBlockParticleVfxHandle iceParticleVfxHandle;
+        private IBombFuseParticleVfx bombFuseParticleVfx;
+        private IBombFuseParticleVfxHandle bombFuseVfxHandle;
+        private bool isBombFusePlaying;
+        private bool isBombFuseAudioActive;
         private readonly List<ShredderReservationCell> shredderReservationCells =
             new List<ShredderReservationCell>();
         private readonly List<GridCoordinate> shredderCellsReadyToRelease =
@@ -308,6 +324,7 @@ namespace GravityPuzzle
         // Presentation-only state for an armed Rocket or Hammer booster.
         // It never participates in board occupancy or input ownership.
         private bool isBoosterTargeted;
+        private bool isBoosterHoverHighlighted;
         // A forced tutorial target must render over its dimmer without
         // changing piece state or normal booster targeting presentation.
         private bool isTutorialTargeted;
@@ -346,6 +363,13 @@ namespace GravityPuzzle
         private float bombCounterOutlineWidth = .18f;
         private Vector2 bombCounterOffset;
         private SpriteRenderer bombOverlayRenderer;
+        private SpriteRenderer bombFuseCordRenderer;
+        private SpriteRenderer bombFuseGlowRenderer;
+        private Vector3 bombOverlayRestingScale = Vector3.one;
+        private Vector3 bombFuseGlowRestingScale = Vector3.one;
+        private Vector3 bombFuseCordBaseLocalPos;
+        private Vector3 bombFuseCordLocalScale = Vector3.one;
+        private Quaternion bombFuseCordLocalRotation = Quaternion.identity;
         private KeyLockBadgePresentation keyLockBadge;
         private Sprite keyBadgeSprite;
         private Sprite lockBadgeSprite;
@@ -380,8 +404,60 @@ namespace GravityPuzzle
         private readonly List<SpriteRenderer> bombShredderFragmentRenderers =
             new List<SpriteRenderer>(16);
         private MaterialPropertyBlock bombDefusePropertyBlock;
+        private MaterialPropertyBlock bombOverlayPropertyBlock;
+        private MaterialPropertyBlock bombFuseCordPropertyBlock;
+        private float lastAppliedBombBurnProgress = -1f;
+        private bool lastAppliedBombFuseBurningState;
+        private static readonly int BombBurnProgressShaderId = Shader.PropertyToID("_BurnProgress");
+        private static readonly int BombIsBurningShaderId = Shader.PropertyToID("_IsBurning");
+        private static readonly int BombStubClipMinShaderId = Shader.PropertyToID("_StubClipMin");
+        private static readonly int BombStubClipEnabledShaderId = Shader.PropertyToID("_StubClipEnabled");
+        private static readonly int MainTexShaderId = Shader.PropertyToID("_MainTex");
         private int previousBombRemaining = -1;
         private Tween iceCounterPunchTween;
+        private Tween bombUrgencyPulseTween;
+        private Tween bombFuseGlowTween;
+        private Tween bombCounterPunchTween;
+        private TweenConfig bombUrgencyConfig;
+        private DOGetter<float> bombUrgencyPulseGetter;
+        private DOSetter<float> bombUrgencyPulseSetter;
+        private DOGetter<float> bombFuseGlowGetter;
+        private DOSetter<float> bombFuseGlowSetter;
+        private int bombUrgencyActiveSeconds = -1;
+        private float bombUrgencyPulseProgress;
+        private float bombFuseGlowProgress;
+        private bool bombUrgencyPaused;
+        private Tween idleHintTween;
+        private TweenConfig idleHintConfig;
+        private DOGetter<float> idleHintGetter;
+        private DOSetter<float> idleHintSetter;
+        private float idleHintProgress;
+        private bool isIdleHintHighlighted;
+        private Tween unlockPulseTween;
+        private TweenConfig unlockPulseConfig;
+        private DOGetter<float> unlockPulseGetter;
+        private DOSetter<float> unlockPulseSetter;
+        private TweenCallback stopUnlockPulseCallback;
+        private float unlockPulseProgress;
+        private bool isUnlockPulseActive;
+        private MaterialPropertyBlock idleHintPropertyBlock;
+        private static readonly int IdleHintShineColorId = Shader.PropertyToID("_ShineColor");
+        private static readonly int IdleHintShineStrengthId = Shader.PropertyToID("_ShineStrength");
+        private static readonly Color DefaultIdleHintGlowColor = new Color(1f, .97f, .86f, 1f);
+        private const float DefaultIdleHintPulseHalfDuration = .75f;
+        private const float DefaultIdleHintTintStrength = .10f;
+        private const float DefaultIdleHintScaleMultiplier = 1.02f;
+        private const float IdleHintShineBoostDelta = 1.5f;
+        private const float IdleHintOutlineWidthFactor = .5f;
+        private const float IdleHintOutlineAlpha = .32f;
+        private bool hasIdleHintMaterialCache;
+        private Material cachedIdleHintMaterial;
+        private bool hasBaseShaderShineColor;
+        private Color baseShaderShineColor = Color.white;
+        private bool hasBaseShaderShineStrength;
+        private float baseShaderShineStrength;
+
+        public bool IsIdleHintHighlighted => isIdleHintHighlighted;
 
         private readonly struct JoinedPieceSegment
         {
@@ -424,6 +500,18 @@ namespace GravityPuzzle
         private void Awake()
         {
             bombDefusePropertyBlock = new MaterialPropertyBlock();
+            bombOverlayPropertyBlock = new MaterialPropertyBlock();
+            bombFuseCordPropertyBlock = new MaterialPropertyBlock();
+            idleHintPropertyBlock = new MaterialPropertyBlock();
+            bombUrgencyPulseGetter = GetBombUrgencyPulseProgress;
+            bombUrgencyPulseSetter = ApplyBombUrgencyPulse;
+            bombFuseGlowGetter = GetBombFuseGlowProgress;
+            bombFuseGlowSetter = ApplyBombFuseGlow;
+            idleHintGetter = GetIdleHintProgress;
+            idleHintSetter = ApplyIdleHintProgress;
+            unlockPulseGetter = GetUnlockPulseProgress;
+            unlockPulseSetter = ApplyUnlockPulseProgress;
+            stopUnlockPulseCallback = StopUnlockSourcePulse;
             defaultPhysicsLayer = gameObject.layer;
             Body = GetComponent<Rigidbody2D>();
             GridFallView = GetComponent<PieceGridFallView>();
@@ -594,17 +682,26 @@ namespace GravityPuzzle
 
         private void OnDisable()
         {
+            SetBoosterHoverHighlighted(false);
+            StopUnlockSourcePulse();
+            SetIdleHintHighlighted(false);
             activePieces.Remove(this);
         }
 
         private void OnDestroy()
         {
+            SetBoosterHoverHighlighted(false);
+            StopUnlockSourcePulse();
+            SetIdleHintHighlighted(false);
             MarkDespawnedInBoard();
         }
 
         public void OnSpawn()
         {
             RestoreBoxRevealContentVisual();
+            SetBoosterHoverHighlighted(false);
+            StopUnlockSourcePulse();
+            SetIdleHintHighlighted(false);
             RestoreShredderPresentation();
             ApplyLifecyclePhysicsProfile(PieceState.Spawned);
             shredderHandoffMode = ShredderHandoffMode.None;
@@ -618,6 +715,7 @@ namespace GravityPuzzle
             isSelected = false;
             ResetLiftPresentation();
             isBoosterTargeted = false;
+            isBoosterHoverHighlighted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
             RestoreTargetingForegroundSorting();
@@ -643,6 +741,7 @@ namespace GravityPuzzle
             isSelected = false;
             ResetLiftPresentation();
             isBoosterTargeted = false;
+            isBoosterHoverHighlighted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
             RestoreBoxRevealContentVisual();
@@ -651,6 +750,9 @@ namespace GravityPuzzle
             returnToPool = null;
             ClearIceVisuals();
             ClearBombVisuals();
+            ReleaseBombFuseHandle();
+            SetIdleHintHighlighted(false);
+            StopUnlockSourcePulse();
             ResetKeyLockState();
             ResetRopeScissorState();
             ClearWholePiecePresentation();
@@ -667,6 +769,8 @@ namespace GravityPuzzle
         /// </summary>
         public void HideBoxRevealContentVisual()
         {
+            StopBombUrgencyPresentation();
+            SetBombFuseCordVisible(false);
             CaptureBoxRevealPresentation();
             HideAllPresentationRenderers();
         }
@@ -678,6 +782,8 @@ namespace GravityPuzzle
         /// </summary>
         public void HideForBombExplosion()
         {
+            StopBombUrgencyPresentation();
+            SetBombFuseCordVisible(false);
             HideAllPresentationRenderers();
         }
 
@@ -731,6 +837,12 @@ namespace GravityPuzzle
             boxRevealRendererMaskInteractions = null;
             boxRevealOutlineEnabledStates = null;
             boxRevealOutlineSortingOrders = null;
+
+            if (IsBomb && !IsBombDefused && !IsFrozen && !IsShredderInteractionLocked)
+            {
+                SetBombFuseCordVisible(true);
+                UpdateBombUrgencyPresentation(Mathf.CeilToInt(BombRemainingSeconds), playCounterPunch: false);
+            }
         }
 
         private void CaptureBoxRevealPresentation()
@@ -1028,6 +1140,7 @@ namespace GravityPuzzle
             wholePieceTransform = PieceShapeVisualTransform.Identity;
             ResetWholePieceRenderer(wholePieceRenderer);
             wholePieceRenderer = iceSlots.Count > 0 ? iceSlots[0] : null;
+            ClearIdleHintPropertyBlocks();
 
             SetModularCellPresentationVisible(true);
         }
@@ -1072,6 +1185,8 @@ namespace GravityPuzzle
         /// </summary>
         public void PrepareModularShredderSurface()
         {
+            StopBombUrgencyPresentation();
+            SetBombFuseCordVisible(false);
             // Keep a complete authored silhouette intact for the full feed.
             // The feed mask occludes it inside the teeth, avoiding the visual
             // gaps that appeared when vertically stacked modules were exposed
@@ -1118,6 +1233,7 @@ namespace GravityPuzzle
 
         private void AppendBombOverlayToShredderPresentation()
         {
+            StopBombUrgencyPresentation();
             if (!IsBomb || IsBombDefused || bombOverlayRenderer == null ||
                 !bombOverlayRenderer.enabled || configuredShredderRenderers == null)
             {
@@ -1505,6 +1621,12 @@ namespace GravityPuzzle
             if (isSelected && (IsMovementLocked || IsShredderInteractionLocked))
                 return;
 
+            if (isSelected)
+            {
+                StopUnlockSourcePulse();
+                SetIdleHintHighlighted(false);
+            }
+
             this.isSelected = isSelected;
 
             ApplyOutlinePresentation();
@@ -1563,15 +1685,76 @@ namespace GravityPuzzle
         }
 
         /// <summary>Presentation-only side-to-side shake for a rejected drop.</summary>
+        public bool CanEmitLandingDust(float fallDrop)
+        {
+            return liftView != null && liftView.CanEmitLandingDust(fallDrop);
+        }
+
         /// <summary>
         /// Bottom edge for landing dust after a grid fall that dropped
         /// <paramref name="fallDrop"/> world units. False when the fall was too short.
+        /// Uses the lowest authored collision cells rather than whole-piece sprite
+        /// bounds so L/T shapes do not puff across empty overhangs.
         /// </summary>
         public bool TryGetLandingEdge(float fallDrop, out Vector2 bottomLeft, out Vector2 bottomRight)
         {
             bottomLeft = default;
             bottomRight = default;
+            if (!CanEmitLandingDust(fallDrop))
+                return false;
+
+            if (TryGetLowestCollisionCellsEdge(out bottomLeft, out bottomRight))
+                return true;
+
             return liftView != null && liftView.TryGetLandingEdge(fallDrop, out bottomLeft, out bottomRight);
+        }
+
+        private bool TryGetLowestCollisionCellsEdge(out Vector2 bottomLeft, out Vector2 bottomRight)
+        {
+            bottomLeft = default;
+            bottomRight = default;
+            if (collisionCells == null || collisionCells.Count == 0)
+                return false;
+
+            float lowestY = float.PositiveInfinity;
+            for (int index = 0; index < collisionCells.Count; index++)
+            {
+                BoxCollider2D cell = collisionCells[index];
+                if (cell == null)
+                    continue;
+
+                Vector3 worldMin = cell.transform.TransformPoint(cell.offset - cell.size * .5f);
+                lowestY = Mathf.Min(lowestY, worldMin.y);
+            }
+
+            if (float.IsPositiveInfinity(lowestY))
+                return false;
+
+            const float RowTolerance = .05f;
+            float minX = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity;
+            for (int index = 0; index < collisionCells.Count; index++)
+            {
+                BoxCollider2D cell = collisionCells[index];
+                if (cell == null)
+                    continue;
+
+                Vector2 halfSize = cell.size * .5f;
+                Vector3 worldMin = cell.transform.TransformPoint(cell.offset - halfSize);
+                if (worldMin.y > lowestY + RowTolerance)
+                    continue;
+
+                Vector3 worldMax = cell.transform.TransformPoint(cell.offset + halfSize);
+                minX = Mathf.Min(minX, Mathf.Min(worldMin.x, worldMax.x));
+                maxX = Mathf.Max(maxX, Mathf.Max(worldMin.x, worldMax.x));
+            }
+
+            if (float.IsPositiveInfinity(minX) || float.IsNegativeInfinity(maxX))
+                return false;
+
+            bottomLeft = new Vector2(minX, lowestY);
+            bottomRight = new Vector2(maxX, lowestY);
+            return true;
         }
 
         /// <summary>Short white flash marking a piece just revealed from a Box or Elevator.</summary>
@@ -1579,6 +1762,340 @@ namespace GravityPuzzle
         {
             if (liftView != null)
                 liftView.PlayRevealFlash();
+        }
+
+        /// <summary>
+        /// Presentation-only scale-in when the level opens. Gameplay timing and input
+        /// locks are computed by the board and never depend on this tween finishing.
+        /// </summary>
+        public void PlayLevelEntrance(float delay, TweenConfig tweenConfig)
+        {
+            if (tweenConfig == null || liftView == null || boxRevealPresentationCaptured)
+                return;
+
+            SetIdleHintHighlighted(false);
+            Vector2 localPivot = Vector2.zero;
+            if (collisionCellVisuals != null)
+                GetModularPresentationBounds(out localPivot, out _);
+
+            liftView.PlayLevelEntrance(
+                localPivot,
+                delay,
+                tweenConfig.LevelEntrancePieceDuration,
+                tweenConfig.LevelEntranceStartScale,
+                tweenConfig.LevelEntranceEase);
+        }
+
+        public void SetIdleHintHighlighted(bool highlighted, TweenConfig tweenConfig = null)
+        {
+            if (highlighted && (IsMovementLocked || IsShredderInteractionLocked || boxRevealPresentationCaptured || isTutorialTargeted || isSelected))
+                highlighted = false;
+
+            if (isIdleHintHighlighted == highlighted)
+                return;
+
+            if (highlighted)
+                StopUnlockSourcePulse();
+
+            isIdleHintHighlighted = highlighted;
+            idleHintTween?.Kill();
+            idleHintTween = null;
+            idleHintProgress = 0f;
+
+            if (!highlighted)
+            {
+                idleHintConfig = null;
+                ClearIdleHintPropertyBlocks();
+                if (!IsBomb || IsBombDefused || bombUrgencyPulseTween == null || !bombUrgencyPulseTween.IsActive())
+                    RestoreBombBlockColors();
+                liftView?.SetIdleHintScale(1f, Vector2.zero);
+                ApplyOutlinePresentation();
+                return;
+            }
+
+            idleHintConfig = tweenConfig;
+            CacheIdleHintMaterialBaseValues();
+            float halfDuration = tweenConfig != null
+                ? tweenConfig.IdleHintPulseHalfDuration
+                : DefaultIdleHintPulseHalfDuration;
+            idleHintTween = DOTween
+                .To(idleHintGetter, idleHintSetter, 1f, halfDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private float GetIdleHintProgress() => idleHintProgress;
+
+        private void ApplyIdleHintProgress(float progress)
+        {
+            idleHintProgress = progress;
+            ApplyHintVisualState(progress, idleHintConfig);
+        }
+
+        private void ApplyHintVisualState(float progress, TweenConfig config, float? tintStrengthOverride = null)
+        {
+            Color glowColor = config != null ? config.IdleHintGlowColor : DefaultIdleHintGlowColor;
+            float tintStrength = tintStrengthOverride ?? (config != null ? config.IdleHintTintStrength : DefaultIdleHintTintStrength);
+            float scaleMultiplier = config != null ? config.IdleHintScaleMultiplier : DefaultIdleHintScaleMultiplier;
+
+            if (tintStrength > 0f)
+                ApplyIdleHintTint(progress * tintStrength, glowColor);
+
+            ApplyOutlinePresentation();
+
+            if (liftView != null && !isSelected)
+            {
+                Vector2 localPivot = Vector2.zero;
+                if (collisionCellVisuals != null)
+                    GetModularPresentationBounds(out localPivot, out _);
+                float scale = Mathf.Lerp(1f, scaleMultiplier, progress);
+                liftView.SetIdleHintScale(scale, localPivot);
+            }
+        }
+
+        private void CacheIdleHintMaterialBaseValues()
+        {
+            Material mat = PresentationMaterial;
+            if (hasIdleHintMaterialCache && cachedIdleHintMaterial == mat)
+                return;
+
+            cachedIdleHintMaterial = mat;
+            hasIdleHintMaterialCache = true;
+            if (mat == null)
+            {
+                hasBaseShaderShineColor = false;
+                hasBaseShaderShineStrength = false;
+                return;
+            }
+
+            hasBaseShaderShineColor = mat.HasProperty(IdleHintShineColorId);
+            if (hasBaseShaderShineColor)
+                baseShaderShineColor = mat.GetColor(IdleHintShineColorId);
+
+            hasBaseShaderShineStrength = mat.HasProperty(IdleHintShineStrengthId);
+            if (hasBaseShaderShineStrength)
+                baseShaderShineStrength = mat.GetFloat(IdleHintShineStrengthId);
+        }
+
+        private void ApplyIdleHintTint(float amount, Color glowColor)
+        {
+            if (IsBomb && !IsBombDefused && bombUrgencyPulseTween != null && bombUrgencyPulseTween.IsActive())
+                return;
+
+            if (PresentationMaterial != null)
+            {
+                CacheIdleHintMaterialBaseValues();
+                if (!hasBaseShaderShineColor && !hasBaseShaderShineStrength)
+                    return;
+
+                // Keep base albedo (_Color) untouched so the piece retains its true hue;
+                // lift only the shader's specular shine properties for a subtle shimmer.
+                Color shineTarget = glowColor;
+                shineTarget.a = baseShaderShineColor.a;
+                Color shineColor = Color.Lerp(baseShaderShineColor, shineTarget, amount);
+                float shineStrength = baseShaderShineStrength + IdleHintShineBoostDelta * amount;
+                ApplyIdleHintShineToVisibleBrickRenderers(
+                    hasBaseShaderShineColor,
+                    shineColor,
+                    hasBaseShaderShineStrength,
+                    shineStrength);
+                return;
+            }
+
+            Color tinted = Color.Lerp(VisualColor, glowColor, amount * .5f);
+            if (wholePieceRenderer != null && wholePieceRenderer.enabled)
+            {
+                wholePieceRenderer.color = tinted;
+                return;
+            }
+
+            if (joinedPieceRenderers.Count > 0)
+            {
+                for (int index = 0; index < joinedPieceRenderers.Count; index++)
+                {
+                    SpriteRenderer r = joinedPieceRenderers[index];
+                    if (r != null && r.enabled)
+                        r.color = tinted;
+                }
+                return;
+            }
+
+            if (collisionCellVisuals != null)
+            {
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer r = collisionCellVisuals[index];
+                    if (r != null && r.enabled)
+                        r.color = tinted;
+                }
+            }
+        }
+
+        private void ApplyIdleHintShineToVisibleBrickRenderers(
+            bool setShineColor,
+            Color shineColor,
+            bool setShineStrength,
+            float shineStrength)
+        {
+            if (IsShredderInteractionLocked)
+                return;
+
+            if (idleHintPropertyBlock == null)
+                idleHintPropertyBlock = new MaterialPropertyBlock();
+
+            if (wholePieceRenderer != null && wholePieceRenderer.enabled)
+            {
+                ApplyIdleHintShineToRenderer(wholePieceRenderer, setShineColor, shineColor, setShineStrength, shineStrength);
+                return;
+            }
+
+            if (joinedPieceRenderers.Count > 0)
+            {
+                for (int index = 0; index < joinedPieceRenderers.Count; index++)
+                {
+                    SpriteRenderer r = joinedPieceRenderers[index];
+                    if (r != null && r.enabled)
+                        ApplyIdleHintShineToRenderer(r, setShineColor, shineColor, setShineStrength, shineStrength);
+                }
+                return;
+            }
+
+            if (collisionCellVisuals != null)
+            {
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer r = collisionCellVisuals[index];
+                    if (r != null && r.enabled)
+                        ApplyIdleHintShineToRenderer(r, setShineColor, shineColor, setShineStrength, shineStrength);
+                }
+            }
+        }
+
+        private void ApplyIdleHintShineToRenderer(
+            SpriteRenderer renderer,
+            bool setShineColor,
+            Color shineColor,
+            bool setShineStrength,
+            float shineStrength)
+        {
+            renderer.GetPropertyBlock(idleHintPropertyBlock);
+            if (setShineColor)
+                idleHintPropertyBlock.SetColor(IdleHintShineColorId, shineColor);
+            if (setShineStrength)
+                idleHintPropertyBlock.SetFloat(IdleHintShineStrengthId, shineStrength);
+            renderer.SetPropertyBlock(idleHintPropertyBlock);
+        }
+
+        private void ClearIdleHintPropertyBlocks()
+        {
+            if (IsShredderInteractionLocked)
+                return;
+
+            if (wholePieceRenderer != null)
+                wholePieceRenderer.SetPropertyBlock(null);
+
+            for (int index = 0; index < joinedPieceRenderers.Count; index++)
+            {
+                SpriteRenderer r = joinedPieceRenderers[index];
+                if (r != null)
+                    r.SetPropertyBlock(null);
+            }
+
+            if (collisionCellVisuals != null)
+            {
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer r = collisionCellVisuals[index];
+                    if (r != null)
+                        r.SetPropertyBlock(null);
+                }
+            }
+        }
+
+        /// <summary>Gently pulses the Ice countdown text when the player taps a frozen piece.</summary>
+        public void PlayLockedCounterFeedback()
+        {
+            if (!IsFrozen || boxRevealPresentationCaptured || iceCounterText == null)
+                return;
+
+            TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
+            float pulseScale = tweenConfig != null ? tweenConfig.LockedIceCounterPulseScale : 1.08f;
+            float pulseDuration = tweenConfig != null ? tweenConfig.LockedIceCounterPulseDuration : .5f;
+            StopIceCounterPunch();
+            iceCounterPunchTween = iceCounterText.transform
+                .DOScale(Vector3.one * pulseScale, pulseDuration * .5f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(2, LoopType.Yoyo)
+                .SetLink(iceCounterText.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Plays one idle-hint-style highlight breath on this Key or Scissor piece
+        /// when the player taps a Lock or Rope piece that depends on it.
+        /// </summary>
+        public void PlayUnlockSourcePulse(TweenConfig tweenConfig = null)
+        {
+            if (boxRevealPresentationCaptured || IsShredderInteractionLocked)
+                return;
+
+            if (IsFrozen)
+                PlayLockedCounterFeedback();
+
+            if (isIdleHintHighlighted || isSelected)
+                return;
+
+            StopUnlockSourcePulse();
+            TweenConfig resolvedConfig = tweenConfig != null ? tweenConfig : (GridFallView != null ? GridFallView.Config : null);
+            unlockPulseConfig = resolvedConfig;
+            CacheIdleHintMaterialBaseValues();
+            float totalDuration = resolvedConfig != null
+                ? resolvedConfig.LockedSourceHighlightDuration
+                : .45f;
+            isUnlockPulseActive = true;
+            unlockPulseProgress = 0f;
+            unlockPulseTween = DOTween
+                .To(unlockPulseGetter, unlockPulseSetter, 1f, totalDuration * .5f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(2, LoopType.Yoyo)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .OnComplete(stopUnlockPulseCallback)
+                .SetAutoKill(true);
+        }
+
+        private void StopUnlockSourcePulse()
+        {
+            unlockPulseTween?.Kill();
+            unlockPulseTween = null;
+            isUnlockPulseActive = false;
+            unlockPulseProgress = 0f;
+            unlockPulseConfig = null;
+
+            if (!isIdleHintHighlighted)
+            {
+                ClearIdleHintPropertyBlocks();
+                if (!IsBomb || IsBombDefused || bombUrgencyPulseTween == null || !bombUrgencyPulseTween.IsActive())
+                    RestoreBombBlockColors();
+                if (!isSelected && !isBoosterHoverHighlighted)
+                    liftView?.SetIdleHintScale(1f, Vector2.zero);
+                ApplyOutlinePresentation();
+            }
+        }
+
+        private float GetUnlockPulseProgress() => unlockPulseProgress;
+
+        private void ApplyUnlockPulseProgress(float progress)
+        {
+            unlockPulseProgress = progress;
+            if (isIdleHintHighlighted || isSelected || IsShredderInteractionLocked)
+                return;
+
+            float strength = unlockPulseConfig != null
+                ? unlockPulseConfig.LockedSourceHighlightStrength
+                : .04f;
+            ApplyHintVisualState(progress, unlockPulseConfig, strength);
         }
 
         public void PlayRejectShake()
@@ -1607,6 +2124,48 @@ namespace GravityPuzzle
         public void SetBoosterTargeted(bool isTargeted)
         {
             isBoosterTargeted = isTargeted;
+            if (!isTargeted)
+                SetBoosterHoverHighlighted(false);
+            ApplyOutlinePresentation();
+        }
+
+        /// <summary>
+        /// Highlights a targetable piece while the booster pointer hovers over it.
+        /// Presentation-only; cleared automatically on hide or pool reset.
+        /// </summary>
+        public void SetBoosterHoverHighlighted(bool hovered, float hoverScale = 1.05f)
+        {
+            if (isBoosterHoverHighlighted == hovered)
+                return;
+
+            isBoosterHoverHighlighted = hovered;
+            if (!hovered)
+            {
+                if (!isIdleHintHighlighted)
+                {
+                    ClearIdleHintPropertyBlocks();
+                    if (!IsBomb || IsBombDefused || bombUrgencyPulseTween == null || !bombUrgencyPulseTween.IsActive())
+                        RestoreBombBlockColors();
+                    if (!isSelected)
+                        liftView?.SetIdleHintScale(1f, Vector2.zero);
+                }
+                ApplyOutlinePresentation();
+                return;
+            }
+
+            if (!isIdleHintHighlighted && !isSelected && !IsShredderInteractionLocked && !boxRevealPresentationCaptured)
+            {
+                CacheIdleHintMaterialBaseValues();
+                ApplyIdleHintTint(.05f, DefaultIdleHintGlowColor);
+                if (liftView != null)
+                {
+                    Vector2 localPivot = Vector2.zero;
+                    if (collisionCellVisuals != null)
+                        GetModularPresentationBounds(out localPivot, out _);
+                    liftView.SetIdleHintScale(Mathf.Max(1f, hoverScale), localPivot);
+                }
+            }
+
             ApplyOutlinePresentation();
         }
 
@@ -1617,11 +2176,15 @@ namespace GravityPuzzle
         /// Also elevates child SpriteRenderers above the dimmer backdrop so the
         /// piece appears colorful and unobstructed by the dark backdrop.
         /// </summary>
+        public bool IsTutorialTargeted => isTutorialTargeted;
+
         public void SetTutorialTargeted(bool isTargeted, int sortingOrder = 0)
         {
             if (isTutorialTargeted == isTargeted && tutorialTargetSortingOrder == sortingOrder)
                 return;
 
+            if (isTargeted)
+                SetIdleHintHighlighted(false);
             isTutorialTargeted = isTargeted;
             tutorialTargetSortingOrder = sortingOrder;
             RefreshTargetingForegroundSorting();
@@ -1831,11 +2394,28 @@ namespace GravityPuzzle
             bool useTargetOutline = isSelected || isBoosterTargeted || isTutorialTargeted;
             float outlineWidth = useTargetOutline ? selectedOutlineWidth : restingOutlineWidth;
             Color outlineColor = useTargetOutline ? selectedOutlineColor : restingOutlineColor;
+            if (!useTargetOutline && (isIdleHintHighlighted || isUnlockPulseActive))
+            {
+                TweenConfig activeHintConfig = isIdleHintHighlighted ? idleHintConfig : unlockPulseConfig;
+                float activeHintProgress = isIdleHintHighlighted
+                    ? idleHintProgress
+                    : unlockPulseProgress * .5f;
+                Color glowColor = activeHintConfig != null ? activeHintConfig.IdleHintGlowColor : DefaultIdleHintGlowColor;
+                glowColor.a *= IdleHintOutlineAlpha;
+                outlineWidth = Mathf.Lerp(restingOutlineWidth, selectedOutlineWidth * IdleHintOutlineWidthFactor, activeHintProgress);
+                outlineColor = Color.Lerp(restingOutlineColor, glowColor, activeHintProgress);
+            }
             int sortingOrder = isTutorialTargeted
                 ? tutorialTargetSortingOrder
                 : isBoosterTargetingForeground
                     ? boosterTargetingForegroundSortingOrder
                     : useTargetOutline ? selectedOutlineSortingOrder : restingOutlineSortingOrder;
+            if (isBoosterHoverHighlighted && isBoosterTargeted)
+            {
+                outlineWidth *= 1.35f;
+                outlineColor = Color.Lerp(outlineColor, new Color(1f, .96f, .55f, 1f), .65f);
+                sortingOrder += 1;
+            }
             for (int index = 0; index < outlineRenderers.Count; index++)
             {
                 LineRenderer outline = outlineRenderers[index];
@@ -1896,6 +2476,17 @@ namespace GravityPuzzle
             iceOverlayTint = setup.IceOverlayTint;
             iceFrostTint = setup.IceFrostTint;
             bombOverlaySprite = setup.BombOverlaySprite;
+            bombFuseGlowSprite = setup.BombFuseGlowSprite;
+            bombFuseGlowNormalizedOffset = setup.BombFuseGlowNormalizedOffset;
+            bombFuseNormalizedOffset = setup.BombFuseNormalizedOffset;
+            bombFuseScale = setup.BombFuseScale;
+            bombFuseCordSprite = setup.BombFuseCordSprite;
+            bombFuseCordMaterial = setup.BombFuseCordMaterial;
+            bombFuseOverlayMaterial = setup.BombFuseOverlayMaterial;
+            bombFuseCordBaseNormalizedOffset = setup.BombFuseCordBaseNormalizedOffset;
+            bombFuseCordLengthFraction = setup.BombFuseCordLengthFraction;
+            bombFuseCordAngleDegrees = setup.BombFuseCordAngleDegrees;
+            bombFuseStubClipMinNormalized = setup.BombFuseStubClipMinNormalized;
             bombOverlayFill = setup.BombOverlayFill;
             bombDefuseSplitMaterial = setup.BombDefuseSplitMaterial;
             bombShredderVoxelSubdivisions = Mathf.Clamp(setup.BombShredderVoxelSubdivisions, 2, 8);
@@ -1911,6 +2502,9 @@ namespace GravityPuzzle
                 setup.IceCounterSortingOrder);
             iceParticleVfxHandle = usesIce && setup.FrozenMoveCount > 0
                 ? iceParticleVfx?.RentPair()
+                : null;
+            bombFuseVfxHandle = setup.SpecialBlockType == PieceSpecialBlockType.Bomb
+                ? bombFuseParticleVfx?.Rent()
                 : null;
             ConfigureBomb(
                 setup.SpecialBlockType == PieceSpecialBlockType.Bomb,
@@ -1940,10 +2534,18 @@ namespace GravityPuzzle
             iceParticleVfx = particleVfx;
         }
 
+        public void ConfigureBombFuseParticleVfx(IBombFuseParticleVfx particleVfx)
+        {
+            bombFuseParticleVfx = particleVfx;
+        }
+
         private void PrepareForRuntimeSetup()
         {
             ClearIceVisuals();
             ClearBombVisuals();
+            ReleaseBombFuseHandle();
+            SetIdleHintHighlighted(false);
+            StopUnlockSourcePulse();
             ResetKeyLockState();
             ResetRopeScissorState();
             ClearWholePiecePresentation();
@@ -1951,6 +2553,17 @@ namespace GravityPuzzle
             iceOverlayTint = new Color(1f, 1f, 1f, .42f);
             iceFrostTint = new Color(1f, 1f, 1f, .18f);
             bombOverlaySprite = null;
+            bombFuseGlowSprite = null;
+            bombFuseGlowNormalizedOffset = new Vector2(.24f, .28f);
+            bombFuseNormalizedOffset = new Vector2(.411f, .354f);
+            bombFuseScale = .18f;
+            bombFuseCordSprite = null;
+            bombFuseCordMaterial = null;
+            bombFuseOverlayMaterial = null;
+            bombFuseCordBaseNormalizedOffset = new Vector2(.28f, .34f);
+            bombFuseCordLengthFraction = .44f;
+            bombFuseCordAngleDegrees = 28f;
+            bombFuseStubClipMinNormalized = new Vector2(.26f, .315f);
             bombOverlayFill = .936f;
             bombDefuseSplitMaterial = null;
             bombShredderVoxelSubdivisions = 4;
@@ -1965,6 +2578,7 @@ namespace GravityPuzzle
             isSelected = false;
             ResetLiftPresentation();
             isBoosterTargeted = false;
+            isBoosterHoverHighlighted = false;
             isTutorialTargeted = false;
             isBoosterTargetingForeground = false;
             RestoreTargetingForegroundSorting();
@@ -2845,6 +3459,8 @@ namespace GravityPuzzle
             {
                 if (IsFrozen)
                 {
+                    StopBombUrgencyPresentation();
+                    SetBombFuseCordVisible(false);
                     if (bombOverlayRenderer != null)
                         bombOverlayRenderer.enabled = false;
                     if (bombCounterText != null && bombCounterText != iceCounterText)
@@ -2860,9 +3476,16 @@ namespace GravityPuzzle
                 else if (bombOverlayRenderer != null)
                     bombOverlayRenderer.enabled = true;
 
+                SetBombFuseCordVisible(true);
                 previousBombRemaining = -1;
                 float remaining = BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds;
-                UpdateBombCounter(Mathf.CeilToInt(remaining));
+                int remainingWholeSeconds = Mathf.CeilToInt(remaining);
+                UpdateBombCounter(remainingWholeSeconds);
+                if (!rehideBoxReveal)
+                {
+                    UpdateBombFuseBurnVisual(remaining, isBurning: false);
+                    UpdateBombUrgencyPresentation(remainingWholeSeconds, playCounterPunch: false);
+                }
             }
             finally
             {
@@ -2878,6 +3501,26 @@ namespace GravityPuzzle
 
             BombRemainingSeconds = Mathf.Max(0f, BombRemainingSeconds - deltaTime);
             RefreshBombTimer(BombRemainingSeconds);
+            if (bombUrgencyActiveSeconds > 0 && bombUrgencyConfig != null)
+            {
+                UpdateBombFuseBurnVisual(BombRemainingSeconds, isBurning: true);
+                if (isBombFuseAudioActive)
+                {
+                    SoundFeedbackRuntime.SetBombUrgencyBurning(
+                        GetInstanceID(),
+                        true,
+                        EvaluateBombFuseBurnProgress(BombRemainingSeconds));
+                }
+            }
+        }
+
+        public void RefreshBombUrgencyOnTimerStart()
+        {
+            if (!IsBomb || IsBombDefused || IsFrozen || IsShredderInteractionLocked || boxRevealPresentationCaptured)
+                return;
+
+            float remaining = BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds;
+            UpdateBombUrgencyPresentation(Mathf.CeilToInt(remaining), playCounterPunch: false);
         }
 
         public void RefreshBombTimer(float secondsRemaining)
@@ -2903,8 +3546,11 @@ namespace GravityPuzzle
 
             try
             {
+                bool countedDown = previousBombRemaining >= 0 && remainingSeconds < previousBombRemaining;
                 previousBombRemaining = remainingSeconds;
                 UpdateBombCounter(remainingSeconds);
+                if (!rehideBoxReveal)
+                    UpdateBombUrgencyPresentation(remainingSeconds, playCounterPunch: countedDown);
             }
             finally
             {
@@ -3627,6 +4273,8 @@ namespace GravityPuzzle
                     PrototypeBoard.Active?.JointSpringPresenter?.OnPieceFreezeChanged();
                 if (shouldBeFrozen)
                 {
+                    StopBombUrgencyPresentation();
+                    SetBombFuseCordVisible(false);
                     if (bombOverlayRenderer != null)
                         bombOverlayRenderer.enabled = false;
                     keyLockBadge?.ClearBadge();
@@ -4440,6 +5088,7 @@ namespace GravityPuzzle
             // rejects falling pieces, but cancel a stale visual handle here as
             // a defensive last line before Unity physics owns this body.
             GridFallView?.Cancel();
+            StopBombUrgencyPresentation();
             shredderHandoffMode = ShredderHandoffMode.PhysicsIsland;
             keepShredderGridReservationUntilDespawn = true;
             SetSelected(false);
@@ -4492,6 +5141,7 @@ namespace GravityPuzzle
                 return false;
 
             GridFallView?.Cancel();
+            StopBombUrgencyPresentation();
             ApplyLifecyclePhysicsProfile(PieceState.Shredding);
             shredderHandoffMode = ShredderHandoffMode.Feeding;
             keepShredderGridReservationUntilDespawn = false;
@@ -4519,6 +5169,7 @@ namespace GravityPuzzle
             // stale presentation handle defensively before the feed becomes
             // the sole movement owner of the Rigidbody.
             GridFallView?.Cancel();
+            StopBombUrgencyPresentation();
             shredderHandoffMode = ShredderHandoffMode.Feeding;
             keepShredderGridReservationUntilDespawn = keepReservationUntilDespawn;
             SetSelected(false);
@@ -4690,12 +5341,156 @@ namespace GravityPuzzle
             renderer.gameObject.name = "Bomb Overlay";
             renderer.sprite = bombOverlaySprite;
             renderer.color = Color.white;
-            renderer.sharedMaterial = fallbackPresentationMaterial;
-            renderer.SetPropertyBlock(null);
             renderer.sortingLayerID = sortingSource.sortingLayerID;
             renderer.sortingOrder = sortingSource.sortingOrder + 5;
-            renderer.enabled = true;
+            if (bombFuseOverlayMaterial != null && bombFuseCordSprite != null)
+            {
+                renderer.sharedMaterial = bombFuseOverlayMaterial;
+                renderer.enabled = true;
+                // Clip in sprite UV space: URP 2D SpriteRenderer batches quads into world-space
+                // vertex positions, making object-space positionOS unreliable across board coordinates.
+                Vector4 outerUv = UnityEngine.Sprites.DataUtility.GetOuterUV(bombOverlaySprite);
+                if (bombOverlayPropertyBlock == null)
+                    bombOverlayPropertyBlock = new MaterialPropertyBlock();
+                bombOverlayPropertyBlock.Clear();
+                if (bombOverlaySprite.texture != null)
+                    bombOverlayPropertyBlock.SetTexture(MainTexShaderId, bombOverlaySprite.texture);
+                bombOverlayPropertyBlock.SetVector(BombStubClipMinShaderId, new Vector4(
+                    Mathf.Lerp(outerUv.x, outerUv.z, .5f + bombFuseStubClipMinNormalized.x),
+                    Mathf.Lerp(outerUv.y, outerUv.w, .5f + bombFuseStubClipMinNormalized.y),
+                    0f,
+                    0f));
+                bombOverlayPropertyBlock.SetFloat(BombStubClipEnabledShaderId, 1f);
+                renderer.SetPropertyBlock(bombOverlayPropertyBlock);
+            }
+            else
+            {
+                renderer.sharedMaterial = fallbackPresentationMaterial;
+                renderer.SetPropertyBlock(null);
+                renderer.enabled = true;
+            }
             bombOverlayRenderer = renderer;
+            bombOverlayRestingScale = renderer.transform.localScale;
+            CreateBombFuseCord();
+        }
+
+        private void CreateBombFuseCord()
+        {
+            if (bombFuseCordSprite == null || bombOverlayRenderer == null || bombFuseCordRenderer != null)
+                return;
+
+            if (!TryGetAvailableIceSlot(out SpriteRenderer cordRenderer))
+                return;
+
+            Bounds overlaySpriteBounds = bombOverlayRenderer.sprite != null
+                ? bombOverlayRenderer.sprite.bounds
+                : new Bounds(Vector3.zero, Vector3.one);
+            Vector3 baseLocalPos = new Vector3(
+                overlaySpriteBounds.center.x + overlaySpriteBounds.size.x * bombFuseCordBaseNormalizedOffset.x,
+                overlaySpriteBounds.center.y + overlaySpriteBounds.size.y * bombFuseCordBaseNormalizedOffset.y,
+                -.005f);
+            float cordSpriteWidth = Mathf.Max(.001f, bombFuseCordSprite.bounds.size.x);
+            float desiredLocalLength = Mathf.Max(.05f, overlaySpriteBounds.size.x * bombFuseCordLengthFraction);
+            float uniformScale = desiredLocalLength / cordSpriteWidth;
+            Quaternion localRot = Quaternion.Euler(0f, 0f, bombFuseCordAngleDegrees);
+            Vector3 localScale = Vector3.one * uniformScale;
+
+            cordRenderer.transform.SetParent(bombOverlayRenderer.transform, false);
+            cordRenderer.transform.localPosition = baseLocalPos;
+            cordRenderer.transform.localRotation = localRot;
+            cordRenderer.transform.localScale = localScale;
+            cordRenderer.gameObject.name = "Bomb Fuse Cord";
+            cordRenderer.sprite = bombFuseCordSprite;
+            cordRenderer.drawMode = SpriteDrawMode.Simple;
+            cordRenderer.flipX = false;
+            cordRenderer.flipY = false;
+            cordRenderer.color = Color.white;
+            cordRenderer.sharedMaterial = bombFuseCordMaterial != null
+                ? bombFuseCordMaterial
+                : fallbackPresentationMaterial;
+            cordRenderer.SetPropertyBlock(null);
+            cordRenderer.sortingLayerID = bombOverlayRenderer.sortingLayerID;
+            cordRenderer.sortingOrder = bombOverlayRenderer.sortingOrder + 1;
+            cordRenderer.enabled = true;
+
+            bombFuseCordRenderer = cordRenderer;
+            bombFuseCordBaseLocalPos = baseLocalPos;
+            bombFuseCordLocalRotation = localRot;
+            bombFuseCordLocalScale = localScale;
+            lastAppliedBombBurnProgress = -1f;
+            lastAppliedBombFuseBurningState = false;
+            UpdateBombFuseBurnVisual(BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds, isBurning: false);
+        }
+
+        private void SetBombFuseCordVisible(bool visible)
+        {
+            if (bombFuseCordRenderer != null)
+                bombFuseCordRenderer.enabled = visible;
+        }
+
+        private float EvaluateBombFuseBurnProgress(float remainingSeconds)
+        {
+            if (!IsBomb || IsBombDefused)
+                return 0f;
+
+            TweenConfig tweenConfig = bombUrgencyConfig != null
+                ? bombUrgencyConfig
+                : (GridFallView != null ? GridFallView.Config : null);
+            float threshold = tweenConfig != null ? tweenConfig.BombUrgencyThresholdSeconds : 10f;
+            float burnWindow = Mathf.Min(threshold, Mathf.Max(1f, BombTimerSeconds));
+            if (remainingSeconds >= burnWindow)
+                return 0f;
+
+            return 1f - Mathf.Clamp01(remainingSeconds / burnWindow);
+        }
+
+        private Vector3 EvaluateBombFuseTipLocalPosition(float burnProgress)
+        {
+            if (bombFuseCordRenderer != null && bombFuseCordSprite != null)
+            {
+                float u = .96f * (1f - Mathf.Clamp01(burnProgress));
+                float cordWidth = Mathf.Max(.001f, bombFuseCordSprite.bounds.size.x);
+                float cordHeight = Mathf.Max(.001f, bombFuseCordSprite.bounds.size.y);
+                Vector3 tipInCord = new Vector3(
+                    u * cordWidth,
+                    .16f * Mathf.Sin(u * Mathf.PI) * cordHeight,
+                    -.015f);
+                return bombFuseCordBaseLocalPos + bombFuseCordLocalRotation * Vector3.Scale(tipInCord, bombFuseCordLocalScale);
+            }
+
+            Bounds spriteBounds = bombOverlayRenderer != null && bombOverlayRenderer.sprite != null
+                ? bombOverlayRenderer.sprite.bounds
+                : new Bounds(Vector3.zero, Vector3.one);
+            return new Vector3(
+                spriteBounds.center.x + spriteBounds.size.x * bombFuseNormalizedOffset.x,
+                spriteBounds.center.y + spriteBounds.size.y * bombFuseNormalizedOffset.y,
+                -.02f);
+        }
+
+        private void UpdateBombFuseBurnVisual(float remainingSeconds, bool isBurning)
+        {
+            float burnProgress = EvaluateBombFuseBurnProgress(remainingSeconds);
+            if (bombFuseCordRenderer != null)
+            {
+                if (bombFuseCordPropertyBlock == null)
+                    bombFuseCordPropertyBlock = new MaterialPropertyBlock();
+
+                if (Mathf.Abs(burnProgress - lastAppliedBombBurnProgress) > .0005f ||
+                    isBurning != lastAppliedBombFuseBurningState)
+                {
+                    bombFuseCordPropertyBlock.Clear();
+                    if (bombFuseCordRenderer.sprite != null && bombFuseCordRenderer.sprite.texture != null)
+                        bombFuseCordPropertyBlock.SetTexture(MainTexShaderId, bombFuseCordRenderer.sprite.texture);
+                    bombFuseCordPropertyBlock.SetFloat(BombBurnProgressShaderId, burnProgress);
+                    bombFuseCordPropertyBlock.SetFloat(BombIsBurningShaderId, isBurning ? 1f : 0f);
+                    bombFuseCordRenderer.SetPropertyBlock(bombFuseCordPropertyBlock);
+                    lastAppliedBombBurnProgress = burnProgress;
+                    lastAppliedBombFuseBurningState = isBurning;
+                }
+            }
+
+            if (isBombFusePlaying && bombFuseVfxHandle != null)
+                bombFuseVfxHandle.SetLocalPosition(EvaluateBombFuseTipLocalPosition(burnProgress));
         }
 
         private Vector2 GetBombOverlayTargetSize()
@@ -4993,7 +5788,8 @@ namespace GravityPuzzle
             for (int index = 0; index < iceSlots.Count; index++)
             {
                 SpriteRenderer candidate = iceSlots[index];
-                if (candidate == null || candidate == alreadyTaken || candidate == wholePieceRenderer || candidate == bombOverlayRenderer ||
+                if (candidate == null || candidate == alreadyTaken || candidate == wholePieceRenderer ||
+                    candidate == bombOverlayRenderer || candidate == bombFuseCordRenderer || candidate == bombFuseGlowRenderer ||
                     (keyLockBadge != null && keyLockBadge.Owns(candidate)) ||
                     (ropeBadge != null && ropeBadge.Owns(candidate)) ||
                     candidate == bombDefuseLeftRenderer || candidate == bombDefuseRightRenderer ||
@@ -5028,6 +5824,344 @@ namespace GravityPuzzle
             iceCounterPunchTween = null;
             if (iceCounterText != null)
                 iceCounterText.transform.localScale = Vector3.one;
+        }
+
+        public void SetBombUrgencyPaused(bool paused)
+        {
+            bombUrgencyPaused = paused;
+            if (bombUrgencyPulseTween != null && bombUrgencyPulseTween.IsActive())
+            {
+                if (paused) bombUrgencyPulseTween.Pause();
+                else bombUrgencyPulseTween.Play();
+            }
+            if (bombFuseGlowTween != null && bombFuseGlowTween.IsActive())
+            {
+                if (paused) bombFuseGlowTween.Pause();
+                else bombFuseGlowTween.Play();
+            }
+            bombFuseVfxHandle?.SetPaused(paused);
+        }
+
+        public void StopBombUrgencyPresentation()
+        {
+            bombUrgencyPulseTween?.Kill();
+            bombUrgencyPulseTween = null;
+            bombFuseGlowTween?.Kill();
+            bombFuseGlowTween = null;
+            bombCounterPunchTween?.Kill();
+            bombCounterPunchTween = null;
+
+            bombUrgencyActiveSeconds = -1;
+            bombUrgencyPulseProgress = 0f;
+            bombFuseGlowProgress = 0f;
+            bombUrgencyPaused = false;
+            bombUrgencyConfig = null;
+
+            if (bombOverlayRenderer != null)
+            {
+                bombOverlayRenderer.color = Color.white;
+                bombOverlayRenderer.transform.localScale = bombOverlayRestingScale;
+            }
+
+            RestoreBombBlockColors();
+
+            TextMeshPro counterText = bombCounterText != null ? bombCounterText : iceCounterText;
+            if (counterText != null && IsBomb && !IsFrozen)
+            {
+                counterText.color = bombCounterTextColor;
+                counterText.transform.localScale = Vector3.one;
+            }
+
+            if (isBombFusePlaying)
+            {
+                bombFuseVfxHandle?.StopAndDetach();
+                isBombFusePlaying = false;
+            }
+            if (isBombFuseAudioActive)
+            {
+                isBombFuseAudioActive = false;
+                SoundFeedbackRuntime.SetBombUrgencyBurning(GetInstanceID(), false);
+            }
+
+            UpdateBombFuseBurnVisual(BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds, isBurning: false);
+            ReturnBombFuseGlowSlot();
+        }
+
+        private void ReleaseBombFuseHandle()
+        {
+            isBombFusePlaying = false;
+            if (bombFuseVfxHandle == null)
+                return;
+
+            bombFuseVfxHandle.Release();
+            bombFuseVfxHandle = null;
+        }
+
+        private void UpdateBombUrgencyPresentation(int remainingSeconds, bool playCounterPunch)
+        {
+            TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
+            PrototypeBoard activeBoard = PrototypeBoard.Active;
+            bool blockedBeforeStart = activeBoard != null && (!activeBoard.IsLevelRunning || !activeBoard.IsTimerStarted);
+            if (tweenConfig == null || blockedBeforeStart || !IsBomb || IsBombDefused || IsFrozen ||
+                IsShredderInteractionLocked || boxRevealPresentationCaptured ||
+                bombOverlayRenderer == null || !bombOverlayRenderer.enabled)
+            {
+                StopBombUrgencyPresentation();
+                return;
+            }
+
+            int threshold = tweenConfig.BombUrgencyThresholdSeconds;
+            if (remainingSeconds <= 0 || remainingSeconds > threshold)
+            {
+                StopBombUrgencyPresentation();
+                return;
+            }
+
+            bombUrgencyConfig = tweenConfig;
+            bombUrgencyActiveSeconds = remainingSeconds;
+
+            float urgencyT = threshold > 1
+                ? 1f - Mathf.Clamp01((remainingSeconds - 1f) / (threshold - 1f))
+                : 1f;
+            float speedMultiplier = Mathf.Lerp(1f, tweenConfig.BombUrgencyMaxSpeedMultiplier, urgencyT);
+
+            TextMeshPro counterText = bombCounterText != null ? bombCounterText : iceCounterText;
+            if (counterText != null && counterText.enabled)
+            {
+                counterText.color = Color.Lerp(bombCounterTextColor, tweenConfig.BombUrgencyCounterColor, urgencyT);
+                if (playCounterPunch)
+                    PlayBombCounterPunch(counterText, tweenConfig);
+            }
+
+            EnsureBombUrgencyLoops(tweenConfig);
+            if (bombUrgencyPulseTween != null)
+                bombUrgencyPulseTween.timeScale = speedMultiplier;
+            if (bombFuseGlowTween != null)
+                bombFuseGlowTween.timeScale = speedMultiplier;
+            bombFuseVfxHandle?.SetPlaybackSpeed(speedMultiplier);
+            float currentBurn = EvaluateBombFuseBurnProgress(BombRemainingSeconds > 0f ? BombRemainingSeconds : remainingSeconds);
+            UpdateBombFuseBurnVisual(BombRemainingSeconds > 0f ? BombRemainingSeconds : remainingSeconds, isBurning: true);
+            isBombFuseAudioActive = true;
+            SoundFeedbackRuntime.SetBombUrgencyBurning(GetInstanceID(), true, currentBurn);
+
+            SetBombUrgencyPaused(activeBoard != null && activeBoard.IsTimerPaused);
+        }
+
+        private void EnsureBombUrgencyLoops(TweenConfig tweenConfig)
+        {
+            if (bombUrgencyPulseTween == null || !bombUrgencyPulseTween.IsActive())
+            {
+                bombUrgencyPulseProgress = 0f;
+                bombUrgencyPulseTween = DOTween
+                    .To(bombUrgencyPulseGetter, bombUrgencyPulseSetter, 1f, tweenConfig.BombUrgencyBaseHalfPulseDuration)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                    .SetAutoKill(true);
+            }
+
+            EnsureBombFuseEffect();
+            EnsureBombFuseGlowRenderer(tweenConfig);
+            if (bombFuseGlowRenderer != null && (bombFuseGlowTween == null || !bombFuseGlowTween.IsActive()))
+            {
+                float fuseHalfDuration = tweenConfig.BombUrgencyBaseHalfPulseDuration /
+                    tweenConfig.BombUrgencyFuseFlickerSpeedMultiplier;
+                bombFuseGlowProgress = 0f;
+                bombFuseGlowTween = DOTween
+                    .To(bombFuseGlowGetter, bombFuseGlowSetter, 1f, Mathf.Max(.04f, fuseHalfDuration))
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                    .SetAutoKill(true);
+            }
+        }
+
+        private void EnsureBombFuseEffect()
+        {
+            if (isBombFusePlaying || bombOverlayRenderer == null || !bombOverlayRenderer.enabled)
+                return;
+
+            if (bombFuseVfxHandle == null && bombFuseParticleVfx != null)
+                bombFuseVfxHandle = bombFuseParticleVfx.Rent();
+            if (bombFuseVfxHandle == null)
+                return;
+
+            Bounds spriteBounds = bombOverlayRenderer.sprite != null
+                ? bombOverlayRenderer.sprite.bounds
+                : new Bounds(Vector3.zero, Vector3.one);
+            float currentBurn = EvaluateBombFuseBurnProgress(BombRemainingSeconds > 0f ? BombRemainingSeconds : BombTimerSeconds);
+            Vector3 localPos = EvaluateBombFuseTipLocalPosition(currentBurn);
+            float localScale = Mathf.Max(.001f, spriteBounds.size.x * bombFuseScale);
+
+            bombFuseVfxHandle.AttachAndPlay(
+                bombOverlayRenderer.transform,
+                localPos,
+                localScale,
+                bombOverlayRenderer.sortingLayerID,
+                bombOverlayRenderer.sortingOrder + 2);
+            isBombFusePlaying = true;
+        }
+
+        private void EnsureBombFuseGlowRenderer(TweenConfig tweenConfig)
+        {
+            if (bombFuseGlowRenderer != null || bombFuseGlowSprite == null)
+                return;
+
+            if (bombOverlayRenderer == null || !TryGetAvailableIceSlot(out SpriteRenderer glow))
+                return;
+
+            glow.transform.SetParent(PresentationRoot, false);
+            Bounds overlayBounds = bombOverlayRenderer.bounds;
+            Vector3 localCenter = PresentationRoot.InverseTransformPoint(overlayBounds.center);
+            Vector2 worldSize = overlayBounds.size;
+            glow.transform.localPosition = new Vector3(
+                localCenter.x + worldSize.x * bombFuseGlowNormalizedOffset.x,
+                localCenter.y + worldSize.y * bombFuseGlowNormalizedOffset.y,
+                bombOverlayRenderer.transform.localPosition.z - .005f);
+            glow.transform.localScale = GetOverlayScaleToFit(
+                new Vector2(worldSize.x * .55f, worldSize.y * .55f),
+                bombFuseGlowSprite,
+                1f);
+            glow.sortingOrder = bombOverlayRenderer.sortingOrder + 1;
+
+            glow.transform.localRotation = Quaternion.identity;
+            glow.sprite = bombFuseGlowSprite;
+            glow.drawMode = SpriteDrawMode.Simple;
+            glow.flipX = false;
+            glow.flipY = false;
+            glow.sharedMaterial = fallbackPresentationMaterial;
+            glow.SetPropertyBlock(null);
+            glow.sortingLayerID = bombOverlayRenderer.sortingLayerID;
+            Color initialColor = tweenConfig.BombUrgencyFuseGlowColor;
+            initialColor.a *= .25f;
+            glow.color = initialColor;
+            glow.enabled = true;
+
+            bombFuseGlowRenderer = glow;
+            bombFuseGlowRestingScale = glow.transform.localScale;
+        }
+
+        private void ReturnBombFuseGlowSlot()
+        {
+            if (bombFuseGlowRenderer == null)
+                return;
+
+            DOTween.Kill(bombFuseGlowRenderer);
+            DOTween.Kill(bombFuseGlowRenderer.transform);
+            bombFuseGlowRenderer.SetPropertyBlock(null);
+            ResetWholePieceRenderer(bombFuseGlowRenderer);
+            bombFuseGlowRenderer = null;
+            bombFuseGlowRestingScale = Vector3.one;
+        }
+
+        private void PlayBombCounterPunch(TextMeshPro counterText, TweenConfig tweenConfig)
+        {
+            bombCounterPunchTween?.Kill();
+            counterText.transform.localScale = Vector3.one;
+            if (tweenConfig.BombUrgencyCounterPunchScale <= 0f)
+                return;
+
+            bombCounterPunchTween = counterText.transform
+                .DOPunchScale(
+                    Vector3.one * tweenConfig.BombUrgencyCounterPunchScale,
+                    tweenConfig.BombUrgencyCounterPunchDuration,
+                    1,
+                    0f)
+                .SetLink(counterText.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private float GetBombUrgencyPulseProgress() => bombUrgencyPulseProgress;
+        private float GetBombFuseGlowProgress() => bombFuseGlowProgress;
+
+        private void ApplyBombUrgencyPulse(float progress)
+        {
+            bombUrgencyPulseProgress = progress;
+            if (bombUrgencyConfig == null)
+                return;
+
+            if (bombOverlayRenderer != null && bombOverlayRenderer.enabled)
+            {
+                bombOverlayRenderer.color = Color.white;
+                float scaleMult = Mathf.Lerp(1f, bombUrgencyConfig.BombUrgencyOverlayScaleMultiplier, progress);
+                bombOverlayRenderer.transform.localScale = bombOverlayRestingScale * scaleMult;
+            }
+
+            float blockTint = bombUrgencyConfig.BombUrgencyBlockTintStrength;
+            if (blockTint > 0f && !IsFrozen)
+                ApplyBombUrgencyBlockTint(progress * blockTint);
+        }
+
+        private void ApplyBombUrgencyBlockTint(float amount)
+        {
+            if (bombUrgencyConfig == null)
+                return;
+
+            Color restingColor = PresentationMaterial != null ? Color.white : VisualColor;
+            Color tinted = Color.Lerp(restingColor, bombUrgencyConfig.BombUrgencyPulseColor, amount);
+            if (wholePieceRenderer != null && wholePieceRenderer.enabled)
+            {
+                wholePieceRenderer.color = tinted;
+                return;
+            }
+
+            if (joinedPieceRenderers.Count > 0)
+            {
+                for (int index = 0; index < joinedPieceRenderers.Count; index++)
+                {
+                    SpriteRenderer r = joinedPieceRenderers[index];
+                    if (r != null && r.enabled)
+                        r.color = tinted;
+                }
+                return;
+            }
+
+            if (collisionCellVisuals != null)
+            {
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer r = collisionCellVisuals[index];
+                    if (r != null && r.enabled)
+                        r.color = tinted;
+                }
+            }
+        }
+
+        private void RestoreBombBlockColors()
+        {
+            Color restingColor = PresentationMaterial != null ? Color.white : VisualColor;
+            if (wholePieceRenderer != null && wholePieceRenderer.enabled)
+                wholePieceRenderer.color = IsFrozen ? Color.white : restingColor;
+
+            for (int index = 0; index < joinedPieceRenderers.Count; index++)
+            {
+                SpriteRenderer r = joinedPieceRenderers[index];
+                if (r != null && r.enabled)
+                    r.color = restingColor;
+            }
+
+            if (collisionCellVisuals != null)
+            {
+                for (int index = 0; index < collisionCellVisuals.Count; index++)
+                {
+                    SpriteRenderer r = collisionCellVisuals[index];
+                    if (r != null && r.enabled)
+                        r.color = restingColor;
+                }
+            }
+        }
+
+        private void ApplyBombFuseGlow(float progress)
+        {
+            bombFuseGlowProgress = progress;
+            if (bombUrgencyConfig == null || bombFuseGlowRenderer == null || !bombFuseGlowRenderer.enabled)
+                return;
+
+            Color glowColor = bombUrgencyConfig.BombUrgencyFuseGlowColor;
+            glowColor.a *= Mathf.Lerp(.25f, 1f, progress);
+            bombFuseGlowRenderer.color = glowColor;
+            float scaleMult = Mathf.Lerp(1f, bombUrgencyConfig.BombUrgencyFuseGlowScaleMultiplier, progress);
+            bombFuseGlowRenderer.transform.localScale = bombFuseGlowRestingScale * scaleMult;
         }
 
         private void PlayIceCrackFeedback()
@@ -5272,6 +6406,7 @@ namespace GravityPuzzle
                 "Bomb Defuse Right");
             bombDefuseLeftRenderer = leftRenderer;
             bombDefuseRightRenderer = rightRenderer;
+            SetBombFuseCordVisible(false);
 
             Vector3 leftStart = leftRenderer.transform.localPosition;
             Vector3 rightStart = rightRenderer.transform.localPosition;
@@ -5338,7 +6473,9 @@ namespace GravityPuzzle
             Vector2 clipMinimum,
             Vector2 clipMaximum)
         {
-            renderer.GetPropertyBlock(bombDefusePropertyBlock);
+            bombDefusePropertyBlock.Clear();
+            if (renderer.sprite != null && renderer.sprite.texture != null)
+                bombDefusePropertyBlock.SetTexture(MainTexShaderId, renderer.sprite.texture);
             bombDefusePropertyBlock.SetFloat(BombDefuseFadeId, Mathf.Clamp01(fade));
             bombDefusePropertyBlock.SetVector(BombFragmentClipMinLocalId, clipMinimum);
             bombDefusePropertyBlock.SetVector(BombFragmentClipMaxLocalId, clipMaximum);
@@ -5390,11 +6527,29 @@ namespace GravityPuzzle
 
         public void ClearBombVisuals(bool preserveDefusePresentation = false)
         {
+            StopBombUrgencyPresentation();
+            bombOverlayRestingScale = Vector3.one;
             if (!preserveDefusePresentation)
                 ClearBombDefusePresentation();
             ClearBombShredderFragments();
 
             previousBombRemaining = -1;
+            lastAppliedBombBurnProgress = -1f;
+            lastAppliedBombFuseBurningState = false;
+            bombFuseCordBaseLocalPos = Vector3.zero;
+            bombFuseCordLocalRotation = Quaternion.identity;
+            bombFuseCordLocalScale = Vector3.one;
+            if (bombFuseCordRenderer != null)
+            {
+                DOTween.Kill(bombFuseCordRenderer);
+                bombFuseCordRenderer.enabled = false;
+                bombFuseCordRenderer.sprite = null;
+                bombFuseCordRenderer.color = Color.white;
+                bombFuseCordRenderer.sharedMaterial = null;
+                bombFuseCordRenderer.SetPropertyBlock(null);
+                bombFuseCordRenderer.transform.SetParent(iceSlotsRoot, false);
+                bombFuseCordRenderer = null;
+            }
             if (bombOverlayRenderer != null)
             {
                 DOTween.Kill(bombOverlayRenderer);

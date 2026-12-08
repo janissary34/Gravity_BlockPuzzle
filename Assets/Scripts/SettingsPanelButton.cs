@@ -25,6 +25,7 @@ namespace GravityPuzzle
         private bool musicEnabled;
         private bool listenersBound;
         private PrototypeBoard pausedBoard;
+        private PrototypeBoard idleHintPausedBoard;
         private SettingsPopupView settingsPopupView;
 
         private void Awake()
@@ -169,21 +170,32 @@ namespace GravityPuzzle
 
         private void PauseTimer()
         {
-            if (pausedBoard != null)
+            PrototypeBoard activeBoard = PrototypeBoard.Active;
+            if (activeBoard == null)
                 return;
 
-            PrototypeBoard activeBoard = PrototypeBoard.Active;
-            if (activeBoard != null && activeBoard.TryPauseTimer(this))
+            if (pausedBoard == null && activeBoard.TryPauseTimer(this))
                 pausedBoard = activeBoard;
+
+            // SettingsPopupView owns the idle-hint pause when present so dual-ownership
+            // cannot strand a pause token when the popup is closed externally.
+            if (settingsPopupView == null && idleHintPausedBoard == null && activeBoard.TryPauseIdleHint(this))
+                idleHintPausedBoard = activeBoard;
         }
 
         private void ResumeTimer()
         {
-            if (pausedBoard == null)
-                return;
+            if (pausedBoard != null)
+            {
+                pausedBoard.ResumeTimer(this);
+                pausedBoard = null;
+            }
 
-            pausedBoard.ResumeTimer(this);
-            pausedBoard = null;
+            if (idleHintPausedBoard != null)
+            {
+                idleHintPausedBoard.ResumeIdleHint(this);
+                idleHintPausedBoard = null;
+            }
         }
 
         private static void ApplyMuteState(AudioSource[] sources, bool muted)

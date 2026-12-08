@@ -15,6 +15,24 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when a dragged piece is released onto a valid board position.")]
         [SerializeField] private AudioClip[] pieceDropClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float pieceDropVolume = 1f;
+        [Tooltip("Played when a piece lands after a long gravity fall (same threshold as landing dust).")]
+        [SerializeField] private AudioClip[] pieceLandingClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float pieceLandingVolume = .75f;
+        [Tooltip("Minimum real-time interval between landing thuds so cascading pieces stay clean.")]
+        [Min(0f)] [SerializeField] private float pieceLandingMinInterval = .12f;
+        [Tooltip("Highest pitch used for small (1-cell) falling pieces when a dedicated landing AudioSource is assigned.")]
+        [Range(.5f, 1.5f)] [SerializeField] private float pieceLandingSmallPitch = 1.08f;
+        [Tooltip("Lowest pitch used for large falling pieces when a dedicated landing AudioSource is assigned.")]
+        [Range(.5f, 1.5f)] [SerializeField] private float pieceLandingLargePitch = .88f;
+        [Tooltip("Cell count at which landing pitch reaches PieceLandingLargePitch.")]
+        [Min(1)] [SerializeField] private int pieceLandingLargeCellCount = 4;
+        [Tooltip("Optional 2D AudioSource prefab prewarmed for size-pitched landing cues.")]
+        [SerializeField] private AudioSource pieceLandingSourcePrefab;
+        [Tooltip("Played when the player taps a piece locked by Ice, Key/Lock, or Rope.")]
+        [SerializeField] private AudioClip[] lockedPieceTapClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float lockedPieceTapVolume = .65f;
+        [Tooltip("Minimum real-time interval between locked-piece tap cues.")]
+        [Min(0f)] [SerializeField] private float lockedPieceTapMinInterval = .2f;
 
         [Header("Progress")]
         [Tooltip("Played while shredded voxels fill the level progress bar. It plays on the shredder combo source, so it rises in pitch with the shredder combo.")]
@@ -27,6 +45,8 @@ namespace GravityPuzzle.Config
         [Tooltip("Looping clock-ticking track played during the final urgency seconds of an active countdown.")]
         [SerializeField] private AudioClip clockTickingClip;
         [Range(0f, 1f)] [SerializeField] private float clockTickingVolume = 1f;
+        [Tooltip("Volume multiplier applied to clock ticking while an urgent Bomb fuse loop is also burning, preventing dual-loop clutter.")]
+        [Range(0f, 1f)] [SerializeField] private float clockTickingBombDuckMultiplier = .55f;
 
         [Header("Boosters")]
         [Tooltip("Played when the hammer breaks a piece cell.")]
@@ -75,6 +95,13 @@ namespace GravityPuzzle.Config
         [Range(0f, 2f)] [SerializeField] private float springBreakVolume = 1f;
 
         [Header("Bomb")]
+        [Tooltip("Looping fuse-burning clip played while an urgent Bomb is counting down in its final seconds.")]
+        [SerializeField] private AudioClip bombFuseBurningClip;
+        [Range(0f, 1f)] [SerializeField] private float bombFuseBurningVolume = 1f;
+        [Tooltip("Relative volume multiplier when the fuse starts burning (10s left), ramping up to 1.0 near explosion.")]
+        [Range(0f, 1f)] [SerializeField] private float bombFuseBurningStartVolumeScale = .25f;
+        [Tooltip("Optional 2D AudioSource prefab prewarmed by the bootstrap when no scene AudioSource is assigned.")]
+        [SerializeField] private AudioSource bombFuseBurningSourcePrefab;
         [Tooltip("Played at the burst moment when an expired Bomb block explodes.")]
         [SerializeField] private AudioClip[] bombExplosionClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float bombExplosionVolume = 1f;
@@ -94,16 +121,29 @@ namespace GravityPuzzle.Config
         [Min(0)] [SerializeField] private int shredderComboMaxSteps = 7;
         [Tooltip("Seconds without a completion after which the combo pitch returns to the base pitch.")]
         [Min(0f)] [SerializeField] private float shredderComboResetSeconds = 1.2f;
+        [Tooltip("Fraction of ShredderComboSemitoneStep applied to the continuous grinding loop pitch while chaining pieces.")]
+        [Range(0f, 1f)] [SerializeField] private float shredderLoopComboPitchScale = .45f;
 
         public AudioClip[] ButtonClickClips => buttonClickClips;
         public float ButtonClickVolume => buttonClickVolume;
         public AudioClip[] PieceDropClips => pieceDropClips;
         public float PieceDropVolume => pieceDropVolume;
+        public AudioClip[] PieceLandingClips => pieceLandingClips;
+        public float PieceLandingVolume => pieceLandingVolume;
+        public float PieceLandingMinInterval => pieceLandingMinInterval;
+        public float PieceLandingSmallPitch => pieceLandingSmallPitch;
+        public float PieceLandingLargePitch => pieceLandingLargePitch;
+        public int PieceLandingLargeCellCount => pieceLandingLargeCellCount;
+        public AudioSource PieceLandingSourcePrefab => pieceLandingSourcePrefab;
+        public AudioClip[] LockedPieceTapClips => lockedPieceTapClips;
+        public float LockedPieceTapVolume => lockedPieceTapVolume;
+        public float LockedPieceTapMinInterval => lockedPieceTapMinInterval;
         public AudioClip[] BarFillClips => barFillClips;
         public float BarFillVolume => barFillVolume;
         public float BarFillMinInterval => barFillMinInterval;
         public AudioClip ClockTickingClip => clockTickingClip;
         public float ClockTickingVolume => clockTickingVolume;
+        public float ClockTickingBombDuckMultiplier => clockTickingBombDuckMultiplier;
         public AudioClip[] HammerBreakClips => hammerBreakClips;
         public float HammerBreakVolume => hammerBreakVolume;
         public AudioClip[] FreezeTimerImpactClips => freezeTimerImpactClips;
@@ -126,6 +166,10 @@ namespace GravityPuzzle.Config
         public float ScissorCutVolume => scissorCutVolume;
         public AudioClip[] SpringBreakClips => springBreakClips;
         public float SpringBreakVolume => springBreakVolume;
+        public AudioClip BombFuseBurningClip => bombFuseBurningClip;
+        public float BombFuseBurningVolume => bombFuseBurningVolume;
+        public float BombFuseBurningStartVolumeScale => bombFuseBurningStartVolumeScale;
+        public AudioSource BombFuseBurningSourcePrefab => bombFuseBurningSourcePrefab;
         public AudioClip[] BombExplosionClips => bombExplosionClips;
         public float BombExplosionVolume => bombExplosionVolume;
         public AudioClip[] CoinCollectedClips => coinCollectedClips;
@@ -135,5 +179,6 @@ namespace GravityPuzzle.Config
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;
         public int ShredderComboMaxSteps => shredderComboMaxSteps;
         public float ShredderComboResetSeconds => shredderComboResetSeconds;
+        public float ShredderLoopComboPitchScale => shredderLoopComboPitchScale;
     }
 }

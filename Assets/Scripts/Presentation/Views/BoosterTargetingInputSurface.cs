@@ -9,7 +9,7 @@ namespace GravityPuzzle.Presentation.Views
     /// which is required by the Device Simulator and avoids treating a UI tap
     /// as a board drag.
     /// </summary>
-    public sealed class BoosterTargetingInputSurface : MonoBehaviour, IPointerDownHandler
+    public sealed class BoosterTargetingInputSurface : MonoBehaviour, IPointerDownHandler, IPointerMoveHandler, IPointerExitHandler
     {
         public void OnPointerDown(PointerEventData eventData)
         {
@@ -20,6 +20,16 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             RocketBooster.TryHandleTargetingPointer(eventData.position);
+        }
+
+        public void OnPointerMove(PointerEventData eventData)
+        {
+            BoosterTargetingPresentation.UpdateHoverTarget(eventData.position);
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            BoosterTargetingPresentation.ClearHoverTarget();
         }
     }
 }

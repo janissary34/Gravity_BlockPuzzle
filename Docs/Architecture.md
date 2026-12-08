@@ -80,9 +80,10 @@ intact. `BlockShredder` gives each group a shared `FreefallGroup` key and, after
 the per-piece descent limits, sets every member to the slowest allowed speed, so
 the block cannot open a gap in the air. Each member's joints break when it is
 captured at the cutter, and its spring is handed to the feed as for any shredder
-handoff. If the group cannot leave (for example a member rests on an obstacle),
-only the arriving piece leaves, its joints break at map exit, and its spring
-plays the release effect at once.
+handoff. If the group cannot leave together (for example a member rests on an
+obstacle, the floor outside the exit lane, another piece, or is movement-locked),
+no member leaves at map exit and all joints remain intact on the grid until
+freed or split by a booster.
 
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer

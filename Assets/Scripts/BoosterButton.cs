@@ -1,3 +1,4 @@
+using DG.Tweening;
 using TMPro;
 using GravityPuzzle.Config;
 using GravityPuzzle.Infrastructure.Services;
@@ -134,6 +135,9 @@ namespace GravityPuzzle
 
         public void SetSelectionGlowVisible(bool visible)
         {
+            if (!visible && isIdleHintHighlighted)
+                return;
+
             if (selectionGlow == null)
                 FindSelectionGlowReferences();
 
@@ -143,6 +147,47 @@ namespace GravityPuzzle
             // timerBooster is cached in Awake; this runs every frame from booster Updates.
             if (timerBooster != null && timerBooster.SelectionGlow != null && timerBooster.SelectionGlow.activeSelf != visible)
                 timerBooster.SelectionGlow.SetActive(visible);
+        }
+
+        private bool isIdleHintHighlighted;
+        private Tween idleHintScaleTween;
+        private Vector3 idleHintRestingScale = Vector3.one;
+        private bool hasIdleHintRestingScale;
+
+        public bool IsIdleHintHighlighted => isIdleHintHighlighted;
+
+        public void SetIdleHintHighlighted(bool highlighted, TweenConfig tweenConfig = null)
+        {
+            if (isIdleHintHighlighted == highlighted)
+                return;
+
+            isIdleHintHighlighted = highlighted;
+            idleHintScaleTween?.Kill();
+            idleHintScaleTween = null;
+
+            if (!hasIdleHintRestingScale)
+            {
+                idleHintRestingScale = transform.localScale;
+                hasIdleHintRestingScale = true;
+            }
+
+            if (!highlighted)
+            {
+                transform.localScale = idleHintRestingScale;
+                SetSelectionGlowVisible(false);
+                return;
+            }
+
+            SetSelectionGlowVisible(true);
+            float scaleMult = tweenConfig != null ? tweenConfig.IdleHintButtonScaleMultiplier : 1.07f;
+            float halfDur = tweenConfig != null ? tweenConfig.IdleHintPulseHalfDuration : .65f;
+            transform.localScale = idleHintRestingScale;
+            idleHintScaleTween = transform
+                .DOScale(idleHintRestingScale * scaleMult, halfDur)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
         }
 
         public static int GetIntroductionLevel(BoosterRewardType type)
@@ -237,6 +282,12 @@ namespace GravityPuzzle
 
             if (hasBoosterType)
                 BoosterInventoryRuntime.Current.CountChanged -= HandleInventoryCountChanged;
+            SetIdleHintHighlighted(false);
+        }
+
+        private void OnDestroy()
+        {
+            SetIdleHintHighlighted(false);
         }
 
         /// <summary>
@@ -311,6 +362,8 @@ namespace GravityPuzzle
                 RefreshButtonState();
                 return;
             }
+
+            PrototypeBoard.Active?.NotifyPlayerActivity();
 
             // A button controls only the booster component on the same prefab.
             // This avoids routing a click to a stale or unrelated booster instance.

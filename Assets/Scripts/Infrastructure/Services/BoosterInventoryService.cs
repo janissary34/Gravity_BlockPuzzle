@@ -149,6 +149,7 @@ namespace GravityPuzzle.Infrastructure.Services
                 if (ReferenceEquals(backing, next))
                     return;
 
+                IPlayerBoosterInventory previous = backing;
                 if (backing != null)
                     backing.CountChanged -= ForwardCountChanged;
 
@@ -156,6 +157,16 @@ namespace GravityPuzzle.Infrastructure.Services
 
                 if (backing != null)
                     backing.CountChanged += ForwardCountChanged;
+
+                if (backing == null || CountChanged == null)
+                    return;
+
+                foreach (BoosterRewardType boosterType in Enum.GetValues(typeof(BoosterRewardType)))
+                {
+                    int nextCount = backing.GetCount(boosterType);
+                    if (previous == null || previous.GetCount(boosterType) != nextCount)
+                        CountChanged.Invoke(boosterType, nextCount);
+                }
             }
 
             public int GetCount(BoosterRewardType boosterType) => backing.GetCount(boosterType);

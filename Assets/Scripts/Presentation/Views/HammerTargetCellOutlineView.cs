@@ -31,6 +31,15 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField, Range(1, 16)] private int cornerSegments = 6;
 
         private LineRenderer line;
+        private int activeSortingOrder;
+        private Vector2 cellCenter;
+        private Vector2 cellSize;
+        private bool isHoverHighlighted;
+        private static readonly Color HoverHighlightColor = new Color(1f, .96f, .55f, 1f);
+        private const float HoverWidthMultiplier = 1.45f;
+
+        public Vector2 CellCenter => cellCenter;
+        public Vector2 CellSize => cellSize;
 
         private static Material defaultOutlineMaterial;
         public static Material GetDefaultOutlineMaterial()
@@ -79,20 +88,50 @@ namespace GravityPuzzle.Presentation.Views
                 return;
             }
 
+            cellCenter = cell.Center;
+            cellSize = cell.Size;
+            activeSortingOrder = baseSortingOrder + sortingOrderOffset;
+            isHoverHighlighted = false;
             line.sharedMaterial = sharedMaterial;
             line.startWidth = lineWidth;
             line.endWidth = lineWidth;
             line.startColor = lineColor;
             line.endColor = lineColor;
-            line.sortingOrder = baseSortingOrder + sortingOrderOffset;
+            line.sortingOrder = activeSortingOrder;
             line.loop = true;
             WriteOutlinePositions(cell, roundedCorners);
             line.enabled = true;
             gameObject.SetActive(true);
         }
 
+        public bool ContainsWorldPoint(Vector2 worldPoint)
+        {
+            Vector2 half = cellSize * .5f;
+            return Mathf.Abs(worldPoint.x - cellCenter.x) <= half.x &&
+                   Mathf.Abs(worldPoint.y - cellCenter.y) <= half.y;
+        }
+
+        public void SetHoverHighlighted(bool hovered)
+        {
+            if (isHoverHighlighted == hovered)
+                return;
+
+            isHoverHighlighted = hovered;
+            if (line == null)
+                return;
+
+            float width = hovered ? lineWidth * HoverWidthMultiplier : lineWidth;
+            Color color = hovered ? HoverHighlightColor : lineColor;
+            line.startWidth = width;
+            line.endWidth = width;
+            line.startColor = color;
+            line.endColor = color;
+            line.sortingOrder = hovered ? activeSortingOrder + 1 : activeSortingOrder;
+        }
+
         public void Hide()
         {
+            isHoverHighlighted = false;
             if (line != null)
                 line.enabled = false;
             gameObject.SetActive(false);

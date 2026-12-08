@@ -24,6 +24,7 @@ namespace GravityPuzzle
     {
         public static bool IsTargeting =>
             activeBooster != null || Time.frameCount <= suppressGameplayThroughFrame;
+        public static bool IsBusy => IsTargeting || activeLaunchCount > 0;
 
         [Header("UI References (Assign in Inspector)")]
         [Tooltip("Optional BoosterButton component reference. Auto-found if null.")]
@@ -63,6 +64,7 @@ namespace GravityPuzzle
 
         private static RocketBooster activeBooster;
         private static int suppressGameplayThroughFrame = -1;
+        private static int activeLaunchCount;
         private PrototypeBoard boundBoard;
         private bool launchInProgress;
         private int remainingCount = 3;
@@ -168,6 +170,29 @@ namespace GravityPuzzle
 
             SetSelectionGlowVisible(false);
             CancelRocketSelection();
+            SetLaunchInProgress(false);
+        }
+
+        private void OnDestroy()
+        {
+            SetLaunchInProgress(false);
+        }
+
+        private void SetLaunchInProgress(bool active)
+        {
+            if (launchInProgress == active)
+                return;
+
+            launchInProgress = active;
+            activeLaunchCount = Mathf.Max(0, activeLaunchCount + (active ? 1 : -1));
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            activeBooster = null;
+            suppressGameplayThroughFrame = -1;
+            activeLaunchCount = 0;
         }
 
         private void HandleInventoryCountChanged(BoosterRewardType changedType, int count)
@@ -207,6 +232,7 @@ namespace GravityPuzzle
             if (currentUses <= 0 ||
                 boundBoard == null ||
                 !boundBoard.IsLevelRunning ||
+                boundBoard.IsEntranceInputLocked ||
                 LevelTimerUI.IsGameOver)
             {
                 Debug.LogWarning($"[RocketBooster] Cannot activate: currentUses={currentUses}, IsGameOver={LevelTimerUI.IsGameOver}");
@@ -436,7 +462,7 @@ namespace GravityPuzzle
                 return false;
             }
 
-            launchInProgress = true;
+            SetLaunchInProgress(true);
             StartCoroutine(PlayRocketLaunchSequence(piece));
             return true;
         }
@@ -446,7 +472,7 @@ namespace GravityPuzzle
             if (launchInProgress || RemainingCount <= 0 || string.IsNullOrEmpty(target.AreaId))
                 return false;
 
-            launchInProgress = true;
+            SetLaunchInProgress(true);
             StartCoroutine(PlayRocketBoxSequence(target.AreaId, target.WorldCenter));
             return true;
         }
@@ -461,7 +487,7 @@ namespace GravityPuzzle
             if (tweenConfig == null)
             {
                 Debug.LogError("[RocketBooster] TweenConfig is required for rocket presentation.", this);
-                launchInProgress = false;
+                SetLaunchInProgress(false);
                 yield break;
             }
 
@@ -501,7 +527,7 @@ namespace GravityPuzzle
 
             if (rocket == null)
             {
-                launchInProgress = false;
+                SetLaunchInProgress(false);
                 yield break;
             }
 
@@ -525,6 +551,7 @@ namespace GravityPuzzle
             // back to its pool, so neither keeps the other as a child.
             carry?.EndRocketCarry();
             rocketVisualPool.Return(rocketView);
+            SetLaunchInProgress(false);
         }
 
         /// <summary>
@@ -557,7 +584,7 @@ namespace GravityPuzzle
             }
 
             activeBooster = null;
-            launchInProgress = false;
+            SetLaunchInProgress(false);
             RefreshButtonState();
             return lifted;
         }
@@ -568,7 +595,7 @@ namespace GravityPuzzle
             {
                 if (tweenConfig == null)
                     Debug.LogError("[RocketBooster] TweenConfig is required for rocket presentation.", this);
-                launchInProgress = false;
+                SetLaunchInProgress(false);
                 yield break;
             }
 
@@ -615,7 +642,7 @@ namespace GravityPuzzle
             if (rocket == null || piece == null)
             {
                 if (rocket != null) rocketVisualPool.Return(rocketView);
-                launchInProgress = false;
+                SetLaunchInProgress(false);
                 yield break;
             }
 
@@ -643,7 +670,7 @@ namespace GravityPuzzle
 
             if (rocket == null)
             {
-                launchInProgress = false;
+                SetLaunchInProgress(false);
                 yield break;
             }
 
@@ -710,7 +737,7 @@ namespace GravityPuzzle
             }
 
             activeBooster = null;
-            launchInProgress = false;
+            SetLaunchInProgress(false);
             RefreshButtonState();
         }
 

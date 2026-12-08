@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using DG.Tweening;
 using GravityPuzzle.Config;
 
@@ -46,21 +47,50 @@ namespace GravityPuzzle
         [SerializeField, Tooltip("If true, animations continue playing smoothly even when Time.timeScale == 0 (e.g. during pause menus).")]
         private bool ignoreTimeScale = true;
 
+        private const float MinValidScaleSqrMagnitude = 0.0001f;
+
         // Baseline transform parameters recorded on Awake
         private Vector3 originalScale;
         private Quaternion originalRotation;
+        private Button cachedButton;
+        private bool hasCapturedOriginalScale;
         private bool isPressed;
         private bool hasTweenConfig;
 
         private void Awake()
         {
-            // Store native initial transform state
-            originalScale = transform.localScale;
-            originalRotation = transform.localRotation;
+            cachedButton = GetComponent<Button>();
+            CaptureInitialTransform();
             hasTweenConfig = tweenConfig != null;
 
             if (!hasTweenConfig)
                 Debug.LogWarning("[JuicyButton] TweenConfig is missing; press presentation is disabled.", this);
+        }
+
+        private void OnEnable()
+        {
+            if (!hasCapturedOriginalScale && transform.localScale.sqrMagnitude > MinValidScaleSqrMagnitude)
+            {
+                originalScale = transform.localScale;
+                hasCapturedOriginalScale = true;
+            }
+        }
+
+        private void CaptureInitialTransform()
+        {
+            originalRotation = transform.localRotation;
+
+            // A parent PanelEntrancePresentation may zero localScale in OnEnable
+            // before child Awake runs; never treat zero scale as the resting size.
+            if (transform.localScale.sqrMagnitude > MinValidScaleSqrMagnitude)
+            {
+                originalScale = transform.localScale;
+                hasCapturedOriginalScale = true;
+                return;
+            }
+
+            originalScale = Vector3.one;
+            hasCapturedOriginalScale = false;
         }
 
         private void OnDisable()
@@ -78,6 +108,9 @@ namespace GravityPuzzle
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (cachedButton != null && !cachedButton.IsInteractable())
+                return;
+
             isPressed = true;
 
             if (!hasTweenConfig)

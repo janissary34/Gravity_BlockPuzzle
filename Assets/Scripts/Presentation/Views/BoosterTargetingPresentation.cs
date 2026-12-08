@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using TMPro;
+using DG.Tweening;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Gameplay.Input;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Gameplay.Tutorial;
 using UnityEngine;
@@ -25,6 +27,7 @@ namespace GravityPuzzle.Presentation.Views
         public static BoosterTargetingPresentation Active { get; private set; }
 
         [Header("Scene Presentation")]
+        [SerializeField] private TweenConfig tweenConfig;
         [SerializeField] private GameObject boardDimBackdrop;
         [SerializeField] private GameObject targetingUi;
         [SerializeField] private TMP_Text titleText;
@@ -107,6 +110,13 @@ namespace GravityPuzzle.Presentation.Views
         private BoosterButton cachedTimerButton;
         private TimerBooster cachedTimerBooster;
         private BoosterRewardType? lastAppliedSelectionGlow;
+        private Mode activeTargetingMode;
+        private bool isTargetingVisible;
+        private PuzzlePiece hoveredPiece;
+        private HammerTargetCellOutlineView hoveredOutline;
+        private Tween dimFadeTween;
+        private TweenCallback dimFadeOutCompletedCallback;
+        private float dimBackdropBaseAlpha = .5f;
         private readonly struct HudGroupState
         {
             public readonly CanvasGroup Group;
@@ -145,13 +155,15 @@ namespace GravityPuzzle.Presentation.Views
                 if (boardDimRenderer.sprite == null)
                     boardDimRenderer.sprite = PrototypeBootstrap.GetSquareSprite();
                 boardDimRenderer.sortingOrder = tutorialDimSortingOrder;
+                dimBackdropBaseAlpha = boardDimRenderer.color.a > 0f ? boardDimRenderer.color.a : .5f;
             }
 
+            dimFadeOutCompletedCallback = HandleDimFadeOutCompleted;
             EnsureBoosterButtonGroups();
             PrewarmHammerOutlines();
             ResolveButtonGlowReferences();
             ResolveSparkleReferences();
-            SetVisible(false);
+            SetVisibleImmediate(false);
             RefreshBoosterAvailability();
         }
 
@@ -230,11 +242,17 @@ namespace GravityPuzzle.Presentation.Views
 
         private void OnDisable()
         {
+            KillDimFadeTween(restoreAlpha: true);
+            if (boardDimBackdrop != null)
+                boardDimBackdrop.SetActive(false);
+            ClearHoverTargetInternal();
             BoosterInventoryRuntime.Current.CountChanged -= HandleInventoryCountChanged;
         }
 
         private void OnDestroy()
         {
+            KillDimFadeTween(restoreAlpha: true);
+            ClearHoverTargetInternal();
             ClearPieceHighlights();
             RestoreGameplayHud();
             RestoreInactiveBoosterButtons();
@@ -337,8 +355,24 @@ namespace GravityPuzzle.Presentation.Views
                     hammerCellSize);
         }
 
+        /// <summary>Updates the hover highlight for the pointer position while booster targeting is open.</summary>
+        public static void UpdateHoverTarget(Vector2 screenPosition)
+        {
+            if (Active != null)
+                Active.UpdateHoverTargetInternal(screenPosition);
+        }
+
+        /// <summary>Clears any active hover highlight when the pointer leaves the targeting surface.</summary>
+        public static void ClearHoverTarget()
+        {
+            if (Active != null)
+                Active.ClearHoverTargetInternal();
+        }
+
         private void ShowInternal(Mode mode)
         {
+            activeTargetingMode = mode;
+            ClearHoverTargetInternal();
             HideGameplayHud();
             HideInactiveBoosterButtons(mode);
             SetVisible(true);
@@ -385,6 +419,7 @@ namespace GravityPuzzle.Presentation.Views
 
             HideGameplayHud();
             HideInactiveBoosterButtons(boosterType);
+            KillDimFadeTween(restoreAlpha: true);
             if (boardDimBackdrop != null)
                 boardDimBackdrop.SetActive(true);
 
@@ -484,13 +519,85 @@ namespace GravityPuzzle.Presentation.Views
 
         private void SetVisible(bool visible)
         {
+            if (visible)
+            {
+                isTargetingVisible = true;
+                KillDimFadeTween(restoreAlpha: true);
+                if (boardDimBackdrop != null)
+                    boardDimBackdrop.SetActive(true);
+                if (targetingUi != null)
+                    targetingUi.SetActive(true);
+                return;
+            }
+
+            isTargetingVisible = false;
+            ClearHoverTargetInternal();
+            if (targetingUi != null)
+                targetingUi.SetActive(false);
+
+            float fadeDuration = tweenConfig != null ? tweenConfig.BoosterDimFadeOutDuration : .14f;
+            if (boardDimBackdrop != null && boardDimBackdrop.activeSelf && boardDimRenderer != null && fadeDuration > 0f)
+            {
+                KillDimFadeTween(restoreAlpha: false);
+                dimFadeTween = boardDimRenderer
+                    .DOFade(0f, fadeDuration)
+                    .SetEase(Ease.OutQuad)
+                    .SetLink(boardDimBackdrop, LinkBehaviour.KillOnDisable)
+                    .OnComplete(dimFadeOutCompletedCallback)
+                    .SetAutoKill(true);
+            }
+            else if (boardDimBackdrop != null)
+            {
+                boardDimBackdrop.SetActive(false);
+            }
+
+            CleanupHiddenTargetingPresentation();
+        }
+
+        private void SetVisibleImmediate(bool visible)
+        {
+            isTargetingVisible = visible;
+            KillDimFadeTween(restoreAlpha: true);
+            ClearHoverTargetInternal();
             if (boardDimBackdrop != null)
                 boardDimBackdrop.SetActive(visible);
             if (targetingUi != null)
                 targetingUi.SetActive(visible);
-
             if (!visible)
+                CleanupHiddenTargetingPresentation();
+        }
+
+        private void KillDimFadeTween(bool restoreAlpha)
+        {
+            if (dimFadeTween != null)
             {
+                dimFadeTween.Kill();
+                dimFadeTween = null;
+            }
+
+            if (restoreAlpha && boardDimRenderer != null)
+            {
+                Color c = boardDimRenderer.color;
+                c.a = dimBackdropBaseAlpha;
+                boardDimRenderer.color = c;
+            }
+        }
+
+        private void HandleDimFadeOutCompleted()
+        {
+            dimFadeTween = null;
+            if (boardDimBackdrop != null)
+                boardDimBackdrop.SetActive(false);
+            if (boardDimRenderer != null)
+            {
+                Color c = boardDimRenderer.color;
+                c.a = dimBackdropBaseAlpha;
+                boardDimRenderer.color = c;
+            }
+        }
+
+        private void CleanupHiddenTargetingPresentation()
+        {
                 tutorialTargetIndicator?.Hide();
                 IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
                 bool hammerFirstUse = gate != null &&
@@ -517,6 +624,109 @@ namespace GravityPuzzle.Presentation.Views
                 ReturnHammerCellOutlines();
                 RestoreGameplayHud();
                 RestoreInactiveBoosterButtons();
+        }
+
+        private void UpdateHoverTargetInternal(Vector2 screenPosition)
+        {
+            if (!isTargetingVisible || targetingUi == null || !targetingUi.activeInHierarchy)
+            {
+                ClearHoverTargetInternal();
+                return;
+            }
+
+            IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
+            BoosterRewardType activeType = activeTargetingMode == Mode.Rocket
+                ? BoosterRewardType.Rocket
+                : BoosterRewardType.Hammer;
+            if (gate != null && gate.IsFirstUseActive(activeType))
+            {
+                ClearHoverTargetInternal();
+                return;
+            }
+
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null || !PuzzleDragController.TryScreenToBoardWorld(screenPosition, out Vector2 worldPosition))
+            {
+                ClearHoverTargetInternal();
+                return;
+            }
+
+            PuzzlePiece nextPiece = null;
+            HammerTargetCellOutlineView nextOutline = null;
+            bool isRocket = activeTargetingMode == Mode.Rocket;
+
+            if (BoardTargetResolver.TryResolve(board, worldPosition, out BoardTargetResolver.Target target) &&
+                target.Piece != null && !target.Piece.IsShredderInteractionLocked)
+            {
+                if (isRocket)
+                {
+                    if (!target.Piece.IsMovementLocked)
+                        nextPiece = target.Piece;
+                }
+                else if (UsesWholePieceHammerHighlight(target.Piece))
+                {
+                    nextPiece = target.Piece;
+                }
+                else
+                {
+                    Vector2 probe = target.Piece.TryGetTargetableCellAt(worldPosition, out PuzzlePiece.TargetableCell cell)
+                        ? cell.Center
+                        : worldPosition;
+                    nextOutline = FindHammerOutlineAt(probe);
+                }
+            }
+            else if (BoardTargetResolver.TryResolveBox(board, worldPosition, out _) ||
+                     (!isRocket && BoardTargetResolver.TryResolveFrozenShredder(board, worldPosition, out _)))
+            {
+                nextOutline = FindHammerOutlineAt(worldPosition);
+            }
+
+            if (hoveredPiece != nextPiece)
+            {
+                if (hoveredPiece != null)
+                    hoveredPiece.SetBoosterHoverHighlighted(false);
+                hoveredPiece = nextPiece;
+                if (hoveredPiece != null)
+                {
+                    float hoverScale = tweenConfig != null ? tweenConfig.BoosterHoverScaleMultiplier : 1.05f;
+                    hoveredPiece.SetBoosterHoverHighlighted(true, hoverScale);
+                }
+            }
+
+            if (hoveredOutline != nextOutline)
+            {
+                if (hoveredOutline != null)
+                    hoveredOutline.SetHoverHighlighted(false);
+                hoveredOutline = nextOutline;
+                if (hoveredOutline != null)
+                    hoveredOutline.SetHoverHighlighted(true);
+            }
+        }
+
+        private HammerTargetCellOutlineView FindHammerOutlineAt(Vector2 worldPoint)
+        {
+            for (int index = 0; index < activeHammerOutlines.Count; index++)
+            {
+                HammerTargetCellOutlineView outline = activeHammerOutlines[index];
+                if (outline != null && outline.gameObject.activeInHierarchy && outline.ContainsWorldPoint(worldPoint))
+                    return outline;
+            }
+
+            return null;
+        }
+
+        private void ClearHoverTargetInternal()
+        {
+            if (hoveredPiece != null)
+            {
+                hoveredPiece.SetBoosterHoverHighlighted(false);
+                hoveredPiece = null;
+            }
+
+            if (hoveredOutline != null)
+            {
+                hoveredOutline.SetHoverHighlighted(false);
+                hoveredOutline = null;
             }
         }
 

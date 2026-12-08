@@ -27,6 +27,7 @@ namespace GravityPuzzle
 
         public static bool IsTargeting =>
             activeBooster != null || Time.frameCount <= suppressGameplayThroughFrame;
+        public static bool IsBusy => IsTargeting || activeImpactCount > 0;
 
         [Header("Hammer Booster")]
         [Tooltip("Optional. Assign a Button to wire its click automatically.")]
@@ -60,6 +61,7 @@ namespace GravityPuzzle
 
         private static HammerBooster activeBooster;
         private static int suppressGameplayThroughFrame = -1;
+        private static int activeImpactCount;
         private PrototypeBoard boundBoard;
         private BoosterButton boosterButtonRef;
         private bool impactInProgress;
@@ -133,6 +135,7 @@ namespace GravityPuzzle
         {
             activeBooster = null;
             suppressGameplayThroughFrame = -1;
+            activeImpactCount = 0;
         }
 
         private void OnEnable()
@@ -183,6 +186,21 @@ namespace GravityPuzzle
 
             SetSelectionGlowVisible(false);
             CancelHammerSelection();
+            SetImpactInProgress(false);
+        }
+
+        private void OnDestroy()
+        {
+            SetImpactInProgress(false);
+        }
+
+        private void SetImpactInProgress(bool active)
+        {
+            if (impactInProgress == active)
+                return;
+
+            impactInProgress = active;
+            activeImpactCount = Mathf.Max(0, activeImpactCount + (active ? 1 : -1));
         }
 
         private void HandleInventoryCountChanged(BoosterRewardType changedType, int count)
@@ -223,7 +241,8 @@ namespace GravityPuzzle
             RocketBooster.CancelActiveSelection();
 
             if (GetRemainingUseCount() <= 0 ||
-                boundBoard == null || !boundBoard.IsLevelRunning || LevelTimerUI.IsGameOver)
+                boundBoard == null || !boundBoard.IsLevelRunning ||
+                boundBoard.IsEntranceInputLocked || LevelTimerUI.IsGameOver)
             {
                 Debug.LogWarning(
                     $"[HammerBooster] Activation rejected. board={(boundBoard != null)}, running={(boundBoard != null && boundBoard.IsLevelRunning)}, gameOver={LevelTimerUI.IsGameOver}, targeting={IsTargeting}.",
@@ -330,7 +349,8 @@ namespace GravityPuzzle
         private void ProcessTargetInput()
         {
             if (GetRemainingUseCount() <= 0 ||
-                boundBoard == null || !boundBoard.IsLevelRunning || LevelTimerUI.IsGameOver)
+                boundBoard == null || !boundBoard.IsLevelRunning ||
+                boundBoard.IsEntranceInputLocked || LevelTimerUI.IsGameOver)
             {
                 CancelHammerSelection();
                 return;
@@ -450,7 +470,7 @@ namespace GravityPuzzle
             impactTargetsWholePiece = false;
             impactBoxAreaId = target.AreaId;
             impactFrozenShredderSection = -1;
-            impactInProgress = true;
+            SetImpactInProgress(true);
             impactSucceeded = false;
             PlayHammerSwing(null, target.WorldCenter, target.WorldCenter);
             return true;
@@ -464,7 +484,7 @@ namespace GravityPuzzle
             impactTargetsWholePiece = false;
             impactBoxAreaId = null;
             impactFrozenShredderSection = target.SectionIndex;
-            impactInProgress = true;
+            SetImpactInProgress(true);
             impactSucceeded = false;
             PlayHammerSwing(null, target.WorldCenter, target.WorldCenter);
             return true;
@@ -494,7 +514,7 @@ namespace GravityPuzzle
             impactFrozenShredderSection = -1;
             if (!impactTargetsWholePiece)
                 PuzzleDragController.CancelGridFallForTargetedAction(piece);
-            impactInProgress = true;
+            SetImpactInProgress(true);
             impactSucceeded = false;
             PlayHammerSwing(piece, gameplayImpactPosition, visualImpactPosition);
             return true;
@@ -508,14 +528,14 @@ namespace GravityPuzzle
             if (tweenConfig == null)
             {
                 Debug.LogError("[HammerBooster] TweenConfig is required for hammer presentation.", this);
-                impactInProgress = false;
+                SetImpactInProgress(false);
                 return;
             }
 
             if (!TryRentHammerVisual(out BoosterVisualView hammerView))
             {
                 ApplyHammerImpact(piece, gameplayImpactPosition);
-                impactInProgress = false;
+                SetImpactInProgress(false);
                 if (TopologyEditingEnabled)
                     ConsumeHammerUse();
                 return;
@@ -576,10 +596,11 @@ namespace GravityPuzzle
             swing.OnComplete(() =>
             {
                 hammerVisualPool.Return(hammerView);
-                impactInProgress = false;
+                SetImpactInProgress(false);
                 if (TopologyEditingEnabled)
                     ConsumeHammerUse();
             });
+            swing.OnKill(() => SetImpactInProgress(false));
         }
 
         private Vector3 GetImpactAlignedRootPosition(

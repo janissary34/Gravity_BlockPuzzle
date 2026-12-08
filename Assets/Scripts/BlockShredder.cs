@@ -884,15 +884,17 @@ namespace GravityPuzzle
                 !zone.ContainsMapExitFootprint(piece))
                 return false;
 
-            // A combined block whose whole group can leave rides down intact;
-            // otherwise only this piece leaves and its joints break here.
+            // A combined block leaves only when its entire joint group can leave together (ADR-008).
+            // If any partner is supported (e.g. resting on an obstacle or floor) or locked, keep
+            // the combined block intact on the grid instead of breaking its joints at map exit.
             PrototypeBoard groupBoard = PrototypeBoard.Active;
             if (groupBoard != null)
             {
                 groupBoard.CollectJointGroupPieces(piece, mapExitGroupBuffer);
-                if (mapExitGroupBuffer.Count > 1 && zone.ContainsMapExitGroupFootprint(mapExitGroupBuffer))
+                if (mapExitGroupBuffer.Count > 1)
                 {
-                    bool capturedGroup = TryCaptureJointGroupAtMapExit(groupBoard, mapExitGroupBuffer, zone);
+                    bool capturedGroup = zone.ContainsMapExitGroupFootprint(mapExitGroupBuffer) &&
+                                         TryCaptureJointGroupAtMapExit(groupBoard, mapExitGroupBuffer, zone);
                     mapExitGroupBuffer.Clear();
                     return capturedGroup;
                 }
@@ -900,6 +902,7 @@ namespace GravityPuzzle
                 mapExitGroupBuffer.Clear();
             }
 
+            PuzzleDragController.CancelGridFallForShredderCapture(piece);
             float handoffSpeed = piece.GridFallView != null
                 ? piece.GridFallView.ConsumeHandoffSpeedThisFrame()
                 : 0f;
@@ -963,9 +966,9 @@ namespace GravityPuzzle
             for (int index = 0; index < group.Count; index++)
             {
                 PuzzlePiece member = group[index];
+                PuzzleDragController.CancelGridFallForShredderCapture(member);
                 if (member.GridFallView != null)
                     handoffSpeed = Mathf.Max(handoffSpeed, member.GridFallView.ConsumeHandoffSpeedThisFrame());
-                PuzzleDragController.CancelGridFallForShredderCapture(member);
             }
 
             for (int index = 0; index < group.Count; index++)
@@ -2354,6 +2357,7 @@ namespace GravityPuzzle
             {
                 particleShredAudioSource.clip = particleShredClip;
                 particleShredAudioSource.loop = true;
+                particleShredAudioSource.pitch = SoundFeedbackRuntime.GetShredderLoopPitchMultiplier();
                 particleShredAudioSource.Play();
             }
         }
@@ -2370,6 +2374,7 @@ namespace GravityPuzzle
 
                 particleShredAudioSource.clip = particleShredClip;
                 particleShredAudioSource.loop = true;
+                particleShredAudioSource.pitch = SoundFeedbackRuntime.GetShredderLoopPitchMultiplier();
                 if (!particleShredAudioSource.isPlaying)
                 {
                     particleShredAudioSource.Play();
@@ -2380,9 +2385,11 @@ namespace GravityPuzzle
         private void StopContinuousShredSound()
         {
             activeShredSoundCount = Mathf.Max(0, activeShredSoundCount - 1);
-            if (activeShredSoundCount == 0 && particleShredAudioSource != null && particleShredAudioSource.isPlaying)
+            if (activeShredSoundCount == 0 && particleShredAudioSource != null)
             {
-                particleShredAudioSource.Stop();
+                if (particleShredAudioSource.isPlaying)
+                    particleShredAudioSource.Stop();
+                particleShredAudioSource.pitch = 1f;
             }
         }
     }

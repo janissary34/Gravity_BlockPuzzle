@@ -132,6 +132,7 @@ namespace GravityPuzzle
         private int uiCoinOriginalSiblingIndex = -1;
         private bool uiCoinRaised;
         private PrototypeBoard retryConfirmationPausedBoard;
+        private PrototypeBoard retryConfirmationIdleHintPausedBoard;
 
         private void Awake()
         {
@@ -997,21 +998,30 @@ namespace GravityPuzzle
 
         private void PauseTimerForRetryConfirmation()
         {
-            if (retryConfirmationPausedBoard != null)
+            PrototypeBoard activeBoard = PrototypeBoard.Active;
+            if (activeBoard == null)
                 return;
 
-            PrototypeBoard activeBoard = PrototypeBoard.Active;
-            if (activeBoard != null && activeBoard.TryPauseTimer(this))
+            if (retryConfirmationPausedBoard == null && activeBoard.TryPauseTimer(this))
                 retryConfirmationPausedBoard = activeBoard;
+
+            if (retryConfirmationIdleHintPausedBoard == null && activeBoard.TryPauseIdleHint(this))
+                retryConfirmationIdleHintPausedBoard = activeBoard;
         }
 
         private void ResumeTimerForRetryConfirmation()
         {
-            if (retryConfirmationPausedBoard == null)
-                return;
+            if (retryConfirmationPausedBoard != null)
+            {
+                retryConfirmationPausedBoard.ResumeTimer(this);
+                retryConfirmationPausedBoard = null;
+            }
 
-            retryConfirmationPausedBoard.ResumeTimer(this);
-            retryConfirmationPausedBoard = null;
+            if (retryConfirmationIdleHintPausedBoard != null)
+            {
+                retryConfirmationIdleHintPausedBoard.ResumeIdleHint(this);
+                retryConfirmationIdleHintPausedBoard = null;
+            }
         }
 
         // Hook this up to your "Main Menu" button's OnClick event in the inspector

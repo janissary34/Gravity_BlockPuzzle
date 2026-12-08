@@ -110,6 +110,9 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Dedicated 2D AudioSource for the shredder piece-completed cue. Its pitch rises with the combo, so it must not be shared with other cues. When empty the cue plays on the shared source without the combo pitch.")]
         [SerializeField] private AudioSource shredderComboAudioSource;
 
+        [Tooltip("Optional dedicated 2D AudioSource for size-pitched piece landing cues.")]
+        [SerializeField] private AudioSource pieceLandingAudioSource;
+
         [Header("Ice Block Particles")]
         [Tooltip("Prefab template prewarmed once per possible ice block. A separate instance plays at every ice block.")]
         [SerializeField] private ParticleSystem iceCrackParticleSystem;
@@ -124,10 +127,18 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Any ParticleSystem (scene object or prefab). Two copies are prewarmed and reconfigured from BombExplosionConfig.")]
         [SerializeField] private ParticleSystem bombExplosionParticleSystem;
 
+        [Header("Bomb Fuse")]
+        [Tooltip("Optional override for the looping fuse particle prefab played on urgent bombs. Falls back to PieceVisualConfig.BombFuseParticlePrefab when empty.")]
+        [SerializeField] private ParticleSystem bombFuseParticleSystem;
+        [Tooltip("Optional dedicated 2D AudioSource for the final-10-second bomb fuse burning cue. Falls back to SoundFeedbackConfig.BombFuseBurningSourcePrefab when empty.")]
+        [SerializeField] private AudioSource bombFuseBurningAudioSource;
+
         [Tooltip("Optional parent for inactive pooled pieces. Uses this object when empty.")]
         [SerializeField] private Transform poolParent;
 
         private PoolService poolService;
+        private AudioSource activeBombFuseAudioSource;
+        private AudioSource activePieceLandingAudioSource;
         private bool isReady;
 
         private void Awake()
@@ -153,7 +164,17 @@ namespace GravityPuzzle.Bootstrap
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             if (soundFeedbackAudioSource == null)
                 soundFeedbackAudioSource = GetComponent<AudioSource>();
-            SoundFeedbackRuntime.Configure(soundFeedbackConfig, soundFeedbackAudioSource, clockTickingAudioSource, shredderComboAudioSource);
+            activeBombFuseAudioSource = bombFuseBurningAudioSource;
+            activePieceLandingAudioSource = pieceLandingAudioSource;
+            if (activePieceLandingAudioSource == null && soundFeedbackConfig != null && soundFeedbackConfig.PieceLandingSourcePrefab != null)
+                activePieceLandingAudioSource = Instantiate(soundFeedbackConfig.PieceLandingSourcePrefab, transform);
+            SoundFeedbackRuntime.Configure(
+                soundFeedbackConfig,
+                soundFeedbackAudioSource,
+                clockTickingAudioSource,
+                shredderComboAudioSource,
+                activeBombFuseAudioSource,
+                activePieceLandingAudioSource);
 
             if (gameplayCamera == null)
             {
@@ -253,6 +274,22 @@ namespace GravityPuzzle.Bootstrap
                 parent,
                 iceEffectCapacity));
 
+            ParticleSystem fuseTemplate = bombFuseParticleSystem != null
+                ? bombFuseParticleSystem
+                : (pieceVisualConfig != null ? pieceVisualConfig.BombFuseParticlePrefab : null);
+            int bombFuseCapacity = CountBombPieces(selectedLevel);
+            RuntimePieceFactory.SetBombFuseParticleVfx(
+                fuseTemplate != null && bombFuseCapacity > 0
+                    ? new BombFuseParticleVfxPool(fuseTemplate, parent, bombFuseCapacity)
+                    : null);
+            if (activeBombFuseAudioSource == null && bombFuseCapacity > 0 &&
+                soundFeedbackConfig != null && soundFeedbackConfig.BombFuseBurningSourcePrefab != null)
+            {
+                activeBombFuseAudioSource = Instantiate(soundFeedbackConfig.BombFuseBurningSourcePrefab, parent);
+                activeBombFuseAudioSource.name = "BombFuseAudioSource";
+                SoundFeedbackRuntime.SetBombFuseBurningSource(activeBombFuseAudioSource);
+            }
+
             RuntimePieceFactory.SetPresentationMode(poolConfig.UseVoxelShardGrid);
 
             if (poolConfig.UseVoxelShardGrid)
@@ -293,7 +330,14 @@ namespace GravityPuzzle.Bootstrap
         {
             GravityLevelRuntime.PlayerCoinAmountChanged -= HandlePlayerCoinAmountChanged;
             HapticFeedbackRuntime.StopAll();
-            SoundFeedbackRuntime.Release(soundFeedbackAudioSource, clockTickingAudioSource, shredderComboAudioSource);
+            SoundFeedbackRuntime.Release(
+                soundFeedbackAudioSource,
+                clockTickingAudioSource,
+                shredderComboAudioSource,
+                activeBombFuseAudioSource,
+                activePieceLandingAudioSource);
+            activeBombFuseAudioSource = null;
+            activePieceLandingAudioSource = null;
         }
 
         private void HandlePlayerCoinAmountChanged(int coinAmount)
@@ -460,13 +504,19 @@ namespace GravityPuzzle.Bootstrap
 
         private static bool HasBombPiece(GravityLevelDefinition level)
         {
+            return CountBombPieces(level) > 0;
+        }
+
+        private static int CountBombPieces(GravityLevelDefinition level)
+        {
+            int count = 0;
             foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
             {
                 if (piece != null && piece.specialBlockType == PieceSpecialBlockType.Bomb)
-                    return true;
+                    count++;
             }
 
-            return false;
+            return count;
         }
 
         private void Start()

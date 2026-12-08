@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GravityPuzzle.Config;
 using UnityEngine;
 
@@ -16,12 +17,17 @@ namespace GravityPuzzle.Infrastructure.Services
         private static AudioSource source;
         private static AudioSource clockTickingSource;
         private static AudioSource shredderComboSource;
+        private static AudioSource bombFuseBurningSource;
+        private static AudioSource pieceLandingSource;
         private static int shredderComboStep;
         private static float lastShredderCompletionTime = float.NegativeInfinity;
         private static int lastShredderCompletionFrame = -1;
         private static bool preferenceLoaded;
         private static bool soundEnabled = true;
         private static bool clockTickingRequested;
+        private static bool bombFuseBurningPaused;
+        private static bool bombFuseBurningStartedPlayback;
+        private static readonly Dictionary<int, float> urgentBurningBombUrgencies = new Dictionary<int, float>(8);
         private static int lastElevatorOpenFrame = -1;
         private static int lastBoxCounterStepFrame = -1;
         private static int lastBoxBreakFrame = -1;
@@ -32,6 +38,10 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastScissorCutFrame = -1;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence pieceLandings = new ShuffledClipSequence();
+        private static float nextPieceLandingSoundTime;
+        private static readonly ShuffledClipSequence lockedPieceTaps = new ShuffledClipSequence();
+        private static float nextLockedPieceTapSoundTime;
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence freezeTimerImpacts = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence rocketLaunches = new ShuffledClipSequence();
@@ -64,24 +74,38 @@ namespace GravityPuzzle.Infrastructure.Services
             SoundFeedbackConfig value,
             AudioSource audioSource,
             AudioSource clockTickSource = null,
-            AudioSource shredderComboAudioSource = null)
+            AudioSource shredderComboAudioSource = null,
+            AudioSource bombFuseAudioSource = null,
+            AudioSource pieceLandingAudioSource = null)
         {
             if (clockTickingSource != null && clockTickingSource != clockTickSource && clockTickingSource.isPlaying)
                 clockTickingSource.Stop();
+            if (bombFuseBurningSource != null && bombFuseBurningSource != bombFuseAudioSource && bombFuseBurningSource.isPlaying)
+                bombFuseBurningSource.Stop();
 
             config = value;
             source = audioSource;
             clockTickingSource = clockTickSource;
             shredderComboSource = shredderComboAudioSource;
+            bombFuseBurningSource = bombFuseAudioSource;
+            pieceLandingSource = pieceLandingAudioSource;
             if (shredderComboSource != null)
             {
                 shredderComboSource.playOnAwake = false;
                 shredderComboSource.loop = false;
             }
+            if (pieceLandingSource != null)
+            {
+                pieceLandingSource.playOnAwake = false;
+                pieceLandingSource.loop = false;
+            }
             shredderComboStep = 0;
             lastShredderCompletionTime = float.NegativeInfinity;
             lastShredderCompletionFrame = -1;
             clockTickingRequested = false;
+            bombFuseBurningPaused = false;
+            bombFuseBurningStartedPlayback = false;
+            urgentBurningBombUrgencies.Clear();
             lastElevatorOpenFrame = -1;
             lastBoxCounterStepFrame = -1;
             lastBoxBreakFrame = -1;
@@ -93,6 +117,10 @@ namespace GravityPuzzle.Infrastructure.Services
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
+            pieceLandings.Reset(config != null ? config.PieceLandingClips : null);
+            nextPieceLandingSoundTime = 0f;
+            lockedPieceTaps.Reset(config != null ? config.LockedPieceTapClips : null);
+            nextLockedPieceTapSoundTime = 0f;
             hammerBreaks.Reset(config != null ? config.HammerBreakClips : null);
             freezeTimerImpacts.Reset(config != null ? config.FreezeTimerImpactClips : null);
             rocketLaunches.Reset(config != null ? config.RocketLaunchClips : null);
@@ -120,6 +148,17 @@ namespace GravityPuzzle.Infrastructure.Services
                     clockTickingSource.Stop();
             }
 
+            if (bombFuseBurningSource != null)
+            {
+                bombFuseBurningSource.playOnAwake = false;
+                bombFuseBurningSource.loop = true;
+                bombFuseBurningSource.spatialBlend = 0f;
+                bombFuseBurningSource.clip = config != null ? config.BombFuseBurningClip : null;
+                bombFuseBurningSource.volume = config != null ? config.BombFuseBurningVolume : 1f;
+                if (bombFuseBurningSource.isPlaying)
+                    bombFuseBurningSource.Stop();
+            }
+
             soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
             preferenceLoaded = true;
             ApplySoundState(soundEnabled);
@@ -144,7 +183,9 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void Release(
             AudioSource audioSource,
             AudioSource clockTickSource = null,
-            AudioSource shredderComboAudioSource = null)
+            AudioSource shredderComboAudioSource = null,
+            AudioSource bombFuseAudioSource = null,
+            AudioSource pieceLandingAudioSource = null)
         {
             if (source == audioSource)
                 source = null;
@@ -152,12 +193,25 @@ namespace GravityPuzzle.Infrastructure.Services
             if (shredderComboAudioSource != null && shredderComboSource == shredderComboAudioSource)
                 shredderComboSource = null;
 
+            if (pieceLandingAudioSource != null && pieceLandingSource == pieceLandingAudioSource)
+                pieceLandingSource = null;
+
             if (clockTickSource != null && clockTickingSource == clockTickSource)
             {
                 if (clockTickingSource.isPlaying)
                     clockTickingSource.Stop();
                 clockTickingSource = null;
                 clockTickingRequested = false;
+            }
+
+            if (bombFuseAudioSource != null && bombFuseBurningSource == bombFuseAudioSource)
+            {
+                if (bombFuseBurningSource.isPlaying)
+                    bombFuseBurningSource.Stop();
+                bombFuseBurningSource = null;
+                bombFuseBurningPaused = false;
+                bombFuseBurningStartedPlayback = false;
+                urgentBurningBombUrgencies.Clear();
             }
         }
 
@@ -170,6 +224,66 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void PieceDropped()
         {
             if (config != null) Play(pieceDrops.Next(), config.PieceDropVolume);
+        }
+
+        /// <summary>Played when a piece lands after a long gravity fall, rate-limited and pitched by size.</summary>
+        public static void PieceLanded(int cellCount)
+        {
+            if (config == null)
+                return;
+
+            float now = Time.unscaledTime;
+            if (now < nextPieceLandingSoundTime)
+                return;
+
+            AudioClip clip = pieceLandings.Next();
+            if (clip == null)
+                return;
+
+            nextPieceLandingSoundTime = now + config.PieceLandingMinInterval;
+            if (pieceLandingSource != null)
+            {
+                int maxCells = Mathf.Max(2, config.PieceLandingLargeCellCount);
+                float t = Mathf.Clamp01((Mathf.Max(1, cellCount) - 1f) / (maxCells - 1f));
+                float pitch = Mathf.Lerp(config.PieceLandingSmallPitch, config.PieceLandingLargePitch, t);
+                pieceLandingSource.pitch = Mathf.Clamp(pitch + UnityEngine.Random.Range(-.02f, .02f), .5f, 1.5f);
+                Play(pieceLandingSource, clip, config.PieceLandingVolume);
+                return;
+            }
+
+            Play(clip, config.PieceLandingVolume);
+        }
+
+        /// <summary>Played when the player taps a piece locked by Ice, Key/Lock, or Rope.</summary>
+        public static void LockedPieceTapped()
+        {
+            if (config == null)
+                return;
+
+            float now = Time.unscaledTime;
+            if (now < nextLockedPieceTapSoundTime)
+                return;
+
+            AudioClip clip = lockedPieceTaps.Next();
+            if (clip == null)
+                return;
+
+            nextLockedPieceTapSoundTime = now + config.LockedPieceTapMinInterval;
+            Play(clip, config.LockedPieceTapVolume);
+        }
+
+        /// <summary>Returns the continuous shredder grinding pitch multiplier for the current combo chain.</summary>
+        public static float GetShredderLoopPitchMultiplier()
+        {
+            if (config == null || config.ShredderComboSemitoneStep <= 0f || config.ShredderLoopComboPitchScale <= 0f)
+                return 1f;
+
+            int step = NextShredderComboStep;
+            if (step <= 0)
+                return 1f;
+
+            float semitones = step * config.ShredderComboSemitoneStep * config.ShredderLoopComboPitchScale;
+            return Mathf.Pow(2f, semitones / 12f);
         }
 
         public static void HammerBreak()
@@ -406,6 +520,103 @@ namespace GravityPuzzle.Infrastructure.Services
             UpdateClockTickingPlayback();
         }
 
+        public static void SetBombFuseBurningSource(AudioSource bombFuseAudioSource)
+        {
+            if (bombFuseBurningSource != null && bombFuseBurningSource != bombFuseAudioSource && bombFuseBurningSource.isPlaying)
+                bombFuseBurningSource.Stop();
+
+            bombFuseBurningSource = bombFuseAudioSource;
+            if (bombFuseBurningSource != null)
+            {
+                bombFuseBurningSource.playOnAwake = false;
+                bombFuseBurningSource.loop = true;
+                bombFuseBurningSource.spatialBlend = 0f;
+                bombFuseBurningSource.clip = config != null ? config.BombFuseBurningClip : null;
+                bombFuseBurningSource.volume = config != null ? config.BombFuseBurningVolume : 1f;
+                if (bombFuseBurningSource.isPlaying)
+                    bombFuseBurningSource.Stop();
+            }
+
+            UpdateBombFuseBurningPlayback();
+        }
+
+        /// <summary>
+        /// Tracks active urgent bombs (final 10 seconds) so the looping fuse-burning track
+        /// plays continuously across that window without overlapping or cutting off prematurely.
+        /// </summary>
+        public static void SetBombUrgencyBurning(int bombInstanceId, bool active)
+        {
+            SetBombUrgencyBurning(bombInstanceId, active, 1f);
+        }
+
+        /// <summary>
+        /// Updates urgency (0 at window start -> 1 at explosion) for an active burning bomb so
+        /// fuse audio scales smoothly upward as the bomb approaches detonation.
+        /// </summary>
+        public static void SetBombUrgencyBurning(int bombInstanceId, bool active, float normalizedUrgency)
+        {
+            if (active)
+            {
+                float clamped = Mathf.Clamp01(normalizedUrgency);
+                bool hadEntry = urgentBurningBombUrgencies.TryGetValue(bombInstanceId, out float previous);
+                bool urgencyChanged = !hadEntry || Mathf.Abs(clamped - previous) >= .002f;
+                if (urgencyChanged)
+                    urgentBurningBombUrgencies[bombInstanceId] = clamped;
+
+                bool needsPlaybackStart = bombFuseBurningSource != null && IsSoundEnabled &&
+                    !bombFuseBurningPaused && !bombFuseBurningSource.isPlaying;
+                if (!urgencyChanged && !needsPlaybackStart)
+                    return;
+
+                if (hadEntry && !needsPlaybackStart && bombFuseBurningSource != null && bombFuseBurningSource.isPlaying && config != null)
+                {
+                    bombFuseBurningSource.volume = ComputeBombFuseBurningVolume();
+                    return;
+                }
+            }
+            else if (!urgentBurningBombUrgencies.Remove(bombInstanceId))
+            {
+                return;
+            }
+
+            UpdateBombFuseBurningPlayback();
+        }
+
+        public static void SetBombFuseBurningPaused(bool paused)
+        {
+            if (bombFuseBurningPaused == paused)
+                return;
+
+            bombFuseBurningPaused = paused;
+            UpdateBombFuseBurningPlayback();
+        }
+
+        public static void ClearAllBombFuseBurning()
+        {
+            urgentBurningBombUrgencies.Clear();
+            bombFuseBurningPaused = false;
+            bombFuseBurningStartedPlayback = false;
+            UpdateBombFuseBurningPlayback();
+        }
+
+        /// <summary>
+        /// Keeps the looping fuse-burning clip inside its continuous active window
+        /// so trailing/leading silence on the authored asset does not cause drops.
+        /// </summary>
+        public static void TickBombFuseLoop()
+        {
+            if (bombFuseBurningSource == null || !bombFuseBurningSource.isPlaying ||
+                bombFuseBurningPaused || urgentBurningBombUrgencies.Count == 0 ||
+                config == null || config.BombFuseBurningClip == null)
+            {
+                return;
+            }
+
+            AudioClip clip = config.BombFuseBurningClip;
+            if (clip.length > 3f && bombFuseBurningSource.time >= clip.length - .65f)
+                bombFuseBurningSource.time = .42f;
+        }
+
         private static void EnsurePreferenceLoaded()
         {
             if (preferenceLoaded)
@@ -434,7 +645,15 @@ namespace GravityPuzzle.Infrastructure.Services
                     shredderComboSource.Stop();
             }
 
+            if (pieceLandingSource != null)
+            {
+                pieceLandingSource.mute = !enabled;
+                if (!enabled)
+                    pieceLandingSource.Stop();
+            }
+
             UpdateClockTickingPlayback();
+            UpdateBombFuseBurningPlayback();
 
             SoundEnabledChanged?.Invoke(enabled);
         }
@@ -457,11 +676,93 @@ namespace GravityPuzzle.Infrastructure.Services
             EnsureClipLoaded(config.ClockTickingClip);
             if (clockTickingSource.clip != config.ClockTickingClip)
                 clockTickingSource.clip = config.ClockTickingClip;
-            clockTickingSource.volume = config.ClockTickingVolume;
+            clockTickingSource.volume = ComputeClockTickingVolume();
             clockTickingSource.loop = true;
 
             if (!clockTickingSource.isPlaying)
                 clockTickingSource.Play();
+        }
+
+        private static float ComputeClockTickingVolume()
+        {
+            if (config == null)
+                return 1f;
+
+            bool bombFuseActive = !bombFuseBurningPaused &&
+                urgentBurningBombUrgencies.Count > 0 &&
+                config.BombFuseBurningClip != null;
+            return bombFuseActive
+                ? config.ClockTickingVolume * config.ClockTickingBombDuckMultiplier
+                : config.ClockTickingVolume;
+        }
+
+        private static void UpdateClockTickingVolumeIfPlaying()
+        {
+            if (clockTickingSource != null && clockTickingSource.isPlaying)
+                clockTickingSource.volume = ComputeClockTickingVolume();
+        }
+
+        private static void UpdateBombFuseBurningPlayback()
+        {
+            if (bombFuseBurningSource == null)
+            {
+                UpdateClockTickingVolumeIfPlaying();
+                return;
+            }
+
+            bool enabled = IsSoundEnabled;
+            bombFuseBurningSource.mute = !enabled;
+
+            if (urgentBurningBombUrgencies.Count == 0 || !enabled || config == null || config.BombFuseBurningClip == null)
+            {
+                bombFuseBurningStartedPlayback = false;
+                if (bombFuseBurningSource.isPlaying)
+                    bombFuseBurningSource.Stop();
+                UpdateClockTickingVolumeIfPlaying();
+                return;
+            }
+
+            if (bombFuseBurningPaused)
+            {
+                if (bombFuseBurningSource.isPlaying)
+                    bombFuseBurningSource.Pause();
+                UpdateClockTickingVolumeIfPlaying();
+                return;
+            }
+
+            EnsureClipLoaded(config.BombFuseBurningClip);
+            if (bombFuseBurningSource.clip != config.BombFuseBurningClip)
+                bombFuseBurningSource.clip = config.BombFuseBurningClip;
+            bombFuseBurningSource.playOnAwake = false;
+            bombFuseBurningSource.volume = ComputeBombFuseBurningVolume();
+            bombFuseBurningSource.loop = true;
+
+            if (!bombFuseBurningSource.isPlaying)
+            {
+                if (!bombFuseBurningStartedPlayback && config.BombFuseBurningClip.length > 3f)
+                    bombFuseBurningSource.time = .35f;
+
+                bombFuseBurningSource.Play();
+                bombFuseBurningStartedPlayback = true;
+            }
+
+            UpdateClockTickingVolumeIfPlaying();
+        }
+
+        private static float ComputeBombFuseBurningVolume()
+        {
+            if (config == null)
+                return 1f;
+
+            float peak = config.BombFuseBurningVolume;
+            float maxUrgency = 0f;
+            foreach (float urgency in urgentBurningBombUrgencies.Values)
+            {
+                if (urgency > maxUrgency)
+                    maxUrgency = urgency;
+            }
+
+            return peak * Mathf.Lerp(config.BombFuseBurningStartVolumeScale, 1f, Mathf.Clamp01(maxUrgency));
         }
 
         private static void Play(AudioClip clip, float volume)

@@ -30,6 +30,7 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private BoosterRewardContentView[] rewardContents;
 
         private PrototypeBoard pausedBoard;
+        private PrototypeBoard idleHintPausedBoard;
         private BoosterRewardConfig selectedRewardConfig;
         private bool[] hudObjectsWereActive;
         private bool hudIsHidden;
@@ -118,8 +119,13 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             PrototypeBoard activeBoard = PrototypeBoard.Active;
-            if (activeBoard != null && activeBoard.TryPauseTimer(this))
-                pausedBoard = activeBoard;
+            if (activeBoard != null)
+            {
+                if (activeBoard.TryPauseTimer(this))
+                    pausedBoard = activeBoard;
+                if (idleHintPausedBoard == null && activeBoard.TryPauseIdleHint(this))
+                    idleHintPausedBoard = activeBoard;
+            }
         }
 
         private void OnDisable()
@@ -186,12 +192,19 @@ namespace GravityPuzzle.Presentation.Views
             {
                 pausedBoard = board;
                 board.TryPauseTimer(this);
+                if (idleHintPausedBoard == null && board.TryPauseIdleHint(this))
+                    idleHintPausedBoard = board;
             }
             else
             {
                 PrototypeBoard activeBoard = PrototypeBoard.Active;
-                if (activeBoard != null && activeBoard.TryPauseTimer(this))
-                    pausedBoard = activeBoard;
+                if (activeBoard != null)
+                {
+                    if (activeBoard.TryPauseTimer(this))
+                        pausedBoard = activeBoard;
+                    if (idleHintPausedBoard == null && activeBoard.TryPauseIdleHint(this))
+                        idleHintPausedBoard = activeBoard;
+                }
             }
 
             GrantInitialBoosterIfApplicable(levelNumber);
@@ -370,11 +383,17 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ResumeTimer()
         {
-            if (pausedBoard == null)
-                return;
+            if (pausedBoard != null)
+            {
+                pausedBoard.ResumeTimer(this);
+                pausedBoard = null;
+            }
 
-            pausedBoard.ResumeTimer(this);
-            pausedBoard = null;
+            if (idleHintPausedBoard != null)
+            {
+                idleHintPausedBoard.ResumeIdleHint(this);
+                idleHintPausedBoard = null;
+            }
         }
 
         private bool IsOverlayVisible => overlayRoot != null ? overlayRoot.activeSelf : gameObject.activeSelf;

@@ -99,6 +99,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         private static IRuntimePieceRootProvider rootProvider;
         private static PieceVisualConfig pieceVisualConfig;
         private static IIceBlockParticleVfx iceParticleVfx;
+        private static IBombFuseParticleVfx bombFuseParticleVfx;
         private static bool useVoxelShardGrid = false;
         private static readonly HashSet<string> warnedMissingVisualIds = new HashSet<string>();
         private static readonly HashSet<string> warnedMissingPaletteIds = new HashSet<string>();
@@ -123,6 +124,11 @@ namespace GravityPuzzle.Gameplay.Pieces
         public static void SetIceParticleVfx(IIceBlockParticleVfx particleVfx)
         {
             iceParticleVfx = particleVfx;
+        }
+
+        public static void SetBombFuseParticleVfx(IBombFuseParticleVfx particleVfx)
+        {
+            bombFuseParticleVfx = particleVfx;
         }
 
         public static void SetPresentationMode(bool useVoxelGrid)
@@ -339,6 +345,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             sharedOutlineMaterial = null;
             pieceVisualConfig = null;
             iceParticleVfx = null;
+            bombFuseParticleVfx = null;
             warnedMissingVisualIds.Clear();
             warnedMissingPaletteIds.Clear();
             warnedUnsupportedPaletteIds.Clear();
@@ -718,6 +725,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             RuntimePieceOutlineGrid outlineGrid)
         {
             puzzlePiece.ConfigureIceParticleVfx(iceParticleVfx);
+            puzzlePiece.ConfigureBombFuseParticleVfx(bombFuseParticleVfx);
             puzzlePiece.ConfigurePresentationMaterials(
                 presentationMaterial,
                 pieceVisualConfig != null ? pieceVisualConfig.IceMaterial : null,
@@ -763,7 +771,18 @@ namespace GravityPuzzle.Gameplay.Pieces
                 pieceVisualConfig != null ? pieceVisualConfig.KeyLockBadgeFill : .8f,
                 GetFallbackSpriteMaterial(),
                 ResolveKeyLockColor(definition),
-                BuildRopeScissorSetup(level, definition)));
+                BuildRopeScissorSetup(level, definition),
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseGlowSprite : null,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseGlowNormalizedOffset : new Vector2(.24f, .28f),
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseNormalizedOffset : new Vector2(.411f, .354f),
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseScale : .18f,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseCordSprite : null,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseCordMaterial : null,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseOverlayMaterial : null,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseCordBaseNormalizedOffset : new Vector2(.28f, .34f),
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseCordLengthFraction : .44f,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseCordAngleDegrees : 28f,
+                pieceVisualConfig != null ? pieceVisualConfig.BombFuseStubClipMinNormalized : new Vector2(.26f, .315f)));
             puzzlePiece.ConfigureOutlineGrid(outlineGrid);
             ConfigureOutline(puzzlePiece);
             if (content.VoxelShards != null && content.VoxelShards.Count > 0)

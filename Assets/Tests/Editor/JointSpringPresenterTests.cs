@@ -292,6 +292,85 @@ public sealed class JointSpringPresenterTests
         }
     }
 
+    [Test]
+    public void TiledStraightSprite_ResolvesAuthoredStudAnchors()
+    {
+        var anchorConfig = AssetDatabase.LoadAssetAtPath<JointAnchorConfig>("Assets/Config/Presentation/JointAnchorConfig.asset");
+        var sprite3x1 = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/BrickBlock_3x1_Generated.png");
+        Assert.That(anchorConfig, Is.Not.Null);
+        Assert.That(sprite3x1, Is.Not.Null);
+
+        var springPrefab = AssetDatabase.LoadAssetAtPath<JointSpringView>("Assets/MainPrefabs/JointSpringView.prefab");
+        var horizSpringSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Features_Sprites.png");
+        var root = new GameObject("TiledSpringTestRoot");
+        var level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+        level.boardColumns = 6;
+        level.boardRows = 6;
+        level.subdivisions = 4;
+
+        try
+        {
+            var board = root.AddComponent<PrototypeBoard>();
+            var presenter = root.AddComponent<JointSpringPresenter>();
+            SetPrivateField(presenter, "springPrefab", springPrefab);
+            SetPrivateField(presenter, "anchorConfig", anchorConfig);
+
+            var horizSpringField = typeof(JointAnchorConfig).GetField("springSprite", BindingFlags.Instance | BindingFlags.NonPublic);
+            Sprite authoredSpringSprite = (Sprite)horizSpringField.GetValue(anchorConfig);
+            SetPrivateField(presenter, "springSprite", authoredSpringSprite != null ? authoredSpringSprite : horizSpringSprite);
+
+            var p0Go = new GameObject("Piece0");
+            p0Go.transform.SetParent(root.transform, false);
+            var piece0 = p0Go.AddComponent<PuzzlePiece>();
+            piece0.ConfigureSourcePieceId(0);
+            var vis0 = new GameObject("Visual0");
+            vis0.transform.SetParent(p0Go.transform, false);
+            vis0.transform.localPosition = new Vector3(2f, .5f, 0f);
+            var sr0 = vis0.AddComponent<SpriteRenderer>();
+            sr0.sprite = sprite3x1;
+            sr0.drawMode = SpriteDrawMode.Tiled;
+            sr0.size = new Vector2(4f, 1f);
+            typeof(PuzzlePiece).GetField("wholePieceRenderer", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(piece0, sr0);
+
+            var p1Go = new GameObject("Piece1");
+            p1Go.transform.SetParent(root.transform, false);
+            p1Go.transform.position = new Vector3(0f, 1f, 0f);
+            var piece1 = p1Go.AddComponent<PuzzlePiece>();
+            piece1.ConfigureSourcePieceId(1);
+            var vis1 = new GameObject("Visual1");
+            vis1.transform.SetParent(p1Go.transform, false);
+            vis1.transform.localPosition = new Vector3(2f, .5f, 0f);
+            var sr1 = vis1.AddComponent<SpriteRenderer>();
+            sr1.sprite = sprite3x1;
+            sr1.drawMode = SpriteDrawMode.Tiled;
+            sr1.size = new Vector2(4f, 1f);
+            typeof(PuzzlePiece).GetField("wholePieceRenderer", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(piece1, sr1);
+
+            var origin = new GridCoordinate(0, 0);
+            var model0 = new PieceModel(0, new GridCoordinate(0, 0), origin, new List<GridCoordinate> { origin });
+            var model1 = new PieceModel(1, new GridCoordinate(0, 4), origin, new List<GridCoordinate> { origin });
+            var grid = new GravityBoardGrid(24, 24);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, new List<PieceModel> { model0, model1 }, new List<LevelBoardSnapshotIssue>()));
+
+            var graph = new PieceJointGraph();
+            presenter.Configure(board, graph, level, root.transform);
+            var joint = new PieceJointGraph.Joint(0, 0, 1, origin, origin);
+            var calculateGeometry = typeof(JointSpringPresenter).GetMethod("CalculateJointGeometry", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(calculateGeometry, Is.Not.Null);
+            object[] args = { joint, null, null, null, null, null, null, null, null, null, null };
+            bool ok = (bool)calculateGeometry.Invoke(presenter, args);
+            Assert.That(ok, Is.True);
+            string status = (string)args[10];
+            Assert.That(status, Does.StartWith("authored"));
+        }
+        finally
+        {
+            JointSpringPool.ResetPool();
+            Object.DestroyImmediate(level);
+            Object.DestroyImmediate(root);
+        }
+    }
+
     private static void SetPrivateField(object target, string fieldName, object value)
     {
         FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);

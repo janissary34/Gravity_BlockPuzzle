@@ -51,6 +51,30 @@ namespace GravityPuzzle.Config
         [Header("Bomb Presentation")]
         [Tooltip("Sprite rendered above Bomb blocks. Leave empty to keep their normal piece visual.")]
         [SerializeField] private Sprite bombOverlaySprite;
+        [Tooltip("Looping particle prefab played at the tip of an urgent bomb's fuse during the final seconds.")]
+        [SerializeField] private ParticleSystem bombFuseParticlePrefab;
+        [Tooltip("Normalized offset from the Bomb icon centre to the fuse tip (fraction of sprite bounds).")]
+        [SerializeField] private Vector2 bombFuseNormalizedOffset = new Vector2(.411f, .354f);
+        [Tooltip("Scale of the Bomb fuse particle effect relative to the Bomb icon size.")]
+        [SerializeField, Min(.01f)] private float bombFuseScale = .18f;
+        [Tooltip("Optional braided fuse cord sprite attached to the Bomb collar and burned down over the urgency window.")]
+        [SerializeField] private Sprite bombFuseCordSprite;
+        [Tooltip("Material with BombFuseBurnSprite shader used by the burning fuse cord.")]
+        [SerializeField] private Material bombFuseCordMaterial;
+        [Tooltip("Optional Bomb overlay material that clips the baked fuse stub past the collar when using BombFuseCordSprite.")]
+        [SerializeField] private Material bombFuseOverlayMaterial;
+        [Tooltip("Normalized collar anchor offset relative to the Bomb sprite bounds where the fuse cord emerges.")]
+        [SerializeField] private Vector2 bombFuseCordBaseNormalizedOffset = new Vector2(.28f, .34f);
+        [Tooltip("Fuse cord visual length as a fraction of the Bomb sprite width.")]
+        [SerializeField, Min(.05f)] private float bombFuseCordLengthFraction = .44f;
+        [Tooltip("Angle in degrees of the fuse cord extending out from the Bomb collar.")]
+        [SerializeField] private float bombFuseCordAngleDegrees = 28f;
+        [Tooltip("Normalized (x,y) threshold in Bomb sprite bounds past which the baked yellow fuse stub is clipped.")]
+        [SerializeField] private Vector2 bombFuseStubClipMinNormalized = new Vector2(.26f, .315f);
+        [Tooltip("Optional soft glow sprite drawn over the Bomb fuse tip during urgency. Leave empty when using BombFuseParticlePrefab.")]
+        [SerializeField] private Sprite bombFuseGlowSprite;
+        [Tooltip("Offset of the fuse glow relative to the Bomb icon bounds (fraction of icon size) when BombFuseGlowSprite is assigned.")]
+        [SerializeField] private Vector2 bombFuseGlowNormalizedOffset = new Vector2(.24f, .28f);
         [Tooltip("Atlas-fit factor that preserves Scene Tuna's authored 0.30 Bomb scale on a standard one-cell piece.")]
         [SerializeField, Range(.1f, 1f)] private float bombOverlayFill = .936f;
         [Tooltip("Shared sprite material that clips the two pooled halves of a Bomb icon during Hammer defusal.")]
@@ -167,6 +191,18 @@ namespace GravityPuzzle.Config
         public Vector2 IceCounterOffset => iceCounterOffset;
         public int IceCounterSortingOrder => iceCounterSortingOrder;
         public Sprite BombOverlaySprite => bombOverlaySprite;
+        public ParticleSystem BombFuseParticlePrefab => bombFuseParticlePrefab;
+        public Vector2 BombFuseNormalizedOffset => bombFuseNormalizedOffset;
+        public float BombFuseScale => Mathf.Max(.01f, bombFuseScale);
+        public Sprite BombFuseCordSprite => bombFuseCordSprite;
+        public Material BombFuseCordMaterial => bombFuseCordMaterial;
+        public Material BombFuseOverlayMaterial => bombFuseOverlayMaterial;
+        public Vector2 BombFuseCordBaseNormalizedOffset => bombFuseCordBaseNormalizedOffset;
+        public float BombFuseCordLengthFraction => Mathf.Max(.05f, bombFuseCordLengthFraction);
+        public float BombFuseCordAngleDegrees => bombFuseCordAngleDegrees;
+        public Vector2 BombFuseStubClipMinNormalized => bombFuseStubClipMinNormalized;
+        public Sprite BombFuseGlowSprite => bombFuseGlowSprite;
+        public Vector2 BombFuseGlowNormalizedOffset => bombFuseGlowNormalizedOffset;
         public float BombOverlayFill => bombOverlayFill;
         public Material BombDefuseSplitMaterial => bombDefuseSplitMaterial;
         public int BombShredderVoxelSubdivisions => Mathf.Clamp(bombShredderVoxelSubdivisions, 2, 8);

@@ -28,8 +28,9 @@ again. The spring view travelled with the lower piece through all of this.
 * Each member's joints break when it is captured at the cutter. Its springs
   move to the feed and release near the cutter, as for any shredder handoff.
 * If the group cannot leave together (for example a member rests on an
-  obstacle), the previous behaviour stays: only the arriving piece leaves, its
-  joints break at map exit, and its springs play the release effect at once.
+  obstacle, floor outside the exit lane, another piece, or is movement-locked),
+  no member leaves at the map exit; the whole group stays intact on the grid
+  with its joints unbroken until freed or split by a booster.
 
 ## Consequences
 

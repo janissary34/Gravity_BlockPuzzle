@@ -90,6 +90,31 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float bombDefuseFadeDuration = .2f;
         [SerializeField] private Ease bombDefuseFadeEase = Ease.InQuad;
 
+        [Header("Bomb Urgency Presentation")]
+        [Tooltip("Remaining whole seconds at or below which an armed bomb pulses red/orange with an accelerating fuse glow.")]
+        [Min(1)] [SerializeField] private int bombUrgencyThresholdSeconds = 10;
+        [Tooltip("Half-beat duration (seconds) of the bomb pulse when urgency first begins at the threshold.")]
+        [Min(.05f)] [SerializeField] private float bombUrgencyBaseHalfPulseDuration = .45f;
+        [Tooltip("Playback speed multiplier reached when 1 second remains (higher = faster panic pulse).")]
+        [Min(1f)] [SerializeField] private float bombUrgencyMaxSpeedMultiplier = 3f;
+        [Tooltip("Scale multiplier applied to the Bomb overlay icon at the peak of each urgency beat.")]
+        [Min(1f)] [SerializeField] private float bombUrgencyOverlayScaleMultiplier = 1.14f;
+        [Tooltip("Red-orange colour the Bomb icon pulses toward during urgency.")]
+        [SerializeField] private Color bombUrgencyPulseColor = new Color(1f, .34f, .12f, 1f);
+        [Tooltip("How strongly the underlying Bomb block tint shifts toward the urgency colour on each beat.")]
+        [Range(0f, 1f)] [SerializeField] private float bombUrgencyBlockTintStrength = 0f;
+        [Tooltip("Warm glow colour used by the accelerating fuse glow slot.")]
+        [SerializeField] private Color bombUrgencyFuseGlowColor = new Color(1f, .58f, .14f, .85f);
+        [Tooltip("Scale multiplier reached by the fuse glow at the peak of each flicker.")]
+        [Min(1f)] [SerializeField] private float bombUrgencyFuseGlowScaleMultiplier = 1.32f;
+        [Tooltip("Speed multiplier of the fuse glow flicker relative to the main bomb pulse.")]
+        [Min(1f)] [SerializeField] private float bombUrgencyFuseFlickerSpeedMultiplier = 2f;
+        [Tooltip("Target colour of the Bomb countdown text as it approaches 1 second.")]
+        [SerializeField] private Color bombUrgencyCounterColor = new Color(1f, .26f, .12f, 1f);
+        [Tooltip("Extra scale punch played by the Bomb countdown text each time it ticks down during urgency.")]
+        [Min(0f)] [SerializeField] private float bombUrgencyCounterPunchScale = .28f;
+        [Min(.01f)] [SerializeField] private float bombUrgencyCounterPunchDuration = .2f;
+
         [Header("Key / Lock Presentation")]
         [Tooltip("Seconds the Key icon takes to jump from its destroyed block to the centre of its Lock.")]
         [Min(.001f)] [SerializeField] private float keyFlightDuration = .6f;
@@ -142,10 +167,10 @@ namespace GravityPuzzle.Config
         [SerializeField] private Ease buttonReleaseEase = Ease.OutBack;
 
         [Header("Modal Panel Presentation")]
-        [Min(.001f)] [SerializeField] private float modalPanelRevealDuration = .32f;
+        [Min(.001f)] [SerializeField] private float modalPanelRevealDuration = .24f;
         [Min(.001f)] [SerializeField] private float modalPanelRevealStartScale = .68f;
         [SerializeField] private Ease modalPanelRevealEase = Ease.OutBack;
-        [Min(0f)] [SerializeField] private float modalPanelSequenceDelay = .1f;
+        [Min(0f)] [SerializeField] private float modalPanelSequenceDelay = .06f;
         [Min(.001f)] [SerializeField] private float keepOnPlayingSlideDuration = .42f;
         [Min(0f)] [SerializeField] private float keepOnPlayingTopOffset = 1200f;
         [SerializeField] private Ease keepOnPlayingSlideEase = Ease.OutCubic;
@@ -179,6 +204,35 @@ namespace GravityPuzzle.Config
         [Min(1f)] [SerializeField] private float timerUrgencyTextPulseScale = 1.1f;
         [SerializeField] private Ease timerUrgencyTextPulseEase = Ease.InOutSine;
 
+        [Header("Level Entrance Presentation")]
+        [Tooltip("Delay step (seconds) between consecutive bottom-to-top pieces when a level opens.")]
+        [Min(0f)] [SerializeField] private float levelEntranceStaggerDelay = .018f;
+        [Tooltip("Scale-in duration (seconds) for each piece during the level-opening stagger.")]
+        [Min(.01f)] [SerializeField] private float levelEntrancePieceDuration = .18f;
+        [Tooltip("Initial visual scale of each piece before its staggered entrance starts.")]
+        [Range(0f, 1f)] [SerializeField] private float levelEntranceStartScale = 0f;
+        [SerializeField] private Ease levelEntranceEase = Ease.OutBack;
+
+        [Header("Idle Hint Presentation")]
+        [Tooltip("Inclusive 1-based level threshold for early-level idle hint timing (e.g. Levels 1-5).")]
+        [Min(1)] [SerializeField] private int earlyLevelThreshold = 5;
+        [Tooltip("Inactivity seconds before highlighting on early levels (<= Early Level Threshold).")]
+        [Min(1f)] [SerializeField] private float earlyLevelIdleDelay = 6f;
+        [Tooltip("Inactivity seconds before highlighting on later levels (> Early Level Threshold).")]
+        [Min(1f)] [SerializeField] private float standardLevelIdleDelay = 12f;
+        [HideInInspector]
+        [Min(1f)] [SerializeField] private float idleHintDelaySeconds = 8.5f;
+        [Tooltip("Half-cycle duration (seconds) of the subtle breathing idle hint shimmer.")]
+        [Min(.05f)] [SerializeField] private float idleHintPulseHalfDuration = .75f;
+        [Tooltip("Subtle specular shimmer colour applied during an idle hint without recolouring the piece body.")]
+        [SerializeField] private Color idleHintGlowColor = new Color(1f, .97f, .86f, 1f);
+        [Tooltip("Strength of the subtle specular shimmer at the peak of the idle hint pulse.")]
+        [Range(0f, 1f)] [SerializeField] private float idleHintTintStrength = .10f;
+        [Tooltip("Subtle breathing scale multiplier applied to a hinted piece.")]
+        [Min(1f)] [SerializeField] private float idleHintScaleMultiplier = 1.02f;
+        [Tooltip("Subtle breathing scale multiplier applied to a hinted booster button when no board move exists.")]
+        [Min(1f)] [SerializeField] private float idleHintButtonScaleMultiplier = 1.07f;
+
         [Header("Freeze FX Presentation")]
         [Tooltip("Target localScale multiplier applied to timer_obj while it flies toward the timer display.")]
         [Min(0f)] [SerializeField] private float timerFlightScaleTarget = .60f;
@@ -198,6 +252,24 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float freezeAtmoFadeInDuration = .28f;
         [Tooltip("Atmosphere elements fade-out duration during expiration.")]
         [Min(.001f)] [SerializeField] private float freezeAtmoFadeOutDuration = .70f;
+
+        [Header("Locked Tap Feedback")]
+        [Tooltip("Total duration (seconds) of the IdleHint-style highlight breath on linked Key/Scissor pieces when tapping a locked piece.")]
+        [Min(.05f)] [SerializeField] private float lockedSourceHighlightDuration = .45f;
+        [Tooltip("Peak shimmer/outline intensity (fraction, lower than IdleHintTintStrength) on linked Key/Scissor pieces when tapping a locked piece.")]
+        [Range(0f, 1f)] [SerializeField] private float lockedSourceHighlightStrength = .04f;
+        [Tooltip("Scale multiplier applied to the Ice counter text when tapping a frozen piece.")]
+        [Min(1f)] [SerializeField] private float lockedIceCounterPulseScale = 1.08f;
+        [Tooltip("Total duration (seconds) of the Ice counter pulse when tapping a frozen piece.")]
+        [Min(.05f)] [SerializeField] private float lockedIceCounterPulseDuration = .5f;
+        [Tooltip("Minimum seconds between repeated locked-piece tap feedback pulses.")]
+        [Min(0f)] [SerializeField] private float lockedTapCooldownSeconds = .5f;
+
+        [Header("Booster Targeting Polish")]
+        [Tooltip("Seconds the booster targeting dimmer takes to fade out when targeting is cancelled or hidden.")]
+        [Min(0f)] [SerializeField] private float boosterDimFadeOutDuration = .14f;
+        [Tooltip("Scale multiplier applied to the hovered Rocket piece or Hammer cell outline under the pointer.")]
+        [Min(1f)] [SerializeField] private float boosterHoverScaleMultiplier = 1.08f;
 
         public int TweenCapacity => tweenCapacity;
         public int SequenceCapacity => sequenceCapacity;
@@ -292,6 +364,18 @@ namespace GravityPuzzle.Config
         public Ease BombDefuseSplitEase => bombDefuseSplitEase;
         public float BombDefuseFadeDuration => bombDefuseFadeDuration;
         public Ease BombDefuseFadeEase => bombDefuseFadeEase;
+        public int BombUrgencyThresholdSeconds => Mathf.Max(1, bombUrgencyThresholdSeconds);
+        public float BombUrgencyBaseHalfPulseDuration => Mathf.Max(.05f, bombUrgencyBaseHalfPulseDuration);
+        public float BombUrgencyMaxSpeedMultiplier => Mathf.Max(1f, bombUrgencyMaxSpeedMultiplier);
+        public float BombUrgencyOverlayScaleMultiplier => Mathf.Max(1f, bombUrgencyOverlayScaleMultiplier);
+        public Color BombUrgencyPulseColor => bombUrgencyPulseColor;
+        public float BombUrgencyBlockTintStrength => Mathf.Clamp01(bombUrgencyBlockTintStrength);
+        public Color BombUrgencyFuseGlowColor => bombUrgencyFuseGlowColor;
+        public float BombUrgencyFuseGlowScaleMultiplier => Mathf.Max(1f, bombUrgencyFuseGlowScaleMultiplier);
+        public float BombUrgencyFuseFlickerSpeedMultiplier => Mathf.Max(1f, bombUrgencyFuseFlickerSpeedMultiplier);
+        public Color BombUrgencyCounterColor => bombUrgencyCounterColor;
+        public float BombUrgencyCounterPunchScale => Mathf.Max(0f, bombUrgencyCounterPunchScale);
+        public float BombUrgencyCounterPunchDuration => Mathf.Max(.01f, bombUrgencyCounterPunchDuration);
         public float KeyFlightDuration => keyFlightDuration;
         public float KeyFlightArcHeight => keyFlightArcHeight;
         public Ease KeyFlightEase => keyFlightEase;
@@ -359,5 +443,32 @@ namespace GravityPuzzle.Config
         public float FreezeIndicatorFadeDuration => freezeIndicatorFadeDuration;
         public float FreezeAtmoFadeInDuration => freezeAtmoFadeInDuration;
         public float FreezeAtmoFadeOutDuration => freezeAtmoFadeOutDuration;
+        public float LevelEntranceStaggerDelay => Mathf.Max(0f, levelEntranceStaggerDelay);
+        public float LevelEntrancePieceDuration => Mathf.Max(.01f, levelEntrancePieceDuration);
+        public float LevelEntranceStartScale => Mathf.Clamp01(levelEntranceStartScale);
+        public Ease LevelEntranceEase => levelEntranceEase;
+        public int EarlyLevelThreshold => Mathf.Max(1, earlyLevelThreshold);
+        public float EarlyLevelIdleDelay => Mathf.Max(1f, earlyLevelIdleDelay);
+        public float StandardLevelIdleDelay => Mathf.Max(1f, standardLevelIdleDelay);
+        public float IdleHintDelaySeconds => Mathf.Max(1f, idleHintDelaySeconds);
+
+        public float GetIdleHintDelaySeconds(int levelNumber)
+        {
+            return levelNumber <= EarlyLevelThreshold
+                ? EarlyLevelIdleDelay
+                : StandardLevelIdleDelay;
+        }
+        public float IdleHintPulseHalfDuration => Mathf.Max(.05f, idleHintPulseHalfDuration);
+        public Color IdleHintGlowColor => idleHintGlowColor;
+        public float IdleHintTintStrength => Mathf.Clamp01(idleHintTintStrength);
+        public float IdleHintScaleMultiplier => Mathf.Max(1f, idleHintScaleMultiplier);
+        public float IdleHintButtonScaleMultiplier => Mathf.Max(1f, idleHintButtonScaleMultiplier);
+        public float LockedSourceHighlightDuration => Mathf.Max(.05f, lockedSourceHighlightDuration);
+        public float LockedSourceHighlightStrength => Mathf.Clamp01(lockedSourceHighlightStrength);
+        public float LockedIceCounterPulseScale => Mathf.Max(1f, lockedIceCounterPulseScale);
+        public float LockedIceCounterPulseDuration => Mathf.Max(.05f, lockedIceCounterPulseDuration);
+        public float LockedTapCooldownSeconds => Mathf.Max(0f, lockedTapCooldownSeconds);
+        public float BoosterDimFadeOutDuration => Mathf.Max(0f, boosterDimFadeOutDuration);
+        public float BoosterHoverScaleMultiplier => Mathf.Max(1f, boosterHoverScaleMultiplier);
     }
 }

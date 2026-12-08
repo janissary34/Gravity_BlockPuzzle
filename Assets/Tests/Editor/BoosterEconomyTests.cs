@@ -196,6 +196,36 @@ namespace GravityPuzzle.Tests.Editor
             }
         }
 
+        [Test]
+        public void BoosterInventoryRuntime_ProxyKeepsEarlySubscribersAndSyncsCountsOnConfigure()
+        {
+            var initial = new MemoryInventory();
+            BoosterInventoryRuntime.Configure(initial);
+
+            var received = new List<(BoosterRewardType type, int count)>();
+            void Handler(BoosterRewardType type, int count) => received.Add((type, count));
+            BoosterInventoryRuntime.Current.CountChanged += Handler;
+
+            try
+            {
+                var replacement = new MemoryInventory();
+                replacement.Grant(BoosterRewardType.Hammer, 4);
+                BoosterInventoryRuntime.Configure(replacement);
+
+                Assert.That(received, Has.Some.EqualTo((BoosterRewardType.Hammer, 4)));
+
+                received.Clear();
+                replacement.TryConsume(BoosterRewardType.Hammer);
+                Assert.That(received, Has.Some.EqualTo((BoosterRewardType.Hammer, 3)));
+                Assert.That(BoosterInventoryRuntime.Current.GetCount(BoosterRewardType.Hammer), Is.EqualTo(3));
+            }
+            finally
+            {
+                BoosterInventoryRuntime.Current.CountChanged -= Handler;
+                BoosterInventoryRuntime.Configure(new PlayerPrefsBoosterInventory());
+            }
+        }
+
         private sealed class MemoryInventory : IPlayerBoosterInventory
         {
             private readonly Dictionary<BoosterRewardType, int> counts = new Dictionary<BoosterRewardType, int>();

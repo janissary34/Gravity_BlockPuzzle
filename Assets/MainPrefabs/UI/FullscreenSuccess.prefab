@@ -698,12 +698,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   tweenConfig: {fileID: 11400000, guid: e6f747b5f2da4c3485355c0610d36f3b, type: 2}
-  entranceStyle: 0
+  entranceStyle: 2
   immediateBackdrop: {fileID: 5529110629857311242}
-  centerScaleExcludedContent:
+  centerScaleExcludedContent: []
+  sequentialContent:
+  - {fileID: 7965037141249063268}
+  - {fileID: 8086872827954869486}
+  - {fileID: 7129312888766445765}
   - {fileID: 5125774701865285288}
   - {fileID: 1931724073039428635}
-  sequentialContent: []
   pulseComponentsAfterEntrance:
   - {fileID: 5879698448775260358}
 --- !u!1 &2164622393224982211

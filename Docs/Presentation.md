@@ -11,7 +11,12 @@ highlights. This keeps targetable pieces readable without making their render
 order gameplay authority. The lease captures and restores sprite and
 world-space text sorting on cancellation, target confirmation, pooling, and
 runtime reconfiguration. A first-use tutorial can replace that broad lease
-with its single explicit target lease.
+with its single explicit target lease. While normal targeting is open, pointer
+hover over a valid target piece or Hammer cell/Box/frozen-shredder outline
+applies a brighter hover emphasis (`SetBoosterHoverHighlighted` /
+`HammerTargetCellOutlineView.SetHoverHighlighted`), and closing/cancelling
+targeting fades the dimmer alpha out over `TweenConfig.BoosterDimFadeOutDuration`
+while restoring gameplay HUD and sorting immediately.
 
 When a first-use booster prompt raises that dimmer, the authored feature panel
 is visible as well. Its copy identifies the Rocket, Hammer, or Freeze Timer
@@ -113,6 +118,52 @@ hidden only when the final icon fragment has crossed the cutter line.
 `PieceVisualConfig` owns the globally shared fragment material and visual grid
 resolution; it does not alter gameplay voxels, progress, or shredder occupancy.
 
+When `PrototypeBoard.IsTimerStarted` is active and an armed bomb's integer countdown drops to or below `TweenConfig.BombUrgencyThresholdSeconds`
+(default 10 s), `PuzzlePiece` drives a presentation-only scale punch/pulse on the
+Bomb icon (without tinting or duplicating the Bomb icon), a counter colour shift
+and scale punch on each whole-second tick, a visibly charring/shortening braided fuse cord
+(`PieceVisualConfig.BombFuseCordSprite` + `BombFuseBurnSprite.shader` via `MaterialPropertyBlock`,
+with the static collar stub clipped by `BombFuseOverlay.shader`), and a prewarmed burning fuse particle
+effect (`BombFuseParticleVfxPool`, driven by `PieceVisualConfig.BombFuseParticlePrefab`)
+tracking the burning fuse tip smoothly from tip to collar (`BombFuseScale`). Optional `BombFuseGlowSprite` is used only when explicitly assigned.
+Urgency never starts before `PrototypeBoard.StartTimer()`, scales pulse/VFX speed via whole-second counter ticks,
+advances continuous fuse burn inside `TickBombTimer`, pauses/resumes with `PrototypeBoard` timer pauses, and clears on freeze, defuse,
+Box hide, shredder handoff, explosion, level end, and pool despawn. `SoundFeedbackRuntime`
+tracks active urgent bombs (`SetBombUrgencyBurning`, `TickBombFuseLoop`) to loop `SoundFeedbackConfig.BombFuseBurningClip`
+continuously across the final-10-second window without silent gaps, ramping volume smoothly from
+`BombFuseBurningStartVolumeScale` up to `BombFuseBurningVolume` as detonation approaches, and pauses it alongside `PrototypeBoard` timer pauses.
+
+### Level Entrance, Idle Hint & Win Panel Presentation
+
+- **Level Entrance (`TweenConfig.LevelEntrance*`)**: On level build, `PrototypeBoard.BeginLevelEntrance`
+  sorts visible pieces bottom-to-top and triggers `PieceLiftView.PlayLevelEntrance` (plus
+  `JointSpringPresenter.PlayLevelEntrance`) at `0.015–0.02 s` stagger intervals (`0.018 s` default).
+  Input and `PrototypeBoard.StartTimer()` remain locked for the deterministically calculated
+  total duration (`IsEntranceInputLocked`) without gameplay ever awaiting tween callbacks.
+- **Idle Hint (`TweenConfig.EarlyLevelThreshold` / `EarlyLevelIdleDelay` / `StandardLevelIdleDelay` / `IdleHint*`)**:
+  `IdleHintCoordinator` (owned by `PrototypeBoard` and ticked from `PrototypeBoard.Update`) tracks
+  inactivity strictly at level start (`GameState.Ready`, before the first move / `PrototypeBoard.StartTimer()`).
+  Thresholds scale by campaign level (`EarlyLevelIdleDelay`, `6 s` default for Levels 1–`EarlyLevelThreshold` [`5`];
+  `StandardLevelIdleDelay`, `12 s` default for later levels). Counting pauses during entrance lock, pre-move popups
+  (`TryPauseIdleHint`), active boosters, and tutorials, and immediately clears and disarms as soon as active
+  gameplay starts (`StartTimer()` / `GameState.Playing`), as well as on win, fail, reset, `OnDisable`, and `OnDestroy`.
+  Target selection excludes locked (`IsMovementLocked`), shredder-locked, box/elevator-hidden,
+  non-`Placed`, and completely trapped pieces, prioritizing pieces with a clear canonical path to an
+  active non-frozen shredder first, then pieces that unblock another piece, then any valid movable piece,
+  while simultaneously highlighting currently usable booster buttons (`Hammer`, `Rocket`, `FreezeTimer` when interactable)
+  via `BoosterButton.SetIdleHintHighlighted`.
+  `PuzzlePiece.SetIdleHintHighlighted` applies a subtle specular shimmer by pulsing `_ShineColor` and
+  `_ShineStrength` via `MaterialPropertyBlock` on palette-material renderers without modifying base
+  albedo `_Color` (or soft `SpriteRenderer.color` lift on fallback renderers), gently pulses the piece
+  outline, and breathes via `PieceLiftView.SetIdleHintScale`, clearing all property blocks and tweens on
+  hide/despawn/disable. Touching or dragging a movable piece (or using an
+  available booster) immediately clears and resets the timer; tapping empty space or immovable/locked/trapped
+  pieces does not reset the inactivity timer.
+- **Win Panel & Confetti**: `FullscreenSuccess.prefab` uses `PanelEntrancePresentation` in
+  `SequentialScale` mode (`LevelText (TMP)` -> `GoodJob` -> `Coin` -> `Claim_btn` -> optional
+  `x2_add_btn`), staggering active entries by `ModalPanelSequenceDelay` without dead intervals and enabling button pulse
+  upon completion while `PrototypeBoard.RestartWinParticleEffects` fires `WinVFX` confetti at reveal.
+
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 
 Normal brick colours use the named Scene Tuna material palette in `PieceVisualConfig`.
@@ -147,9 +198,11 @@ reapplies visual state; spawning and fragment rebuilds regenerate the grid outli
 Selecting a piece in the Unity editor draws every generated loop's points and
 segments as magenta Gizmos.
 
-## Landing Dust
+`TweenConfig` owns `LockedIceCounterPulseScale` / `Duration` and `LockedTapCooldownSeconds` for tapping pieces locked by Ice, Lock, or Rope: the locked member plays `PlayRejectShake()`, an `Ice` block gently pulses its counter (`PlayLockedCounterFeedback`), and a visible linked `Key` or `Scissor` piece plays one `IdleHint`-styled highlight breath (`PlayUnlockSourcePulse`) alongside `SoundFeedbackRuntime.LockedPieceTapped` and `HapticFeedbackRuntime.InvalidDrop`. `IdleHintCoordinator` does not treat a locked tap as valid activity.
 
-When a single piece comes to rest after a grid fall that dropped at least `PieceLiftPresentationConfig.LandingMinFallDistance` (world units, `PieceGridFallView.LastFallDrop`, retargets included), `PuzzleDragController.CompleteGridGravityPresentation` asks the piece for its landing edge (`PieceLiftView.TryGetLandingEdge`, the bottom edge of its visible sprites) and the shared `Landing Dust` particle system (`LandingDustParticleSystem`, built by `Gravity Puzzle/Presentation/Setup Landing Dust`, `LandingDustConfig`) puffs outward along it. The piece itself does not squash: blocks are solid. Nothing plays for a piece the shredder just captured, a piece that keeps falling, a held piece, or members of a combined block. Presentation only.
+## Landing Dust & Audio
+
+When a single piece comes to rest after a grid fall that dropped at least `PieceLiftPresentationConfig.LandingMinFallDistance` (world units, `PieceGridFallView.LastFallDrop`, retargets included), `PuzzleDragController.PlayLandingFeedback` triggers `SoundFeedbackRuntime.PieceLanded` (rate-limited, pitched by cell count when a dedicated `pieceLandingAudioSource` is supplied), collects only the piece's bottom grid cells whose cell immediately below is solid (`Blocked`, `Occupied`, or `Reserved` in `GravityBoardGrid`, falling back to `PuzzlePiece.TryGetLandingEdge` over `collisionCells` when no board is attached), groups contiguous contacting horizontal segments, and triggers `LandingDustParticleSystem.EmitLanding` tightly under those contacting edges (`LandingDustConfig`). Overhanging cells and empty sprite-bounds notches do not emit dust. The piece itself does not squash: blocks are solid. Nothing plays for a piece the shredder just captured, a piece that keeps falling, a held piece, or members of a combined block. Presentation only.
 
 ## Whole-piece and modular fallback selection
 
@@ -238,8 +291,8 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 * On cutter or physics-island shredder handoff the presenter transfers affected spring views to the feeding piece before the gameplay joints are removed. The existing feed tick releases each view near the cutter; it kicks diagonally upward and sideways, rotates and then fades independently before returning to its pool. Direction and intensity vary deterministically by spring key, and the world-space flick preserves the initial orientation of either seam. Feed cleanup returns any remaining views, and reconfiguration returns both feeding and animating views. ShredderConfig owns the visual release tuning; the effect does not delay or change joint or piece state.
 * Springs observe `PieceJointGraph.JointsChanged` events and are parented to an endpoint piece (`anchorPiece`), so they follow normal board movement, dragging, and gravity falls without per-frame polling. They never dictate board connections or physics handoff.
 * Ice covers the seam: a spring is hidden while either joint member is frozen. `PuzzlePiece.RefreshFreezeState` calls `JointSpringPresenter.OnPieceFreezeChanged` only when the frozen state flips, after the brick presentation is restored; it requests a full reconcile on the presenter's next `LateUpdate`, never immediately, because freeze states also change while a level is still spawning and other members' brick visuals are not built yet. Modular ice hides the brick, so stud anchors are unavailable while frozen and the spring falls back to legacy placement; the re-fit on thaw returns it to the studs.
-* `JointAnchorConfig` stores sprite-relative normalized stud centres and the two spring-end centres for horizontal joints, plus an optional vertical spring sprite (`verticalSpringSprite`) and its end centres (`verticalSpringEndA` lower, `verticalSpringEndB` upper, gated by `verticalSpringEndsAuthored`). The presenter transforms authored studs through the active simple sprite renderer (including flips, scale and rotation), selects the pair near each grid-owned joint, and fits the spring's two ends to them. When a vertical joint has authored vertical spring data and valid stud anchors, the presenter uses `verticalSpringSprite` upright instead of rotating the horizontal sprite; otherwise it falls back to horizontal authored anchors or legacy placement. `JointSpringView` resets its `SpriteRenderer.sprite` to its prefab default on pool despawn and updates it on reconcile so pooled views never leak orientation-specific sprites across reuses. The grid remains the joint authority. Tiled sprites and sprites without complete authored data retain the legacy placement; layouts are not assumed interchangeable between different artwork.
-* The 28 `BrickBlocks.png` atlas sprites have stud layouts measured from their artwork; the original manually placed 1x1 markers are retained. Other atlases and newly added sprites require their own layouts and must not reuse these coordinates without verification.
+* `JointAnchorConfig` stores sprite-relative normalized stud centres and the two spring-end centres for horizontal joints, plus an optional vertical spring sprite (`verticalSpringSprite`) and its end centres (`verticalSpringEndA` lower, `verticalSpringEndB` upper, gated by `verticalSpringEndsAuthored`). The presenter transforms authored studs through the active `Simple` or `Tiled` sprite renderer (including flips, scale, rotation, and 3-module cap/interior tiling), selects the pair near each grid-owned joint, and fits the spring's two ends to them. When a vertical joint has authored vertical spring data and valid stud anchors, the presenter uses `verticalSpringSprite` upright instead of rotating the horizontal sprite; otherwise it falls back to horizontal authored anchors or legacy placement. `JointSpringView` resets its `SpriteRenderer.sprite` to its prefab default on pool despawn and updates it on reconcile so pooled views never leak orientation-specific sprites across reuses. The grid remains the joint authority. Sprites without complete authored data retain the legacy placement; layouts are not assumed interchangeable between different artwork.
+* The 28 `BrickBlocks.png` atlas sprites plus `BrickBlock_3x1_Generated.png` and `BrickBlock_1x3_Generated.png` have stud layouts measured from their artwork; the original manually placed 1x1 markers are retained. Other atlases and newly added sprites require their own layouts and must not reuse these coordinates without verification.
 * To author, select `Assets/Config/Presentation/JointAnchorConfig.asset`. Add or select a sprite layout and click each stud in the zoomable preview (right-click removes a nearby marker). Select Edit Spring Ends, choose Horizontal or Vertical, click end A (left for horizontal, lower for vertical), Shift-click end B (right for horizontal, upper for vertical), then enable the corresponding Ends Authored toggle. Coordinates are normalized from zero to one, not pixels; out-of-range data triggers a warning and fallback placement. Reload the level after editing. Scene1's presenter references this shared asset; other gameplay scenes with their own presenter must reference it too. Only add a sprite layout after checking that sprite's actual stud centres. Enable Log Anchor Diagnostics on the presenter to log the chosen path when joints reconcile.
 * For a separate visual reference, use `Gravity Puzzle > Presentation > Create Spring Calibration Example` in Edit Mode. It creates an EditorOnly scene object away from the board with two example blocks and a prefab instance named `Adjust This Spring`; edit that child's transform in the Inspector. The example uses the first authored block sprite and approximates one-unit block bounds. It is a manual reference only: its transform does not alter the presenter or automatically calibrate gameplay. Save the scene to retain it; undo the creation to remove it.
 * The optional reference-fit points are distinct from the visible black spring ends. The current values are an average derived from the two adjusted Scene1 example springs and the authored 1x1 stud points; this transfers the example's approximate size and offset without changing its marked black ends. They are static configuration, not a live connection to the example. Changing that example later requires recalibration and visual verification.

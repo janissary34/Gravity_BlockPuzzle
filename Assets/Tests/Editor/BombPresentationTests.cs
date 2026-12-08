@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using DG.Tweening;
 using GravityPuzzle;
+using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
+using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
 using NUnit.Framework;
 using TMPro;
@@ -35,6 +38,7 @@ public sealed class BombPresentationTests
             Object.DestroyImmediate(root);
         }
     }
+
 
     [Test]
     public void BoosterRewardContent_ReactivatesItsAuthoredVisualWhenShown()
@@ -96,6 +100,7 @@ public sealed class BombPresentationTests
             Object.DestroyImmediate(root);
         }
     }
+
 
     [Test]
     public void FreezeRefreshWhileBoxRevealHidden_SynchronizesThawedStateWithoutLeakingVisuals()
@@ -320,6 +325,7 @@ public sealed class BombPresentationTests
             Object.DestroyImmediate(root);
         }
     }
+
 
     [Test]
     public void BombPresentation_MultiBlockPieceUsesOneBlockFootprintAtPieceCenter()
@@ -862,6 +868,246 @@ public sealed class BombPresentationTests
         }
     }
 
+    [Test]
+    public void BombUrgency_ActivatesAtThresholdAndSpeedsUpOnIntegerTicks()
+    {
+        var root = new GameObject("Bomb Urgency Test");
+        var texture = new Texture2D(16, 16);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        TweenConfig tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        MeshRenderer counterRenderer = null;
+        Material initialCounterMaterial = null;
+
+        try
+        {
+            var fallView = root.AddComponent<PieceGridFallView>();
+            typeof(PieceGridFallView)
+                .GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(fallView, tweenConfig);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+
+            var slotsRoot = new GameObject("Ice Presentation Slots").transform;
+            slotsRoot.SetParent(root.transform, false);
+            var iceSlots = GetField<List<SpriteRenderer>>(piece, "iceSlots");
+            for (int i = 0; i < 4; i++)
+            {
+                var slot = new GameObject($"Slot {i}").AddComponent<SpriteRenderer>();
+                slot.transform.SetParent(slotsRoot, false);
+                slot.enabled = false;
+                iceSlots.Add(slot);
+            }
+
+            var cellVisual = new GameObject("Cell 0").AddComponent<SpriteRenderer>();
+            cellVisual.transform.SetParent(root.transform, false);
+            cellVisual.sprite = sprite;
+
+            var cellCollider = new GameObject("Cell 0 Col").AddComponent<BoxCollider2D>();
+            cellCollider.transform.SetParent(root.transform, false);
+
+            SetField(piece, "iceSlotsRoot", slotsRoot);
+            SetField(piece, "bombOverlaySprite", sprite);
+            SetField(piece, "collisionCells", new List<BoxCollider2D> { cellCollider });
+            SetField(piece, "collisionCellVisuals", new List<SpriteRenderer> { cellVisual });
+            SetField(piece, "fullCollisionCellSizes", new List<Vector2> { Vector2.one });
+
+            var fuseVfx = new FakeBombFuseParticleVfx();
+            piece.ConfigureBombFuseParticleVfx(fuseVfx);
+
+            var counter = AttachBombCounter(piece, root.transform, out counterRenderer, out initialCounterMaterial);
+            ExpectEditModeCounterMaterialError();
+            piece.ConfigureBomb(true, 15f);
+
+            // Above threshold (15s -> 11s): no urgency pulse yet.
+            piece.RefreshBombTimer(11.4f);
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.Null);
+            Assert.That(GetField<SpriteRenderer>(piece, "bombFuseGlowRenderer"), Is.Null);
+            Assert.That(fuseVfx.LastHandle == null || !fuseVfx.LastHandle.IsPlaying, Is.True);
+
+            // Cross threshold (10s): starts scale punch pulse + fuse burn at tip (no duplicate orange bomb glow slot).
+            piece.RefreshBombTimer(9.6f); // CeilToInt == 10
+            Tween initialPulse = GetField<Tween>(piece, "bombUrgencyPulseTween");
+            SpriteRenderer overlay = GetField<SpriteRenderer>(piece, "bombOverlayRenderer");
+            Assert.That(initialPulse, Is.Not.Null);
+            Assert.That(GetField<SpriteRenderer>(piece, "bombFuseGlowRenderer"), Is.Null);
+            Assert.That(fuseVfx.LastHandle, Is.Not.Null);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.True);
+            Assert.That(overlay.color, Is.EqualTo(Color.white));
+            float speedAt10 = initialPulse.timeScale;
+            Assert.That(speedAt10, Is.EqualTo(1f).Within(.001f));
+            Assert.That(fuseVfx.LastHandle.PlaybackSpeed, Is.EqualTo(1f).Within(.001f));
+
+            // Same integer second (9.2f -> CeilToInt == 10): keeps same tween and speed.
+            piece.RefreshBombTimer(9.2f);
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.SameAs(initialPulse));
+            Assert.That(initialPulse.timeScale, Is.EqualTo(speedAt10).Within(.001f));
+
+            // Drops to 5s and 1s: reuses same loop and accelerates smoothly.
+            piece.RefreshBombTimer(4.5f); // 5s
+            float speedAt5 = initialPulse.timeScale;
+            Assert.That(speedAt5, Is.GreaterThan(speedAt10));
+            Assert.That(fuseVfx.LastHandle.PlaybackSpeed, Is.EqualTo(speedAt5).Within(.001f));
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.SameAs(initialPulse));
+
+            piece.RefreshBombTimer(0.6f); // 1s
+            float speedAt1 = initialPulse.timeScale;
+            Assert.That(speedAt1, Is.GreaterThan(speedAt5));
+            Assert.That(fuseVfx.LastHandle.PlaybackSpeed, Is.EqualTo(speedAt1).Within(.001f));
+
+            // Cleanup stops tweens and detaches fuse cleanly.
+            piece.StopBombUrgencyPresentation();
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.Null);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.False);
+            Assert.That(counter.transform.localScale, Is.EqualTo(Vector3.one));
+        }
+        finally
+        {
+            DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
+    [Test]
+    public void BombUrgency_StopsOnFreezeAndResumesOnThaw()
+    {
+        var root = new GameObject("Bomb Urgency Freeze Test");
+        var texture = new Texture2D(16, 16);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        TweenConfig tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        MeshRenderer counterRenderer = null;
+        Material initialCounterMaterial = null;
+
+        try
+        {
+            var fallView = root.AddComponent<PieceGridFallView>();
+            typeof(PieceGridFallView)
+                .GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(fallView, tweenConfig);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+
+            var slotsRoot = new GameObject("Ice Presentation Slots").transform;
+            slotsRoot.SetParent(root.transform, false);
+            var iceSlots = GetField<List<SpriteRenderer>>(piece, "iceSlots");
+            for (int i = 0; i < 6; i++)
+            {
+                var slot = new GameObject($"Slot {i}").AddComponent<SpriteRenderer>();
+                slot.transform.SetParent(slotsRoot, false);
+                slot.enabled = false;
+                iceSlots.Add(slot);
+            }
+
+            var cellVisual = new GameObject("Cell 0").AddComponent<SpriteRenderer>();
+            cellVisual.transform.SetParent(root.transform, false);
+            cellVisual.sprite = sprite;
+
+            var cellCollider = new GameObject("Cell 0 Col").AddComponent<BoxCollider2D>();
+            cellCollider.transform.SetParent(root.transform, false);
+
+            SetField(piece, "iceSlotsRoot", slotsRoot);
+            SetField(piece, "bombOverlaySprite", sprite);
+            SetField(piece, "iceOverlaySprite", sprite);
+            SetField(piece, "collisionCells", new List<BoxCollider2D> { cellCollider });
+            SetField(piece, "collisionCellVisuals", new List<SpriteRenderer> { cellVisual });
+            SetField(piece, "fullCollisionCellSizes", new List<Vector2> { Vector2.one });
+
+            var fuseVfx = new FakeBombFuseParticleVfx();
+            piece.ConfigureBombFuseParticleVfx(fuseVfx);
+
+            AttachBombCounter(piece, root.transform, out counterRenderer, out initialCounterMaterial);
+            ExpectEditModeCounterMaterialError();
+            piece.ConfigureBomb(true, 5f);
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.Not.Null);
+            Assert.That(fuseVfx.LastHandle, Is.Not.Null);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.True);
+
+            // Freeze stops urgency and detaches the burning fuse.
+            piece.ConfigureFreeze(1);
+            Assert.That(piece.IsFrozen, Is.True);
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.Null);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.False);
+
+            // Thaw restores bomb visuals and restarts urgency + fuse since remaining <= threshold.
+            piece.RefreshFreezeState(1);
+            Assert.That(piece.IsFrozen, Is.False);
+            Assert.That(GetField<Tween>(piece, "bombUrgencyPulseTween"), Is.Not.Null);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.True);
+
+            piece.StopBombUrgencyPresentation();
+        }
+        finally
+        {
+            DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
+    [Test]
+    public void LandingEdge_UsesLowestCollisionCellsInsteadOfWholePieceBounds()
+    {
+        var root = new GameObject("Landing Edge L-Shape Test");
+        var texture = new Texture2D(32, 32);
+        Sprite wholeSprite = Sprite.Create(texture, new Rect(0f, 0f, 32f, 32f), new Vector2(.5f, .5f), 16f); // 2x2 units
+        PieceLiftPresentationConfig liftConfig = ScriptableObject.CreateInstance<PieceLiftPresentationConfig>();
+
+        try
+        {
+            var visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+
+            var whole = new GameObject("Whole").AddComponent<SpriteRenderer>();
+            whole.transform.SetParent(visualRoot, false);
+            whole.sprite = wholeSprite; // 2 units wide bounding box
+            whole.enabled = true;
+
+            var liftView = root.AddComponent<PieceLiftView>();
+            typeof(PieceLiftView)
+                .GetField("config", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(liftView, liftConfig);
+            typeof(PieceLiftView)
+                .GetField("visualRoot", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(liftView, visualRoot);
+            InvokeAwake(liftView);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+
+            // L-shape collision cells: only 1 cell at bottom (x=0, y=0), two cells above at y=1.
+            var cells = new List<BoxCollider2D>();
+            Vector2[] centers = { new Vector2(-.5f, -.5f), new Vector2(-.5f, .5f), new Vector2(.5f, .5f) };
+            for (int i = 0; i < centers.Length; i++)
+            {
+                var col = new GameObject($"Col {i}").AddComponent<BoxCollider2D>();
+                col.transform.SetParent(root.transform, false);
+                col.offset = centers[i];
+                col.size = Vector2.one;
+                col.enabled = false;
+                cells.Add(col);
+            }
+            SetField(piece, "collisionCells", cells);
+
+            bool ok = piece.TryGetLandingEdge(5f, out Vector2 left, out Vector2 right);
+            Assert.That(ok, Is.True);
+            Assert.That(right.x - left.x, Is.EqualTo(1f).Within(.001f));
+            Assert.That(left.x, Is.EqualTo(-1f).Within(.001f));
+            Assert.That(right.x, Is.EqualTo(0f).Within(.001f));
+            Assert.That(left.y, Is.EqualTo(-1f).Within(.001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(liftConfig);
+            Object.DestroyImmediate(wholeSprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
     private static TextMeshPro AttachBombCounter(
         PuzzlePiece piece,
         Transform root,
@@ -913,5 +1159,431 @@ public sealed class BombPresentationTests
     private static T GetField<T>(PuzzlePiece piece, string name)
     {
         return (T)typeof(PuzzlePiece).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(piece);
+    }
+
+    private sealed class FakeBombFuseParticleVfx : IBombFuseParticleVfx
+    {
+        public FakeBombFuseParticleVfxHandle LastHandle { get; private set; }
+
+        public IBombFuseParticleVfxHandle Rent()
+        {
+            LastHandle = new FakeBombFuseParticleVfxHandle();
+            return LastHandle;
+        }
+    }
+
+    private sealed class FakeBombFuseParticleVfxHandle : IBombFuseParticleVfxHandle
+    {
+        public bool IsPlaying { get; private set; }
+        public bool IsPaused { get; private set; }
+        public float PlaybackSpeed { get; private set; } = 1f;
+        public Vector3 LocalPosition { get; private set; }
+
+        public void AttachAndPlay(Transform parent, Vector3 localPosition, float localScale, int sortingLayerId, int sortingOrder)
+        {
+            IsPlaying = true;
+            IsPaused = false;
+            LocalPosition = localPosition;
+        }
+
+        public void SetLocalPosition(Vector3 localPosition) => LocalPosition = localPosition;
+        public void SetPaused(bool paused) => IsPaused = paused;
+        public void SetPlaybackSpeed(float speedMultiplier) => PlaybackSpeed = speedMultiplier;
+        public void StopAndDetach() => IsPlaying = false;
+        public void Release() => IsPlaying = false;
+    }
+
+    [Test]
+    public void BeginLevelEntrance_LocksInputAndTimerForCalculatedDurationWithoutWaitingOnTweens()
+    {
+        var boardGo = new GameObject("Entrance Board");
+        var tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        var pieceRoots = new List<GameObject>();
+
+        try
+        {
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
+
+            GravityBoardGrid grid = new GravityBoardGrid(8, 12);
+            List<PieceModel> models = new List<PieceModel>();
+            for (int i = 0; i < 3; i++)
+            {
+                PieceModel model = new PieceModel(i, new GridCoordinate(0, i * 4), new GridCoordinate(0, 0), new List<GridCoordinate> { new GridCoordinate(0, 0) });
+                Assert.That(grid.TryPlace(model), Is.True);
+                models.Add(model);
+
+                var go = new GameObject($"Piece_{i}");
+                pieceRoots.Add(go);
+                PuzzlePiece piece = go.AddComponent<PuzzlePiece>();
+                InvokeAwake(piece);
+                piece.ConfigureSourcePieceId(i);
+            }
+
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, models, new List<LevelBoardSnapshotIssue>()));
+            board.BeginLevelEntrance(tweenConfig);
+
+            Assert.That(board.IsEntranceInputLocked, Is.True);
+            board.StartTimer();
+            Assert.That(board.IsTimerStarted, Is.False, "Timer must not start while level entrance input lock is active.");
+        }
+        finally
+        {
+            for (int i = 0; i < pieceRoots.Count; i++)
+                Object.DestroyImmediate(pieceRoots[i]);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(tweenConfig);
+        }
+    }
+
+    [Test]
+    public void IdleHint_FindsMovablePieceAndRespectsTutorialAndDeadlock()
+    {
+        var boardGo = new GameObject("Idle Hint Board");
+        var tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        var level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+        level.boardColumns = 2;
+        level.boardRows = 2;
+        level.subdivisions = 4;
+
+        var pieceRoots = new List<GameObject>();
+        try
+        {
+            typeof(GravityLevelRuntime).GetField("levels", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, new[] { level });
+            typeof(GravityLevelRuntime).GetField("currentLevelIndex", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, 0);
+            typeof(GravityLevelRuntime).GetField("levelSequenceInitialized", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
+
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
+
+            GravityBoardGrid grid = new GravityBoardGrid(8, 8);
+            PieceModel blockedFrozen = new PieceModel(1, new GridCoordinate(0, 0), new GridCoordinate(0, 0), new List<GridCoordinate>
+            {
+                new GridCoordinate(0, 0), new GridCoordinate(1, 0), new GridCoordinate(2, 0), new GridCoordinate(3, 0),
+                new GridCoordinate(0, 1), new GridCoordinate(1, 1), new GridCoordinate(2, 1), new GridCoordinate(3, 1),
+                new GridCoordinate(0, 2), new GridCoordinate(1, 2), new GridCoordinate(2, 2), new GridCoordinate(3, 2),
+                new GridCoordinate(0, 3), new GridCoordinate(1, 3), new GridCoordinate(2, 3), new GridCoordinate(3, 3)
+            });
+            PieceModel movableModel = new PieceModel(2, new GridCoordinate(0, 4), new GridCoordinate(0, 0), new List<GridCoordinate>(blockedFrozen.LocalCells));
+            Assert.That(grid.TryPlace(blockedFrozen), Is.True);
+            Assert.That(grid.TryPlace(movableModel), Is.True);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, new List<PieceModel> { blockedFrozen, movableModel }, new List<LevelBoardSnapshotIssue>()));
+
+            var frozenGo = new GameObject("Frozen");
+            pieceRoots.Add(frozenGo);
+            PuzzlePiece frozenPiece = frozenGo.AddComponent<PuzzlePiece>();
+            InvokeAwake(frozenPiece);
+            frozenPiece.ConfigureSourcePieceId(1);
+            frozenPiece.ConfigureFreeze(1);
+
+            var movableGo = new GameObject("Movable");
+            pieceRoots.Add(movableGo);
+            PuzzlePiece movablePiece = movableGo.AddComponent<PuzzlePiece>();
+            InvokeAwake(movablePiece);
+            movablePiece.ConfigureSourcePieceId(2);
+
+            MethodInfo findHint = typeof(PrototypeBoard).GetMethod("TryFindMovableHintPiece", BindingFlags.Instance | BindingFlags.NonPublic);
+            object[] args = { null };
+            Assert.That((bool)findHint.Invoke(board, args), Is.True);
+            Assert.That(args[0], Is.SameAs(movablePiece));
+
+            // Tutorial targeting suppresses idle hint evaluation.
+            movablePiece.SetTutorialTargeted(true, 100);
+            MethodInfo isTutorialActive = typeof(PrototypeBoard).GetMethod("IsTutorialTargetingActiveForIdleHint", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That((bool)isTutorialActive.Invoke(board, null), Is.True);
+            movablePiece.SetTutorialTargeted(false);
+
+            // Block the remaining empty right half so no piece can move -> reports deadlock (false).
+            for (int y = 0; y < 8; y++)
+            for (int x = 4; x < 8; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            args[0] = null;
+            Assert.That((bool)findHint.Invoke(board, args), Is.False);
+            Assert.That(args[0], Is.Null);
+        }
+        finally
+        {
+            for (int i = 0; i < pieceRoots.Count; i++)
+                Object.DestroyImmediate(pieceRoots[i]);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(level);
+        }
+    }
+
+    [Test]
+    public void JuicyButton_InsideSequentialPanelEntrance_PreservesNonZeroScaleAndRespectsInteractable()
+    {
+        var panelGo = new GameObject("Win Panel", typeof(RectTransform));
+        var buttonGo = new GameObject("Claim_btn", typeof(RectTransform), typeof(UnityEngine.UI.Button));
+        buttonGo.transform.SetParent(panelGo.transform, false);
+        var tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+
+        try
+        {
+            var entrance = panelGo.AddComponent<PanelEntrancePresentation>();
+            typeof(PanelEntrancePresentation).GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(entrance, tweenConfig);
+            typeof(PanelEntrancePresentation).GetField("entranceStyle", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(entrance, PanelEntrancePresentation.EntranceStyle.SequentialScale);
+            typeof(PanelEntrancePresentation).GetField("sequentialContent", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(entrance, new[] { (RectTransform)buttonGo.transform });
+
+            var button = buttonGo.GetComponent<UnityEngine.UI.Button>();
+            var juicy = buttonGo.AddComponent<JuicyButton>();
+            typeof(JuicyButton).GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(juicy, tweenConfig);
+
+            // Simulate parent PanelEntrancePresentation zeroing child scale before child Awake runs.
+            InvokeAwake(entrance);
+            typeof(PanelEntrancePresentation).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(entrance, null);
+            Assert.That(buttonGo.transform.localScale, Is.EqualTo(Vector3.zero));
+
+            InvokeAwake(juicy);
+
+            // Entrance completes and restores scale to resting (1,1,1).
+            buttonGo.transform.DOKill(false);
+            buttonGo.transform.localScale = Vector3.one;
+
+            juicy.OnPointerDown(null);
+            buttonGo.transform.DOComplete();
+            Assert.That(buttonGo.transform.localScale.x, Is.GreaterThan(0.5f), "JuicyButton must not collapse to zero scale after sequential panel reveal.");
+
+            juicy.OnPointerUp(null);
+            buttonGo.transform.DOComplete();
+            Assert.That(buttonGo.transform.localScale.x, Is.GreaterThan(0.5f));
+
+            // Non-interactable button must ignore press scaling.
+            buttonGo.transform.localScale = Vector3.one;
+            button.interactable = false;
+            juicy.OnPointerDown(null);
+            Assert.That(DOTween.IsTweening(buttonGo.transform), Is.False);
+            Assert.That(buttonGo.transform.localScale, Is.EqualTo(Vector3.one));
+        }
+        finally
+        {
+            DOTween.KillAll();
+            Object.DestroyImmediate(buttonGo);
+            Object.DestroyImmediate(panelGo);
+            Object.DestroyImmediate(tweenConfig);
+        }
+    }
+
+    [Test]
+    public void BombFuseCord_DoesNotBurnBeforeBoardTimerStarts_AndShortensAlongTipWhenActive()
+    {
+        var boardGo = new GameObject("Board");
+        var root = new GameObject("Bomb Fuse Cord Test");
+        var overlayTex = new Texture2D(16, 16);
+        var cordTex = new Texture2D(32, 16);
+        Sprite overlaySprite = Sprite.Create(overlayTex, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        Sprite cordSprite = Sprite.Create(cordTex, new Rect(0f, 0f, 32f, 16f), new Vector2(0f, .5f), 32f);
+        TweenConfig tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        MeshRenderer counterRenderer = null;
+        Material initialCounterMaterial = null;
+
+        try
+        {
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(new GravityBoardGrid(4, 4), new List<PieceModel>(), new List<LevelBoardSnapshotIssue>()));
+
+            var fallView = root.AddComponent<PieceGridFallView>();
+            typeof(PieceGridFallView)
+                .GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(fallView, tweenConfig);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+
+            var slotsRoot = new GameObject("Ice Presentation Slots").transform;
+            slotsRoot.SetParent(root.transform, false);
+            var iceSlots = GetField<List<SpriteRenderer>>(piece, "iceSlots");
+            for (int i = 0; i < 4; i++)
+            {
+                var slot = new GameObject($"Slot {i}").AddComponent<SpriteRenderer>();
+                slot.transform.SetParent(slotsRoot, false);
+                slot.enabled = false;
+                iceSlots.Add(slot);
+            }
+
+            var cellVisual = new GameObject("Cell 0").AddComponent<SpriteRenderer>();
+            cellVisual.transform.SetParent(root.transform, false);
+            cellVisual.sprite = overlaySprite;
+            var cellCollider = new GameObject("Cell 0 Col").AddComponent<BoxCollider2D>();
+            cellCollider.transform.SetParent(root.transform, false);
+
+            SetField(piece, "iceSlotsRoot", slotsRoot);
+            SetField(piece, "bombOverlaySprite", overlaySprite);
+            SetField(piece, "bombFuseCordSprite", cordSprite);
+            SetField(piece, "collisionCells", new List<BoxCollider2D> { cellCollider });
+            SetField(piece, "collisionCellVisuals", new List<SpriteRenderer> { cellVisual });
+            SetField(piece, "fullCollisionCellSizes", new List<Vector2> { Vector2.one });
+
+            var fuseVfx = new FakeBombFuseParticleVfx();
+            piece.ConfigureBombFuseParticleVfx(fuseVfx);
+            SetField(piece, "bombFuseVfxHandle", fuseVfx.Rent());
+
+            AttachBombCounter(piece, root.transform, out counterRenderer, out initialCounterMaterial);
+            ExpectEditModeCounterMaterialError();
+
+            // Even with 5s timer (< 10s), urgency and fuse burning must stay inactive before board timer starts.
+            piece.ConfigureBomb(true, 5f);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.False);
+            Assert.That(GetField<float>(piece, "lastAppliedBombBurnProgress"), Is.EqualTo(0f).Within(.001f));
+
+            // Starting gameplay timer immediately ignites the fuse cord.
+            board.StartTimer();
+            Assert.That(board.IsTimerStarted, Is.True);
+            Assert.That(fuseVfx.LastHandle.IsPlaying, Is.True);
+            Vector3 initialTip = fuseVfx.LastHandle.LocalPosition;
+
+            // Ticking down advances burn progress smoothly and pulls sparks inward along the cord toward the collar.
+            piece.TickBombTimer(2.5f);
+            float midBurn = GetField<float>(piece, "lastAppliedBombBurnProgress");
+            Vector3 midTip = fuseVfx.LastHandle.LocalPosition;
+            Assert.That(midBurn, Is.EqualTo(.5f).Within(.01f));
+
+            piece.TickBombTimer(2.0f);
+            float lateBurn = GetField<float>(piece, "lastAppliedBombBurnProgress");
+            Vector3 lateTip = fuseVfx.LastHandle.LocalPosition;
+            Assert.That(lateBurn, Is.EqualTo(.9f).Within(.01f));
+            Assert.That(lateTip.x, Is.LessThan(midTip.x));
+            Assert.That(midTip.x, Is.LessThan(initialTip.x));
+        }
+        finally
+        {
+            DOTween.KillAll();
+            GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime.ClearAllBombFuseBurning();
+            DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(overlaySprite);
+            Object.DestroyImmediate(cordSprite);
+            Object.DestroyImmediate(overlayTex);
+            Object.DestroyImmediate(cordTex);
+        }
+    }
+
+    [Test]
+    public void BombOverlayAndFuseCord_BindMainTexInPropertyBlock_AndVolumeRampsNearExplosion()
+    {
+        var boardGo = new GameObject("Board");
+        var root = new GameObject("Bomb Overlay And Audio Test");
+        var audioGo = new GameObject("Bomb Audio");
+        var fuseSource = audioGo.AddComponent<AudioSource>();
+        var sfxSource = audioGo.AddComponent<AudioSource>();
+        var overlayTex = new Texture2D(16, 16);
+        var cordTex = new Texture2D(32, 16);
+        Sprite overlaySprite = Sprite.Create(overlayTex, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        Sprite cordSprite = Sprite.Create(cordTex, new Rect(0f, 0f, 32f, 16f), new Vector2(0f, .5f), 32f);
+        TweenConfig tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        var soundConfig = ScriptableObject.CreateInstance<GravityPuzzle.Config.SoundFeedbackConfig>();
+        Shader overlayShader = Shader.Find("GravityPuzzle/Bomb Fuse Overlay");
+        Shader cordShader = Shader.Find("GravityPuzzle/Bomb Fuse Burn Sprite");
+        Material overlayMaterial = overlayShader != null ? new Material(overlayShader) : null;
+        Material cordMaterial = cordShader != null ? new Material(cordShader) : null;
+        AudioClip clip = AudioClip.Create("TestFuse", 4410, 1, 4410, false);
+        MeshRenderer counterRenderer = null;
+        Material initialCounterMaterial = null;
+
+        try
+        {
+            typeof(GravityPuzzle.Config.SoundFeedbackConfig)
+                .GetField("bombFuseBurningClip", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(soundConfig, clip);
+            typeof(GravityPuzzle.Config.SoundFeedbackConfig)
+                .GetField("bombFuseBurningVolume", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(soundConfig, 1f);
+            typeof(GravityPuzzle.Config.SoundFeedbackConfig)
+                .GetField("bombFuseBurningStartVolumeScale", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(soundConfig, .25f);
+
+            GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime.Configure(
+                soundConfig,
+                sfxSource,
+                null,
+                null,
+                fuseSource);
+
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(new GravityBoardGrid(4, 4), new List<PieceModel>(), new List<LevelBoardSnapshotIssue>()));
+
+            var fallView = root.AddComponent<PieceGridFallView>();
+            typeof(PieceGridFallView)
+                .GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(fallView, tweenConfig);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            InvokeAwake(piece);
+
+            var slotsRoot = new GameObject("Ice Presentation Slots").transform;
+            slotsRoot.SetParent(root.transform, false);
+            var iceSlots = GetField<List<SpriteRenderer>>(piece, "iceSlots");
+            for (int i = 0; i < 4; i++)
+            {
+                var slot = new GameObject($"Slot {i}").AddComponent<SpriteRenderer>();
+                slot.transform.SetParent(slotsRoot, false);
+                slot.enabled = false;
+                iceSlots.Add(slot);
+            }
+
+            var cellVisual = new GameObject("Cell 0").AddComponent<SpriteRenderer>();
+            cellVisual.transform.SetParent(root.transform, false);
+            cellVisual.sprite = overlaySprite;
+            var cellCollider = new GameObject("Cell 0 Col").AddComponent<BoxCollider2D>();
+            cellCollider.transform.SetParent(root.transform, false);
+
+            SetField(piece, "iceSlotsRoot", slotsRoot);
+            SetField(piece, "bombOverlaySprite", overlaySprite);
+            SetField(piece, "bombFuseCordSprite", cordSprite);
+            SetField(piece, "bombFuseOverlayMaterial", overlayMaterial);
+            SetField(piece, "bombFuseCordMaterial", cordMaterial);
+            SetField(piece, "collisionCells", new List<BoxCollider2D> { cellCollider });
+            SetField(piece, "collisionCellVisuals", new List<SpriteRenderer> { cellVisual });
+            SetField(piece, "fullCollisionCellSizes", new List<Vector2> { Vector2.one });
+
+            AttachBombCounter(piece, root.transform, out counterRenderer, out initialCounterMaterial);
+            ExpectEditModeCounterMaterialError();
+
+            piece.ConfigureBomb(true, 10f);
+
+            var overlayBlock = new MaterialPropertyBlock();
+            SpriteRenderer overlayRenderer = GetField<SpriteRenderer>(piece, "bombOverlayRenderer");
+            overlayRenderer.GetPropertyBlock(overlayBlock);
+            Assert.That(overlayBlock.GetTexture("_MainTex"), Is.EqualTo(overlayTex));
+
+            var cordBlock = new MaterialPropertyBlock();
+            SpriteRenderer cordRenderer = GetField<SpriteRenderer>(piece, "bombFuseCordRenderer");
+            cordRenderer.GetPropertyBlock(cordBlock);
+            Assert.That(cordBlock.GetTexture("_MainTex"), Is.EqualTo(cordTex));
+
+            board.StartTimer();
+            float startVol = fuseSource.volume;
+            piece.TickBombTimer(5f);
+            float midVol = fuseSource.volume;
+            piece.TickBombTimer(4f);
+            float lateVol = fuseSource.volume;
+
+            Assert.That(startVol, Is.EqualTo(.25f).Within(.02f));
+            Assert.That(midVol, Is.GreaterThan(startVol + .15f));
+            Assert.That(lateVol, Is.GreaterThan(midVol + .15f));
+            Assert.That(lateVol, Is.LessThanOrEqualTo(1f));
+        }
+        finally
+        {
+            DOTween.KillAll();
+            GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime.Release(sfxSource, null, null, fuseSource);
+            DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
+            Object.DestroyImmediate(audioGo);
+            Object.DestroyImmediate(boardGo);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(soundConfig);
+            if (overlayMaterial != null) Object.DestroyImmediate(overlayMaterial);
+            if (cordMaterial != null) Object.DestroyImmediate(cordMaterial);
+            Object.DestroyImmediate(overlaySprite);
+            Object.DestroyImmediate(cordSprite);
+            Object.DestroyImmediate(clip);
+            Object.DestroyImmediate(overlayTex);
+            Object.DestroyImmediate(cordTex);
+        }
     }
 }

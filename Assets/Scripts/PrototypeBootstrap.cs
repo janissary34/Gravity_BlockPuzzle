@@ -4,6 +4,7 @@ using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.StateMachine;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Gravity;
+using GravityPuzzle.Gameplay.Input;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Gameplay.Shredder;
@@ -717,6 +718,8 @@ namespace GravityPuzzle
         private BoosterFirstUseTutorialCoordinator boosterFirstUseTutorial;
         private int timerExpiryContinueCount;
         private readonly HashSet<object> timerPauseOwners = new HashSet<object>();
+        private readonly HashSet<object> idleHintPauseOwners = new HashSet<object>();
+        private readonly IdleHintCoordinator idleHintCoordinator = new IdleHintCoordinator();
         private readonly Dictionary<string, IRevealAreaPresentation> revealPresentations =
             new Dictionary<string, IRevealAreaPresentation>();
         // Board-owned runtime state for combined-piece edges. The serialized
@@ -748,9 +751,17 @@ namespace GravityPuzzle
         private readonly StateMachine<GameState> gameStateMachine = new StateMachine<GameState>(
             GameState.Initialize,
             GameStateTransitionRules.Create());
+        private bool entranceInputLockActive;
+        private float entranceUnlockTime;
+        private readonly List<PuzzlePiece> entrancePiecesBuffer = new List<PuzzlePiece>(64);
+        private readonly Dictionary<int, GridCoordinate> entranceSortKeyByPieceId = new Dictionary<int, GridCoordinate>(64);
+        private readonly Dictionary<int, float> entranceDelayByPieceId = new Dictionary<int, float>(64);
+        private System.Comparison<PuzzlePiece> cachedEntranceSortComparison;
+        private TweenConfig cachedEntranceTweenConfig;
 
         public static event System.Action OnLevelCleared;
         public event System.Action<GameState, GameState> GameStateChanged;
+        public event System.Action<bool> EntranceInputLockChanged;
         public event System.Action<int, PieceState, PieceState> PieceStateChanged;
         public event System.Action<int> BlockShredded;
         public event System.Action BoardOccupancyChanged;
@@ -821,6 +832,13 @@ namespace GravityPuzzle
         public bool IsTimerStarted { get; private set; }
         public bool IsTimerActive => TimeLimit > 0f && IsTimerStarted && !boardCleared && !boardFailed;
         public bool IsTimerPaused => timerPauseOwners.Count > 0;
+        public bool IsIdleHintPaused => idleHintPauseOwners.Count > 0;
+        public bool IsAwaitingBoosterRewardDismissal => awaitingBoosterRewardDismissal;
+        public bool HasCleared => boardCleared;
+        public bool IsIdleHintActive => idleHintCoordinator.IsHintActive;
+        public IdleHintCoordinator.IdleHintPhase IdleHintPhase => idleHintCoordinator.Phase;
+        public float IdleHintElapsed => idleHintCoordinator.InactivityElapsed;
+        public bool IsEntranceInputLocked => entranceInputLockActive && IsLevelRunning && Time.time < entranceUnlockTime;
         public bool IsLevelRunning => GameState == GameState.Ready || GameState == GameState.Playing;
         public bool HasFailed => boardFailed;
         public bool WasTimerExpiryFailure { get; private set; }
@@ -1082,28 +1100,38 @@ namespace GravityPuzzle
             {
                 newBoosterPanel.Claimed += ClaimQueuedBoosterReward;
                 newBoosterPanel.Continued += HandleNewBoosterPanelContinued;
+                newBoosterPanel.Dismissed += HandleNewBoosterPanelDismissed;
             }
         }
 
         private void OnEnable()
         {
             Active = this;
+            if (GameState == GameState.Ready && !IsTimerStarted)
+                idleHintCoordinator.ArmIfNeeded();
         }
 
         private void OnDisable()
         {
+            idleHintCoordinator.ClearAndDisarm();
+            idleHintPauseOwners.Clear();
+            entranceInputLockActive = false;
+            entranceUnlockTime = 0f;
             if (Active == this)
                 Active = null;
         }
 
         private void OnDestroy()
         {
+            idleHintCoordinator.ClearAndDisarm();
+            idleHintPauseOwners.Clear();
             if (nextLevelButton != null)
                 nextLevelButton.onClick.RemoveListener(LoadNextLevelFromWinPanel);
             if (newBoosterPanel != null)
             {
                 newBoosterPanel.Claimed -= ClaimQueuedBoosterReward;
                 newBoosterPanel.Continued -= HandleNewBoosterPanelContinued;
+                newBoosterPanel.Dismissed -= HandleNewBoosterPanelDismissed;
             }
         }
 
@@ -1116,6 +1144,11 @@ namespace GravityPuzzle
             keyLockCoordinator.Reset();
             ropeScissorCoordinator.Reset();
             winPanelRevealPending = false;
+            idleHintCoordinator.ClearAndDisarm();
+            idleHintPauseOwners.Clear();
+            awaitingBoosterRewardDismissal = false;
+            entranceInputLockActive = false;
+            entranceUnlockTime = 0f;
             timerPauseOwners.Clear();
             finalShredderOutcomeLocked = false;
             WasTimerExpiryFailure = false;
@@ -1160,7 +1193,8 @@ namespace GravityPuzzle
         public void InitializeBoardSnapshot(LevelBoardSnapshot snapshot)
         {
             BoardSnapshot = snapshot;
-            TryTransitionGameState(GameState.Ready);
+            if (TryTransitionGameState(GameState.Ready))
+                idleHintCoordinator.ArmAndReset();
         }
 
         /// <summary>
@@ -1609,6 +1643,7 @@ namespace GravityPuzzle
             if (despawned)
             {
                 BoardOccupancyChanged?.Invoke();
+                idleHintCoordinator.NotifyBoardStateChanged(this);
                 PuzzleDragController.WakeUpGravity();
             }
             return despawned;
@@ -1698,6 +1733,7 @@ namespace GravityPuzzle
             RemapHammeredJointEndpoints(sourceModel.Id, sourceModel.Anchor, fragmentModels);
 
             BoardOccupancyChanged?.Invoke();
+            idleHintCoordinator.NotifyBoardStateChanged(this);
             return true;
         }
 
@@ -1756,6 +1792,7 @@ namespace GravityPuzzle
 
             PuzzleDragController.WakeUpGravity();
             BoardOccupancyChanged?.Invoke();
+            idleHintCoordinator.NotifyBoardStateChanged(this);
             return true;
         }
 
@@ -1864,6 +1901,7 @@ namespace GravityPuzzle
             RegisterRevealBatchJoints(createdDefinitions, createdModels);
             activatedPieces?.AddRange(createdPieces);
             BoardOccupancyChanged?.Invoke();
+            idleHintCoordinator.NotifyBoardStateChanged(this);
             return true;
         }
 
@@ -3183,15 +3221,215 @@ namespace GravityPuzzle
         {
             // Every drag/tap path may request a start. The first accepted
             // player action owns the bomb countdown's epoch; later requests
-            // must never reset it.
-            if (IsTimerStarted)
+            // must never reset it. Timer must not start while entrance lock holds.
+            if (IsTimerStarted || IsEntranceInputLocked)
                 return;
 
             if (!TryTransitionGameState(GameState.Playing))
                 return;
 
             IsTimerStarted = true;
+            idleHintCoordinator.ClearAndDisarm();
             bombElapsedSeconds = 0f;
+            RefreshActiveBombUrgencyOnTimerStart();
+        }
+
+        private static void RefreshActiveBombUrgencyOnTimerStart()
+        {
+            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                PuzzlePiece piece = pieces[index];
+                if (piece != null && piece.IsBomb && !piece.IsBombDefused)
+                    piece.RefreshBombUrgencyOnTimerStart();
+            }
+        }
+
+        /// <summary>
+        /// Triggers the staggered bottom-to-top level entrance presentation and locks
+        /// input for the deterministically calculated duration. Gameplay never waits on tweens.
+        /// </summary>
+        public void BeginLevelEntrance(TweenConfig tweenConfig)
+        {
+            cachedEntranceTweenConfig = tweenConfig;
+            idleHintCoordinator.ClearAndDisarm();
+            entrancePiecesBuffer.Clear();
+            entranceSortKeyByPieceId.Clear();
+            entranceDelayByPieceId.Clear();
+
+            IReadOnlyList<PuzzlePiece> activePieces = PuzzlePiece.ActivePieces;
+            if (tweenConfig == null || activePieces.Count == 0 || !IsLevelRunning)
+            {
+                if (entranceInputLockActive)
+                {
+                    entranceInputLockActive = false;
+                    entranceUnlockTime = 0f;
+                    EntranceInputLockChanged?.Invoke(false);
+                }
+                if (IsLevelRunning)
+                    idleHintCoordinator.ArmAndReset();
+                return;
+            }
+
+            for (int index = 0; index < activePieces.Count; index++)
+            {
+                PuzzlePiece piece = activePieces[index];
+                if (piece == null || !piece.gameObject.activeInHierarchy || IsPieceInBoxOrElevator(piece))
+                    continue;
+
+                entrancePiecesBuffer.Add(piece);
+                entranceSortKeyByPieceId[piece.GetInstanceID()] = ResolveEntranceSortKey(piece);
+            }
+
+            if (entrancePiecesBuffer.Count == 0)
+            {
+                if (entranceInputLockActive)
+                {
+                    entranceInputLockActive = false;
+                    entranceUnlockTime = 0f;
+                    EntranceInputLockChanged?.Invoke(false);
+                }
+                if (IsLevelRunning)
+                    idleHintCoordinator.ArmAndReset();
+                return;
+            }
+
+            cachedEntranceSortComparison ??= CompareEntrancePiecesBottomToTop;
+            entrancePiecesBuffer.Sort(cachedEntranceSortComparison);
+
+            float staggerDelay = tweenConfig.LevelEntranceStaggerDelay;
+            float pieceDuration = tweenConfig.LevelEntrancePieceDuration;
+            float totalDuration = (entrancePiecesBuffer.Count - 1) * staggerDelay + pieceDuration;
+
+            entranceUnlockTime = Time.time + totalDuration;
+            entranceInputLockActive = totalDuration > 0f;
+
+            for (int index = 0; index < entrancePiecesBuffer.Count; index++)
+            {
+                PuzzlePiece piece = entrancePiecesBuffer[index];
+                float delay = index * staggerDelay;
+                entranceDelayByPieceId[piece.SourcePieceId] = delay;
+                piece.PlayLevelEntrance(delay, tweenConfig);
+            }
+
+            JointSpringPresenter?.PlayLevelEntrance(entranceDelayByPieceId, tweenConfig);
+            entrancePiecesBuffer.Clear();
+            entranceSortKeyByPieceId.Clear();
+            entranceDelayByPieceId.Clear();
+
+            if (entranceInputLockActive)
+                EntranceInputLockChanged?.Invoke(true);
+            idleHintCoordinator.ArmAndReset();
+        }
+
+        /// <summary>
+        /// Resets the player-inactivity hint timer and clears any active idle hint.
+        /// Called on valid piece interactions, usable booster clicks, and board mutations.
+        /// </summary>
+        public void NotifyPlayerActivity()
+        {
+            if (IsTimerStarted || GameState != GameState.Ready)
+                idleHintCoordinator.ClearAndDisarm();
+            else
+                idleHintCoordinator.NotifyValidActivity();
+        }
+
+        /// <summary>
+        /// Returns true iff <paramref name="piece"/> (and its joint group) is eligible
+        /// and has at least one valid move on the authoritative board grid.
+        /// </summary>
+        public bool HasValidIdleHintMove(PuzzlePiece piece)
+        {
+            return idleHintCoordinator.HasValidMoveForPiece(this, piece);
+        }
+
+        public bool TryPauseIdleHint(object owner)
+        {
+            return owner != null && idleHintPauseOwners.Add(owner);
+        }
+
+        public void ResumeIdleHint(object owner)
+        {
+            if (owner != null)
+                idleHintPauseOwners.Remove(owner);
+        }
+
+        internal bool IsPieceInBoxOrElevatorForHint(PuzzlePiece piece)
+        {
+            return IsPieceInBoxOrElevator(piece);
+        }
+
+        internal bool TryCollectJointGroupModelsForHint(int sourceId, List<PieceModel> results)
+        {
+            return TryCollectJointGroupModels(sourceId, results);
+        }
+
+        internal bool IsTutorialTargetingActiveForIdleHint()
+        {
+            IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
+            if (gate != null &&
+                (gate.BlocksBoardDrag ||
+                 gate.IsFirstUseActive(BoosterRewardType.Hammer) ||
+                 gate.IsFirstUseActive(BoosterRewardType.Rocket) ||
+                 gate.IsFirstUseActive(BoosterRewardType.FreezeTimer)))
+            {
+                return true;
+            }
+
+            if (TutorialHandView.Active != null && TutorialHandView.Active.IsPlaying)
+                return true;
+
+            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                PuzzlePiece piece = pieces[index];
+                if (piece != null && piece.IsTutorialTargeted)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private GridCoordinate ResolveEntranceSortKey(PuzzlePiece piece)
+        {
+            if (TryGetPieceModel(piece, out PieceModel model) && model.LocalCells.Count > 0)
+            {
+                int minY = int.MaxValue;
+                int minX = int.MaxValue;
+                for (int index = 0; index < model.LocalCells.Count; index++)
+                {
+                    GridCoordinate cell = model.GetWorldCell(index);
+                    if (cell.Y < minY)
+                    {
+                        minY = cell.Y;
+                        minX = cell.X;
+                    }
+                    else if (cell.Y == minY && cell.X < minX)
+                    {
+                        minX = cell.X;
+                    }
+                }
+
+                return new GridCoordinate(minX, minY);
+            }
+
+            Vector3 pos = piece.transform.position;
+            return new GridCoordinate(Mathf.RoundToInt(pos.x * 100f), Mathf.RoundToInt(pos.y * 100f));
+        }
+
+        private int CompareEntrancePiecesBottomToTop(PuzzlePiece a, PuzzlePiece b)
+        {
+            GridCoordinate keyA = entranceSortKeyByPieceId[a.GetInstanceID()];
+            GridCoordinate keyB = entranceSortKeyByPieceId[b.GetInstanceID()];
+            int yCompare = keyA.Y.CompareTo(keyB.Y);
+            if (yCompare != 0)
+                return yCompare;
+
+            int xCompare = keyA.X.CompareTo(keyB.X);
+            if (xCompare != 0)
+                return xCompare;
+
+            return a.SourcePieceId.CompareTo(b.SourcePieceId);
         }
 
         public void NotifyPieceDestroyed(PuzzlePiece destroyedPiece, bool wakeGravity = true)
@@ -3245,6 +3483,7 @@ namespace GravityPuzzle
 
             keyLockCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
             ropeScissorCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
+            idleHintCoordinator.NotifyBoardStateChanged(this);
             if (wakeGravity)
                 PuzzleDragController.WakeUpGravity();
         }
@@ -3339,6 +3578,7 @@ namespace GravityPuzzle
             if (TryTransitionGameState(GameState.Playing))
             {
                 timerExpiryContinueCount++;
+                idleHintCoordinator.ClearAndDisarm();
                 return true;
             }
 
@@ -3357,7 +3597,11 @@ namespace GravityPuzzle
             if (owner == null || !IsTimerActive || TimeRemaining <= 0f)
                 return false;
 
-            return timerPauseOwners.Add(owner);
+            bool wasPaused = IsTimerPaused;
+            bool added = timerPauseOwners.Add(owner);
+            if (!wasPaused && IsTimerPaused)
+                NotifyBombUrgencyPausedChanged(true);
+            return added;
         }
 
         /// <summary>
@@ -3365,8 +3609,12 @@ namespace GravityPuzzle
         /// </summary>
         public void ResumeTimer(object owner)
         {
-            if (owner != null)
-                timerPauseOwners.Remove(owner);
+            if (owner == null)
+                return;
+
+            bool wasPaused = IsTimerPaused;
+            if (timerPauseOwners.Remove(owner) && wasPaused && !IsTimerPaused)
+                NotifyBombUrgencyPausedChanged(false);
         }
 
         /// <summary>
@@ -3408,6 +3656,16 @@ namespace GravityPuzzle
             if (!IsLevelRunning)
                 return;
 
+            if (entranceInputLockActive && Time.time >= entranceUnlockTime)
+            {
+                entranceInputLockActive = false;
+                EntranceInputLockChanged?.Invoke(false);
+                if (GameState == GameState.Ready && !IsTimerStarted)
+                    idleHintCoordinator.ArmAndReset();
+            }
+
+            idleHintCoordinator.Tick(this, cachedEntranceTweenConfig, Time.deltaTime);
+
             if (IsTimerActive && !IsTimerPaused)
             {
                 TimeRemaining = Mathf.Max(0f, TimeRemaining - Time.deltaTime);
@@ -3422,6 +3680,7 @@ namespace GravityPuzzle
                 bombElapsedSeconds += Time.deltaTime;
                 if (UpdateBombTimers(pieces))
                     return;
+                SoundFeedbackRuntime.TickBombFuseLoop();
             }
 
             for (int i = 0; i < pieces.Count; i++)
@@ -3457,6 +3716,8 @@ namespace GravityPuzzle
                     // they finish alongside the win panel instead of gating it.
                     progress?.CompleteForBoardClear();
                     boardCleared = true;
+                    idleHintCoordinator.ClearAndDisarm();
+                    StopAllBombUrgencyPresentations();
                     AwardLevelCoinReward();
                     TryTransitionGameState(GameState.LevelComplete);
                     winPanelRevealPending = true;
@@ -3618,12 +3879,38 @@ namespace GravityPuzzle
                 bomb.HideForBombExplosion);
         }
 
+        private static void NotifyBombUrgencyPausedChanged(bool paused)
+        {
+            SoundFeedbackRuntime.SetBombFuseBurningPaused(paused);
+            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PuzzlePiece piece = pieces[i];
+                if (piece != null && piece.IsBomb && !piece.IsBombDefused)
+                    piece.SetBombUrgencyPaused(paused);
+            }
+        }
+
+        private static void StopAllBombUrgencyPresentations()
+        {
+            SoundFeedbackRuntime.ClearAllBombFuseBurning();
+            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PuzzlePiece piece = pieces[i];
+                if (piece != null && piece.IsBomb)
+                    piece.StopBombUrgencyPresentation();
+            }
+        }
+
         private void FailLevel(bool wasTimerExpiry = false, float resultRevealDelay = 0f)
         {
             if (boardFailed || boardCleared)
                 return;
 
             boardFailed = true;
+            idleHintCoordinator.ClearAndDisarm();
+            StopAllBombUrgencyPresentations();
             failResultRevealTime = Time.unscaledTime + Mathf.Max(0f, resultRevealDelay);
             WasTimerExpiryFailure = wasTimerExpiry;
             TryTransitionGameState(GameState.Result);
@@ -3666,7 +3953,7 @@ namespace GravityPuzzle
 
             bool hasNextLevel = GravityLevelRuntime.HasNextLevel;
             if (nextLevelButton != null)
-                nextLevelButton.interactable = hasNextLevel;
+                nextLevelButton.interactable = true;
 
             if (nextLevelButtonLabel != null)
             {
@@ -3873,7 +4160,14 @@ namespace GravityPuzzle
         private void HandleNewBoosterPanelContinued()
         {
             awaitingBoosterRewardDismissal = false;
+            if (GameState == GameState.Ready && !IsTimerStarted)
+                idleHintCoordinator.ArmAndReset();
             boosterFirstUseTutorial?.ResumePending(boosterRewardConfigs);
+        }
+
+        private void HandleNewBoosterPanelDismissed()
+        {
+            awaitingBoosterRewardDismissal = false;
         }
 
         private int ResolveCurrentLevelNumber()
@@ -3928,6 +4222,7 @@ namespace GravityPuzzle
             }
 
             nextLevelTransitionPending = true;
+            idleHintCoordinator.ClearAndDisarm();
             TryTransitionGameState(GameState.Result);
 
             if (!GravityLevelRuntime.TryStepLevel(step))

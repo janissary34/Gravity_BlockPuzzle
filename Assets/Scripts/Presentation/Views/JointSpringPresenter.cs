@@ -577,19 +577,91 @@ namespace GravityPuzzle.Presentation.Views
         private void ConsiderRenderer(SpriteRenderer renderer, Vector3 expected, ref float best, ref bool found, ref Vector3 result)
         {
             if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy || renderer.sprite == null ||
-                renderer.drawMode != SpriteDrawMode.Simple ||
                 !anchorConfig.TryGetStuds(renderer.sprite, out List<Vector2> studs))
                 return;
-            for (int i = 0; i < studs.Count; i++)
+
+            if (renderer.drawMode == SpriteDrawMode.Simple)
             {
-                Vector2 local = JointAnchorConfig.SpriteLocalPoint(renderer.sprite, studs[i]);
-                if (renderer.flipX) local.x = -local.x;
-                if (renderer.flipY) local.y = -local.y;
-                Vector3 world = renderer.transform.TransformPoint(local);
-                float distance = ((Vector2)(world - expected)).sqrMagnitude;
-                if (distance >= best) continue;
-                best = distance; result = world; found = true;
+                for (int i = 0; i < studs.Count; i++)
+                {
+                    Vector2 local = JointAnchorConfig.SpriteLocalPoint(renderer.sprite, studs[i]);
+                    ConsiderLocalStud(renderer, local, expected, ref best, ref found, ref result);
+                }
+                return;
             }
+
+            if (renderer.drawMode == SpriteDrawMode.Tiled)
+                ConsiderTiledRendererStuds(renderer, studs, expected, ref best, ref found, ref result);
+        }
+
+        private static void ConsiderTiledRendererStuds(
+            SpriteRenderer renderer,
+            List<Vector2> studs,
+            Vector3 expected,
+            ref float best,
+            ref bool found,
+            ref Vector3 result)
+        {
+            Vector2 spriteSize = renderer.sprite.bounds.size;
+            Vector2 tiledSize = renderer.size;
+            if (spriteSize.x <= 0f || spriteSize.y <= 0f || tiledSize.x <= 0f || tiledSize.y <= 0f)
+                return;
+
+            bool isHorizontal = tiledSize.x >= tiledSize.y;
+            float moduleSpan = isHorizontal ? spriteSize.y : spriteSize.x;
+            float totalSpan = isHorizontal ? tiledSize.x : tiledSize.y;
+            int moduleCount = Mathf.Max(1, Mathf.RoundToInt(totalSpan / moduleSpan));
+            float step = totalSpan / moduleCount;
+            float startOffset = -totalSpan * .5f;
+            const float OneThird = 1f / 3f;
+            const float TwoThirds = 2f / 3f;
+
+            for (int moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++)
+            {
+                // Map end modules to the authored 3-module sprite's end thirds and
+                // interior modules to its repeating middle third.
+                float sourceThird = moduleIndex == 0
+                    ? 0f
+                    : moduleIndex == moduleCount - 1 ? TwoThirds : OneThird;
+                float moduleCenterOffset = startOffset + (moduleIndex + .5f) * step;
+
+                for (int i = 0; i < studs.Count; i++)
+                {
+                    Vector2 norm = studs[i];
+                    float axisNorm = isHorizontal ? norm.x : norm.y;
+                    if (axisNorm < sourceThird || axisNorm > sourceThird + OneThird)
+                        continue;
+
+                    float localInModule = ((axisNorm - sourceThird) / OneThird - .5f) * step;
+                    float crossLocal = isHorizontal
+                        ? (norm.y - .5f) * tiledSize.y
+                        : (norm.x - .5f) * tiledSize.x;
+                    Vector2 local = isHorizontal
+                        ? new Vector2(moduleCenterOffset + localInModule, crossLocal)
+                        : new Vector2(crossLocal, moduleCenterOffset + localInModule);
+                    ConsiderLocalStud(renderer, local, expected, ref best, ref found, ref result);
+                }
+            }
+        }
+
+        private static void ConsiderLocalStud(
+            SpriteRenderer renderer,
+            Vector2 local,
+            Vector3 expected,
+            ref float best,
+            ref bool found,
+            ref Vector3 result)
+        {
+            if (renderer.flipX) local.x = -local.x;
+            if (renderer.flipY) local.y = -local.y;
+            Vector3 world = renderer.transform.TransformPoint(local);
+            float distance = ((Vector2)(world - expected)).sqrMagnitude;
+            if (distance >= best)
+                return;
+
+            best = distance;
+            result = world;
+            found = true;
         }
 
         private static bool TryFitSpring(Sprite sprite, Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB,
@@ -627,6 +699,26 @@ namespace GravityPuzzle.Presentation.Views
             activeSpringViews.Clear();
             jointBuffer.Clear();
             springKeysToRemove.Clear();
+        }
+
+        public void PlayLevelEntrance(IReadOnlyDictionary<int, float> delayByPieceId, TweenConfig tweenConfig)
+        {
+            if (delayByPieceId == null || tweenConfig == null || activeSpringViews.Count == 0)
+                return;
+
+            float duration = tweenConfig.LevelEntrancePieceDuration;
+            float scale = tweenConfig.LevelEntranceStartScale;
+            DG.Tweening.Ease ease = tweenConfig.LevelEntranceEase;
+            foreach (KeyValuePair<int, JointSpringView> entry in activeSpringViews)
+            {
+                JointSpringView view = entry.Value;
+                if (view == null)
+                    continue;
+
+                float delayA = delayByPieceId.TryGetValue(view.MemberA, out float a) ? a : 0f;
+                float delayB = delayByPieceId.TryGetValue(view.MemberB, out float b) ? b : 0f;
+                view.PlayLevelEntrance(Mathf.Max(delayA, delayB), duration, scale, ease);
+            }
         }
     }
 }

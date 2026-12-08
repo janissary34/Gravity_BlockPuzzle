@@ -30,7 +30,11 @@ namespace GravityPuzzle.Presentation.VFX
                 return;
 
             float width = Mathf.Max(0f, right.x - left.x);
-            float centerX = (left.x + right.x) * .5f;
+            float inset = Mathf.Min(width * .15f, .12f);
+            Vector2 emitLeft = new Vector2(left.x + inset, left.y);
+            Vector2 emitRight = new Vector2(right.x - inset, right.y);
+            float emitWidth = Mathf.Max(0f, emitRight.x - emitLeft.x);
+            float centerX = (emitLeft.x + emitRight.x) * .5f;
             int alongEdge = Mathf.RoundToInt(width * config.ParticlesPerUnit);
             ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
             {
@@ -40,17 +44,17 @@ namespace GravityPuzzle.Presentation.VFX
 
             for (int index = 0; index < config.ParticlesPerCorner; index++)
             {
-                EmitPuff(ref emit, left, -1f);
-                EmitPuff(ref emit, right, 1f);
+                EmitPuff(ref emit, emitLeft, -1f);
+                EmitPuff(ref emit, emitRight, 1f);
             }
 
             for (int index = 0; index < alongEdge; index++)
             {
-                float x = Random.Range(left.x, right.x);
+                float x = Random.Range(emitLeft.x, emitRight.x);
                 float side = x < centerX ? -1f : 1f;
                 // Puffs nearer the ends move faster, like air pushed out from under the piece.
-                float reach = width > 0f ? Mathf.Abs(x - centerX) / (width * .5f) : 1f;
-                EmitPuff(ref emit, new Vector2(x, left.y), side * Mathf.Lerp(.35f, 1f, reach));
+                float reach = emitWidth > 0f ? Mathf.Abs(x - centerX) / (emitWidth * .5f) : 1f;
+                EmitPuff(ref emit, new Vector2(x, emitLeft.y), side * Mathf.Lerp(.35f, 1f, reach));
             }
         }
 

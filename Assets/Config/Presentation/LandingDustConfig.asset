@@ -16,7 +16,7 @@ MonoBehaviour:
   particlesPerUnit: 5
   particlesPerCorner: 2
   lifetime: 0.38
-  outwardSpeed: 1.4
+  outwardSpeed: 0.75
   upwardSpeed: {x: 0.15, y: 0.5}
   drag: 4
   size: {x: 0.08, y: 0.16}

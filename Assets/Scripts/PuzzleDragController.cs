@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.StateMachine;
 using GravityPuzzle.Gameplay.Tutorial;
@@ -51,6 +53,8 @@ namespace GravityPuzzle
         private readonly List<GridGravityMove> retargetGroupMoves = new List<GridGravityMove>();
         private readonly List<PuzzlePiece> captureSelectedGroupBuffer = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> completionJointGroupBuffer = new List<PuzzlePiece>();
+        private readonly List<GridCoordinate> landingContactCellsBuffer = new List<GridCoordinate>(32);
+        private readonly List<Vector2> landingSegmentEdgesBuffer = new List<Vector2>(16);
         private readonly Dictionary<int, bool> coordinatedFallReleaseMode = new Dictionary<int, bool>();
         private readonly List<PuzzlePiece> gravityGroupPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> pendingSettleAssertions = new List<PuzzlePiece>();
@@ -61,6 +65,9 @@ namespace GravityPuzzle
         private bool hasLastCanonicalDragAnchor;
         private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
         private readonly List<PuzzlePiece> selectionResetGroupBuffer = new List<PuzzlePiece>();
+        private readonly List<string> lockedRopeIdsBuffer = new List<string>(PieceDefinition.MaxRopeScissorCount);
+        private readonly HashSet<PuzzlePiece> lockedUnlockTargetsBuffer = new HashSet<PuzzlePiece>();
+        private float nextLockedTapFeedbackTime;
         // Pointer-driven drag target at pick-up. Compared with the final target
         // to tell a blocked drag attempt from a tap or a real move.
         private Vector2 grabOffset;
@@ -82,6 +89,17 @@ namespace GravityPuzzle
         private const float FallSweepRowEpsilon = .01f;
         private const int MaxDragSubSteps = 256;
         public static PuzzleDragController Instance { get; private set; }
+        public bool IsInteractingOrSettling =>
+            selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null;
+        public bool IsDraggingMovablePieceOrFalling =>
+            (selectedPiece != null && selectedPieceIsMovable) ||
+            gridFallingPieces.Count > 0 ||
+            (gridReleasePresentationPiece != null && releaseFromMovableInteraction);
+        public bool IsHoldingImmovablePiece =>
+            (selectedPiece != null && !selectedPieceIsMovable) ||
+            (gridReleasePresentationPiece != null && !releaseFromMovableInteraction);
+        private bool selectedPieceIsMovable;
+        private bool releaseFromMovableInteraction;
         private PrototypeBoard subscribedBoard;
         private bool inputLockedByGameState;
         private bool isAdvancingGravity;
@@ -213,6 +231,8 @@ namespace GravityPuzzle
 
         private void OnDisable()
         {
+            ClearInputSelection();
+            CancelGridReleasePresentation();
             BindBoardEvents(null);
             pendingSettleAssertions.Clear();
             settleCheckBlockedColumns.Clear();
@@ -314,6 +334,7 @@ namespace GravityPuzzle
             {
                 subscribedBoard.GameStateChanged -= HandleGameStateChanged;
                 subscribedBoard.BoardOccupancyChanged -= HandleBoardOccupancyChanged;
+                subscribedBoard.EntranceInputLockChanged -= HandleEntranceInputLockChanged;
             }
 
             subscribedBoard = nextBoard;
@@ -324,7 +345,15 @@ namespace GravityPuzzle
             {
                 subscribedBoard.GameStateChanged += HandleGameStateChanged;
                 subscribedBoard.BoardOccupancyChanged += HandleBoardOccupancyChanged;
+                subscribedBoard.EntranceInputLockChanged += HandleEntranceInputLockChanged;
             }
+        }
+
+        private void HandleEntranceInputLockChanged(bool locked)
+        {
+            inputLockedByGameState = IsGameplayInteractionLocked(subscribedBoard);
+            if (!inputLockedByGameState)
+                hasPendingGravityWakeup = true;
         }
 
         private void HandleBoardOccupancyChanged()
@@ -345,7 +374,7 @@ namespace GravityPuzzle
 
         private static bool IsGameplayInteractionLocked(PrototypeBoard board)
         {
-            return board == null || !board.IsLevelRunning;
+            return board == null || !board.IsLevelRunning || board.IsEntranceInputLocked;
         }
 
         // Result and bootstrap states have no gameplay owner. Clear every
@@ -402,6 +431,7 @@ namespace GravityPuzzle
         private void ResetDragSelectionState()
         {
             selectedPiece = null;
+            selectedPieceIsMovable = false;
             hasLastResolvedDragPosition = false;
             hasSelectedPieceStartAnchor = false;
             hasLastCanonicalDragAnchor = false;
@@ -437,10 +467,6 @@ namespace GravityPuzzle
                     if (!zone.ContainsMapExitFootprint(piece))
                         continue;
 
-                    // The feed cancels its presentation tween internally. Clear
-                    // this controller's matching fall record first, without snapping
-                    // or forcing a Placed state, so shredder owns the handoff.
-                    CancelGridFallForShredderCapture(piece);
                     if (shredder.TryCapturePiece(piece, zone) && selectedPiece == piece)
                     {
                         selectedPiece = null;
@@ -1197,11 +1223,11 @@ namespace GravityPuzzle
             AdvanceGridGravityPresentation();
         }
 
-        // Presentation only: dust for a piece that came to rest after a long
-        // fall. A piece the shredder just captured keeps falling, so none.
+        // Presentation only: dust and landing cue for a piece that came to rest
+        // after a long fall. A piece the shredder just captured keeps falling, so none.
         private void PlayLandingFeedback(PuzzlePiece piece)
         {
-            if (landingDust == null || piece == null || piece.IsShredderInteractionLocked ||
+            if (piece == null || piece.IsShredderInteractionLocked ||
                 piece.GridFallView == null || piece.GridFallView.IsAnimating)
             {
                 return;
@@ -1218,8 +1244,101 @@ namespace GravityPuzzle
                     return;
             }
 
+            if (!piece.CanEmitLandingDust(piece.GridFallView.LastFallDrop))
+                return;
+
+            SoundFeedbackRuntime.PieceLanded(piece.CollisionCellCount);
+
+            if (landingDust == null)
+                return;
+
+            if (TryCollectGridLandingEdges(board, piece, landingSegmentEdgesBuffer))
+            {
+                for (int index = 0; index + 1 < landingSegmentEdgesBuffer.Count; index += 2)
+                    landingDust.EmitLanding(landingSegmentEdgesBuffer[index], landingSegmentEdgesBuffer[index + 1]);
+                landingSegmentEdgesBuffer.Clear();
+                return;
+            }
+
             if (piece.TryGetLandingEdge(piece.GridFallView.LastFallDrop, out Vector2 bottomLeft, out Vector2 bottomRight))
                 landingDust.EmitLanding(bottomLeft, bottomRight);
+        }
+
+        private bool TryCollectGridLandingEdges(
+            PrototypeBoard board,
+            PuzzlePiece piece,
+            List<Vector2> segmentPairs)
+        {
+            segmentPairs.Clear();
+            landingContactCellsBuffer.Clear();
+            if (board == null || board.BoardSnapshot == null || board.BoardSnapshot.Grid == null)
+                return false;
+
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (level == null || !board.TryGetPieceModel(piece, out PieceModel model) ||
+                model.LocalCells == null || model.LocalCells.Count == 0)
+            {
+                return false;
+            }
+
+            GravityBoardGrid grid = board.BoardSnapshot.Grid;
+            GridCoordinate down = new GridCoordinate(0, -1);
+            for (int index = 0; index < model.LocalCells.Count; index++)
+            {
+                GridCoordinate cell = model.GetWorldCell(index);
+                GridCoordinate below = cell.Offset(down);
+                if (grid.TryGetOccupantId(below, out int belowOccupantId) && belowOccupantId == model.Id)
+                    continue;
+
+                if (grid.GetCellState(below) != GridCellState.Empty)
+                    landingContactCellsBuffer.Add(cell);
+            }
+
+            if (landingContactCellsBuffer.Count == 0)
+                return false;
+
+            // Insertion sort by (Y, X) without allocating a delegate/array.
+            for (int i = 1; i < landingContactCellsBuffer.Count; i++)
+            {
+                GridCoordinate key = landingContactCellsBuffer[i];
+                int j = i - 1;
+                while (j >= 0 &&
+                       (landingContactCellsBuffer[j].Y > key.Y ||
+                        (landingContactCellsBuffer[j].Y == key.Y && landingContactCellsBuffer[j].X > key.X)))
+                {
+                    landingContactCellsBuffer[j + 1] = landingContactCellsBuffer[j];
+                    j--;
+                }
+                landingContactCellsBuffer[j + 1] = key;
+            }
+
+            float halfCell = .5f / Mathf.Max(1, level.subdivisions);
+            int runStartIndex = 0;
+            while (runStartIndex < landingContactCellsBuffer.Count)
+            {
+                GridCoordinate runStart = landingContactCellsBuffer[runStartIndex];
+                GridCoordinate runEnd = runStart;
+                int cursor = runStartIndex + 1;
+                while (cursor < landingContactCellsBuffer.Count)
+                {
+                    GridCoordinate next = landingContactCellsBuffer[cursor];
+                    if (next.Y != runEnd.Y || next.X != runEnd.X + 1)
+                        break;
+
+                    runEnd = next;
+                    cursor++;
+                }
+
+                Vector2 leftCenter = GravityLevelGridCoordinates.FineCellToWorld(level, runStart);
+                Vector2 rightCenter = GravityLevelGridCoordinates.FineCellToWorld(level, runEnd);
+                float edgeY = leftCenter.y - halfCell;
+                segmentPairs.Add(new Vector2(leftCenter.x - halfCell, edgeY));
+                segmentPairs.Add(new Vector2(rightCenter.x + halfCell, edgeY));
+                runStartIndex = cursor;
+            }
+
+            landingContactCellsBuffer.Clear();
+            return segmentPairs.Count >= 2;
         }
 
         private bool HasFallingJointPartner(PrototypeBoard board, PuzzlePiece piece)
@@ -1811,6 +1930,8 @@ namespace GravityPuzzle
             if (!board.TryMoveDraggingPieceOnGrid(piece, model.Anchor.Offset(step), out _))
                 return false;
 
+            selectedPieceIsMovable = true;
+            board.NotifyPlayerActivity();
             TryRecordCanonicalDragAnchor(board, piece, model.Anchor, alignmentStride);
             if (horizontalAxis)
                 offset.x = 0f;
@@ -2064,7 +2185,7 @@ namespace GravityPuzzle
 
             if (!activeBoard.CanBeginPieceInteraction(piece))
             {
-                ShowFrozenGroupFeedbackIfNeeded(activeBoard, piece);
+                HandleBlockedPieceSelection(activeBoard, piece);
                 return;
             }
 
@@ -2096,6 +2217,9 @@ namespace GravityPuzzle
 
             Rigidbody2D body = piece.Body;
             selectedPiece = piece;
+            selectedPieceIsMovable = activeBoard.HasValidIdleHintMove(piece);
+            if (selectedPieceIsMovable)
+                activeBoard.NotifyPlayerActivity();
             // One pulse per pick-up. Pulsing from the per-frame drag path ran a
             // native vibrator call every frame on Android and stalled the drag.
             HapticFeedbackRuntime.PieceSelected();
@@ -2197,6 +2321,126 @@ namespace GravityPuzzle
             return FindActivePiece(pieceId);
         }
 
+        private void HandleBlockedPieceSelection(PrototypeBoard board, PuzzlePiece piece)
+        {
+            if (board == null || piece == null)
+                return;
+
+            ShowFrozenGroupFeedbackIfNeeded(board, piece);
+
+            if (!board.TryGetPieceModel(piece, out PieceModel tappedModel) ||
+                (tappedModel.State != PieceState.Placed && tappedModel.State != PieceState.Dragging) ||
+                board.IsPieceInBoxOrElevatorForHint(piece))
+            {
+                return;
+            }
+
+            board.CollectJointGroupPieces(piece, selectedJointGroupPieces);
+            bool hasLockedMember = piece.IsMovementLocked;
+            for (int index = 0; index < selectedJointGroupPieces.Count; index++)
+            {
+                PuzzlePiece member = selectedJointGroupPieces[index];
+                if (member != null && member.IsMovementLocked)
+                {
+                    hasLockedMember = true;
+                    break;
+                }
+            }
+
+            if (!hasLockedMember)
+                return;
+
+            TweenConfig tweenConfig = piece.GridFallView != null ? piece.GridFallView.Config : null;
+            float cooldown = tweenConfig != null ? tweenConfig.LockedTapCooldownSeconds : .5f;
+            float now = Time.unscaledTime;
+            if (now < nextLockedTapFeedbackTime)
+                return;
+            nextLockedTapFeedbackTime = now + cooldown;
+
+            HapticFeedbackRuntime.InvalidDrop();
+            SoundFeedbackRuntime.LockedPieceTapped();
+
+            if (selectedJointGroupPieces.Count == 0)
+                selectedJointGroupPieces.Add(piece);
+
+            lockedUnlockTargetsBuffer.Clear();
+            for (int index = 0; index < selectedJointGroupPieces.Count; index++)
+            {
+                PuzzlePiece member = selectedJointGroupPieces[index];
+                if (member == null || !member.IsMovementLocked)
+                    continue;
+
+                member.PlayRejectShake();
+                if (member.IsFrozen)
+                    member.PlayLockedCounterFeedback();
+
+                if (member.IsKeyLocked && !string.IsNullOrEmpty(member.KeyLinkId))
+                    CollectMatchingKeyPieces(board, member, lockedUnlockTargetsBuffer);
+
+                if (member.IsRopeLocked)
+                    CollectMatchingScissorPieces(board, member, lockedUnlockTargetsBuffer);
+            }
+
+            foreach (PuzzlePiece unlockTarget in lockedUnlockTargetsBuffer)
+                unlockTarget?.PlayUnlockSourcePulse(tweenConfig);
+            lockedUnlockTargetsBuffer.Clear();
+        }
+
+        private static void CollectMatchingKeyPieces(
+            PrototypeBoard board,
+            PuzzlePiece lockPiece,
+            HashSet<PuzzlePiece> results)
+        {
+            IReadOnlyList<PuzzlePiece> activePieces = PuzzlePiece.ActivePieces;
+            for (int index = 0; index < activePieces.Count; index++)
+            {
+                PuzzlePiece candidate = activePieces[index];
+                if (candidate == null || candidate == lockPiece || !candidate.IsKey ||
+                    !candidate.gameObject.activeInHierarchy ||
+                    board.IsPieceInBoxOrElevatorForHint(candidate))
+                {
+                    continue;
+                }
+
+                if (string.Equals(candidate.KeyLinkId, lockPiece.KeyLinkId, StringComparison.Ordinal))
+                    results.Add(candidate);
+            }
+        }
+
+        private void CollectMatchingScissorPieces(
+            PrototypeBoard board,
+            PuzzlePiece ropePiece,
+            HashSet<PuzzlePiece> results)
+        {
+            lockedRopeIdsBuffer.Clear();
+            ropePiece.CopyActiveRopeIds(lockedRopeIdsBuffer);
+            if (lockedRopeIdsBuffer.Count == 0)
+                return;
+
+            IReadOnlyList<PuzzlePiece> activePieces = PuzzlePiece.ActivePieces;
+            for (int index = 0; index < activePieces.Count; index++)
+            {
+                PuzzlePiece candidate = activePieces[index];
+                if (candidate == null || candidate == ropePiece || !candidate.IsScissor ||
+                    !candidate.gameObject.activeInHierarchy ||
+                    board.IsPieceInBoxOrElevatorForHint(candidate))
+                {
+                    continue;
+                }
+
+                for (int idIndex = 0; idIndex < lockedRopeIdsBuffer.Count; idIndex++)
+                {
+                    if (string.Equals(candidate.ScissorLinkId, lockedRopeIdsBuffer[idIndex], StringComparison.Ordinal))
+                    {
+                        results.Add(candidate);
+                        break;
+                    }
+                }
+            }
+
+            lockedRopeIdsBuffer.Clear();
+        }
+
         private void ShowFrozenGroupFeedbackIfNeeded(PrototypeBoard board, PuzzlePiece piece)
         {
             if (piece == null || piece.IsMovementLocked)
@@ -2285,6 +2529,7 @@ namespace GravityPuzzle
                 }
 
                 PuzzlePiece releasePiece = selectedPiece;
+                releaseFromMovableInteraction = selectedPieceIsMovable;
                 if (isCombined)
                     StartGridReleasePresentation(releasePiece, selectedJointGroupPieces);
                 else
@@ -2450,6 +2695,7 @@ namespace GravityPuzzle
         private void ClearGridReleasePresentationState()
         {
             gridReleasePresentationPiece = null;
+            releaseFromMovableInteraction = false;
             pendingGridReleasePresentationCount = 0;
             gridReleasePresentationPieces.Clear();
             gridReleasePresentationTargets.Clear();

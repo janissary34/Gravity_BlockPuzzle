@@ -241,6 +241,16 @@ MonoBehaviour:
   iceCounterOffset: {x: 0, y: 0}
   iceCounterSortingOrder: 50
   bombOverlaySprite: {fileID: 1513006127, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
+  bombFuseParticlePrefab: {fileID: 19867356, guid: 0b4ea991852d6984aab98759fa8d4ebb, type: 3}
+  bombFuseNormalizedOffset: {x: 0.411, y: 0.354}
+  bombFuseScale: 0.18
+  bombFuseCordSprite: {fileID: 21300000, guid: c1a7e83d4f2a4b9081c23d4e5f6a7b80, type: 3}
+  bombFuseCordMaterial: {fileID: 2100000, guid: f4d0b160725d4e23b4f56a7b8c9d0e13, type: 2}
+  bombFuseOverlayMaterial: {fileID: 2100000, guid: a5e1c271836e4f34c5067b8c9d0e1f24, type: 2}
+  bombFuseCordBaseNormalizedOffset: {x: 0.28, y: 0.34}
+  bombFuseCordLengthFraction: 0.44
+  bombFuseCordAngleDegrees: 28
+  bombFuseStubClipMinNormalized: {x: 0.26, y: 0.315}
   bombOverlayFill: 0.936
   bombDefuseSplitMaterial: {fileID: 2100000, guid: a49a5f3cb0e44ef3947a03cc67a2182c, type: 2}
   bombShredderVoxelSubdivisions: 4
