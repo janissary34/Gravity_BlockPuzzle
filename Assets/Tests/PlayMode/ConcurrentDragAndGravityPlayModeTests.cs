@@ -183,6 +183,63 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PieceFreedAboveAnActiveFallInSharedColumn_StartsAtOnceAndTrailsWithoutOverlap()
+        {
+            ConcurrentDragFixture fixture = new ConcurrentDragFixture();
+            try
+            {
+                fixture.Create(columns: 6, rows: 8, subdivisions: 4);
+                // lower: unsupported in columns 0..3, falls 12 -> 0 on the first FixedUpdate.
+                var lower = fixture.AddBlock(1, anchorX: 0, anchorY: 12, widthCells: 4, heightCells: 4);
+                // support: held while dragged, carries upper through columns 4..7.
+                var support = fixture.AddBlock(2, anchorX: 4, anchorY: 16, widthCells: 4, heightCells: 4);
+                // upper: spans columns 0..7, so it shares columns 0..3 with lower's fall.
+                var upper = fixture.AddBlock(3, anchorX: 0, anchorY: 20, widthCells: 8, heightCells: 4);
+                fixture.InitializeBoard();
+
+                fixture.BeginDrag(support.piece);
+                yield return new WaitForFixedUpdate();
+                Assert.That(fixture.GetAnchor(lower.model), Is.EqualTo(new Vector2Int(0, 0)));
+                Assert.That(fixture.IsFallAnimating(lower.piece), Is.True);
+                Assert.That(fixture.GetAnchor(upper.model).y, Is.EqualTo(20));
+
+                // Pull the support away while lower is still mid-fall.
+                fixture.MoveSelectedAndRunUpdate(1.0f, 0f);
+                Assert.That(fixture.GetAnchor(support.model), Is.EqualTo(new Vector2Int(8, 16)));
+                Assert.That(fixture.GetAnchor(upper.model), Is.EqualTo(new Vector2Int(0, 4)),
+                    "Upper piece must commit its target on top of lower's target at once.");
+                Assert.That(fixture.GetStateName(upper.model), Is.EqualTo("Falling"));
+                Assert.That(fixture.IsFallAnimating(upper.piece), Is.True,
+                    "Upper piece must not wait for the fall below it to finish.");
+
+                // Lower is one coarse cell (1 world unit) tall; upper must never
+                // visually reach into it while both fall.
+                Transform lowerTransform = ((Component)lower.piece).transform;
+                Transform upperTransform = ((Component)upper.piece).transform;
+                float deadline = Time.time + 1.5f;
+                while (Time.time < deadline)
+                {
+                    Assert.That(upperTransform.position.y - lowerTransform.position.y,
+                        Is.GreaterThanOrEqualTo(1f - 0.001f),
+                        $"Upper piece overlapped the lower fall at t={Time.time:0.000}.");
+                    if (!fixture.IsFallAnimating(lower.piece) && !fixture.IsFallAnimating(upper.piece))
+                        break;
+                    yield return null;
+                }
+
+                Assert.That(fixture.GetStateName(lower.model), Is.EqualTo("Placed"));
+                Assert.That(fixture.GetStateName(upper.model), Is.EqualTo("Placed"));
+                Assert.That(fixture.GetAnchor(upper.model), Is.EqualTo(new Vector2Int(0, 4)));
+
+                fixture.ReleaseDrag();
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SubCellDragRemainderLeaningIntoNewlyOccupiedCell_IsClampedOnGravityCommit()
         {
             ConcurrentDragFixture fixture = new ConcurrentDragFixture();

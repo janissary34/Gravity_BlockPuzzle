@@ -54,6 +54,11 @@ namespace GravityPuzzle.Presentation.Views
 
         public float ArrivalSpeedThisFrame => arrivalFrame == Time.frameCount ? arrivalSpeed : 0f;
 
+        /// <summary>Current speed along the active fall run, or zero when idle.</summary>
+        public float CurrentFallSpeed => IsAnimating && tweenConfig != null
+            ? tweenConfig.GetGridFallSpeed(fallElapsed, fallStartSpeed)
+            : 0f;
+
         /// <summary>
         /// Downward speed carried when an active fall was cancelled this frame
         /// (for example by boundary shredder capture before OnComplete fired).
@@ -86,22 +91,32 @@ namespace GravityPuzzle.Presentation.Views
             cancelledFrame = -1;
         }
 
-        public bool PlayFallTo(Vector2 targetPosition, Action onComplete)
+        /// <param name="startSpeedCap">
+        /// Upper bound for the start speed, used when this piece trails another
+        /// fall in the same column so it cannot visually catch up with it.
+        /// </param>
+        public bool PlayFallTo(
+            Vector2 targetPosition,
+            Action onComplete,
+            float startSpeedCap = float.PositiveInfinity)
         {
             if (tweenConfig == null)
                 return false;
 
             fallRunOrigin = transform.position;
-            return PlayTo(targetPosition, tweenConfig.GridFallStartSpeed, onComplete);
+            return PlayTo(targetPosition, Mathf.Min(tweenConfig.GridFallStartSpeed, startSpeedCap), onComplete);
         }
 
-        public bool PlayReleaseTo(Vector2 targetPosition, Action onComplete)
+        public bool PlayReleaseTo(
+            Vector2 targetPosition,
+            Action onComplete,
+            float startSpeedCap = float.PositiveInfinity)
         {
             if (tweenConfig == null)
                 return false;
 
             fallRunOrigin = transform.position;
-            return PlayTo(targetPosition, tweenConfig.GridReleaseStartSpeed, onComplete);
+            return PlayTo(targetPosition, Mathf.Min(tweenConfig.GridReleaseStartSpeed, startSpeedCap), onComplete);
         }
 
         /// <summary>

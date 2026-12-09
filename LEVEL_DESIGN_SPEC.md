@@ -128,7 +128,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - `TryBuildSettledGridGravityPlan`, yerçekimine katılabilen yerleşik (`Placed`) tüm parçaları tarar:
     - `CanPieceParticipateInGravity`: Parça veya joint grubundaki **herhangi** bir ortak `IsMovementLocked` (`Ice`, `Lock`, `Rope`) ise, sürükleniyorsa (`selectedPiece`) ya da `RevealAreaCoordinator.CanParticipateInGravity` `false` dönüyorsa (ör. kapalı/kısmen açık kutu içi) tüm grup düşmez.
   - **Öncelik (`TryPlanJointGroupGravityMove`):** Hedef `ToAnchor.Y` değeri en düşük (tahtanın en altına inecek) grup önce seçilir; eşitlikte en küçük `SourcePieceId` kazanır.
-  - **Paralel Düşüş (Disjoint Column Batching):** Aynı anda düşecek grupların kapladığı X sütun kümeleri birbirinden ayrık ise (`gravityBatchColumns`), tek karede birden fazla grup aynı anda düşüşe başlar.
+  - **Eşzamanlı Düşüş:** Desteği kalkan parça, aynı sütunda altında hâlâ düşen bir parça olsa bile beklemeden düşmeye başlar ve hedefi alttakinin hedefinin üstü olur. Görselde alttakine yetişmemesi için başlangıç hızı alttakinin o anki hızıyla sınırlanır (`TryResolveFallStartSpeedCap`). Paylaşılan sütunda üstte düşen bir parça varsa veya bırakma snap animasyonu sürüyorsa (`gravityBatchColumns`) parça yine bekler.
 
 ### 4.2 Destek Yığını (Support Stack) Senkronizasyonu
 - **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`TryExpandGravitySupportStack`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryCommitCoordinatedGravityMove`).

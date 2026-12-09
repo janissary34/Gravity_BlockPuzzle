@@ -56,6 +56,12 @@ namespace GravityPuzzle
         private readonly List<GridCoordinate> landingContactCellsBuffer = new List<GridCoordinate>(32);
         private readonly List<Vector2> landingSegmentEdgesBuffer = new List<Vector2>(16);
         private readonly Dictionary<int, bool> coordinatedFallReleaseMode = new Dictionary<int, bool>();
+        // Start-speed caps for falls committed in this planning pass that share
+        // columns with a fall below them. Equal acceleration curves plus a start
+        // speed no higher than the lower fall's speed keep the upper presentation
+        // from catching up with the lower one.
+        private readonly Dictionary<int, float> fallStartSpeedCaps = new Dictionary<int, float>();
+        private readonly HashSet<int> fallCapColumns = new HashSet<int>();
         private readonly List<PuzzlePiece> gravityGroupPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> pendingSettleAssertions = new List<PuzzlePiece>();
         private readonly HashSet<int> settleCheckBlockedColumns = new HashSet<int>();
@@ -400,6 +406,7 @@ namespace GravityPuzzle
             pendingSettleAssertions.Clear();
             settleCheckBlockedColumns.Clear();
             coordinatedFallReleaseMode.Clear();
+            fallStartSpeedCaps.Clear();
             retargetVisitedIds.Clear();
             retargetGroupMoves.Clear();
             gravityStackCandidateModels.Clear();
@@ -729,12 +736,12 @@ namespace GravityPuzzle
         {
             gravityBatchColumns.Clear();
             coordinatedFallReleaseMode.Clear();
+            fallStartSpeedCaps.Clear();
             rejectedGravityPieceIds.Clear();
 
-            // Keep columns with an active fall or release snap sequential while
-            // letting unrelated disjoint columns start falling immediately.
-            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
-                SeedPieceGroupColumnsIntoSet(activeBoard, snapshot, fallingPiece, gravityBatchColumns);
+            // A piece freed above an animating fall starts at once and trails it
+            // (see TryResolveFallStartSpeedCap). Only release snaps, which can
+            // move sideways or upward, still keep their columns sequential.
             for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
                 SeedPieceGroupColumnsIntoSet(activeBoard, snapshot, gridReleasePresentationPieces[index], gravityBatchColumns);
 
@@ -872,6 +879,15 @@ namespace GravityPuzzle
 
                 bool coordinated = allSameDistance &&
                     TryExpandGravitySupportStack(activeBoard, snapshot, selectedJointGravityMoves);
+                if (!TryResolveFallStartSpeedCap(snapshot, selectedJointGravityMoves, out float startSpeedCap))
+                {
+                    // A shared-column fall is above this group or uses another
+                    // acceleration curve, so trailing is not safe; wait for it.
+                    for (int moveIndex = 0; moveIndex < selectedJointGravityMoves.Count; moveIndex++)
+                        rejectedGravityPieceIds.Add(selectedJointGravityMoves[moveIndex].PieceId);
+                    continue;
+                }
+
                 bool committed = false;
                 if (coordinated)
                 {
@@ -906,11 +922,114 @@ namespace GravityPuzzle
 
                 for (int index = 0; index < selectedJointGravityMoves.Count; index++)
                 {
-                    AddPieceColumnsToSet(snapshot, selectedJointGravityMoves[index].PieceId, gravityBatchColumns);
+                    fallStartSpeedCaps[selectedJointGravityMoves[index].PieceId] = startSpeedCap;
                     pendingGridGravityMoves.Enqueue(selectedJointGravityMoves[index]);
                 }
                 return true;
             }
+        }
+
+        /// <summary>
+        /// Presentation-only: returns the highest start speed at which the given
+        /// falls can begin without visually catching up with any fall that shares
+        /// a column below them. Grid falls share one acceleration curve, so a
+        /// trailing piece that starts no faster than the lower piece's current
+        /// speed stays behind it until that piece lands. Returns false when a
+        /// sharing fall is above the group or uses a different curve.
+        /// </summary>
+        private bool TryResolveFallStartSpeedCap(
+            LevelBoardSnapshot snapshot,
+            List<GridGravityMove> moves,
+            out float startSpeedCap)
+        {
+            startSpeedCap = float.PositiveInfinity;
+            fallCapColumns.Clear();
+            TweenConfig config = null;
+            for (int index = 0; index < moves.Count; index++)
+            {
+                AddPieceColumnsToSet(snapshot, moves[index].PieceId, fallCapColumns);
+                PuzzlePiece movePiece = FindActivePiece(moves[index].PieceId);
+                TweenConfig moveConfig = movePiece != null && movePiece.GridFallView != null
+                    ? movePiece.GridFallView.Config
+                    : null;
+                if (config == null)
+                    config = moveConfig;
+                else if (moveConfig != config)
+                    return false;
+            }
+
+            if (config == null)
+                return true;
+
+            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
+            {
+                if (fallingPiece == null || fallingPiece.GridFallView == null ||
+                    !fallingPiece.GridFallView.IsAnimating ||
+                    !DoesPieceOverlapColumns(snapshot, fallingPiece.SourcePieceId, fallCapColumns))
+                {
+                    continue;
+                }
+
+                // A fall coming down from above would catch a slower piece
+                // that starts under it; that piece keeps waiting as before.
+                if (fallingPiece.GridFallView.Config != config ||
+                    HasCellAboveInSharedColumn(snapshot, fallingPiece.SourcePieceId, moves))
+                {
+                    return false;
+                }
+
+                startSpeedCap = Mathf.Min(startSpeedCap, fallingPiece.GridFallView.CurrentFallSpeed);
+            }
+
+            // Falls committed earlier in this pass start in the same frame. Their
+            // own start speed is at most their cap and the configured start speed.
+            foreach (KeyValuePair<int, float> committed in fallStartSpeedCaps)
+            {
+                if (!DoesPieceOverlapColumns(snapshot, committed.Key, fallCapColumns))
+                    continue;
+
+                PuzzlePiece committedPiece = FindActivePiece(committed.Key);
+                if (committedPiece == null || committedPiece.GridFallView == null ||
+                    committedPiece.GridFallView.Config != config ||
+                    HasCellAboveInSharedColumn(snapshot, committed.Key, moves))
+                {
+                    return false;
+                }
+
+                startSpeedCap = Mathf.Min(
+                    startSpeedCap,
+                    Mathf.Min(committed.Value, Mathf.Min(config.GridFallStartSpeed, config.GridReleaseStartSpeed)));
+            }
+
+            return true;
+        }
+
+        private static bool HasCellAboveInSharedColumn(
+            LevelBoardSnapshot snapshot,
+            int otherPieceId,
+            List<GridGravityMove> moves)
+        {
+            if (!snapshot.TryGetPiece(otherPieceId, out PieceModel other))
+                return false;
+
+            for (int moveIndex = 0; moveIndex < moves.Count; moveIndex++)
+            {
+                if (!snapshot.TryGetPiece(moves[moveIndex].PieceId, out PieceModel model))
+                    continue;
+
+                for (int otherIndex = 0; otherIndex < other.LocalCells.Count; otherIndex++)
+                {
+                    GridCoordinate otherCell = other.GetWorldCell(otherIndex);
+                    for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
+                    {
+                        GridCoordinate cell = model.GetWorldCell(cellIndex);
+                        if (cell.X == otherCell.X && otherCell.Y > cell.Y)
+                            return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private bool TryExpandGravitySupportStack(
@@ -1134,13 +1253,19 @@ namespace GravityPuzzle
                 bool settlesAboveShredder = coordinatedFallReleaseMode.TryGetValue(move.PieceId, out bool releaseMode)
                     ? releaseMode
                     : IsSettlingAboveShredderReservation(snapshot, model);
+                float startSpeedCap = fallStartSpeedCaps.TryGetValue(move.PieceId, out float cap)
+                    ? cap
+                    : float.PositiveInfinity;
+                fallStartSpeedCaps.Remove(move.PieceId);
                 bool played = settlesAboveShredder
                     ? piece.GridFallView.PlayReleaseTo(
                         targetPosition,
-                        () => CompleteGridGravityPresentation(piece))
+                        () => CompleteGridGravityPresentation(piece),
+                        startSpeedCap)
                     : piece.GridFallView.PlayFallTo(
                         targetPosition,
-                        () => CompleteGridGravityPresentation(piece));
+                        () => CompleteGridGravityPresentation(piece),
+                        startSpeedCap);
                 if (played)
                 {
                     playedAny = true;

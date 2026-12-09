@@ -47,8 +47,14 @@ Grid gravity batches independent falling groups when their occupied grid columns
 are disjoint. Ordinary pieces resting solely on a falling ordinary piece can
 also be committed as a temporary support stack, without changing their joint
 graph. Each included member must have the same safe fall distance and compatible
-fall presentation; independently supported members stay behind. Other groups
-sharing columns retain sequential planning to prevent visual intersections.
+fall presentation; independently supported members stay behind. A group freed
+above an animating fall in a shared column commits its target at once and trails
+that fall: every grid fall uses the same `TweenConfig` acceleration curve, so
+starting no faster than the lower fall's current speed keeps the upper
+presentation behind it (`PuzzleDragController.TryResolveFallStartSpeedCap`).
+Such a group still waits when a fall in a shared column is above it or uses a
+different curve, and release snaps (`gridReleasePresentationPieces`) keep their
+columns sequential.
 Downwards step traversal in grid gravity planning consults movement legality
 (`RevealAreaCoordinator.CanMovePiece`) at each step, preventing pieces from
 tunneling through or entering closed boxes or locked elevator boundaries.
@@ -126,10 +132,9 @@ group retargets (ordered by lowest grid cell Y), defers boundary capture while a
 co-falling joint partner is finishing its tween, and avoids prematurely capturing
 falling pieces high above the board bottom. Grid gravity also advances and retargets
 immediately while a drag is active (including on committed fine-grid drag steps and
-`WakeUpGravity`/`FixedUpdate`), and starts newly unsupported pieces in columns
-disjoint from already-animating falls (`gridFallingPieces`) or release snaps
-(`gridReleasePresentationPieces`) without waiting for unrelated falls or the active
-drag to finish. During active drag, `PuzzleDragController` blocks dragging into the
+`WakeUpGravity`/`FixedUpdate`), and starts newly unsupported pieces at once,
+trailing any animating fall below them in a shared column, without waiting for that
+fall or the active drag to finish. During active drag, `PuzzleDragController` blocks dragging into the
 remaining vertical visual sweep of animating `Falling` pieces (from current transform
 height down to their committed destination) and clamps overhanging sub-cell drag
 remainders after gravity commits, while `CommitDragEnd` canonical release snapping
