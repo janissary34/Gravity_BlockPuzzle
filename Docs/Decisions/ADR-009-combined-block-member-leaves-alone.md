@@ -16,8 +16,9 @@ shredded. The partner stays.
 * `BlockShredder.TryCapturePiece` treats a joint-group member like any other
   piece. If it passes `ShredderCatchZone.ContainsMapExitFootprint`, only that
   member enters `OpenFreefall`.
-* `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks the member's joints and
-  plays the spring release at once (`ReleaseSpringsAtFreefallEntry`).
+* `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks the member's joints at
+  once. The spring view rides down with the member and snaps when it reaches
+  the cutter line (amended 2026-12-10; it used to snap at map exit).
 * A partner is not an exit surface. A hanging branch over a partner fails the
   clear-drop check, so the member stays on the grid.
 * The group freefall path (`ContainsMapExitGroupFootprint`,
@@ -28,5 +29,5 @@ shredded. The partner stays.
 
 * A partner above the leaving member is freed and falls under grid gravity; it
   may reach the exit later and leave on its own.
-* Freefall pieces never carry joints, so no spring travels to the cutter from
-  map exit.
+* Freefall pieces never carry gameplay joints; only the spring view travels to
+  the cutter line.

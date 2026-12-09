@@ -375,8 +375,15 @@ namespace GravityPuzzle
             for (int index = activeFreefallPieces.Count - 1; index >= 0; index--)
             {
                 ExitHandoff freefall = activeFreefallPieces[index];
-                if (freefall.Piece == null || !freefall.Piece.IsInOpenFreefall)
-                    activeFreefallPieces.RemoveAt(index);
+                if (freefall.Piece != null && freefall.Piece.IsInOpenFreefall)
+                    continue;
+
+                activeFreefallPieces.RemoveAt(index);
+                // A piece that left freefall without reaching the cutter feed
+                // must not keep a carried spring under its pooled transform.
+                if (freefall.Piece != null &&
+                    freefall.Piece.PhysicsProfile != PiecePhysicsProfile.Shredding)
+                    PrototypeBoard.Active?.JointSpringPresenter?.FinishShredderSprings(freefall.Piece);
             }
 
             if (activeFreefallPieces.Count == 0)
@@ -387,6 +394,7 @@ namespace GravityPuzzle
             }
 
             SortActiveFreefallPiecesTopologically();
+            JointSpringPresenter springPresenter = PrototypeBoard.Active?.JointSpringPresenter;
 
             for (int index = 0; index < activeFreefallPieces.Count; index++)
             {
@@ -395,6 +403,11 @@ namespace GravityPuzzle
                     continue;
 
                 KeepFreefallVertical(freefall);
+                // A spring carried from map exit snaps once it reaches the cutter line.
+                springPresenter?.UpdateShredderSprings(
+                    freefall.Piece,
+                    GetClippedSeamY(freefall.Zone),
+                    shredderConfig);
                 if (TryCaptureFreefallPieceAtCutter(freefall.Piece, freefall.Zone))
                 {
                     activeFreefallPieces.RemoveAt(index);
@@ -842,8 +855,8 @@ namespace GravityPuzzle
                 return false;
 
             // A combined block member leaves alone. TryEnterOpenFreefallAtMapExit
-            // breaks its joints and plays the spring release at once; partners
-            // stay on the grid and fall or exit on their own.
+            // breaks its joints; the springs ride down with it and snap at the
+            // cutter line. Partners stay on the grid and fall or exit on their own.
             PuzzleDragController.CancelGridFallForShredderCapture(piece);
             float handoffSpeed = piece.GridFallView != null
                 ? piece.GridFallView.ConsumeHandoffSpeedThisFrame()
@@ -853,7 +866,7 @@ namespace GravityPuzzle
                 return false;
 
             PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null || !board.TryEnterOpenFreefallAtMapExit(piece, shredderConfig, wakeGravity: false))
+            if (board == null || !board.TryEnterOpenFreefallAtMapExit(piece, wakeGravity: false))
             {
                 Debug.LogError(
                     "[ShredderFreefall] Accepted map exit could not enter isolated freefall.",

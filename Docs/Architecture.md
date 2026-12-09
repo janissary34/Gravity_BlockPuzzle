@@ -88,7 +88,9 @@ through it.
 A combined block member leaves alone (ADR-009). When a joint-group member
 passes the per-piece exit check, `BlockShredder.TryCapturePiece` sends only that
 member to `OpenFreefall`; `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks
-its joints and plays the spring release at once. Partners stay on the grid and
+its joints at once, while each spring rides down with the member and snaps when
+it reaches the cutter line (`JointSpringPresenter.UpdateShredderSprings`,
+presentation only). Partners stay on the grid and
 fall, rest or exit on their own. A partner is not an exit surface: a hanging
 branch above a partner keeps the member on the grid.
 

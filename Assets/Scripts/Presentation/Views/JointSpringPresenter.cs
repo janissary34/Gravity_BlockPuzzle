@@ -161,7 +161,9 @@ namespace GravityPuzzle.Presentation.Views
             ReconcileSpringViews();
         }
 
-        // Transfer presentation ownership before the authoritative joint is removed.
+        // Transfer presentation ownership before the authoritative joint is removed. The
+        // spring then follows the leaving piece, and UpdateShredderSprings snaps it at the
+        // cutter line, both in freefall and in the feed.
         public void PrepareForShredder(PuzzlePiece piece)
         {
             if (piece == null || boardState == null || !boardState.TryGetPieceModel(piece, out var model))
@@ -179,34 +181,6 @@ namespace GravityPuzzle.Presentation.Views
             }
             for (int i = 0; i < springKeysToRemove.Count; i++)
                 activeSpringViews.Remove(springKeysToRemove[i]);
-        }
-
-        // Map-exit freefall breaks the gameplay joint while the partner may still be on the
-        // board, so the pieces can separate in the air. Play the break at once instead of
-        // carrying an unattached spring down to the cutter. Call before the joint is removed.
-        public void ReleaseSpringsAtFreefallEntry(PuzzlePiece piece, ShredderConfig config)
-        {
-            if (piece == null || boardState == null || !boardState.TryGetPieceModel(piece, out var model))
-                return;
-
-            springKeysToRemove.Clear();
-            foreach (var entry in activeSpringViews)
-            {
-                JointSpringView view = entry.Value;
-                if (view == null || (view.MemberA != model.Id && view.MemberB != model.Id))
-                    continue;
-                springKeysToRemove.Add(entry.Key);
-            }
-
-            for (int i = 0; i < springKeysToRemove.Count; i++)
-            {
-                int key = springKeysToRemove[i];
-                JointSpringView view = activeSpringViews[key];
-                activeSpringViews.Remove(key);
-                ReleaseSpring(view, config);
-            }
-
-            springKeysToRemove.Clear();
         }
 
         public void UpdateShredderSprings(PuzzlePiece piece, float seamY, ShredderConfig config)

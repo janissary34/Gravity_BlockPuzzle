@@ -27,7 +27,7 @@
 - Saf kural çekirdeği dosyaları `Tests/Editor/CorePurityTests` ile korunur (UnityEngine, rastgelelik, saat yasak); listeye dosya eklerken bu testi güncelle.
 - `BlockPiece.prefab` composite'i Outlines; spawn'da `RuntimePieceFactory.ConfigureComposite` Polygons'a çevirir. Prefab değerine güvenme.
 - `ShredderPhysicsFreefall` (layer 9) yalnız kendisiyle çarpışır; freefall'da engel/harita teması yok (ADR-005, kasıtlı).
-- Combined block'ta shredder'a değen üye tek başına çıkar; joint'i map-exit'te kırılır ve spiral efekti o anda oynar, ortak tahtada kalır (ADR-009, ADR-008'in yerine).
+- Combined block'ta shredder'a değen üye tek başına çıkar; joint'i map-exit'te kırılır, yay görseli üyeyle iner ve kesici hizasında kopar; ortak tahtada kalır (ADR-009, ADR-008'in yerine).
 - `RuntimePieceFactoryBootstrap` ve `PrototypeBoard` içinde `#if UNITY_EDITOR` `AssetDatabase` fallback'leri var; Editor'de çalışan referans build'de null olabilir.
 - Script execution order'lar 0 (yalnız `TweenBootstrap` -1000). Farklı nesnelerin Awake/OnEnable sırasına güvenme.
 - Statik erişimciler (`PrototypeBoard.Active`, `*.Instance`, `BoosterInventoryRuntime`, `PuzzlePiece.ActivePieces`, statik `*Pool`) mevcut borçtur; yenisini ekleme.
