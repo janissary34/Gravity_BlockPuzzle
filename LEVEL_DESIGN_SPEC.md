@@ -97,7 +97,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
     2. `IsShredderInteractionLocked` (`HandoffToPhysics`, `OpenFreefall`, `Shredding`, aktif freefall/shredding kaydı) ise.
     3. `RevealAreaCoordinator.CanBeginInteraction(member)` `false` dönüyorsa (ör. kapalı/kısmen açık kutu içi veya engele dayanmamış kutu içeriği).
     4. Üyelerden biri `Placed` veya `Dragging` durumunda değilse. Düşüş animasyonu hâlâ süren `Falling` parça yakalanamaz; animasyonu bitmiş ama hâlâ `Falling` kalmış parça seçimden önce `Placed`'e çevrilir ve yakalanabilir.
-  - `CanBeginPieceInteraction` geçen ilk dokunuş `PrototypeBoard.StartTimer()` çağırır (timer başlar, `Playing`'e geçilir). **Dikkat:** `StartTimer`, `TryBeginPieceDrag`'den önce çağrılır; sürükleme bu adımda reddedilse bile timer başlamış olur.
+  - `CanBeginPieceInteraction` geçen ilk dokunuş `PrototypeBoard.StartTimer()` çağırır (timer başlar, `Playing`'e geçilir). `StartTimer`, `TryBeginPieceDrag`'den önce çağrılır; sürükleme bu adımda reddedilse bile timer başlar. Bu **kasıtlıdır**: geçerli bir parçaya ilk dokunuş hamle sayılır.
   - Sürükleme başlarken grup üyeleri `PieceState.Dragging` durumuna geçer, ancak grid üzerindeki `Occupied` hücreleri **korunur**.
 
 ### 3.2 Grid Üzerinde Sürükleme ve Köşe Yuvarlama (Sub-Cell Stepping & Beveling)
