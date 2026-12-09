@@ -43,24 +43,31 @@ sole composition root.
 
 ## Shredder admission and temporary physics
 
-Grid gravity batches independent falling groups when their occupied grid columns
-are disjoint. Ordinary pieces resting solely on a falling ordinary piece can
-also be committed as a temporary support stack, without changing their joint
-graph. Each included member must have the same safe fall distance and compatible
-fall presentation; independently supported members stay behind. A group freed
-above an animating fall in a shared column commits its target at once and trails
-that fall: every grid fall uses the same `TweenConfig` acceleration curve, so
-starting no faster than the lower fall's current speed keeps the upper
-presentation behind it (`PuzzleDragController.TryResolveFallStartSpeedCap`).
-Such a group still waits when a fall in a shared column is above it or uses a
-different curve, and release snaps (`gridReleasePresentationPieces`) keep their
-columns sequential.
-Downwards step traversal in grid gravity planning consults movement legality
-(`RevealAreaCoordinator.CanMovePiece`) at each step, preventing pieces from
-tunneling through or entering closed boxes or locked elevator boundaries.
-If a candidate group fails commit, it is excluded for the batch so unrelated
-independent groups continue to fall without stalling board gravity.
-The board commits the stack atomically and owns the lifecycle transitions.
+Grid gravity is a rule of the plain C# simulation core
+(`Core/Simulation/GravityResolver`, ADR-010). `PrototypeBoard.TryResolveGravity`
+runs it on events (board occupancy changes, `WakeUpGravity`, game-state and
+entrance-lock changes), never on an idle poll: every resting `Placed` piece or
+combined group the board rules allow (`IBoardRuleQueries`, implemented by
+`PrototypeBoard`: movement locks, reveal areas, shredder support) drops to its
+landing in one step, lowest landing first and smallest piece id on ties, until
+the board is at rest. A group falls as one; a support under any member stops
+all of them. Downward traversal consults `CanMovePiece` (reveal areas and, until
+map exit moves into the core, off-board freefall bodies) at each step. A group
+whose commit fails is excluded for that resolve; a resolve that reaches
+pieces x fine rows commits logs an error and stops. Moved pieces stay `Placed`
+at their landing, so the vacated path is open at once and animation never
+delays the rule; grid gravity does not enter `Falling`.
+
+`PuzzleDragController.PlayResolvedGravityMoves` plays the committed moves in
+commit order. A piece still falling extends its running fall to the new landing
+at its current speed; a piece in a release snap finishes the snap and then falls
+on from the snap target (`FinishGridReleasePresentation`). Every grid fall uses
+the same `TweenConfig` acceleration curve, so a new fall starts no faster than
+an animating fall below it in a shared column and no slower than one above it
+(`ResolveFallStartSpeedBounds`). While off-board freefall pieces exist,
+`FixedUpdate` requests a resolve every step, because a landing refused for
+overlapping their bodies clears without an event; this bridge goes away when
+map exit joins the core.
 
 `BlockShredder` owns admission to each authored `ShredderCatchZone`, but does
 not reserve a queue, lane, or grid column. A piece whose authoritative footprint
@@ -104,8 +111,8 @@ Grid drag, gravity presentation, and release snap are transform-owned by
 dragging tracks sub-cell offset within `(-1, 1)` fine cells so a piece steps onto a
 fine cell at `±1` without visual snaps, applies bounded `1:1` corner beveling around
 blocked diagonals and adjacent `±1` fine-cell corridor openings (so 1-block pieces glide
-smoothly into exact 1-block gaps without snapping or catching), and preserves re-grab
-positions mid-release so a piece never snaps while drag is active, while every drag
+smoothly into exact 1-block gaps without snapping or catching), and shows a
+piece grabbed mid-fall or mid-snap at its committed cells at once, while every drag
 end/interruption gates through `PuzzleDragController` + `GridReleaseSnapPlanner` so
 resting `Placed` pieces stay aligned to canonical coarse-block coordinates
 (`Anchor % subdivisions == 0`) without falling back to unsnapped half-block commits. Gravity preserves 1-fine-cell
@@ -118,21 +125,20 @@ to whole `subdivisions` rows. `BlockShredder` prevents grid movement and map-exi
 admission into cells still physically overlapped by active `OpenFreefall` or unclipped
 `Shredding` pieces and wakes gravity whenever a fine column's blocked row drops;
 `PuzzleDragController` (`[DefaultExecutionOrder(-50)]`) runs before `BlockShredder`
-(`[DefaultExecutionOrder(0)]`), synchronizes combined blocks in support stacks and
-group retargets (ordered by lowest grid cell Y), defers boundary capture while a
-co-falling joint partner is finishing its tween, and avoids prematurely capturing
-falling pieces high above the board bottom. Grid gravity also advances and retargets
-immediately while a drag is active (including on committed fine-grid drag steps and
-`WakeUpGravity`/`FixedUpdate`), and starts newly unsupported pieces at once,
-trailing any animating fall below them in a shared column, without waiting for that
-fall or the active drag to finish. During active drag, `PuzzleDragController` blocks dragging into the
-remaining vertical visual sweep of animating `Falling` pieces (from current transform
-height down to their committed destination) and clamps overhanging sub-cell drag
+(`[DefaultExecutionOrder(0)]`), defers boundary capture while a co-falling joint
+partner is finishing its tween, and admits a piece whose fall still animates only
+once its visual cells reach the board bottom (`ShredderCatchZone.IsMapExitMemberAdmitted`
+checks `PieceGridFallView.IsAnimating`; the model is already `Placed` at its landing).
+Gravity resolves immediately while a drag is active (on committed fine-grid drag
+steps and wakeups) without waiting for any fall or the drag to finish. A dragged
+selection never waits for a fall: a fall whose remaining visual sweep crosses the
+selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`,
+presentation only). `PuzzleDragController` clamps overhanging sub-cell drag
 remainders after gravity commits, while `CommitDragEnd` canonical release snapping
 remains strictly grid-authoritative. If every canonical candidate is blocked at
 release (a transient blocker such as a shredder follower or an off-board freefall
 footprint), the piece holds its release cell and joins
-`pendingCanonicalResettlePieces`; each gravity tick retries the same snap rules
+`pendingCanonicalResettlePieces`; each gravity resolve retries the same snap rules
 until a reachable canonical anchor opens. Within `OpenFreefall`, `BlockShredder`
 topologically orders freefall pieces per shared X column (`under` before `above`)
 instead of scalar lowest-Y alone and softly caps unobstructed seam arrivals so

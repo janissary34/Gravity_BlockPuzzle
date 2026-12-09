@@ -55,7 +55,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(fixture.GetStateName(bottom.model), Is.EqualTo("Dragging"));
                 Assert.That(fixture.GetAnchor(top.model), Is.EqualTo(new Vector2Int(4, 0)),
                     "Upper piece must immediately commit gravity target without waiting for drag release.");
-                Assert.That(fixture.GetStateName(top.model), Is.EqualTo("Falling"));
+                Assert.That(fixture.GetStateName(top.model), Is.EqualTo("Placed"));
                 Assert.That(fixture.IsFallAnimating(top.piece), Is.True,
                     "Upper piece fall tween must start immediately while lower piece drag is still active.");
 
@@ -98,7 +98,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(fixture.GetAnchor(bottom.model).y, Is.EqualTo(0));
                 Assert.That(fixture.GetAnchor(top.model).y, Is.EqualTo(4),
                     "Upper piece must fall to canonical Y=4 as soon as held piece vacates full coarse row.");
-                Assert.That(fixture.GetStateName(top.model), Is.EqualTo("Falling"));
+                Assert.That(fixture.GetStateName(top.model), Is.EqualTo("Placed"));
 
                 fixture.ReleaseDrag();
             }
@@ -109,7 +109,7 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator DraggingPieceBackIntoActivelyFallingSweep_BlocksPassThroughUntilFallingPieceClearsRow()
+        public IEnumerator DraggingPieceBackIntoActivelyFallingSweep_FinishesThatFallAtOnce()
         {
             ConcurrentDragFixture fixture = new ConcurrentDragFixture();
             try
@@ -126,20 +126,19 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(fixture.GetAnchor(top.model), Is.EqualTo(new Vector2Int(4, 0)));
                 Assert.That(fixture.IsFallAnimating(top.piece), Is.True);
 
-                // While top is still visually above Y=12, trying to drag bottom back into X=4, Y=12 must be blocked.
+                // The vacated path is open at once: dragging back into the
+                // fall's visual sweep is legal and finishes that fall.
                 yield return null;
                 Assert.That(((Component)top.piece).transform.position.y, Is.GreaterThan(fixture.FineRowWorldY(8)));
                 fixture.MoveSelectedAndRunUpdate(-1.0f, 0f);
-                Assert.That(fixture.GetAnchor(bottom.model).x, Is.EqualTo(8),
-                    "Dragged piece must not enter cells still in an actively falling piece's visual sweep.");
-
-                // Wait until top has visually fallen clear of Y=12..15 (landed at Y=0).
-                yield return new WaitForSeconds(0.35f);
+                Assert.That(fixture.GetAnchor(bottom.model), Is.EqualTo(new Vector2Int(4, 12)),
+                    "A dragged piece never waits for a fall animation.");
+                Assert.That(fixture.IsFallAnimating(top.piece), Is.False,
+                    "A fall whose sweep the dragged piece crosses finishes at its landing.");
+                Assert.That(
+                    ((Component)top.piece).transform.position.y,
+                    Is.EqualTo(fixture.FineCellWorld(4, 0).y).Within(0.0001f));
                 Assert.That(fixture.GetStateName(top.model), Is.EqualTo("Placed"));
-
-                // Now X=4, Y=12 is clear above top: bottom must slide cleanly back to (4, 12).
-                fixture.MoveSelectedAndRunUpdate(-1.0f, 0f);
-                Assert.That(fixture.GetAnchor(bottom.model), Is.EqualTo(new Vector2Int(4, 12)));
 
                 fixture.ReleaseDrag();
             }
@@ -164,7 +163,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 // Grab support first so leftFalling starts falling on FixedUpdate while support is held.
                 fixture.BeginDrag(wideSupport.piece);
                 yield return new WaitForFixedUpdate();
-                Assert.That(fixture.GetStateName(leftFalling.model), Is.EqualTo("Falling"));
+                Assert.That(fixture.GetStateName(leftFalling.model), Is.EqualTo("Placed"));
                 Assert.That(fixture.IsFallAnimating(leftFalling.piece), Is.True);
 
                 // Drag right support away while leftFalling is still mid-fall: rightStacked must start falling immediately!
@@ -208,7 +207,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(fixture.GetAnchor(support.model), Is.EqualTo(new Vector2Int(8, 16)));
                 Assert.That(fixture.GetAnchor(upper.model), Is.EqualTo(new Vector2Int(0, 4)),
                     "Upper piece must commit its target on top of lower's target at once.");
-                Assert.That(fixture.GetStateName(upper.model), Is.EqualTo("Falling"));
+                Assert.That(fixture.GetStateName(upper.model), Is.EqualTo("Placed"));
                 Assert.That(fixture.IsFallAnimating(upper.piece), Is.True,
                     "Upper piece must not wait for the fall below it to finish.");
 
@@ -367,12 +366,9 @@ namespace GravityPuzzle.Tests.PlayMode
                 var falling = fixture.AddBlock(1, anchorX: 0, anchorY: 8, widthCells: 4, heightCells: 4);
                 fixture.InitializeBoard();
 
-                // A committed move whose piece has no runtime view is queued first.
-                // It must be skipped without discarding the real fall queued after it.
-                fixture.CommitGravityMove(1, fromX: 0, fromY: 8, toX: 0, toY: 0);
-                fixture.EnqueueGravityMove(99, fromX: 8, fromY: 8, toX: 8, toY: 0);
-                fixture.EnqueueGravityMove(1, fromX: 0, fromY: 8, toX: 0, toY: 0);
-                fixture.PlayQueuedGravityMoves();
+                // A committed move whose piece has no runtime view plays first.
+                // It must be skipped without dropping the real fall after it.
+                fixture.ResolveGravityWithLeadingMissingPieceMove(missingPieceId: 99);
 
                 Assert.That(fixture.IsFallAnimating(falling.piece), Is.True,
                     "The move queued after the missing piece must still start its fall.");
@@ -542,27 +538,17 @@ namespace GravityPuzzle.Tests.PlayMode
             private static readonly Type GravityMoveType =
                 Type.GetType("GravityPuzzle.Gameplay.Gravity.GridGravityMove, Assembly-CSharp");
 
-            public void CommitGravityMove(int pieceId, int fromX, int fromY, int toX, int toY)
+            public void ResolveGravityWithLeadingMissingPieceMove(int missingPieceId)
             {
-                object move = Activator.CreateInstance(GravityMoveType, pieceId, Coord(fromX, fromY), Coord(toX, toY));
-                object[] args = { move, null };
-                bool committed = (bool)BoardType.GetMethod("TryCommitGridGravityMove").Invoke(board, args);
-                Assert.That(committed, Is.True, "Test setup could not commit the gravity move.");
-            }
-
-            public void EnqueueGravityMove(int pieceId, int fromX, int fromY, int toX, int toY)
-            {
-                object move = Activator.CreateInstance(GravityMoveType, pieceId, Coord(fromX, fromY), Coord(toX, toY));
-                object queue = DragControllerType
-                    .GetField("pendingGridGravityMoves", BindingFlags.Instance | BindingFlags.NonPublic)
+                IList moves = (IList)DragControllerType
+                    .GetField("resolvedGravityMoves", BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(controller);
-                queue.GetType().GetMethod("Enqueue").Invoke(queue, new[] { move });
-            }
-
-            public void PlayQueuedGravityMoves()
-            {
+                moves.Clear();
+                bool resolved = (bool)BoardType.GetMethod("TryResolveGravity").Invoke(board, new object[] { moves });
+                Assert.That(resolved, Is.True, "Test setup expected a gravity move to commit.");
+                moves.Insert(0, Activator.CreateInstance(GravityMoveType, missingPieceId, Coord(8, 8), Coord(8, 0)));
                 object snapshot = BoardType.GetProperty("BoardSnapshot").GetValue(board);
-                Invoke(controller, "TryPlayQueuedGridGravityMoves", board, snapshot);
+                Invoke(controller, "PlayResolvedGravityMoves", snapshot);
             }
 
             public void ReleaseDrag()

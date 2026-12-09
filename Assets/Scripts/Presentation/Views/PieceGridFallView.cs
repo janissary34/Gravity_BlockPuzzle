@@ -95,28 +95,60 @@ namespace GravityPuzzle.Presentation.Views
         /// Upper bound for the start speed, used when this piece trails another
         /// fall in the same column so it cannot visually catch up with it.
         /// </param>
+        /// <param name="startSpeedFloor">
+        /// Lower bound for the start speed, used when another fall comes down
+        /// the same column above this piece so it cannot catch this one. The
+        /// cap wins when the two conflict.
+        /// </param>
         public bool PlayFallTo(
             Vector2 targetPosition,
             Action onComplete,
-            float startSpeedCap = float.PositiveInfinity)
+            float startSpeedCap = float.PositiveInfinity,
+            float startSpeedFloor = 0f)
         {
             if (tweenConfig == null)
                 return false;
 
             fallRunOrigin = transform.position;
-            return PlayTo(targetPosition, Mathf.Min(tweenConfig.GridFallStartSpeed, startSpeedCap), onComplete);
+            return PlayTo(
+                targetPosition,
+                BoundStartSpeed(tweenConfig.GridFallStartSpeed, startSpeedCap, startSpeedFloor),
+                onComplete);
         }
 
         public bool PlayReleaseTo(
             Vector2 targetPosition,
             Action onComplete,
-            float startSpeedCap = float.PositiveInfinity)
+            float startSpeedCap = float.PositiveInfinity,
+            float startSpeedFloor = 0f)
         {
             if (tweenConfig == null)
                 return false;
 
             fallRunOrigin = transform.position;
-            return PlayTo(targetPosition, Mathf.Min(tweenConfig.GridReleaseStartSpeed, startSpeedCap), onComplete);
+            return PlayTo(
+                targetPosition,
+                BoundStartSpeed(tweenConfig.GridReleaseStartSpeed, startSpeedCap, startSpeedFloor),
+                onComplete);
+        }
+
+        private static float BoundStartSpeed(float configuredSpeed, float cap, float floor)
+        {
+            return Mathf.Min(Mathf.Max(configuredSpeed, floor), cap);
+        }
+
+        /// <summary>
+        /// Ends the active fall at its target this frame and runs its
+        /// completion, as if it had arrived. Presentation only: the landing
+        /// is already committed.
+        /// </summary>
+        public void FinishNow()
+        {
+            if (!IsAnimating)
+                return;
+
+            activeFallTween.Kill();
+            CompleteFall();
         }
 
         /// <summary>

@@ -151,10 +151,11 @@ namespace GravityPuzzle
             PieceModel model,
             GravityLevelDefinition level)
         {
-            // A falling piece is admitted only once its visual cells arrive at
-            // the exit boundary (not high above the board) and nothing off-board
+            // Gravity commits a landing at once, so a piece still animating
+            // its fall is admitted only once its visual cells arrive at the
+            // exit boundary (not high above the board) and nothing off-board
             // physically blocks its entry columns.
-            if (model.State == PieceState.Falling)
+            if (piece.GridFallView != null && piece.GridFallView.IsAnimating)
             {
                 float boardBottomY = -level.boardRows * .5f;
                 float maxAdmitLowestY = boardBottomY + FallingMapExitBoardArrivalTolerance;

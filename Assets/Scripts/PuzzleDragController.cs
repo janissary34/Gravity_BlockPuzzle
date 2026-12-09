@@ -34,33 +34,20 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> gridReleasePresentationPieces = new List<PuzzlePiece>();
         private readonly List<Vector2> gridReleasePresentationTargets = new List<Vector2>();
         private int pendingGridReleasePresentationCount;
-        private readonly HashSet<PuzzlePiece> gridFallingPieces = new HashSet<PuzzlePiece>();
+        // Pieces whose gravity landing is committed and whose fall is still
+        // playing. Presentation bookkeeping only; a list keeps its order fixed.
+        private readonly List<PuzzlePiece> gridFallingPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> finishedGridFalls = new List<PuzzlePiece>();
-        private readonly List<PuzzlePiece> retargetableGridFalls = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> selectedJointGroupPieces = new List<PuzzlePiece>();
-        private readonly Queue<GridGravityMove> pendingGridGravityMoves =
-            new Queue<GridGravityMove>();
-        private readonly List<GridGravityMove> candidateJointGravityMoves = new List<GridGravityMove>();
-        private readonly List<GridGravityMove> selectedJointGravityMoves = new List<GridGravityMove>();
-        private readonly HashSet<int> gravityBatchColumns = new HashSet<int>();
-        private readonly HashSet<int> rejectedGravityPieceIds = new HashSet<int>();
-        private readonly List<PieceModel> gravityStackModels = new List<PieceModel>();
-        private readonly List<GridCoordinate> gravityStackTargets = new List<GridCoordinate>();
-        private readonly HashSet<int> gravityStackIds = new HashSet<int>();
-        private readonly List<PieceModel> gravityStackCandidateModels = new List<PieceModel>();
-        private readonly HashSet<int> gravityStackCandidateIds = new HashSet<int>();
-        private readonly HashSet<int> retargetVisitedIds = new HashSet<int>();
-        private readonly List<GridGravityMove> retargetGroupMoves = new List<GridGravityMove>();
+        // Moves committed by the last gravity resolve, played in commit order.
+        private readonly List<GridGravityMove> resolvedGravityMoves = new List<GridGravityMove>();
+        // Release-snap members whose gravity landing differs from their snap
+        // target; they fall on from the snap target once the snap ends.
+        private readonly List<PuzzlePiece> releaseFollowUpFalls = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> captureSelectedGroupBuffer = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> completionJointGroupBuffer = new List<PuzzlePiece>();
         private readonly List<GridCoordinate> landingContactCellsBuffer = new List<GridCoordinate>(32);
         private readonly List<Vector2> landingSegmentEdgesBuffer = new List<Vector2>(16);
-        private readonly Dictionary<int, bool> coordinatedFallReleaseMode = new Dictionary<int, bool>();
-        // Start-speed caps for falls committed in this planning pass that share
-        // columns with a fall below them. Equal acceleration curves plus a start
-        // speed no higher than the lower fall's speed keep the upper presentation
-        // from catching up with the lower one.
-        private readonly Dictionary<int, float> fallStartSpeedCaps = new Dictionary<int, float>();
         private readonly HashSet<int> fallCapColumns = new HashSet<int>();
         private readonly List<PuzzlePiece> gravityGroupPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> pendingSettleAssertions = new List<PuzzlePiece>();
@@ -114,7 +101,6 @@ namespace GravityPuzzle
         private PrototypeBoard subscribedBoard;
         private bool inputLockedByGameState;
         private bool isAdvancingGravity;
-        private bool isRetargetingGravity;
         private bool hasPendingGravityWakeup;
 
         public static void WakeUpGravity()
@@ -124,16 +110,9 @@ namespace GravityPuzzle
 
             Instance.hasPendingGravityWakeup = true;
             Instance.BindBoardEvents(PrototypeBoard.Active);
-            if (Instance.isAdvancingGravity || Instance.isRetargetingGravity)
+            if (Instance.isAdvancingGravity)
                 return;
 
-            // A topology edit (hammer split/remove) changes both the set of
-            // pieces and the cells owned by each piece. Any already queued
-            // cascade was calculated against the pre-edit snapshot and can
-            // otherwise move a newly-created fragment to an old piece's
-            // target. Drop that stale presentation work and calculate the
-            // next cascade exclusively from the committed grid state.
-            Instance.pendingGridGravityMoves.Clear();
             Instance.FlushPendingGravityWakeup();
         }
 
@@ -154,7 +133,6 @@ namespace GravityPuzzle
 
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
             Instance.pendingSettleAssertions.Remove(piece);
-            Instance.coordinatedFallReleaseMode.Remove(piece.SourcePieceId);
             Instance.CancelGridReleasePresentationIfContains(piece);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
                 Instance.hasPendingGravityWakeup = true;
@@ -195,10 +173,7 @@ namespace GravityPuzzle
 
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
             Instance.pendingSettleAssertions.Remove(piece);
-            Instance.coordinatedFallReleaseMode.Remove(piece.SourcePieceId);
             Instance.CancelGridReleasePresentationIfContains(piece);
-            Instance.pendingGridGravityMoves.Clear();
-            PrototypeBoard.Active?.TrySetPieceState(piece, PieceState.Placed);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
                 Instance.hasPendingGravityWakeup = true;
         }
@@ -369,7 +344,7 @@ namespace GravityPuzzle
 
         private void HandleBoardOccupancyChanged()
         {
-            if (!isAdvancingGravity && !isRetargetingGravity)
+            if (!isAdvancingGravity)
                 hasPendingGravityWakeup = true;
         }
 
@@ -403,21 +378,16 @@ namespace GravityPuzzle
             ClearInputSelection();
             HammerBooster.CancelActiveSelection();
             RocketBooster.CancelActiveSelection();
-            pendingGridGravityMoves.Clear();
+            resolvedGravityMoves.Clear();
+            releaseFollowUpFalls.Clear();
 
-            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
-                fallingPiece.GridFallView?.Cancel();
+            for (int index = 0; index < gridFallingPieces.Count; index++)
+                gridFallingPieces[index]?.GridFallView?.Cancel();
             gridFallingPieces.Clear();
             pendingSettleAssertions.Clear();
             pendingCanonicalResettlePieces.Clear();
             resettleGroupBuffer.Clear();
             settleCheckBlockedColumns.Clear();
-            coordinatedFallReleaseMode.Clear();
-            fallStartSpeedCaps.Clear();
-            retargetVisitedIds.Clear();
-            retargetGroupMoves.Clear();
-            gravityStackCandidateModels.Clear();
-            gravityStackCandidateIds.Clear();
             captureSelectedGroupBuffer.Clear();
             completionJointGroupBuffer.Clear();
             hasPendingGravityWakeup = false;
@@ -505,13 +475,10 @@ namespace GravityPuzzle
 
         private void FlushPendingGravityWakeup()
         {
-            if (inputLockedByGameState || isAdvancingGravity || isRetargetingGravity)
+            if (inputLockedByGameState || isAdvancingGravity)
                 return;
 
             hasPendingGravityWakeup = false;
-            pendingGridGravityMoves.Clear();
-            if (gridFallingPieces.Count > 0)
-                RetargetActiveGridFalls();
             AdvanceGridGravityPresentation();
         }
 
@@ -522,14 +489,35 @@ namespace GravityPuzzle
 
             CapturePiecesAtShredderBoundary();
 
+            // Gravity resolves on events, not every step. One exception until
+            // map exit moves into the simulation core: a board landing that
+            // would overlap an off-board freefall body is refused, and that
+            // body clears the space without an event.
+            BlockShredder shredder = BlockShredder.Instance;
+            if (shredder != null && shredder.HasActiveOffBoardPieces)
+                hasPendingGravityWakeup = true;
+
             if (hasPendingGravityWakeup)
-            {
                 FlushPendingGravityWakeup();
-            }
-            else if (gridFallingPieces.Count == 0 || gridReleasePresentationPiece != null)
-            {
+            else if (HasStaleGravityPresentation())
                 AdvanceGridGravityPresentation();
+        }
+
+        // A tween killed without its completion callback (for example by
+        // KillOnDisable) leaves bookkeeping behind; clear it on the next step.
+        private bool HasStaleGravityPresentation()
+        {
+            if (gridReleasePresentationPiece != null && !IsGridReleasePresentationAnimating())
+                return true;
+
+            for (int index = 0; index < gridFallingPieces.Count; index++)
+            {
+                PuzzlePiece piece = gridFallingPieces[index];
+                if (piece == null || piece.GridFallView == null || !piece.GridFallView.IsAnimating)
+                    return true;
             }
+
+            return false;
         }
 
         private bool AdvanceGridGravityPresentation()
@@ -541,7 +529,7 @@ namespace GravityPuzzle
             try
             {
                 if (gridReleasePresentationPiece != null && !IsGridReleasePresentationAnimating())
-                    ClearGridReleasePresentationState();
+                    FinishGridReleasePresentation();
 
                 RemoveFinishedGridFalls();
 
@@ -554,10 +542,9 @@ namespace GravityPuzzle
 
                 TryResettlePendingCanonicalPieces(activeBoard);
 
-                if (pendingGridGravityMoves.Count == 0)
-                    TryBuildSettledGridGravityPlan(activeBoard, snapshot);
-
-                bool startedAny = TryPlayQueuedGridGravityMoves(activeBoard, snapshot);
+                resolvedGravityMoves.Clear();
+                activeBoard.TryResolveGravity(resolvedGravityMoves);
+                bool startedAny = PlayResolvedGravityMoves(snapshot);
                 if (startedAny && selectedPiece != null)
                     ClampSelectedDragPresentationToLegalCells();
 
@@ -568,196 +555,6 @@ namespace GravityPuzzle
             {
                 isAdvancingGravity = false;
             }
-        }
-
-        /// <summary>
-        /// Extends an active fall when a shredder releases additional board
-        /// rows. The grid computes the newly legal target first, so this never
-        /// lets presentation enter an obstacle, a reservation, or another
-        /// piece's committed footprint.
-        /// </summary>
-        private void RetargetActiveGridFalls()
-        {
-            if (gridFallingPieces.Count == 0 || isRetargetingGravity)
-                return;
-
-            PrototypeBoard activeBoard = PrototypeBoard.Active;
-            LevelBoardSnapshot snapshot = activeBoard != null
-                ? activeBoard.BoardSnapshot
-                : null;
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (snapshot == null || level == null)
-                return;
-
-            isRetargetingGravity = true;
-            try
-            {
-                retargetableGridFalls.Clear();
-                foreach (PuzzlePiece piece in gridFallingPieces)
-                {
-                    if (piece != null && piece.GridFallView != null && piece.GridFallView.IsAnimating)
-                        retargetableGridFalls.Add(piece);
-                }
-
-                // Process lowest occupied pieces first (by grid cell Y, not pivot Y)
-                // so chained extensions unlock space for pieces above.
-                SortPiecesByLowestGridY(retargetableGridFalls, snapshot);
-
-                retargetVisitedIds.Clear();
-                bool retargetedAny = false;
-                for (int index = 0; index < retargetableGridFalls.Count; index++)
-                {
-                    PuzzlePiece piece = retargetableGridFalls[index];
-                    if (piece == null || piece.IsShredderInteractionLocked ||
-                        !retargetVisitedIds.Add(piece.SourcePieceId) ||
-                        !snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model) ||
-                        model.State != PieceState.Falling)
-                    {
-                        continue;
-                    }
-
-                    activeBoard.CollectJointGroupPieces(model.Id, gravityGroupPieces);
-                    if (gravityGroupPieces.Count <= 1)
-                    {
-                        if (!snapshot.Grid.TryGetFallTarget(model, out GridCoordinate targetAnchor, activeBoard.CanMovePieceDelegate) ||
-                            !TryTrimSingleFallTargetToCanonicalY(activeBoard, snapshot, level, model, ref targetAnchor) ||
-                            targetAnchor.Equals(model.Anchor))
-                        {
-                            continue;
-                        }
-
-                        GridGravityMove extension = new GridGravityMove(
-                            model.Id,
-                            model.Anchor,
-                            targetAnchor);
-                        if (!activeBoard.TryCommitGridGravityMove(extension, out _))
-                            continue;
-
-                        retargetedAny = true;
-                        GridCoordinate targetPivot = new GridCoordinate(
-                            targetAnchor.X - model.PivotOffset.X,
-                            targetAnchor.Y - model.PivotOffset.Y);
-                        Vector2 targetPosition = GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot);
-                        PuzzlePiece capturedPiece = piece;
-                        capturedPiece.GridFallView.RetargetReleaseTo(
-                            targetPosition,
-                            () => CompleteGridGravityPresentation(capturedPiece));
-                        continue;
-                    }
-
-                    bool allMembersEligible = true;
-                    for (int m = 0; m < gravityGroupPieces.Count; m++)
-                    {
-                        PuzzlePiece memberPiece = gravityGroupPieces[m];
-                        if (memberPiece != null)
-                            retargetVisitedIds.Add(memberPiece.SourcePieceId);
-
-                        if (memberPiece == null || memberPiece.IsShredderInteractionLocked || memberPiece.IsMovementLocked ||
-                            memberPiece.GridFallView == null || !memberPiece.GridFallView.IsAnimating ||
-                            !gridFallingPieces.Contains(memberPiece) ||
-                            !snapshot.TryGetPiece(memberPiece.SourcePieceId, out PieceModel memberModel) ||
-                            memberModel.State != PieceState.Falling)
-                        {
-                            allMembersEligible = false;
-                        }
-                    }
-
-                    if (!allMembersEligible)
-                        continue;
-
-                    retargetGroupMoves.Clear();
-                    if (!activeBoard.TryPlanJointGroupGravityRetarget(model.Id, retargetGroupMoves))
-                        continue;
-
-                    bool anyChanged = false;
-                    for (int m = 0; m < retargetGroupMoves.Count; m++)
-                    {
-                        if (!retargetGroupMoves[m].ToAnchor.Equals(retargetGroupMoves[m].FromAnchor))
-                        {
-                            anyChanged = true;
-                            break;
-                        }
-                    }
-
-                    if (!anyChanged || !activeBoard.TryCommitJointGroupGravityRetarget(retargetGroupMoves, out _))
-                        continue;
-
-                    retargetedAny = true;
-                    for (int m = 0; m < retargetGroupMoves.Count; m++)
-                    {
-                        GridGravityMove move = retargetGroupMoves[m];
-                        PuzzlePiece memberPiece = FindActivePiece(move.PieceId);
-                        if (memberPiece == null || !snapshot.TryGetPiece(move.PieceId, out PieceModel memberModel))
-                            continue;
-
-                        GridCoordinate targetPivot = new GridCoordinate(
-                            move.ToAnchor.X - memberModel.PivotOffset.X,
-                            move.ToAnchor.Y - memberModel.PivotOffset.Y);
-                        Vector2 targetPosition = GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot);
-                        PuzzlePiece capturedMember = memberPiece;
-                        capturedMember.GridFallView.RetargetReleaseTo(
-                            targetPosition,
-                            () => CompleteGridGravityPresentation(capturedMember));
-                    }
-                }
-
-                retargetableGridFalls.Clear();
-                retargetVisitedIds.Clear();
-                if (retargetedAny && selectedPiece != null)
-                    ClampSelectedDragPresentationToLegalCells();
-            }
-            finally
-            {
-                isRetargetingGravity = false;
-            }
-        }
-
-        private static void SortPiecesByLowestGridY(List<PuzzlePiece> pieces, LevelBoardSnapshot snapshot)
-        {
-            for (int i = 1; i < pieces.Count; i++)
-            {
-                PuzzlePiece current = pieces[i];
-                int currentKey = GetSortLowestGridY(snapshot, current);
-                int j = i - 1;
-                while (j >= 0 && GetSortLowestGridY(snapshot, pieces[j]) > currentKey)
-                {
-                    pieces[j + 1] = pieces[j];
-                    j--;
-                }
-                pieces[j + 1] = current;
-            }
-        }
-
-        private static int GetSortLowestGridY(LevelBoardSnapshot snapshot, PuzzlePiece piece)
-        {
-            if (piece != null && snapshot != null && snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model))
-                return model.GetLowestWorldCellY();
-
-            if (piece != null && piece.TryGetActiveCellVerticalExtents(out float lowestCellY, out _))
-                return Mathf.RoundToInt(lowestCellY * 1000f);
-
-            return int.MaxValue;
-        }
-
-        private bool TryBuildSettledGridGravityPlan(
-            PrototypeBoard activeBoard,
-            LevelBoardSnapshot snapshot)
-        {
-            gravityBatchColumns.Clear();
-            coordinatedFallReleaseMode.Clear();
-            fallStartSpeedCaps.Clear();
-            rejectedGravityPieceIds.Clear();
-
-            // A piece freed above an animating fall starts at once and trails it
-            // (see TryResolveFallStartSpeedCap). Only release snaps, which can
-            // move sideways or upward, still keep their columns sequential.
-            for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
-                SeedPieceGroupColumnsIntoSet(activeBoard, snapshot, gridReleasePresentationPieces[index], gravityBatchColumns);
-
-            bool committedAny = false;
-            while (TryCommitIndependentGravityGroup(activeBoard, snapshot))
-                committedAny = true;
-            return committedAny;
         }
 
         private void SeedPieceGroupColumnsIntoSet(
@@ -796,509 +593,200 @@ namespace GravityPuzzle
                 targetColumns.Add(model.GetWorldCell(cellIndex).X);
         }
 
-        private bool TryCommitIndependentGravityGroup(
-            PrototypeBoard activeBoard,
-            LevelBoardSnapshot snapshot)
+        // Plays the moves of the last resolve in commit order. The grid already
+        // holds every landing, so a skipped move only skips its animation.
+        private bool PlayResolvedGravityMoves(LevelBoardSnapshot snapshot)
         {
-            while (true)
-            {
-                selectedJointGravityMoves.Clear();
-                int selectedLandingY = int.MaxValue;
-                int selectedSourceId = int.MaxValue;
-                IReadOnlyList<PieceModel> models = snapshot.Pieces;
-                for (int index = 0; index < models.Count; index++)
-                {
-                    PieceModel model = models[index];
-                    if (rejectedGravityPieceIds.Contains(model.Id) || !IsEligibleForGridGravity(model))
-                        continue;
-
-                    activeBoard.CollectJointGroupPieces(model.Id, gravityGroupPieces);
-                    if (!IsEligibleJointGravityGroup(gravityGroupPieces, model.Id))
-                        continue;
-
-                    bool containsRejectedMember = false;
-                    for (int memberIndex = 0; memberIndex < gravityGroupPieces.Count; memberIndex++)
-                    {
-                        if (gravityGroupPieces[memberIndex] != null &&
-                            rejectedGravityPieceIds.Contains(gravityGroupPieces[memberIndex].SourcePieceId))
-                        {
-                            containsRejectedMember = true;
-                            break;
-                        }
-                    }
-                    if (containsRejectedMember)
-                        continue;
-
-                    candidateJointGravityMoves.Clear();
-                    if (!activeBoard.TryPlanJointGroupGravityMove(model.Id, candidateJointGravityMoves))
-                        continue;
-
-                    bool sharesBatchColumn = false;
-                    for (int moveIndex = 0; moveIndex < candidateJointGravityMoves.Count && !sharesBatchColumn; moveIndex++)
-                    {
-                        if (!snapshot.TryGetPiece(candidateJointGravityMoves[moveIndex].PieceId, out PieceModel member))
-                        {
-                            sharesBatchColumn = true;
-                            break;
-                        }
-                        for (int cellIndex = 0; cellIndex < member.LocalCells.Count; cellIndex++)
-                        {
-                            if (gravityBatchColumns.Contains(member.GetWorldCell(cellIndex).X))
-                            {
-                                sharesBatchColumn = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (sharesBatchColumn)
-                        continue;
-
-                    int groupLandingY = int.MaxValue;
-                    int groupSourceId = int.MaxValue;
-                    for (int moveIndex = 0; moveIndex < candidateJointGravityMoves.Count; moveIndex++)
-                    {
-                        GridGravityMove candidate = candidateJointGravityMoves[moveIndex];
-                        groupLandingY = Mathf.Min(groupLandingY, candidate.ToAnchor.Y);
-                        groupSourceId = Mathf.Min(groupSourceId, candidate.PieceId);
-                    }
-
-                    if (groupLandingY > selectedLandingY ||
-                        groupLandingY == selectedLandingY && groupSourceId >= selectedSourceId)
-                    {
-                        continue;
-                    }
-
-                    selectedJointGravityMoves.Clear();
-                    selectedJointGravityMoves.AddRange(candidateJointGravityMoves);
-                    selectedLandingY = groupLandingY;
-                    selectedSourceId = groupSourceId;
-                }
-
-                if (selectedJointGravityMoves.Count == 0)
-                    return false;
-
-                int initialMoveCount = selectedJointGravityMoves.Count;
-                int rootDistance = selectedJointGravityMoves[0].FromAnchor.Y - selectedJointGravityMoves[0].ToAnchor.Y;
-                bool allSameDistance = rootDistance > 0;
-                for (int i = 1; i < selectedJointGravityMoves.Count && allSameDistance; i++)
-                {
-                    if (selectedJointGravityMoves[i].FromAnchor.Y - selectedJointGravityMoves[i].ToAnchor.Y != rootDistance)
-                        allSameDistance = false;
-                }
-
-                bool coordinated = allSameDistance &&
-                    TryExpandGravitySupportStack(activeBoard, snapshot, selectedJointGravityMoves);
-                if (!TryResolveFallStartSpeedCap(snapshot, selectedJointGravityMoves, out float startSpeedCap))
-                {
-                    // A shared-column fall is above this group or uses another
-                    // acceleration curve, so trailing is not safe; wait for it.
-                    for (int moveIndex = 0; moveIndex < selectedJointGravityMoves.Count; moveIndex++)
-                        rejectedGravityPieceIds.Add(selectedJointGravityMoves[moveIndex].PieceId);
-                    continue;
-                }
-
-                bool committed = false;
-                if (coordinated)
-                {
-                    committed = activeBoard.TryCommitCoordinatedGravityMove(selectedJointGravityMoves, out _);
-                    if (!committed)
-                    {
-                        // Fall back to attempting the root move(s) before rejecting the group.
-                        while (selectedJointGravityMoves.Count > initialMoveCount)
-                            selectedJointGravityMoves.RemoveAt(selectedJointGravityMoves.Count - 1);
-                        coordinated = false;
-                        committed = activeBoard.TryCommitJointGroupGravityMove(selectedJointGravityMoves, out _);
-                    }
-                }
-                else
-                {
-                    committed = activeBoard.TryCommitJointGroupGravityMove(selectedJointGravityMoves, out _);
-                }
-
-                if (!committed)
-                {
-                    for (int moveIndex = 0; moveIndex < selectedJointGravityMoves.Count; moveIndex++)
-                        rejectedGravityPieceIds.Add(selectedJointGravityMoves[moveIndex].PieceId);
-                    continue;
-                }
-
-                if (coordinated && snapshot.TryGetPiece(selectedJointGravityMoves[0].PieceId, out PieceModel stackRoot))
-                {
-                    bool releaseMode = IsSettlingAboveShredderReservation(snapshot, stackRoot);
-                    for (int index = 0; index < selectedJointGravityMoves.Count; index++)
-                        coordinatedFallReleaseMode[selectedJointGravityMoves[index].PieceId] = releaseMode;
-                }
-
-                for (int index = 0; index < selectedJointGravityMoves.Count; index++)
-                {
-                    fallStartSpeedCaps[selectedJointGravityMoves[index].PieceId] = startSpeedCap;
-                    pendingGridGravityMoves.Enqueue(selectedJointGravityMoves[index]);
-                }
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Presentation-only: returns the highest start speed at which the given
-        /// falls can begin without visually catching up with any fall that shares
-        /// a column below them. Grid falls share one acceleration curve, so a
-        /// trailing piece that starts no faster than the lower piece's current
-        /// speed stays behind it until that piece lands. Returns false when a
-        /// sharing fall is above the group or uses a different curve.
-        /// </summary>
-        private bool TryResolveFallStartSpeedCap(
-            LevelBoardSnapshot snapshot,
-            List<GridGravityMove> moves,
-            out float startSpeedCap)
-        {
-            startSpeedCap = float.PositiveInfinity;
-            fallCapColumns.Clear();
-            TweenConfig config = null;
-            for (int index = 0; index < moves.Count; index++)
-            {
-                AddPieceColumnsToSet(snapshot, moves[index].PieceId, fallCapColumns);
-                PuzzlePiece movePiece = FindActivePiece(moves[index].PieceId);
-                TweenConfig moveConfig = movePiece != null && movePiece.GridFallView != null
-                    ? movePiece.GridFallView.Config
-                    : null;
-                if (config == null)
-                    config = moveConfig;
-                else if (moveConfig != config)
-                    return false;
-            }
-
-            if (config == null)
-                return true;
-
-            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
-            {
-                if (fallingPiece == null || fallingPiece.GridFallView == null ||
-                    !fallingPiece.GridFallView.IsAnimating ||
-                    !DoesPieceOverlapColumns(snapshot, fallingPiece.SourcePieceId, fallCapColumns))
-                {
-                    continue;
-                }
-
-                // A fall coming down from above would catch a slower piece
-                // that starts under it; that piece keeps waiting as before.
-                if (fallingPiece.GridFallView.Config != config ||
-                    HasCellAboveInSharedColumn(snapshot, fallingPiece.SourcePieceId, moves))
-                {
-                    return false;
-                }
-
-                startSpeedCap = Mathf.Min(startSpeedCap, fallingPiece.GridFallView.CurrentFallSpeed);
-            }
-
-            // Falls committed earlier in this pass start in the same frame. Their
-            // own start speed is at most their cap and the configured start speed.
-            foreach (KeyValuePair<int, float> committed in fallStartSpeedCaps)
-            {
-                if (!DoesPieceOverlapColumns(snapshot, committed.Key, fallCapColumns))
-                    continue;
-
-                PuzzlePiece committedPiece = FindActivePiece(committed.Key);
-                if (committedPiece == null || committedPiece.GridFallView == null ||
-                    committedPiece.GridFallView.Config != config ||
-                    HasCellAboveInSharedColumn(snapshot, committed.Key, moves))
-                {
-                    return false;
-                }
-
-                startSpeedCap = Mathf.Min(
-                    startSpeedCap,
-                    Mathf.Min(committed.Value, Mathf.Min(config.GridFallStartSpeed, config.GridReleaseStartSpeed)));
-            }
-
-            return true;
-        }
-
-        private static bool HasCellAboveInSharedColumn(
-            LevelBoardSnapshot snapshot,
-            int otherPieceId,
-            List<GridGravityMove> moves)
-        {
-            if (!snapshot.TryGetPiece(otherPieceId, out PieceModel other))
+            if (resolvedGravityMoves.Count == 0)
                 return false;
 
-            for (int moveIndex = 0; moveIndex < moves.Count; moveIndex++)
-            {
-                if (!snapshot.TryGetPiece(moves[moveIndex].PieceId, out PieceModel model))
-                    continue;
-
-                for (int otherIndex = 0; otherIndex < other.LocalCells.Count; otherIndex++)
-                {
-                    GridCoordinate otherCell = other.GetWorldCell(otherIndex);
-                    for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
-                    {
-                        GridCoordinate cell = model.GetWorldCell(cellIndex);
-                        if (cell.X == otherCell.X && otherCell.Y > cell.Y)
-                            return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private bool TryExpandGravitySupportStack(
-            PrototypeBoard board, LevelBoardSnapshot snapshot, List<GridGravityMove> rootMoves)
-        {
-            if (rootMoves == null || rootMoves.Count == 0)
-                return false;
-
-            gravityStackModels.Clear();
-            gravityStackIds.Clear();
-
-            int rootDistance = rootMoves[0].FromAnchor.Y - rootMoves[0].ToAnchor.Y;
-            if (rootDistance <= 0)
-                return false;
-
-            PuzzlePiece rootPiece = FindActivePiece(rootMoves[0].PieceId);
-            if (rootPiece == null || rootPiece.GridFallView == null)
-                return false;
-
-            for (int i = 0; i < rootMoves.Count; i++)
-            {
-                if (!snapshot.TryGetPiece(rootMoves[i].PieceId, out PieceModel rootModel))
-                    return false;
-                gravityStackModels.Add(rootModel);
-                gravityStackIds.Add(rootModel.Id);
-            }
-
-            int initialCount = gravityStackModels.Count;
-            bool added;
-            do
-            {
-                added = false;
-                for (int index = 0; index < snapshot.Pieces.Count; index++)
-                {
-                    PieceModel candidate = snapshot.Pieces[index];
-                    if (gravityStackIds.Contains(candidate.Id) || !IsEligibleForGridGravity(candidate))
-                        continue;
-
-                    board.CollectJointGroupPieces(candidate.Id, gravityGroupPieces);
-                    if (gravityGroupPieces.Count == 0 ||
-                        !IsEligibleJointGravityGroup(gravityGroupPieces, candidate.Id))
-                        continue;
-
-                    bool validGroup = true;
-                    gravityStackCandidateModels.Clear();
-                    gravityStackCandidateIds.Clear();
-                    for (int m = 0; m < gravityGroupPieces.Count; m++)
-                    {
-                        PuzzlePiece memberPiece = gravityGroupPieces[m];
-                        if (memberPiece == null ||
-                            gravityStackIds.Contains(memberPiece.SourcePieceId) ||
-                            memberPiece.GridFallView == null ||
-                            memberPiece.GridFallView.Config != rootPiece.GridFallView.Config ||
-                            !snapshot.TryGetPiece(memberPiece.SourcePieceId, out PieceModel memberModel))
-                        {
-                            validGroup = false;
-                            break;
-                        }
-
-                        gravityStackCandidateModels.Add(memberModel);
-                        gravityStackCandidateIds.Add(memberModel.Id);
-                    }
-                    if (!validGroup)
-                        continue;
-
-                    bool supportedByStack = false;
-                    bool independentSupport = false;
-                    for (int m = 0; m < gravityStackCandidateModels.Count && !independentSupport; m++)
-                    {
-                        PieceModel groupMember = gravityStackCandidateModels[m];
-                        for (int cellIndex = 0; cellIndex < groupMember.LocalCells.Count; cellIndex++)
-                        {
-                            GridCoordinate worldCell = groupMember.GetWorldCell(cellIndex);
-                            if (gravityBatchColumns.Contains(worldCell.X))
-                            {
-                                independentSupport = true;
-                                break;
-                            }
-                            GridCoordinate below = worldCell.Offset(new GridCoordinate(0, -1));
-                            if (snapshot.Grid.TryGetOccupantId(below, out int occupantId))
-                            {
-                                if (gravityStackCandidateIds.Contains(occupantId))
-                                    continue;
-                                if (gravityStackIds.Contains(occupantId))
-                                    supportedByStack = true;
-                                else
-                                    independentSupport = true;
-                            }
-                            else if (snapshot.Grid.GetCellState(below) != GridCellState.Empty)
-                                independentSupport = true;
-                        }
-                    }
-                    if (!supportedByStack || independentSupport)
-                        continue;
-
-                    int countBeforeCandidate = gravityStackModels.Count;
-                    for (int m = 0; m < gravityStackCandidateModels.Count; m++)
-                        gravityStackModels.Add(gravityStackCandidateModels[m]);
-
-                    bool safe = snapshot.Grid.TryGetGroupFallTarget(gravityStackModels, gravityStackTargets, board.CanMovePieceDelegate) &&
-                        rootMoves[0].FromAnchor.Y - gravityStackTargets[0].Y == rootDistance;
-                    if (!safe)
-                    {
-                        gravityStackModels.RemoveRange(countBeforeCandidate, gravityStackModels.Count - countBeforeCandidate);
-                        continue;
-                    }
-                    for (int m = 0; m < gravityStackCandidateModels.Count; m++)
-                        gravityStackIds.Add(gravityStackCandidateModels[m].Id);
-                    added = true;
-                }
-            }
-            while (added);
-
-            if (gravityStackModels.Count == initialCount)
-                return false;
-
-            for (int index = initialCount; index < gravityStackModels.Count; index++)
-            {
-                PieceModel member = gravityStackModels[index];
-                rootMoves.Add(new GridGravityMove(member.Id, member.Anchor,
-                    member.Anchor.Offset(new GridCoordinate(0, -rootDistance))));
-            }
-            return true;
-        }
-
-        private bool IsPieceInGridReleasePresentation(int sourcePieceId)
-        {
-            if (gridReleasePresentationPiece != null && gridReleasePresentationPiece.SourcePieceId == sourcePieceId)
-                return true;
-
-            for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
-            {
-                PuzzlePiece releasePiece = gridReleasePresentationPieces[index];
-                if (releasePiece != null && releasePiece.SourcePieceId == sourcePieceId)
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsEligibleJointGravityGroup(
-            IReadOnlyList<PuzzlePiece> pieces,
-            int expectedMemberId)
-        {
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (pieces == null || pieces.Count == 0 || board == null)
-                return false;
-
-            bool containsExpectedMember = false;
-            for (int index = 0; index < pieces.Count; index++)
-            {
-                PuzzlePiece piece = pieces[index];
-                if (piece == null || piece.IsMovementLocked || piece.IsShredderInteractionLocked ||
-                    piece.GridFallView == null || !piece.GridFallView.CanPlay ||
-                    (Instance != null && Instance.IsPieceInGridReleasePresentation(piece.SourcePieceId)) ||
-                    !board.TryGetPieceModel(piece, out PieceModel model) ||
-                    model.State != PieceState.Placed ||
-                    !board.CanPieceParticipateInGravity(model))
-                {
-                    return false;
-                }
-
-                containsExpectedMember |= piece.SourcePieceId == expectedMemberId;
-            }
-
-            return containsExpectedMember;
-        }
-
-        private static bool IsEligibleForGridGravity(PieceModel model)
-        {
-            PuzzlePiece piece = FindActivePiece(model.Id);
-            PrototypeBoard board = PrototypeBoard.Active;
-            return piece != null &&
-                   !piece.IsMovementLocked &&
-                   board != null && board.CanPieceParticipateInGravity(model) &&
-                   !piece.IsShredderInteractionLocked &&
-                   model.State == PieceState.Placed &&
-                   (Instance == null || !Instance.IsPieceInGridReleasePresentation(model.Id)) &&
-                   piece.GridFallView != null &&
-                   piece.GridFallView.CanPlay;
-        }
-
-        private bool TryPlayQueuedGridGravityMoves(
-            PrototypeBoard activeBoard,
-            LevelBoardSnapshot snapshot)
-        {
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (level == null)
-            {
-                pendingGridGravityMoves.Clear();
-                return false;
-            }
-
-            if (pendingGridGravityMoves.Count == 0)
-                return false;
-
             bool playedAny = false;
-            while (pendingGridGravityMoves.Count > 0)
+            for (int index = 0; index < resolvedGravityMoves.Count; index++)
             {
-                GridGravityMove move = pendingGridGravityMoves.Dequeue();
+                GridGravityMove move = resolvedGravityMoves[index];
                 PuzzlePiece piece = FindActivePiece(move.PieceId);
-                if (piece == null || piece.IsShredderInteractionLocked ||
+                if (level == null || piece == null || piece.IsShredderInteractionLocked ||
                     !snapshot.TryGetPiece(move.PieceId, out PieceModel model))
                 {
-                    // The move is already committed on the grid; only its
-                    // presentation is skipped. Later moves still play.
-                    fallStartSpeedCaps.Remove(move.PieceId);
                     continue;
                 }
 
-                GridCoordinate targetPivot = new GridCoordinate(
-                    move.ToAnchor.X - model.PivotOffset.X,
-                    move.ToAnchor.Y - model.PivotOffset.Y);
-                if (piece.GridFallView == null || !piece.GridFallView.CanPlay)
+                // A release snap still playing ends at its snap target first;
+                // its completion plays the fall from there.
+                if (gridReleasePresentationPieces.Contains(piece))
+                    continue;
+
+                Vector2 targetPosition = AnchorToWorld(level, model, move.ToAnchor);
+                PieceGridFallView view = piece.GridFallView;
+                if (view == null || !view.CanPlay)
                 {
-                    // No fall view: show the committed target at once and
-                    // finish the fall, as a failed tween start does below.
-                    fallStartSpeedCaps.Remove(move.PieceId);
                     piece.PrepareGridPresentationProfile();
-                    piece.SetGridPresentationPosition(
-                        GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot));
-                    activeBoard.TrySetPieceState(piece, PieceState.Placed);
+                    piece.SetGridPresentationPosition(targetPosition);
                     continue;
                 }
 
-                piece.PrepareGridPresentationProfile();
-                GridCoordinate sourcePivot = new GridCoordinate(
-                    move.FromAnchor.X - model.PivotOffset.X,
-                    move.FromAnchor.Y - model.PivotOffset.Y);
-                piece.SetGridPresentationPosition(
-                    GravityLevelGridCoordinates.FineCellToWorld(level, sourcePivot));
-                Vector2 targetPosition = GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot);
-                gridFallingPieces.Add(piece);
-                bool settlesAboveShredder = coordinatedFallReleaseMode.TryGetValue(move.PieceId, out bool releaseMode)
-                    ? releaseMode
-                    : IsSettlingAboveShredderReservation(snapshot, model);
-                float startSpeedCap = fallStartSpeedCaps.TryGetValue(move.PieceId, out float cap)
-                    ? cap
-                    : float.PositiveInfinity;
-                fallStartSpeedCaps.Remove(move.PieceId);
-                bool played = settlesAboveShredder
-                    ? piece.GridFallView.PlayReleaseTo(
-                        targetPosition,
-                        () => CompleteGridGravityPresentation(piece),
-                        startSpeedCap)
-                    : piece.GridFallView.PlayFallTo(
-                        targetPosition,
-                        () => CompleteGridGravityPresentation(piece),
-                        startSpeedCap);
-                if (played)
+                // Consecutive falls of one piece merge: the running fall
+                // extends to the new landing at its current speed.
+                if (view.IsAnimating && gridFallingPieces.Contains(piece))
                 {
+                    PuzzlePiece fallingPiece = piece;
+                    view.RetargetReleaseTo(targetPosition, () => CompleteGridGravityPresentation(fallingPiece));
                     playedAny = true;
                     continue;
                 }
 
-                gridFallingPieces.Remove(piece);
-                activeBoard.TrySetPieceState(piece, PieceState.Placed);
+                piece.PrepareGridPresentationProfile();
+                piece.SetGridPresentationPosition(AnchorToWorld(level, model, move.FromAnchor));
+                playedAny |= StartGridFall(piece, snapshot, model, targetPosition);
             }
 
+            resolvedGravityMoves.Clear();
             return playedAny;
+        }
+
+        private bool StartGridFall(
+            PuzzlePiece piece,
+            LevelBoardSnapshot snapshot,
+            PieceModel model,
+            Vector2 targetPosition)
+        {
+            PieceGridFallView view = piece.GridFallView;
+            ResolveFallStartSpeedBounds(snapshot, piece, model, out float startSpeedCap, out float startSpeedFloor);
+            if (!gridFallingPieces.Contains(piece))
+                gridFallingPieces.Add(piece);
+
+            bool played = IsSettlingAboveShredderReservation(snapshot, model)
+                ? view.PlayReleaseTo(
+                    targetPosition,
+                    () => CompleteGridGravityPresentation(piece),
+                    startSpeedCap,
+                    startSpeedFloor)
+                : view.PlayFallTo(
+                    targetPosition,
+                    () => CompleteGridGravityPresentation(piece),
+                    startSpeedCap,
+                    startSpeedFloor);
+            if (played)
+                return true;
+
+            gridFallingPieces.Remove(piece);
+            piece.SetGridPresentationPosition(targetPosition);
+            return false;
+        }
+
+        /// <summary>
+        /// Presentation only. Grid falls share one acceleration curve, so a
+        /// fall that starts no faster than a fall below it in a shared column
+        /// trails it, and one that starts no slower than a fall above it stays
+        /// ahead of it. The cap wins when both apply.
+        /// </summary>
+        private void ResolveFallStartSpeedBounds(
+            LevelBoardSnapshot snapshot,
+            PuzzlePiece piece,
+            PieceModel model,
+            out float startSpeedCap,
+            out float startSpeedFloor)
+        {
+            startSpeedCap = float.PositiveInfinity;
+            startSpeedFloor = 0f;
+            TweenConfig config = piece.GridFallView.Config;
+            fallCapColumns.Clear();
+            AddPieceColumnsToSet(snapshot, model.Id, fallCapColumns);
+            for (int index = 0; index < gridFallingPieces.Count; index++)
+            {
+                PuzzlePiece other = gridFallingPieces[index];
+                if (other == null || other == piece || other.GridFallView == null ||
+                    !other.GridFallView.IsAnimating || other.GridFallView.Config != config ||
+                    !snapshot.TryGetPiece(other.SourcePieceId, out PieceModel otherModel) ||
+                    !DoesPieceOverlapColumns(snapshot, otherModel.Id, fallCapColumns))
+                {
+                    continue;
+                }
+
+                float otherSpeed = other.GridFallView.CurrentFallSpeed;
+                if (HasCellAboveInSharedColumn(otherModel, model))
+                    startSpeedFloor = Mathf.Max(startSpeedFloor, otherSpeed);
+                else
+                    startSpeedCap = Mathf.Min(startSpeedCap, otherSpeed);
+            }
+        }
+
+        // Committed landings keep the vertical order of pieces in a column.
+        private static bool HasCellAboveInSharedColumn(PieceModel other, PieceModel model)
+        {
+            for (int otherIndex = 0; otherIndex < other.LocalCells.Count; otherIndex++)
+            {
+                GridCoordinate otherCell = other.GetWorldCell(otherIndex);
+                for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
+                {
+                    GridCoordinate cell = model.GetWorldCell(cellIndex);
+                    if (cell.X == otherCell.X && otherCell.Y > cell.Y)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Vector2 AnchorToWorld(GravityLevelDefinition level, PieceModel model, GridCoordinate anchor)
+        {
+            GridCoordinate pivot = new GridCoordinate(
+                anchor.X - model.PivotOffset.X,
+                anchor.Y - model.PivotOffset.Y);
+            return GravityLevelGridCoordinates.FineCellToWorld(level, pivot);
+        }
+
+        /// <summary>
+        /// Visual priority: a dragged selection never waits for a fall. A fall
+        /// whose remaining visual sweep crosses the selection's cells finishes
+        /// at once at its committed landing.
+        /// </summary>
+        private void FinishFallsCrossingSelection(
+            LevelBoardSnapshot snapshot,
+            GravityLevelDefinition level)
+        {
+            if (gridFallingPieces.Count == 0 || snapshot == null || level == null)
+                return;
+
+            int subdivisions = Mathf.Max(1, level.subdivisions);
+            for (int index = gridFallingPieces.Count - 1; index >= 0 && index < gridFallingPieces.Count; index--)
+            {
+                PuzzlePiece fallingPiece = gridFallingPieces[index];
+                if (fallingPiece == null || fallingPiece.GridFallView == null ||
+                    !fallingPiece.GridFallView.IsAnimating ||
+                    !snapshot.TryGetPiece(fallingPiece.SourcePieceId, out PieceModel fallingModel))
+                {
+                    continue;
+                }
+
+                Vector2 targetPosition = AnchorToWorld(level, fallingModel, fallingModel.Anchor);
+                float worldAboveTarget = Mathf.Max(0f, fallingPiece.transform.position.y - targetPosition.y);
+                int extraRows = worldAboveTarget > FallSweepWorldEpsilon
+                    ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
+                    : 0;
+                if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, fallingModel, extraRows))
+                    fallingPiece.GridFallView.FinishNow();
+            }
+        }
+
+        private bool DoesSelectionOverlapVerticalSweep(
+            LevelBoardSnapshot snapshot,
+            PieceModel fallingModel,
+            int extraRows)
+        {
+            for (int index = 0; index < selectedJointGroupPieces.Count; index++)
+            {
+                PuzzlePiece member = selectedJointGroupPieces[index];
+                if (member != null &&
+                    snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel) &&
+                    DoesMovedModelOverlapVerticalSweep(memberModel, default, fallingModel, extraRows))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsSettlingAboveShredderReservation(
@@ -1344,10 +832,8 @@ namespace GravityPuzzle
             if (piece == null || !gridFallingPieces.Remove(piece))
                 return;
 
-            coordinatedFallReleaseMode.Remove(piece.SourcePieceId);
             SnapPieceToCommittedGridPosition(piece);
             PrototypeBoard board = PrototypeBoard.Active;
-            board?.TrySetPieceState(piece, PieceState.Placed);
             QueueCanonicalSettleAssertion(piece);
 
             // When a combined block lands together, wait until every sibling in the
@@ -1365,8 +851,8 @@ namespace GravityPuzzle
             CapturePiecesAtShredderBoundary();
             PlayLandingFeedback(piece);
 
-            // Immediately advance gravity for any piece waiting above it,
-            // so the upper piece starts falling in the exact same frame!
+            // A capture changes occupancy; resolve now so pieces above it
+            // start falling in the same frame.
             AdvanceGridGravityPresentation();
         }
 
@@ -1530,9 +1016,12 @@ namespace GravityPuzzle
                 return;
 
             finishedGridFalls.Clear();
-            foreach (PuzzlePiece piece in gridFallingPieces)
+            for (int index = gridFallingPieces.Count - 1; index >= 0; index--)
             {
-                if (piece == null || piece.GridFallView == null || !piece.GridFallView.IsAnimating)
+                PuzzlePiece piece = gridFallingPieces[index];
+                if (piece == null)
+                    gridFallingPieces.RemoveAt(index);
+                else if (piece.GridFallView == null || !piece.GridFallView.IsAnimating)
                     finishedGridFalls.Add(piece);
             }
 
@@ -1757,6 +1246,8 @@ namespace GravityPuzzle
 
             fineDragRemainder = offset;
             ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, offset);
+            if (committedGridStep)
+                FinishFallsCrossingSelection(snapshot, level);
             return true;
         }
 
@@ -2099,64 +1590,7 @@ namespace GravityPuzzle
             bool gridLegal = isCombined
                 ? board.CanMovePieceGroupBy(piece, delta)
                 : CanMoveSingleModelTo(board, snapshot.Grid, model, model.Anchor.Offset(delta));
-            if (!gridLegal)
-                return false;
-
-            return !WouldSelectionOverlapActiveGridFalls(snapshot, level, model, isCombined, delta);
-        }
-
-        private bool WouldSelectionOverlapActiveGridFalls(
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PieceModel primaryModel,
-            bool isCombined,
-            GridCoordinate delta)
-        {
-            if (gridFallingPieces.Count == 0 || snapshot == null || level == null)
-                return false;
-
-            int subdivisions = Mathf.Max(1, level.subdivisions);
-            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
-            {
-                if (fallingPiece == null ||
-                    fallingPiece.GridFallView == null ||
-                    !fallingPiece.GridFallView.IsAnimating ||
-                    !snapshot.TryGetPiece(fallingPiece.SourcePieceId, out PieceModel fallingModel) ||
-                    fallingModel.State != PieceState.Falling)
-                {
-                    continue;
-                }
-
-                GridCoordinate targetPivot = new GridCoordinate(
-                    fallingModel.Anchor.X - fallingModel.PivotOffset.X,
-                    fallingModel.Anchor.Y - fallingModel.PivotOffset.Y);
-                Vector2 targetPosition = GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot);
-                float worldAboveTarget = Mathf.Max(0f, fallingPiece.transform.position.y - targetPosition.y);
-                int extraRows = worldAboveTarget > FallSweepWorldEpsilon
-                    ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
-                    : 0;
-                if (extraRows <= 0)
-                    continue;
-
-                if (!isCombined)
-                {
-                    if (DoesMovedModelOverlapVerticalSweep(primaryModel, delta, fallingModel, extraRows))
-                        return true;
-                    continue;
-                }
-
-                for (int index = 0; index < selectedJointGroupPieces.Count; index++)
-                {
-                    PuzzlePiece member = selectedJointGroupPieces[index];
-                    if (member == null || !snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel))
-                        continue;
-
-                    if (DoesMovedModelOverlapVerticalSweep(memberModel, delta, fallingModel, extraRows))
-                        return true;
-                }
-            }
-
-            return false;
+            return gridLegal;
         }
 
         private static bool DoesMovedModelOverlapVerticalSweep(
@@ -2323,9 +1757,6 @@ namespace GravityPuzzle
             if (piece == null)
                 return;
 
-            // A fall can be visually complete while its final presentation
-            // callback has not yet converged the model back to Placed. Settle
-            // only a non-animating stale fall before trying to begin a drag.
             PrototypeBoard activeBoard = PrototypeBoard.Active;
             if (activeBoard == null)
                 return;
@@ -2337,12 +1768,6 @@ namespace GravityPuzzle
             }
 
             activeBoard.StartTimer();
-            if (activeBoard.TryGetPieceModel(piece, out PieceModel model) &&
-                model.State == PieceState.Falling &&
-                (piece.GridFallView == null || !piece.GridFallView.IsAnimating))
-            {
-                activeBoard.TrySetPieceState(piece, PieceState.Placed);
-            }
 
             // The grid removes the held piece while it is being dragged. Retain
             // its last committed anchor so an invalid release can return to a
@@ -2371,11 +1796,8 @@ namespace GravityPuzzle
             // native vibrator call every frame on Android and stalled the drag.
             HapticFeedbackRuntime.PieceSelected();
             PrototypeBoard.Active.CollectJointGroupPieces(piece, selectedJointGroupPieces);
-            // A queued gravity plan or a still-owned fall tween can otherwise
-            // restore an old body pose after this drag has started.
-            pendingGridGravityMoves.Clear();
-            Vector2 preGrabVisualPosition = body.position;
-            bool hasCommittedPosition = TryGetCommittedGridPresentationPosition(piece, out Vector2 primaryCommittedPosition);
+            // A piece grabbed mid-fall or mid-snap shows its committed cells at
+            // once; the visual gap is never replayed as grid movement.
             for (int groupIndex = 0; groupIndex < selectedJointGroupPieces.Count; groupIndex++)
             {
                 PuzzlePiece groupPiece = selectedJointGroupPieces[groupIndex];
@@ -2410,9 +1832,6 @@ namespace GravityPuzzle
                 AlignmentStride(GravityLevelRuntime.FindLevelToPlay()));
             lastResolvedDragPosition = body.position;
             hasLastResolvedDragPosition = true;
-
-            if (hasCommittedPosition && (preGrabVisualPosition - primaryCommittedPosition).sqrMagnitude > 1e-6f)
-                TryMoveSelectedPieceOnGrid(piece, preGrabVisualPosition - primaryCommittedPosition);
 
             grabOffset = body.position - pointerPosition;
             dragTarget = body.position;
@@ -2799,23 +2218,63 @@ namespace GravityPuzzle
             if (pendingGridReleasePresentationCount > 0)
                 return;
 
-            // Align the non-simulated Rigidbody pose with the tween's final
-            // transform once, after every member reaches the committed grid
-            // position. This prevents a stale body pose at the next handoff.
-            for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
-            {
-                PuzzlePiece member = gridReleasePresentationPieces[index];
-                if (member != null && TryGetCommittedGridPresentationPosition(member, out Vector2 target))
-                    member.SetGridPresentationPosition(target, synchronizeTransforms: false);
-            }
-            Physics2D.SyncTransforms();
-            ClearGridReleasePresentationState();
+            FinishGridReleasePresentation();
             if (!inputLockedByGameState)
             {
                 hasPendingGravityWakeup = true;
                 CapturePiecesAtShredderBoundary();
                 AdvanceGridGravityPresentation();
             }
+        }
+
+        // Every member rests at its snap target, with the non-simulated
+        // Rigidbody pose synced once. A member that gravity has moved on since
+        // the snap committed then falls from there to its committed landing.
+        private void FinishGridReleasePresentation()
+        {
+            releaseFollowUpFalls.Clear();
+            for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
+            {
+                PuzzlePiece member = gridReleasePresentationPieces[index];
+                if (member == null)
+                    continue;
+
+                Vector2 snapTarget = gridReleasePresentationTargets[index];
+                member.SetGridPresentationPosition(snapTarget, synchronizeTransforms: false);
+                if (TryGetCommittedGridPresentationPosition(member, out Vector2 landing) &&
+                    (landing - snapTarget).sqrMagnitude > 1e-6f)
+                {
+                    releaseFollowUpFalls.Add(member);
+                }
+            }
+
+            Physics2D.SyncTransforms();
+            ClearGridReleasePresentationState();
+            PlayReleaseFollowUpFalls();
+        }
+
+        private void PlayReleaseFollowUpFalls()
+        {
+            LevelBoardSnapshot snapshot = PrototypeBoard.Active != null
+                ? PrototypeBoard.Active.BoardSnapshot
+                : null;
+            for (int index = 0; index < releaseFollowUpFalls.Count; index++)
+            {
+                PuzzlePiece member = releaseFollowUpFalls[index];
+                if (snapshot == null || member.IsShredderInteractionLocked ||
+                    !snapshot.TryGetPiece(member.SourcePieceId, out PieceModel model) ||
+                    !TryGetCommittedGridPresentationPosition(member, out Vector2 landing))
+                {
+                    continue;
+                }
+
+                if (member.GridFallView == null || !member.GridFallView.CanPlay)
+                    member.SetGridPresentationPosition(landing);
+                else
+                    StartGridFall(member, snapshot, model, landing);
+            }
+
+            releaseFollowUpFalls.Clear();
         }
 
         private bool IsGridReleasePresentationAnimating()
@@ -3141,38 +2600,6 @@ namespace GravityPuzzle
             return true;
         }
 
-        private static bool TryTrimSingleFallTargetToCanonicalY(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PieceModel model,
-            ref GridCoordinate targetAnchor)
-        {
-            int alignmentStride = AlignmentStride(level);
-            if (alignmentStride <= 1 ||
-                GridReleaseSnapPlanner.IsCanonicalCoordinate(targetAnchor.Y, alignmentStride) ||
-                board.IsLandingSupportedByShredderReservation(model, targetAnchor))
-            {
-                return true;
-            }
-
-            for (int candidateY = targetAnchor.Y + 1; candidateY < model.Anchor.Y; candidateY++)
-            {
-                if (!GridReleaseSnapPlanner.IsCanonicalCoordinate(candidateY, alignmentStride))
-                    continue;
-
-                GridCoordinate candidate = new GridCoordinate(targetAnchor.X, candidateY);
-                if (snapshot.Grid.CheckPlacementIgnoringPiece(model, candidate, model.Id).IsSuccess &&
-                    board.CanMovePiece(model, candidate))
-                {
-                    targetAnchor = candidate;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private void TryRecordCanonicalDragAnchor(
             PrototypeBoard board,
             PuzzlePiece piece,
@@ -3213,8 +2640,8 @@ namespace GravityPuzzle
                 return;
 
             settleCheckBlockedColumns.Clear();
-            foreach (PuzzlePiece fallingPiece in gridFallingPieces)
-                SeedPieceGroupColumnsIntoSet(board, snapshot, fallingPiece, settleCheckBlockedColumns);
+            for (int index = 0; index < gridFallingPieces.Count; index++)
+                SeedPieceGroupColumnsIntoSet(board, snapshot, gridFallingPieces[index], settleCheckBlockedColumns);
             for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
                 SeedPieceGroupColumnsIntoSet(board, snapshot, gridReleasePresentationPieces[index], settleCheckBlockedColumns);
 

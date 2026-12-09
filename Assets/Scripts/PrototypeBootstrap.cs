@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.StateMachine;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Gravity;
@@ -693,7 +694,7 @@ namespace GravityPuzzle
     /// <summary>
     /// Removes pieces that fall through the open bottom and detects the win state.
     /// </summary>
-    public sealed class PrototypeBoard : MonoBehaviour
+    public sealed class PrototypeBoard : MonoBehaviour, IBoardRuleQueries
     {
         public static PrototypeBoard Active { get; private set; }
 
@@ -734,13 +735,13 @@ namespace GravityPuzzle
         private readonly List<int> jointGroupMemberIds = new List<int>();
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
+        private GravityResolver gravityResolver;
         private readonly List<PuzzlePiece> jointGroupPieceBuffer = new List<PuzzlePiece>();
         private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
         private readonly List<PieceJointGraph.Joint> hammerJointReplacements = new List<PieceJointGraph.Joint>();
         private readonly List<int> hammerRemovedJointIds = new List<int>();
         private readonly List<PieceModel> hammerSingleModelBuffer = new List<PieceModel>(1);
         private readonly List<int> shredderSupportVisitIds = new List<int>(32);
-        private readonly List<GridCoordinate> trimmedGravityTargetAnchors = new List<GridCoordinate>();
         private int jointBlockSize = GravityGridMetrics.FineCellsPerGridCell;
         // Authored joints whose endpoints are reveal content. They are
         // resolved when that content rents its runtime roots, never earlier.
@@ -2333,6 +2334,60 @@ namespace GravityPuzzle
             return true;
         }
 
+        /// <summary>
+        /// Settles grid gravity to rest in one step through the simulation
+        /// core and appends the committed moves, lowest landing first.
+        /// Moved pieces stay Placed at their landing cells; presentation
+        /// plays the moves afterwards and never delays the rule.
+        /// </summary>
+        public bool TryResolveGravity(List<GridGravityMove> committedMoves)
+        {
+            if (BoardSnapshot == null || committedMoves == null)
+                return false;
+
+            int firstMoveIndex = committedMoves.Count;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
+            gravityResolver ??= new GravityResolver(this);
+            gravityResolver.ResolveToRest(
+                BoardSnapshot,
+                pieceJointGraph,
+                alignmentStride,
+                committedMoves,
+                out bool hitIterationLimit);
+            if (hitIterationLimit)
+            {
+                Debug.LogError(
+                    $"[Gravity] Resolve stopped at its iteration limit after {committedMoves.Count - firstMoveIndex} moves; " +
+                    "a board rule is moving pieces in a loop.",
+                    this);
+            }
+
+            if (committedMoves.Count == firstMoveIndex)
+                return false;
+
+            for (int index = firstMoveIndex; index < committedMoves.Count; index++)
+                revealAreaCoordinator?.NotifyPieceMovedByGravity(committedMoves[index].PieceId);
+
+            BoardOccupancyChanged?.Invoke();
+            return true;
+        }
+
+        bool IBoardRuleQueries.CanParticipateInGravity(PieceModel piece)
+        {
+            PuzzlePiece activePiece = piece != null ? FindActivePiece(piece.Id) : null;
+            return activePiece != null &&
+                   !activePiece.IsShredderInteractionLocked &&
+                   CanPieceParticipateInGravity(piece);
+        }
+
+        bool IBoardRuleQueries.IsLandingSupportedByShredder(
+            IReadOnlyList<PieceModel> pieces,
+            IReadOnlyList<GridCoordinate> targetAnchors)
+        {
+            return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
+        }
+
         public bool IsLandingSupportedByShredderReservation(PieceModel model, GridCoordinate candidateAnchor)
         {
             if (BoardSnapshot == null || model == null)
@@ -2343,109 +2398,6 @@ namespace GravityPuzzle
             shredderCheckModels.Add(model);
             shredderCheckAnchors.Add(candidateAnchor);
             return HasTransitiveShredderSupportBelow(shredderCheckModels, shredderCheckAnchors);
-        }
-
-        public bool TryPlanJointGroupGravityMove(
-            int sourcePieceId,
-            List<GridGravityMove> moves)
-        {
-            if (moves == null || !TryCollectJointGroupModels(sourcePieceId, jointGroupModels))
-                return false;
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                if (!CanPieceParticipateInGravity(jointGroupModels[index]))
-                    return false;
-            }
-
-            moves.Clear();
-            if (!BoardSnapshot.Grid.TryGetGroupFallTarget(jointGroupModels, jointGroupTargetAnchors, CanMovePieceDelegate))
-                return false;
-
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
-            if (!TryTrimGroupFallTargetsToCanonicalY(jointGroupModels, jointGroupTargetAnchors, alignmentStride))
-                return false;
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                moves.Add(new GridGravityMove(member.Id, member.Anchor, jointGroupTargetAnchors[index]));
-            }
-
-            return moves.Count > 0;
-        }
-
-        private bool TryTrimGroupFallTargetsToCanonicalY(
-            IReadOnlyList<PieceModel> models,
-            List<GridCoordinate> targets,
-            int alignmentStride)
-        {
-            if (alignmentStride <= 1 || models == null || targets == null ||
-                models.Count == 0 || models.Count != targets.Count)
-            {
-                return true;
-            }
-
-            if (AreAllTargetsCanonicalY(targets, alignmentStride))
-                return true;
-
-            if (HasTransitiveShredderSupportBelow(models, targets))
-                return true;
-
-            int rawFallDistance = models[0].Anchor.Y - targets[0].Y;
-            for (int lift = 1; lift < rawFallDistance; lift++)
-            {
-                trimmedGravityTargetAnchors.Clear();
-                bool allCanonicalY = true;
-                for (int index = 0; index < models.Count; index++)
-                {
-                    GridCoordinate trimmed = targets[index].Offset(new GridCoordinate(0, lift));
-                    if (!GridReleaseSnapPlanner.IsCanonicalCoordinate(trimmed.Y, alignmentStride))
-                    {
-                        allCanonicalY = false;
-                        break;
-                    }
-
-                    trimmedGravityTargetAnchors.Add(trimmed);
-                }
-
-                if (!allCanonicalY)
-                    continue;
-
-                if (!BoardSnapshot.Grid.CheckGroupPlacementIgnoringMembers(models, trimmedGravityTargetAnchors).IsSuccess)
-                    continue;
-
-                bool allRevealLegal = true;
-                for (int index = 0; index < models.Count; index++)
-                {
-                    if (!CanMovePiece(models[index], trimmedGravityTargetAnchors[index]))
-                    {
-                        allRevealLegal = false;
-                        break;
-                    }
-                }
-
-                if (!allRevealLegal)
-                    continue;
-
-                for (int index = 0; index < models.Count; index++)
-                    targets[index] = trimmedGravityTargetAnchors[index];
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool AreAllTargetsCanonicalY(IReadOnlyList<GridCoordinate> targets, int alignmentStride)
-        {
-            for (int index = 0; index < targets.Count; index++)
-            {
-                if (!GridReleaseSnapPlanner.IsCanonicalCoordinate(targets[index].Y, alignmentStride))
-                    return false;
-            }
-
-            return true;
         }
 
         private bool HasTransitiveShredderSupportBelow(
@@ -2597,189 +2549,6 @@ namespace GravityPuzzle
             }
 
             shredderSupportVisitIds.Add(pieceId);
-        }
-
-        public bool TryCommitJointGroupGravityMove(
-            IReadOnlyList<GridGravityMove> moves,
-            out GridPlacementResult result)
-        {
-            result = GridPlacementResult.Failure(
-                GridPlacementFailureReason.EmptyPiece,
-                default,
-                GridCellState.Empty,
-                default);
-            if (moves == null || moves.Count == 0 ||
-                !TryCollectJointGroupModels(moves[0].PieceId, jointGroupModels) ||
-                jointGroupModels.Count != moves.Count)
-            {
-                return false;
-            }
-
-            jointGroupTargetAnchors.Clear();
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                GridGravityMove move = moves[index];
-                if (member.Id != move.PieceId || !member.Anchor.Equals(move.FromAnchor) ||
-                    member.State != PieceState.Placed ||
-                    !CanMovePiece(member, move.ToAnchor))
-                {
-                    return false;
-                }
-
-                jointGroupTargetAnchors.Add(move.ToAnchor);
-            }
-
-            if (!BoardSnapshot.Grid.TryMoveGroupIgnoringMembers(
-                    jointGroupModels,
-                    jointGroupTargetAnchors,
-                    out result))
-            {
-                return false;
-            }
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-                TryTransitionPieceState(jointGroupModels[index], PieceState.Falling);
-
-            BoardOccupancyChanged?.Invoke();
-            return true;
-        }
-
-        public bool TryPlanJointGroupGravityRetarget(
-            int sourcePieceId,
-            List<GridGravityMove> moves)
-        {
-            if (moves == null || !TryCollectJointGroupModels(sourcePieceId, jointGroupModels))
-                return false;
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                if (member == null || member.State != PieceState.Falling || !CanPieceParticipateInGravity(member))
-                    return false;
-            }
-
-            moves.Clear();
-            if (!BoardSnapshot.Grid.TryGetGroupFallTarget(jointGroupModels, jointGroupTargetAnchors, CanMovePieceDelegate))
-                return false;
-
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
-            if (!TryTrimGroupFallTargetsToCanonicalY(jointGroupModels, jointGroupTargetAnchors, alignmentStride))
-                return false;
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                moves.Add(new GridGravityMove(member.Id, member.Anchor, jointGroupTargetAnchors[index]));
-            }
-
-            return moves.Count > 0;
-        }
-
-        public bool TryCommitJointGroupGravityRetarget(
-            IReadOnlyList<GridGravityMove> moves,
-            out GridPlacementResult result)
-        {
-            result = GridPlacementResult.Failure(
-                GridPlacementFailureReason.EmptyPiece,
-                default,
-                GridCellState.Empty,
-                default);
-            if (moves == null || moves.Count == 0 ||
-                !TryCollectJointGroupModels(moves[0].PieceId, jointGroupModels) ||
-                jointGroupModels.Count != moves.Count)
-            {
-                return false;
-            }
-
-            jointGroupTargetAnchors.Clear();
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                GridGravityMove move = moves[index];
-                if (member.Id != move.PieceId || !member.Anchor.Equals(move.FromAnchor) ||
-                    member.State != PieceState.Falling ||
-                    !CanMovePiece(member, move.ToAnchor))
-                {
-                    return false;
-                }
-
-                jointGroupTargetAnchors.Add(move.ToAnchor);
-            }
-
-            if (!BoardSnapshot.Grid.TryMoveGroupIgnoringMembers(
-                    jointGroupModels,
-                    jointGroupTargetAnchors,
-                    out result))
-            {
-                return false;
-            }
-
-            BoardOccupancyChanged?.Invoke();
-            return true;
-        }
-
-        /// <summary>
-        /// Commits an independently supported stack without changing its joint graph.
-        /// All members must be ordinary pieces and travel by the same grid delta.
-        /// </summary>
-        public bool TryCommitCoordinatedGravityMove(
-            IReadOnlyList<GridGravityMove> moves, out GridPlacementResult result)
-        {
-            result = GridPlacementResult.Failure(
-                GridPlacementFailureReason.EmptyPiece, default, GridCellState.Empty, default);
-            if (BoardSnapshot == null || moves == null || moves.Count < 2)
-                return false;
-
-            jointGroupModels.Clear();
-            jointGroupTargetAnchors.Clear();
-            int distance = moves[0].FromAnchor.Y - moves[0].ToAnchor.Y;
-            if (distance <= 0)
-                return false;
-
-            for (int index = 0; index < moves.Count; index++)
-            {
-                GridGravityMove move = moves[index];
-                if (!BoardSnapshot.TryGetPiece(move.PieceId, out PieceModel member) ||
-                    member.State != PieceState.Placed || !member.Anchor.Equals(move.FromAnchor) ||
-                    move.ToAnchor.X != move.FromAnchor.X ||
-                    move.FromAnchor.Y - move.ToAnchor.Y != distance ||
-                    !CanMovePiece(member, move.ToAnchor))
-                    return false;
-
-                pieceJointGraph.CollectGroupMembers(member.Id, jointGroupMemberIds);
-                if (jointGroupMemberIds.Count > 1)
-                {
-                    for (int j = 0; j < jointGroupMemberIds.Count; j++)
-                    {
-                        int jointMemberId = jointGroupMemberIds[j];
-                        bool found = false;
-                        for (int m = 0; m < moves.Count; m++)
-                        {
-                            if (moves[m].PieceId == jointMemberId)
-                            {
-                                found = true;
-                                break;
-                            }
-                        }
-                        if (!found)
-                            return false;
-                    }
-                }
-                jointGroupModels.Add(member);
-                jointGroupTargetAnchors.Add(move.ToAnchor);
-            }
-
-            if (!BoardSnapshot.Grid.TryGetGroupFallTarget(jointGroupModels, jointGroupTargetAnchors, CanMovePieceDelegate) ||
-                jointGroupTargetAnchors[0].Y != moves[0].ToAnchor.Y ||
-                !BoardSnapshot.Grid.TryMoveGroupIgnoringMembers(jointGroupModels, jointGroupTargetAnchors, out result))
-                return false;
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-                TryTransitionPieceState(jointGroupModels[index], PieceState.Falling);
-            BoardOccupancyChanged?.Invoke();
-            return true;
         }
 
         public void CollectJointGroupPieces(int sourcePieceId, List<PuzzlePiece> results)
@@ -3110,47 +2879,6 @@ namespace GravityPuzzle
                 blockMinimum.x - pieceMinimum.x,
                 blockMinimum.y - pieceMinimum.y);
             return true;
-        }
-
-        public bool TryCommitGridGravityMove(
-            GridGravityMove move,
-            out GridPlacementResult result)
-        {
-            result = GridPlacementResult.Failure(
-                GridPlacementFailureReason.EmptyPiece,
-                move.ToAnchor,
-                GridCellState.Empty,
-                default);
-
-            if (BoardSnapshot == null ||
-                !BoardSnapshot.TryGetPiece(move.PieceId, out PieceModel piece))
-                return false;
-
-            // Group gravity is committed exclusively through
-            // TryCommitJointGroupGravityMove. Retargeting one member during a
-            // presentation tween would otherwise split its authoritative
-            // footprint away from the rest of the connected component.
-            if (TryCollectJointGroupModels(piece.Id, jointGroupModels) &&
-                jointGroupModels.Count > 1)
-            {
-                return false;
-            }
-
-            if (!CanMovePiece(piece, move.ToAnchor))
-                return false;
-
-            bool moved = BoardSnapshot.Grid.TryMoveIgnoringPiece(
-                piece,
-                move.ToAnchor,
-                move.PieceId,
-                out result);
-            if (moved)
-            {
-                TryTransitionPieceState(piece, PieceState.Falling);
-                BoardOccupancyChanged?.Invoke();
-            }
-
-            return moved;
         }
 
         private bool TryTransitionPieceState(PieceModel model, PieceState nextState)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
@@ -218,16 +219,16 @@ namespace GravityPuzzle.Tests.Editor
                 board.InitializeBoardSnapshot(snapshot);
                 board.ConfigurePieceJoints(level);
 
+                GravityResolver resolver = new GravityResolver(new BoardRulesWithoutRuntimePieces(board));
                 List<GridGravityMove> moves = new List<GridGravityMove>();
-                Assert.That(board.TryPlanJointGroupGravityMove(2, moves), Is.True);
-                Assert.That(moves.Count, Is.EqualTo(1));
-                Assert.That(moves[0].ToAnchor.Y, Is.EqualTo(8),
+                Assert.That(
+                    resolver.ResolveToRest(snapshot, board.PieceJointGraph, level.subdivisions, moves, out bool hitLimit),
+                    Is.True);
+                Assert.That(hitLimit, Is.False);
+                Assert.That(moves.Count, Is.EqualTo(2), "Only the upper piece and the top stack member can fall.");
+                Assert.That(upper.Anchor.Y, Is.EqualTo(8),
                     "Gravity must trim above a mid-drag half-block piece instead of landing at Y=6.");
-
-                moves.Clear();
-                Assert.That(board.TryPlanJointGroupGravityMove(5, moves), Is.True);
-                Assert.That(moves.Count, Is.EqualTo(1));
-                Assert.That(moves[0].ToAnchor.Y, Is.EqualTo(6),
+                Assert.That(topStackMember.Anchor.Y, Is.EqualTo(6),
                     "Gravity must preserve smooth fine-cell following above a transitively Reserved shredder stack.");
             }
             finally
@@ -283,6 +284,28 @@ namespace GravityPuzzle.Tests.Editor
                 UnityEngine.Object.DestroyImmediate(boardGo);
                 UnityEngine.Object.DestroyImmediate(level);
             }
+        }
+
+        // The board's own rules, minus the runtime-piece requirement: this
+        // test has models only.
+        private sealed class BoardRulesWithoutRuntimePieces : IBoardRuleQueries
+        {
+            private readonly PrototypeBoard board;
+
+            public BoardRulesWithoutRuntimePieces(PrototypeBoard board)
+            {
+                this.board = board;
+            }
+
+            public bool CanParticipateInGravity(PieceModel piece) => board.CanPieceParticipateInGravity(piece);
+
+            public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor) =>
+                board.CanMovePiece(piece, targetAnchor);
+
+            public bool IsLandingSupportedByShredder(
+                IReadOnlyList<PieceModel> pieces,
+                IReadOnlyList<GridCoordinate> targetAnchors) =>
+                ((IBoardRuleQueries)board).IsLandingSupportedByShredder(pieces, targetAnchors);
         }
 
         private static List<GridCoordinate> CreateBoxCells(int width, int height)

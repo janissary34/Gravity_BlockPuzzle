@@ -30,6 +30,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - `OpenFreefall` -> `Shredding`, `Despawned`
   - `Shredding` -> `Despawned`
   - `Despawned` -> (ileri geçiş yok; havuzdan yeniden kullanımda yeni bir `PieceModel` oluşturulur)
+- **Not:** Grid gravity `Falling` durumuna girmez. Düşen parça commit anında iniş hücresinde `Placed` olur; animasyonun sürüp sürmediği yalnızca `PieceGridFallView.IsAnimating` ile bilinir (§4.1).
 - `OpenFreefall`'a yalnızca `HandoffToPhysics` üzerinden girilir.
 - Yeni `PieceModel` `Placed` durumunda başlar; `Spawned` pratikte kullanılmaz.
 - Aynı duruma tekrar geçiş `true` döner ve hiçbir şey yapmaz. Geçersiz geçişler durumu değiştirmez; `[PieceState] Rejected transition` uyarısını `PrototypeBoard.TryTransitionPieceState` basar.
@@ -96,16 +97,16 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
     1. `IsMovementLocked` (`Ice`, `Lock`, `Rope`) ise.
     2. `IsShredderInteractionLocked` (`HandoffToPhysics`, `OpenFreefall`, `Shredding`, aktif freefall/shredding kaydı) ise.
     3. `RevealAreaCoordinator.CanBeginInteraction(member)` `false` dönüyorsa (ör. kapalı/kısmen açık kutu içi veya engele dayanmamış kutu içeriği).
-    4. Üyelerden biri `Placed` veya `Dragging` durumunda değilse. Düşüş animasyonu hâlâ süren `Falling` parça yakalanamaz; animasyonu bitmiş ama hâlâ `Falling` kalmış parça seçimden önce `Placed`'e çevrilir ve yakalanabilir.
+    4. Üyelerden biri `Placed` veya `Dragging` durumunda değilse. Düşüş animasyonu süren parça `Placed` olduğu için yakalanabilir; görseli anında commit edilmiş hücresine oturur (görsel fark grid hamlesine çevrilmez).
   - `CanBeginPieceInteraction` geçen ilk dokunuş `PrototypeBoard.StartTimer()` çağırır (timer başlar, `Playing`'e geçilir). `StartTimer`, `TryBeginPieceDrag`'den önce çağrılır; sürükleme bu adımda reddedilse bile timer başlar. Bu **kasıtlıdır**: geçerli bir parçaya ilk dokunuş hamle sayılır.
   - Sürükleme başlarken grup üyeleri `PieceState.Dragging` durumuna geçer, ancak grid üzerindeki `Occupied` hücreleri **korunur**.
 
 ### 3.2 Grid Üzerinde Sürükleme ve Köşe Yuvarlama (Sub-Cell Stepping & Beveling)
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`FixedUpdate`, `TryMoveSelectedPieceOnGrid`, `TryResolveBlockedAxis`, `WouldSelectionOverlapActiveGridFalls`), `Assets/Scripts/Core/Grid/FineGridDragStepper.cs` (`TryGetTraversalSteps`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.CanMovePiece`).
+- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`TryMoveSelectedPieceOnGrid`, `TryResolveBlockedAxis`, `FinishFallsCrossingSelection`), `Assets/Scripts/Core/Grid/FineGridDragStepper.cs` (`TryGetTraversalSteps`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.CanMovePiece`).
 - **Kurallar:**
   - Hareket fine-cell adım adım (`1` fine hücre) hesaplanır. Çok hücreli diyagonal farklarda `FineGridDragStepper` önce büyük ekseni dener; eşitlikte X eksenine öncelik verir.
   - Birleşik parçalarda (`PieceJointGraph`) tüm grup aynı `(dx, dy)` ötelemesiyle `PrototypeBoard.CanMovePieceGroupBy` → `Grid.CheckGroupPlacementIgnoringMembers` üzerinden kontrol edilir.
-  - **Aktif Düşüş Çakışması Engeli (`WouldSelectionOverlapActiveGridFalls`):** Sürüklenen grup, halihazırda animasyonlu düşüş (`PieceState.Falling`) gerçekleştiren başka bir parçanın hedefinden **o anki görsel konumuna** kadar kalan dikey sütun aralığına giremez. Aralık parçanın `transform.position` değerinden hesaplanır ve animasyon ilerledikçe küçülür.
+  - **Düşen parçanın boşalttığı yol hemen açıktır:** Sürükleme, düşüş animasyonunu beklemez. Sürüklenen grup, animasyonu süren bir düşüşün kalan görsel aralığına girerse o düşüş görsel olarak anında inişine tamamlanır (`FinishFallsCrossingSelection`). Bu yalnızca görseldir; kural yalnız grid'e bakar.
   - **Serbest Düşüş / Shredding Alanı Engeli (`PrototypeBoard.CanMovePiece`):** Tahta dışındaki `OpenFreefall` / `Shredding` parçaların ayak iziyle çakışan hareketlere ve `RevealAreaCoordinator.CanMovePiece` engellerine izin verilmez.
   - **1:1 Köşe Yuvarlama (Beveling / Funneling - `TryResolveBlockedAxis`):** Ana eksen tıkandığında ve parça bir alt hücre sınırını en az `SubCellAxisDeadzone` (`0.02f`) kadar aşmışsa, tek fine hücrelik kaydırmayla diğer eksende yol açılıyorsa sistem parçayı `1` fine hücre yana kaydırarak köşeden geçmesine yardım eder.
   - Tam fine hücre dışında, seçili parça fine hücre biriminde yaklaşık `±0.99996` aralığında görsel alt-hücre kaydırması alabilir (`fineDragRemainder`; sınır adımı başarısız olduğunda sıkıştırılır); ancak **tüm oyun kuralları fine grid koordinatı üzerinden işler**.
@@ -117,34 +118,29 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - Parça bırakıldığında (`CommitDragEnd`), yalnızca altındaki grid boşsa değil **kanonik (coarse grid hizalı) koordinata** oturmak zorundadır: `Anchor.X % subdivisions == 0 && Anchor.Y % subdivisions == 0` (`GridReleaseSnapPlanner.IsCanonicalAnchor`).
   - Bırakmada seçili parçanın anchor'ı için kanonik adaylar şu sırayla denenir (`GridReleaseSnapPlanner.CollectCanonicalCandidates`): yuvarlanmış hedef, görsel ve grid anchor'ını çevreleyen köşeler, son kanonik sürükleme noktası, kanonik başlangıç noktası, ardından ±2 coarse hücrelik 5x5 tarama. Birleşik grupta önce tüm üyelerin kanonik kalması şartı aranır, bulunamazsa bu şart olmadan tekrar denenir.
   - Parça grubu yalnızca mevcut konumdan aday konuma engel aşmadan (`CanTraversePieceGroupTo`) ulaşabiliyorsa oraya oturur; duvar/parça arkasından ışınlanamaz.
-  - **Fallback Sırası (`TryRestoreDragEndFallback`):** Geçerli hiçbir kanonik aday bulunamazsa sırasıyla (1) son kanonik sürükleme noktası (`lastCanonicalDragAnchor`), (2) sürükleme başlangıç noktası (`selectedPieceStartAnchor`) — ikisi de yalnızca kanonikse ve oraya engelsiz ulaşılabiliyorsa — veya (3) mevcut konum denenir. (3) kanonik olmayabilir; bu durumda parça bekleme listesine alınır (`pendingCanonicalResettlePieces`) ve engel kalkınca her yerçekimi adımında aynı snap kurallarıyla en yakın ulaşılabilir kanonik noktaya oturtulur (`TryResettlePendingCanonicalPieces`). Kanonik snap başarısız olduğunda, geri dönüş başarılı olsun olmasın `PlayRejectShake` oynatılır.
+  - **Fallback Sırası (`TryRestoreDragEndFallback`):** Geçerli hiçbir kanonik aday bulunamazsa sırasıyla (1) son kanonik sürükleme noktası (`lastCanonicalDragAnchor`), (2) sürükleme başlangıç noktası (`selectedPieceStartAnchor`) — ikisi de yalnızca kanonikse ve oraya engelsiz ulaşılabiliyorsa — veya (3) mevcut konum denenir. (3) kanonik olmayabilir; bu durumda parça bekleme listesine alınır (`pendingCanonicalResettlePieces`) ve engel kalkınca her yerçekimi çözümünde aynı snap kurallarıyla en yakın ulaşılabilir kanonik noktaya oturtulur (`TryResettlePendingCanonicalPieces`). Kanonik snap başarısız olduğunda, geri dönüş başarılı olsun olmasın `PlayRejectShake` oynatılır.
   - **Mid-Drag Shredder Yakalaması:** Sürükleme sırasındaki seçili parça (`selectedPiece` veya aynı `jointGroup` içindeki ortağı), `PuzzleDragController.CapturePiecesAtShredderBoundary` tarafından **bilinçli olarak atlanır** (`KnownIssues.md` ile uyumlu). Parça ancak bırakıldıktan sonra veya seçili değilken alt çıkıştan yakalanır.
 
 ---
 
 ## 4. Yerçekimi (Gravity) Sistemi
 
-### 4.1 Planlama, Sıralama ve Eşzamanlı Düşüş
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`FixedUpdate`, `AdvanceGridGravityPresentation`, `TryBuildSettledGridGravityPlan`, `TryCommitIndependentGravityGroup`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryPlanJointGroupGravityMove`, `TryCommitCoordinatedGravityMove`).
+### 4.1 Çözüm, Sıralama ve Eşzamanlı Düşüş
+- **Dayanak:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (`ResolveToRest`), `Assets/Scripts/Core/Simulation/IBoardRuleQueries.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryResolveGravity`), `Assets/Scripts/PuzzleDragController.cs` (`AdvanceGridGravityPresentation`, `PlayResolvedGravityMoves`).
 - **Kurallar:**
-  - Yerçekimi `WakeUpGravity` ve tahta doluluk değişikliği olaylarıyla anında tetiklenir. Ayrıca aktif bir grid düşüşü yokken `FixedUpdate` her adımda planlamayı yeniden çalıştırır (boştayken pratikte yoklama yapar).
-  - `TryBuildSettledGridGravityPlan`, yerçekimine katılabilen yerleşik (`Placed`) tüm parçaları tarar:
-    - Grup kontrolü (`IsEligibleJointGravityGroup`): Joint grubundaki **herhangi** bir üye `IsMovementLocked` (`Ice`, `Lock`, `Rope`) ise, `Placed` durumunda değilse (ör. sürüklendiği için `Dragging`) ya da `CanPieceParticipateInGravity` → `RevealAreaCoordinator.CanParticipateInGravity` `false` dönüyorsa (ör. kapalı/kısmen açık kutu içi) tüm grup düşmez.
-  - **Öncelik (`TryCommitIndependentGravityGroup`):** Hedef `ToAnchor.Y` değeri en düşük (tahtanın en altına inecek) grup önce seçilir; eşitlikte en küçük parça kimliği kazanır. Tek bir grubun hedefi `PrototypeBoard.TryPlanJointGroupGravityMove` ile hesaplanır.
-  - **Eşzamanlı Düşüş:** Desteği kalkan parça, aynı sütunda altında hâlâ düşen bir parça olsa bile beklemeden düşmeye başlar ve hedefi alttakinin hedefinin üstü olur. Görselde alttakine yetişmemesi için başlangıç hızı alttakinin o anki hızıyla sınırlanır (`TryResolveFallStartSpeedCap`). Paylaşılan sütunda üstte düşen bir parça varsa veya bırakma snap animasyonu sürüyorsa (`gravityBatchColumns`) parça yine bekler.
+  - Yerçekimi saf C# çekirdekte (`GravityResolver`) **tek adımda tahta durana kadar** çözülür; sonuç animasyon zamanlamasından bağımsızdır (ADR-010).
+  - Çözüm olaylarla tetiklenir: `WakeUpGravity`, tahta doluluk değişikliği, oyun durumu ve giriş kilidi değişikliği. Boştayken her adımda yeniden planlama yapılmaz. Geçici istisna: tahta dışında freefall parçası varken `FixedUpdate` her adımda çözüm ister (bu gövdelerle çakışma kuralı olaysız kalkar; harita çıkışı çekirdeğe taşınınca kalkacak).
+  - Katılım: parça `Placed` olmalı, çalışan bir runtime parçası olmalı, `IsShredderInteractionLocked` olmamalı ve `CanPieceParticipateInGravity` (`IsMovementLocked` değil, `RevealAreaCoordinator.CanParticipateInGravity`) geçmeli. Joint grubunun **herhangi** bir üyesi geçmezse tüm grup düşmez. Animasyon durumu (süren düşüş, bırakma snap'i) katılımı etkilemez.
+  - **Öncelik:** İniş Y'si en düşük grup önce commit edilir; eşitlikte en küçük parça kimliği kazanır. Her commit sonrası seçim baştan yapılır; böylece alttakinin boşalttığı yere üstteki aynı çözümde iner.
+  - Grup tek parça gibi düşer: herhangi bir üyenin altındaki destek tüm grubu durdurur. Aşağı her adımda `PrototypeBoard.CanMovePiece` (reveal alanları, tahta dışı freefall gövdesi çakışması) sorulur.
+  - Commit'i başarısız olan grup o çözüm için dışarıda bırakılır. Commit sayısı `parça sayısı × fine satır sayısı`'na ulaşırsa çözüm durur ve hata logu yazılır.
+  - **Eşzamanlı Düşüş (görsel):** Hamleler commit sırasıyla oynatılır. Düşüşü süren parçanın yeni hamlesi, süren animasyonun hedefini aynı hızla uzatır. Bırakma snap'i süren parça önce snap hedefine varır, sonra oradan inişine düşer. Tüm grid düşüşleri aynı ivme eğrisini kullanır; yeni düşüş, paylaşılan sütunda altında düşen parçanın o anki hızından hızlı, üstünde düşen parçanın hızından yavaş başlamaz (`ResolveFallStartSpeedBounds`; çelişkide üst sınır kazanır).
 
-### 4.2 Destek Yığını (Support Stack) Senkronizasyonu
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`TryExpandGravitySupportStack`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryCommitCoordinatedGravityMove`).
+### 4.2 Kanonik Y Kırpma vs. Shredder Altı Takip
+- **Dayanak:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (`TryPlanGroupFall`, `TryTrimToCanonicalY`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.HasTransitiveShredderSupportBelow`).
 - **Kurallar:**
-  - Bir alt parça düşerken hemen üstünde oturan ve yalnızca alttaki parça(lar) tarafından desteklenen başka serbest parçalar varsa (`TryExpandGravitySupportStack`), her iki taraf da aynı düşüş mesafesine kadar engel görmüyorsa ve aynı `TweenConfig` parametrelerini kullanıyorsa tek bir atomik işlemde (`TryCommitCoordinatedGravityMove`) birlikte düşerler.
-  - Birleşik parça (`Joint`) grupları da geçici destek yığınına katılabilir; aday her zaman tüm grubuyla birlikte eklenir (`CollectJointGroupPieces`).
-
-### 4.3 Kanonik Y Kırpma vs. Shredder Altı Takip
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`TryTrimSingleFallTargetToCanonicalY`, `RetargetActiveGridFalls`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryTrimGroupFallTargetsToCanonicalY`, `PrototypeBoard.HasTransitiveShredderSupportBelow`).
-- **Kurallar:**
-  - Normal tahta içi düşüşlerde parça/grup hedefi, hedefin üstündeki **yerleşimi geçerli olan ilk** kanonik Y satırına kırpılır ki parçalar coarse grid arasına takılı kalmasın. O satır doluysa daha üstteki kanonik satırlar denenir; hiçbiri uygun değilse parça o adımda düşmez.
-  - **İstisna:** Parçanın hemen altında (doğrudan veya zincirleme olarak) shredder'a teslim edilen (`Reserved` / `HandoffToPhysics` / `Shredding` veya off-board `OpenFreefall`) bir parça varsa (`HasTransitiveShredderSupportBelow`), kırpma uygulanmaz; üstteki parça altındaki shredder akışını tam fine-cell hassasiyetle takip ederek `Y = 0` çıkışına kadar inebilir.
-  - Altındaki yer açıldığında (alttaki parça daha aşağı düştüğünde veya shredder'a girdiğinde) `RetargetActiveGridFalls`, mevcut `PieceState.Falling` animasyonunu aynı hızla daha aşağı hedefe kesintisiz uzatır.
+  - Normal tahta içi düşüşlerde grup hedefi, hedefin üstündeki **yerleşimi geçerli olan ilk** kanonik Y satırına kırpılır ki parçalar coarse grid arasına takılı kalmasın. O satır doluysa daha üstteki kanonik satırlar denenir; hiçbiri uygun değilse grup o çözümde düşmez.
+  - **İstisna:** Grubun altında (doğrudan veya zincirleme olarak) shredder'a teslim edilen (`Reserved` / `HandoffToPhysics` / `Shredding` veya off-board `OpenFreefall`) bir parça varsa (`HasTransitiveShredderSupportBelow`), kırpma uygulanmaz; grup altındaki shredder akışını tam fine-cell hassasiyetle takip ederek `Y = 0` çıkışına kadar inebilir.
 
 ---
 
@@ -161,7 +157,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 - **Dayanak:** `Assets/Scripts/Gameplay/Shredder/ShredderCatchZone.cs` (`ContainsMapExitFootprint`, `TryEvaluateMapExitMember`), `Assets/Scripts/BlockShredder.cs` (`TryCapturePiece`, `CanAdmitPieceAtMapExit`), `Assets/Scripts/PuzzleDragController.cs` (`CapturePiecesAtShredderBoundary`; `Update`, `FixedUpdate` ve iniş anında çağrılır, `TryCapturePiece`'in tek çağırıcısıdır).
 - **Bir parçanın shredder'a girebilmesi (ve `OpenFreefall`'a geçmesi) için tüm koşullar:**
   1. `GameState` aktif olmalı (`Playing` — veya level son an kontrolü).
-  2. Parça durumu `Placed`, `Dragging` veya `Falling` olmalı (`Falling` ise yalnızca en alt hücre kenarı `-boardRows * 0.5f + 0.08f` sınırına indiğinde yakalanır). **Seçili/sürüklenen parça (`selectedPiece` ve ortakları) bırakılana kadar atlanır.**
+  2. Parça durumu `Placed` veya `Dragging` olmalı. Düşüş animasyonu süren parça (`PieceGridFallView.IsAnimating`) yalnızca en alt hücre kenarı `-boardRows * 0.5f + 0.08f` sınırına indiğinde yakalanır; model zaten iniş hücresinde olduğu için kapı görsel varışa bakar. **Seçili/sürüklenen parça (`selectedPiece` ve ortakları) bırakılana kadar atlanır.**
   3. `IsMovementLocked` (`Ice`, `Lock`, `Rope`) veya `IsShredderInteractionLocked` olmamalı.
   4. Reveal alanı koordinatörü serbest düşüşe izin vermeli (kapalı/kısmi kutu içinde kilitli olmamalı; `CanAdmitPieceAtMapExit` engel collider'larına bakmaz; yalnızca parçanın hücrelerinin tahta dışındaki aktif `OpenFreefall` / kesilmemiş `Shredding` parçalarıyla çakışmadığını doğrular).
   5. **Tüm Alt Dalların Açık Olması (`TryEvaluateMapExitMember`):**
@@ -395,6 +391,7 @@ Aşağıdaki özet, hangi kuralların saf C# içinde yaşayabildiğini, hangiler
 - **Grid Doluluk & Hareket Doğrulaması:** `Assets/Scripts/Core/Grid/GravityBoardGrid.cs`, `FineGridDragStepper.cs`, `GridReleaseSnapPlanner.cs`, `GravityLevelGridCoordinates.cs`, `LevelBoardSnapshotBuilder.cs`
 - **Oyun & Parça Durum Makineleri:** `Assets/Scripts/Core/StateMachine/StateMachine.cs`, `Assets/Scripts/Gameplay/Pieces/PieceModel.cs`
 - **Birleşik Grup Çizgesi:** `Assets/Scripts/Core/Grid/PieceJointGraph.cs`
+- **Yerçekimi Çözümü:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (kurallar `IBoardRuleQueries` ile `PrototypeBoard`'dan okunur). Saflık `Tests/Editor/CorePurityTests` ile korunur.
 - **Reveal & Koordinasyon Mantığı (kısmen):** `Assets/Scripts/Gameplay/Reveal/RevealAreaCoordinator.cs` (`CanMovePiece`, `CanBeginInteraction`, `CanParticipateInGravity`, `RefreshElevatorOccupancy`), `KeyLockCoordinator.cs`, `RopeScissorCoordinator.cs`, `FrozenShredderCoordinator.cs` (not: `ShredderCatchZone` bir `MonoBehaviour`'dır, bu katmana girmez)
 
 ### 10.2 `MonoBehaviour` / Coroutine / Sahne Döngüsüne Bağlı Oyun Mantığı
@@ -402,7 +399,7 @@ Aşağıdaki özet, hangi kuralların saf C# içinde yaşayabildiğini, hangiler
   - `Update()`: Level süre sayacı (`TimeRemaining`), bomba süreleri (`UpdateBombTimers`), tahta altı düşme eşiği (`removalHeight` kontrolü, **`Transform.position.y`** okur!), kazanma/kaybetme tespiti (`TryTransitionGameState(LevelComplete)`, `FailLevel`).
   - Çok sayıda alt sistemin sahipliği ve koordinasyonu tek büyük `MonoBehaviour` içinde tutulur.
 - **`PuzzleDragController.cs`:**
-  - `Update()` ve `FixedUpdate()` içinde sürükleme girdi işleme, alt-hücre stepping, düşüş retargeting (`RetargetActiveGridFalls`), yerçekimi tetiklemesi (`AdvanceGridGravityPresentation`) ve shredder yakalama taraması (`CapturePiecesAtShredderBoundary` → `BlockShredder.TryCapturePiece`).
+  - `Update()` ve `FixedUpdate()` içinde sürükleme girdi işleme, alt-hücre stepping, olayla tetiklenen yerçekimi çözümü ve hamle oynatma (`AdvanceGridGravityPresentation` → `PrototypeBoard.TryResolveGravity` → `PlayResolvedGravityMoves`) ve shredder yakalama taraması (`CapturePiecesAtShredderBoundary` → `BlockShredder.TryCapturePiece`). Yerçekimi kuralının kendisi saf C#'tır (`Core/Simulation/GravityResolver`).
 - **`PuzzlePiece.cs`:**
   - Tüm modifier durumları (`IsFrozen`, `IsBomb`, `IsKeyLocked`, `IsRopeLocked`), bomba sayacı (`TickBombTimer`), `SplitDisconnectedCells` ve Rocket/Shredder handoff korutin/tween akışları `MonoBehaviour` üstünde tutulur (hem model hem görünüm rolü taşır).
 - **`BlockShredder.cs`:**

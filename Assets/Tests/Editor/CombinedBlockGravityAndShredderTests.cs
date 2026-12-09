@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Presentation.Views;
@@ -113,10 +114,22 @@ namespace GravityPuzzle.Tests.Editor
             runtimeType.GetField("levelSequenceInitialized", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
         }
 
-        private PuzzlePiece CreateRuntimePieceStub(int sourceId, int worldCellX, int worldCellY, float width, float height, GravityLevelDefinition level)
+        private PuzzlePiece CreateRuntimePieceStub(
+            int sourceId,
+            int worldCellX,
+            int worldCellY,
+            float width,
+            float height,
+            GravityLevelDefinition level,
+            TweenConfig fallTweenConfig = null)
         {
             GameObject go = Track(new GameObject($"Piece_{sourceId}"));
             go.SetActive(false);
+            if (fallTweenConfig != null)
+            {
+                PieceGridFallView fallView = go.AddComponent<PieceGridFallView>();
+                SetNonPublicField(fallView, "tweenConfig", fallTweenConfig);
+            }
 
             GameObject cellGo = Track(new GameObject("Cell"));
             cellGo.transform.SetParent(go.transform, false);
@@ -154,30 +167,19 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void TryPlanAndCommitJointGroupGravityRetarget_MovesFallingCombinedBlockAtomically()
+        public void GravityResolver_DropsCombinedBlockAsOneGroup_AndLeavesItPlaced()
         {
-            GravityLevelDefinition level = Track(CreateLevel(4, 6, 4));
-            ConfigureRuntimeLevel(level);
-            GameObject boardGo = Track(new GameObject("Board"));
-            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
-            InvokeNonPublicMethod(board, "OnEnable");
-
             GravityBoardGrid grid = new GravityBoardGrid(16, 24);
             PieceModel lower = CreatePieceModel(1, 0, 8, 4, 4);
             PieceModel upper = CreatePieceModel(2, 0, 12, 4, 4);
             Assert.That(grid.TryPlace(lower), Is.True);
             Assert.That(grid.TryPlace(upper), Is.True);
-            Assert.That(lower.TrySetState(PieceState.Falling), Is.True);
-            Assert.That(upper.TrySetState(PieceState.Falling), Is.True);
-
-            board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
                 grid,
                 new List<PieceModel> { lower, upper },
-                new List<LevelBoardSnapshotIssue>()));
+                new List<LevelBoardSnapshotIssue>());
 
-            PieceJointGraph jointGraph = (PieceJointGraph)typeof(PrototypeBoard)
-                .GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic)
-                .GetValue(board);
+            PieceJointGraph jointGraph = new PieceJointGraph();
             jointGraph.Configure(
                 new[] { 1, 2 },
                 new[]
@@ -185,16 +187,26 @@ namespace GravityPuzzle.Tests.Editor
                     new PieceJointGraph.Joint(1, 1, 2, new GridCoordinate(0, 0), new GridCoordinate(0, 0))
                 });
 
+            GravityResolver resolver = new GravityResolver(new AllowAllGravityRules());
             List<GridGravityMove> moves = new List<GridGravityMove>();
-            Assert.That(board.TryPlanJointGroupGravityRetarget(1, moves), Is.True);
-            Assert.That(moves.Count, Is.EqualTo(2));
-
-            Assert.That(board.TryCommitJointGroupGravityRetarget(moves, out GridPlacementResult result), Is.True);
-            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(resolver.ResolveToRest(snapshot, jointGraph, 4, moves, out bool hitLimit), Is.True);
+            Assert.That(hitLimit, Is.False);
+            Assert.That(moves.Count, Is.EqualTo(2), "Both members commit in one group move.");
             Assert.That(lower.Anchor, Is.EqualTo(new GridCoordinate(0, 0)));
             Assert.That(upper.Anchor, Is.EqualTo(new GridCoordinate(0, 4)));
-            Assert.That(lower.State, Is.EqualTo(PieceState.Falling));
-            Assert.That(upper.State, Is.EqualTo(PieceState.Falling));
+            Assert.That(lower.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(upper.State, Is.EqualTo(PieceState.Placed));
+        }
+
+        private sealed class AllowAllGravityRules : IBoardRuleQueries
+        {
+            public bool CanParticipateInGravity(PieceModel piece) => true;
+
+            public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor) => true;
+
+            public bool IsLandingSupportedByShredder(
+                IReadOnlyList<PieceModel> pieces,
+                IReadOnlyList<GridCoordinate> targetAnchors) => false;
         }
 
         [Test]
@@ -278,7 +290,6 @@ namespace GravityPuzzle.Tests.Editor
             PieceModel fallingModel = CreatePieceModel(1, 0, 0, 4, 4);
             PieceModel blockingModel = CreatePieceModel(2, 0, 0, 4, 4);
             Assert.That(grid.TryPlace(fallingModel), Is.True);
-            Assert.That(fallingModel.TrySetState(PieceState.Falling), Is.True);
             Assert.That(blockingModel.TrySetState(PieceState.HandoffToPhysics), Is.True);
             Assert.That(blockingModel.TrySetState(PieceState.OpenFreefall), Is.True);
             board.InitializeBoardSnapshot(new LevelBoardSnapshot(
@@ -286,7 +297,13 @@ namespace GravityPuzzle.Tests.Editor
                 new List<PieceModel> { fallingModel, blockingModel },
                 new List<LevelBoardSnapshotIssue>()));
 
-            PuzzlePiece fallingPiece = CreateRuntimePieceStub(1, 0, 0, 1f, 1f, level);
+            TweenConfig tweenConfig = Track(ScriptableObject.CreateInstance<TweenConfig>());
+            PuzzlePiece fallingPiece = CreateRuntimePieceStub(1, 0, 0, 1f, 1f, level, tweenConfig);
+            // The landing is committed at Y=0; only its fall is still playing.
+            Assert.That(
+                fallingPiece.GridFallView.PlayFallTo(fallingPiece.transform.position + Vector3.down, null),
+                Is.True);
+            Assert.That(fallingPiece.GridFallView.IsAnimating, Is.True);
 
             // Place visuals 0.30u above boardBottomY (previously admitted by +0.5f window!).
             fallingPiece.transform.position += Vector3.up * 0.30f;

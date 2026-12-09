@@ -448,6 +448,23 @@ namespace GravityPuzzle.Gameplay.Reveal
             return true;
         }
 
+        /// <summary>
+        /// A box content piece moved by gravity shows its own visual from then
+        /// on, even if it lands inside the still-closed box rows.
+        /// </summary>
+        public void NotifyPieceMovedByGravity(int pieceId)
+        {
+            if (board == null ||
+                !activatedBoxByPieceId.TryGetValue(pieceId, out BoxRuntime box) ||
+                !activatedBoxContentByPieceId.TryGetValue(pieceId, out BoxContentRuntime content) ||
+                box.State == RevealAreaState.Unlocked)
+            {
+                return;
+            }
+
+            ReleaseContentPresentation(box, content, board.FindActivePiece(pieceId));
+        }
+
         /// <summary>Called after every authoritative occupancy or lifecycle commit.</summary>
         public void NotifyBoardChanged()
         {
@@ -843,7 +860,6 @@ namespace GravityPuzzle.Gameplay.Reveal
                     }
                     else if (content.IsPresentationReleased ||
                              model.State == PieceState.Dragging ||
-                             model.State == PieceState.Falling ||
                              (IsModelFullyWithinExposedBoxRows(model, model.Anchor, box) && IsRestingOnObstacle(model)))
                     {
                         ReleaseContentPresentation(box, content, piece);
