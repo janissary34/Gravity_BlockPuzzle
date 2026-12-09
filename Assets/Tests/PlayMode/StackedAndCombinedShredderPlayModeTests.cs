@@ -364,7 +364,7 @@ namespace GravityPuzzle.Tests.PlayMode
             object grid = Activator.CreateInstance(GridType, 16, 24);
 
             // Combined block: Bottom 2-tall piece at Y=4..11 joined vertically to Top piece at Y=12..15.
-            // Starts above shredder (air at Y=0..3), falls together, Bottom enters shredder & breaks joint!
+            // Starts above shredder (air at Y=0..3), falls together; Bottom enters shredder alone and breaks the joint.
             var lower = CreateSimulatedBlock(10, 4, 4, 4, 8, sim.level, sim.tweenConfig);
             var upper = CreateSimulatedBlock(11, 4, 12, 4, 4, sim.level, sim.tweenConfig);
 
@@ -423,23 +423,29 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator CombinedBlock_EntersFreefallTogether_AndStaysJoinedUntilCutter()
+        public IEnumerator CombinedBlock_MemberAtExitLeavesAlone_BreaksJoint_PartnerStays()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);
             object grid = Activator.CreateInstance(GridType, 16, 24);
 
-            // Vertical combined block resting at the map exit: the upper member rests
-            // only on its partner, so the whole group must leave together (ADR-008).
-            var lower = CreateSimulatedBlock(30, 4, 0, 4, 4, sim.level, sim.tweenConfig);
-            var upper = CreateSimulatedBlock(31, 4, 4, 4, 4, sim.level, sim.tweenConfig);
+            // Obstacle under columns 0..3. The partner rests on it; the exit member
+            // stands on the exit row. Only the member touching the shredder leaves,
+            // its joint breaks at map exit and the partner stays on the grid.
+            MethodInfo setBlocked = GridType.GetMethod("SetBlocked", new[] { CoordinateType });
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                setBlocked.Invoke(grid, new[] { Coord(x, y) });
+
+            var partner = CreateSimulatedBlock(30, 0, 4, 4, 4, sim.level, sim.tweenConfig);
+            var exitMember = CreateSimulatedBlock(31, 4, 0, 4, 8, sim.level, sim.tweenConfig);
 
             MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
-            Assert.That((bool)tryPlace.Invoke(grid, new[] { lower.model }), Is.True);
-            Assert.That((bool)tryPlace.Invoke(grid, new[] { upper.model }), Is.True);
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { partner.model }), Is.True);
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { exitMember.model }), Is.True);
 
             IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
-            modelList.Add(lower.model);
-            modelList.Add(upper.model);
+            modelList.Add(partner.model);
+            modelList.Add(exitMember.model);
             IList issueList = (IList)Activator.CreateInstance(
                 typeof(List<>).MakeGenericType(SnapshotIssueType));
             object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
@@ -447,40 +453,36 @@ namespace GravityPuzzle.Tests.PlayMode
 
             object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
             Array joints = Array.CreateInstance(JointStructType, 1);
-            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 30, 31, Coord(0, 0), Coord(0, 0)), 0);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 30, 31, Coord(0, 0), Coord(0, 4)), 0);
             JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { new[] { 30, 31 }, joints });
 
             BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
 
             PropertyInfo jointCount = JointGraphType.GetProperty("JointCount");
-            bool sawSharedFreefall = false;
+            bool exitMemberLeft = false;
             float elapsed = 0f;
-            while (elapsed < 2.0f)
+            while (elapsed < 1.0f)
             {
                 yield return new WaitForFixedUpdate();
                 elapsed += Time.fixedDeltaTime;
 
-                bool lowerFree = lower.piece != null && (bool)GetProp(lower.piece, "IsInOpenFreefall");
-                bool upperFree = upper.piece != null && (bool)GetProp(upper.piece, "IsInOpenFreefall");
-                if (lowerFree)
-                {
-                    Assert.That(upperFree, Is.True,
-                        $"Upper member must enter freefall in the same step as its partner (t={elapsed:F2}s).");
-                }
+                bool exitFree = exitMember.piece != null && (bool)GetProp(exitMember.piece, "IsInOpenFreefall");
+                bool partnerFree = partner.piece != null && (bool)GetProp(partner.piece, "IsInOpenFreefall");
+                Assert.That(partnerFree, Is.False,
+                    $"Partner resting on the obstacle must not leave with the exit member (t={elapsed:F2}s).");
 
-                if (!lowerFree || !upperFree)
+                if (!exitFree)
                     continue;
 
-                sawSharedFreefall = true;
-                Assert.That((int)jointCount.GetValue(jointGraph), Is.EqualTo(1),
-                    $"Joint must stay intact while both members are in freefall (t={elapsed:F2}s).");
-                Assert.That(TryGetCellExtents(lower.piece, out _, out float lowerMaxY), Is.True);
-                Assert.That(TryGetCellExtents(upper.piece, out float upperMinY, out _), Is.True);
-                Assert.That(Mathf.Abs(upperMinY - lowerMaxY), Is.LessThan(0.04f),
-                    $"Combined block opened a gap in freefall at t={elapsed:F2}s (upperMinY={upperMinY:F3}, lowerMaxY={lowerMaxY:F3}).");
+                exitMemberLeft = true;
+                Assert.That((int)jointCount.GetValue(jointGraph), Is.EqualTo(0),
+                    $"Joint must break when the member enters map-exit freefall (t={elapsed:F2}s).");
             }
 
-            Assert.That(sawSharedFreefall, Is.True, "Combined block never entered freefall together.");
+            Assert.That(exitMemberLeft, Is.True, "The member touching the shredder never left the map.");
+            Assert.That(GetProp(partner.model, "State").ToString(), Is.EqualTo("Placed"));
+            object partnerAnchor = GetProp(partner.model, "Anchor");
+            Assert.That((int)CoordinateType.GetField("Y").GetValue(partnerAnchor), Is.EqualTo(4));
         }
 
         [UnityTest]

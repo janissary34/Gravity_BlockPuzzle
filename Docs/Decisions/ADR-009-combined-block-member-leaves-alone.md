@@ -1,0 +1,32 @@
+# ADR-009: A combined block member leaves the map alone
+
+## Status
+
+Accepted. Supersedes ADR-008.
+
+## Context
+
+ADR-008 sent a whole joint group into freefall together, and kept the group on
+the grid when it could not leave together. The designer wants the opposite: when
+one member reaches the shredder, its spring breaks and only that member is
+shredded. The partner stays.
+
+## Decision
+
+* `BlockShredder.TryCapturePiece` treats a joint-group member like any other
+  piece. If it passes `ShredderCatchZone.ContainsMapExitFootprint`, only that
+  member enters `OpenFreefall`.
+* `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks the member's joints and
+  plays the spring release at once (`ReleaseSpringsAtFreefallEntry`).
+* A partner is not an exit surface. A hanging branch over a partner fails the
+  clear-drop check, so the member stays on the grid.
+* The group freefall path (`ContainsMapExitGroupFootprint`,
+  `TryEnterOpenFreefallGroupAtMapExit`, `FreefallGroup` lockstep, cutter joint
+  break) is removed.
+
+## Consequences
+
+* A partner above the leaving member is freed and falls under grid gravity; it
+  may reach the exit later and leave on its own.
+* Freefall pieces never carry joints, so no spring travels to the cutter from
+  map exit.

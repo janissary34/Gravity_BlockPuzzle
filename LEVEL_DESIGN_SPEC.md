@@ -158,30 +158,29 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - `GravityLevelDefinition.shredderCount` hiçbir yerde okunmaz (ölü alan). `shredders` dizisi yalnızca level editör penceresi (`GravityLevelEditorWindow`) tarafından okunur; çalışma anında kullanılmaz.
 
 ### 5.2 Harita Çıkış Kabulü (Map-Exit Admission / `OpenFreefall`)
-- **Dayanak:** `Assets/Scripts/Gameplay/Shredder/ShredderCatchZone.cs` (`ContainsMapExitFootprint`, `TryEvaluateMapExitMember`), `Assets/Scripts/BlockShredder.cs` (`TryCapturePiece`, `TryCaptureJointGroupAtMapExit`, `CanAdmitPieceAtMapExit`), `Assets/Scripts/PuzzleDragController.cs` (`CapturePiecesAtShredderBoundary`; `Update`, `FixedUpdate` ve iniş anında çağrılır, `TryCapturePiece`'in tek çağırıcısıdır).
+- **Dayanak:** `Assets/Scripts/Gameplay/Shredder/ShredderCatchZone.cs` (`ContainsMapExitFootprint`, `TryEvaluateMapExitMember`), `Assets/Scripts/BlockShredder.cs` (`TryCapturePiece`, `CanAdmitPieceAtMapExit`), `Assets/Scripts/PuzzleDragController.cs` (`CapturePiecesAtShredderBoundary`; `Update`, `FixedUpdate` ve iniş anında çağrılır, `TryCapturePiece`'in tek çağırıcısıdır).
 - **Bir parçanın shredder'a girebilmesi (ve `OpenFreefall`'a geçmesi) için tüm koşullar:**
   1. `GameState` aktif olmalı (`Playing` — veya level son an kontrolü).
   2. Parça durumu `Placed`, `Dragging` veya `Falling` olmalı (`Falling` ise yalnızca en alt hücre kenarı `-boardRows * 0.5f + 0.08f` sınırına indiğinde yakalanır). **Seçili/sürüklenen parça (`selectedPiece` ve ortakları) bırakılana kadar atlanır.**
   3. `IsMovementLocked` (`Ice`, `Lock`, `Rope`) veya `IsShredderInteractionLocked` olmamalı.
   4. Reveal alanı koordinatörü serbest düşüşe izin vermeli (kapalı/kısmi kutu içinde kilitli olmamalı; `CanAdmitPieceAtMapExit` engel collider'larına bakmaz; yalnızca parçanın hücrelerinin tahta dışındaki aktif `OpenFreefall` / kesilmemiş `Shredding` parçalarıyla çakışmadığını doğrular).
   5. **Tüm Alt Dalların Açık Olması (`TryEvaluateMapExitMember`):**
-     - Parçanın her alt-uzantısı/kolu kontrol edilir: `Y = 0`'a basmayan bir kolun altındaki sütun `Y = 0`'a kadar tamamen boş (veya aynı parça/grup) olmalı, o sütun shredder şeridinde olmalı ve donmuş olmamalıdır. Kolun altında herhangi bir yükseklikte engel, başka parça veya donmuş bölüm varsa parça shredder'a **giremez** (`IsHangingBranchDropClear`).
+     - Parçanın her alt-uzantısı/kolu kontrol edilir: `Y = 0`'a basmayan bir kolun altındaki sütun `Y = 0`'a kadar tamamen boş (veya aynı parçanın hücresi) olmalı; birleşik ortak da engel sayılır, o sütun shredder şeridinde olmalı ve donmuş olmamalıdır. Kolun altında herhangi bir yükseklikte engel, başka parça veya donmuş bölüm varsa parça shredder'a **giremez** (`IsHangingBranchDropClear`).
      - `cell.Y == 0` noktasındaki sütunlarda o coarse sütundaki `FrozenShredder` bölümü donmuşsa (`PrototypeBoard.IsShredderFineColumnFrozen` → `FrozenShredderCoordinator.IsFineColumnFrozen`) giriş **tamamen engellenir**.
      - En az bir hücresi aktif (donmamış) bir `Y = 0` shredder sütununa basıyor olmalıdır.
-- **Birleşik Blok (Combined Block) Çıkış Kuralı (`TryCaptureJointGroupAtMapExit` — ADR-008):**
-  - Parça bir `PieceJointGraph` grubunun üyesiyse tek başına çıkamaz.
-  - Grubun **her üyesi**, diğer grup üyelerinin işgal ettiği hücreler yok sayıldığında `TryEvaluateMapExitMember` koşullarını sağlıyorsa ve en az bir üye donmamış `Y = 0` shredder şeridine değiyorsa **tüm grup aynı anda** `OpenFreefall` durumuna geçer (`TryEnterOpenFreefallGroupAtMapExit`).
+- **Birleşik Blok (Combined Block) Çıkış Kuralı (ADR-009):**
+  - Birleşik bloğun shredder'a değen üyesi, yukarıdaki koşulları tek başına sağlıyorsa **yalnız** o üye `OpenFreefall`'a geçer.
+  - Bağları (yay) tam bu anda kopar ve kopma efekti oynar (`PrototypeBoard.TryEnterOpenFreefallAtMapExit` → `ReleaseSpringsAtFreefallEntry`, `BreakJointsForPiece`).
+  - Diğer üyeler tahtada kalır; desteksiz kalırlarsa yerçekimiyle düşer, shredder'a ulaşırlarsa onlar da tek tek girer.
 
 ### 5.3 `OpenFreefall` -> `Shredding` Aşamaları
-- **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`TickFreefallPieces`, `LimitFreefallDescentAboveObstacles`, `EnforceFreefallGroupLockstep`, `TryCaptureFreefallPieceAtCutter`, `FeedPieceIntoShredder`), `Assets/Scripts/PuzzlePiece.cs` (`TryBeginShredderExitHandoff`, `TryBeginOffBoardFreefallShredding`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryEnterOpenFreefallAtMapExit`, `TryBeginOffBoardShredding`).
+- **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`TickFreefallPieces`, `LimitFreefallDescentAboveObstacles`, `TryCaptureFreefallPieceAtCutter`, `FeedPieceIntoShredder`), `Assets/Scripts/PuzzlePiece.cs` (`TryBeginShredderExitHandoff`, `TryBeginOffBoardFreefallShredding`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryEnterOpenFreefallAtMapExit`, `TryBeginOffBoardShredding`).
 - **Kurallar:**
   - `OpenFreefall` başladığında grid üzerindeki hücreler `PrototypeBoard.TryEnterOpenFreefallAtMapExit` içinde temizlenir (`Grid.ClearPiece`) ve parça `BlockShredder.activeFreefallPieces` listesine eklenir. Üstteki parçalar hemen yerçekimi ile aşağı kaymaya başlayabilir.
   - Parça `ShredderPhysicsFreefall` fizik katmanında (`KeepFreefallVertical` ile X ekseni ve rotasyon kilitli, yalnızca dikey `Dynamic` düşüş) ivmelenir; hızı `PhysicsFreefallMaxSpeed` ile sınırlanır.
   - Aynı anda düşen veya altta beslenen başka bir parça varsa üstteki parça onun tepesine bindirilmez (`LimitFreefallDescentAboveObstacles` hız ve konumu üstte tutar).
-  - Birleşik grup üyeleri aynı dikey hız ve sapmada lockstep indirilir (`EnforceFreefallGroupLockstep`).
   - Parçanın en alt kenarı `cutterSeamY = ShredY - WheelRadius * GearClippingRatio` sınırını geçtiğinde (`BlockShredder.TryCaptureFreefallPieceAtCutter` → `PuzzlePiece.TryBeginOffBoardFreefallShredding`):
     - **Destruction tetiklenir:** `ReportDestroyed` burada çağrılır (`DestroyedPieceCount` artar, `Ice` sayaçları düşer, `FrozenShredder` sayacı düşer, `Box` sayacı düşer, `Key`/`Scissor` uçuşu burada başlar!).
-    - Parça üzerindeki `PieceJointGraph` bağları tam bu anda koparılır (daha önce serbest düşüş boyunca grup halinde kalmışlardır) ve yay görselleri shredder moduna geçer.
     - `PieceState.Shredding` durumuna geçilir ve `FeedPieceIntoShredder` korutini parçayı kinematik olarak aşağı çekip render seviyesinde keser (`clipBounds`, voxel VFX ve ses). Maksimum güvenlik süresi `FeedPieceIntoShredder` içinde yerel `maxTime = 6.0f` değeridir.
   - Feed bittiğinde `TryDespawnPieceFromGrid` çalışır ve parça havuza iade edilir (`PieceState.Despawned`).
 
@@ -242,12 +241,12 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - Bir kutu/asansör içinden sonradan doğan `Rope` için bazı makaslar önceden tüketilmişse, kalan kesilmemiş makas sayısına göre başlatılır; tümü tüketilmişse kilitsiz doğar.
 
 ### 6.6 Birleşik Bloklar (`Joints` / Combined Blocks)
-- **Dayanak:** `Assets/Scripts/Core/Grid/PieceJointGraph.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`ConfigurePieceJoints`, `RegisterRevealBatchJoints`, `BreakJointsForPiece`), `Docs/Decisions/ADR-008-combined-block-leaves-map-as-group.md`.
+- **Dayanak:** `Assets/Scripts/Core/Grid/PieceJointGraph.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`ConfigurePieceJoints`, `RegisterRevealBatchJoints`, `BreakJointsForPiece`), `Docs/Decisions/ADR-009-combined-block-member-leaves-alone.md`.
 - **Kurallar:**
   - Parçalar arasında tanımlanan `PieceJointDefinition` bağları `PieceJointGraph` üzerinde yönsüz bileşenler (connected components) oluşturur.
   - Aynı bileşendeki tüm parçalar tek bir rijit grup gibi sürüklenir, kanonik snap arar ve birlikte yerçekimine tabi olur.
   - Grubun herhangi bir üyesi kilitliyse (`Ice`, `Lock`, `Rope`) ya da sürüklemeye/yerçekimine kapalıysa (`RevealArea`) **tüm grup** hareket edemez/düşemez.
-  - Grup shredder'a girerken bağlar `OpenFreefall` boyunca kopmaz (birlikte aşağı sarkarlar); bağlar yalnızca bir üye `cutterSeamY` kesim çizgisini geçip `TryBeginOffBoardFreefallShredding` başladığında koparılır.
+  - Bir üye shredder'a girerken (`OpenFreefall`'a geçtiği anda) yalnızca onun bağları kopar; diğer üyeler tahtada kalır.
   - Rocket birleşik bir üyeyi kaldırırsa, kalkış anında sadece fırlatılan üyenin bağları koparılır (`RocketBooster.BreakTargetJointsForLaunch` → `PrototypeBoard.BreakJointsForPiece`); kalan grup üyeleri ayrı veya daha küçük grup olarak tahtada kalır.
   - Hammer tek hücre kırdığında yalnızca vurulan tam `subdivisions x subdivisions` modülüyle kesişen bağlar kırılır (`CollectJointIdsAtPieceCell`) ve bölünme olursa kalan bağ uçları uygun yeni fragment'a yeniden bağlanır (`RemapHammeredJointEndpoints`).
 
@@ -350,7 +349,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 | **Bomba + Rocket** | Defuse edilmemiş bombayı Rocket ile kaldırmak **anında Level Kaybettirir (`FailLevel()`)**. Önce Hammer ile defuse edilmişse Rocket güvenle kaldırabilir. | `PrototypeBoard.NotifyPieceDestroyed`, `RocketBooster` |
 | **Bomba + FreezeTimer** | FreezeTimer aktifken `IsTimerPaused == true` olduğu için hem level süresi hem tahtadaki tüm bombalar duraklar. | `PrototypeBoard.UpdateBombTimers`, `FreezeTimerBooster` |
 | **Bomba + Box / Elevator** | Kutudan henüz **tamamen** çıkmamış (`HasLeftBox`) içerikteki bombanın sayacı kutu `Unlocked` olana kadar durur; kısmen çıkmak yetmez. Asansörde ise yalnızca kapı animasyonu (`Unlocking`) sırasında durur; `Locked` asansörün içeriği henüz tahtada yoktur. | `PrototypeBoard.UpdateBombTimers`, `RevealAreaCoordinator.IsPieceInBoxOrElevator` |
-| **Combined (Joint) + Shredder** | Grup üyelerinden biri `Y = 0` çıkışına oturduğunda hemen parçalanmaz; **tüm ortaklar** engellere takılmadan çıkabiliyorsa birlikte `OpenFreefall`'a geçer. Bağlar ilk üye `cutterSeamY` kesim çizgisini geçtiğinde kopar. | `BlockShredder.TryCaptureJointGroupAtMapExit`, `BlockShredder.TryBeginOffBoardFreefallShredding` |
+| **Combined (Joint) + Shredder** | Shredder'a değen üye tek başına `OpenFreefall`'a geçer; yayı o anda kopar, ortak parça tahtada kalır ve shred olmaz. | `BlockShredder.TryCapturePiece`, `PrototypeBoard.TryEnterOpenFreefallAtMapExit` |
 | **Combined (Joint) + Tek Kilitli Ortak** | Grubun tek bir üyesi `Ice`, `Lock` veya `Rope` ile kilitliyse (ya da kapalı Box içindeyse) **bütün grup** sürüklenemez ve düşemez. | `PrototypeBoard.CanBeginPieceInteraction`, `PrototypeBoard.CanPieceParticipateInGravity` |
 | **Combined (Joint) + Hammer / Rocket** | Hammer yalnızca kırılan hücreye bağlı joint'i koparır; Rocket fırlattığı parçanın joint'lerini kalkışta koparır. | `PrototypeBoard.RemapHammeredJointEndpoints`, `RocketBooster.BreakTargetJointsForLaunch` → `PrototypeBoard.BreakJointsForPiece` |
 | **Combined (Joint) + Box** | Kutu içindeki birleşik grup, kısmi açılmada grubun **tüm üyeleri** tamamen açığa çıkana kadar aktive edilmez; açılınca grup olarak serbest kalır. | `RevealAreaCoordinator`, ADR-003 |
@@ -413,7 +412,7 @@ Aşağıdaki özet, hangi kuralların saf C# içinde yaşayabildiğini, hangiler
 
 ### 10.3 Unity Fiziği (`Physics2D`, `Rigidbody2D`, `Collider2D`, `Physics2D.SyncTransforms`) Bağımlılıkları
 1. **`OpenFreefall` Düşüş Simülasyonu (`BlockShredder.cs`, `PuzzlePiece.cs`):**
-   - Parça `OpenFreefall`'a geçtiğinde `PuzzlePiece.ApplyLifecyclePhysicsProfile` → `ApplyOpenFreefallPhysicsProfile` tarafından `Rigidbody2D.simulated = true` (`Dynamic`, `ShredderPhysicsFreefall` katmanı) ve `Collider2D.enabled = true` açılır. Düşüş `Body.velocity` ve `KeepFreefallVertical` (`Body.position.x` & `Body.rotation` sabitleme) ile `FixedUpdate` fizik adımında gerçekleşir (`LimitFreefallDescentAboveObstacles`, `EnforceFreefallGroupLockstep`).
+   - Parça `OpenFreefall`'a geçtiğinde `PuzzlePiece.ApplyLifecyclePhysicsProfile` → `ApplyOpenFreefallPhysicsProfile` tarafından `Rigidbody2D.simulated = true` (`Dynamic`, `ShredderPhysicsFreefall` katmanı) ve `Collider2D.enabled = true` açılır. Düşüş `Body.velocity` ve `KeepFreefallVertical` (`Body.position.x` & `Body.rotation` sabitleme) ile `FixedUpdate` fizik adımında gerçekleşir (`LimitFreefallDescentAboveObstacles`).
    - `cutterSeamY` kesim çizgisini geçme tespiti collider sınırları / parça konumu ve `PuzzlePiece.TryBeginOffBoardFreefallShredding` üzerinden fizik adımlarında tetiklenir.
 2. **Timer Bitiminde Settled Kontrolü (`PrototypeBootstrap.cs` - `PrototypeBoard.Update`):**
    - Süre sıfırlandığında kaybetmeden önce aktif fizik parçalarının durup durmadığını belirlemek için `piece.Body.velocity.sqrMagnitude <= 0.01f && Mathf.Abs(piece.Body.angularVelocity) <= 1f` doğrudan `Rigidbody2D` üzerinden okunur.

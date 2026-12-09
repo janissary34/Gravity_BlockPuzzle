@@ -73,26 +73,17 @@ pieces above wait and prevents a second motor from slowing or repositioning
 the freefall body. Because freefall cannot touch obstacles or the map floor,
 admission also requires every other exposed branch of the footprint to have a
 clear drop: every cell below it down to the exit row must be empty (or belong to
-the same piece or joint group), and that column must be inside the lane and not
+the same piece), and that column must be inside the lane and not
 frozen. An obstacle, another piece or a frozen section anywhere under a hanging
 branch keeps the piece under grid gravity instead of letting freefall pass
 through it.
 
-A combined block leaves as one unit (ADR-008). When a joint-group member reaches
-the exit, `BlockShredder.TryCapturePiece` asks
-`ShredderCatchZone.ContainsMapExitGroupFootprint` whether the whole group may
-leave: each member's exposed branches may rest on the lane, on empty space, or on
-another member. If so, every member is reserved and
-`PrototypeBoard.TryEnterOpenFreefallGroupAtMapExit` moves them all to
-`OpenFreefall` in one step with one shared entry speed, and the joints stay
-intact. `BlockShredder` gives each group a shared `FreefallGroup` key and, after
-the per-piece descent limits, sets every member to the slowest allowed speed, so
-the block cannot open a gap in the air. Each member's joints break when it is
-captured at the cutter, and its spring is handed to the feed as for any shredder
-handoff. If the group cannot leave together (for example a member rests on an
-obstacle, the floor outside the exit lane, another piece, or is movement-locked),
-no member leaves at map exit and all joints remain intact on the grid until
-freed or split by a booster.
+A combined block member leaves alone (ADR-009). When a joint-group member
+passes the per-piece exit check, `BlockShredder.TryCapturePiece` sends only that
+member to `OpenFreefall`; `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks
+its joints and plays the spring release at once. Partners stay on the grid and
+fall, rest or exit on their own. A partner is not an exit surface: a hanging
+branch above a partner keeps the member on the grid.
 
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer
