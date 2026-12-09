@@ -310,6 +310,53 @@ namespace GravityPuzzle.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ReleaseWithEveryCanonicalCandidateBlocked_ResettlesOnceTheBlockerMoves()
+        {
+            ConcurrentDragFixture fixture = new ConcurrentDragFixture();
+            try
+            {
+                fixture.Create(columns: 4, rows: 3, subdivisions: 4);
+                // Bottom row corridor: walls at fine columns 0..1 and 14..15, ceiling from row 4.
+                for (int y = 0; y < 12; y++)
+                for (int x = 0; x < 16; x++)
+                {
+                    if (y >= 4 || x <= 1 || x >= 14)
+                        fixture.SetBlockedCell(x, y);
+                }
+
+                // A rests half a block off the lattice; blocker C covers every canonical slot A could reach.
+                var piece = fixture.AddBlock(1, anchorX: 2, anchorY: 0, widthCells: 4, heightCells: 4);
+                var blocker = fixture.AddBlock(2, anchorX: 6, anchorY: 0, widthCells: 4, heightCells: 4);
+                fixture.InitializeBoard();
+                yield return new WaitForFixedUpdate();
+
+                LogAssert.ignoreFailingMessages = true;
+                fixture.BeginDrag(piece.piece);
+                fixture.ReleaseDrag();
+                yield return new WaitForFixedUpdate();
+                LogAssert.ignoreFailingMessages = false;
+
+                Assert.That(fixture.GetAnchor(piece.model), Is.EqualTo(new Vector2Int(2, 0)),
+                    "With every canonical slot blocked the piece holds its release cell.");
+                Assert.That(fixture.GetStateName(piece.model), Is.EqualTo("Placed"));
+
+                // The transient blocker moves away; the next gravity tick must snap A onto the lattice.
+                fixture.MovePieceOnGrid(blocker.piece, 10, 0);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+
+                Assert.That(fixture.GetAnchor(piece.model), Is.EqualTo(new Vector2Int(4, 0)),
+                    "Pending piece must resettle to the nearest reachable canonical anchor.");
+                Assert.That(fixture.GetStateName(piece.model), Is.EqualTo("Placed"));
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+                fixture.Dispose();
+            }
+        }
+
         private sealed class ConcurrentDragFixture : IDisposable
         {
             private readonly List<UnityEngine.Object> cleanupObjects = new List<UnityEngine.Object>();
@@ -455,6 +502,13 @@ namespace GravityPuzzle.Tests.PlayMode
                 dragPointer += new Vector2(deltaX, deltaY);
                 Invoke(controller, "UpdateDragTarget", dragPointer);
                 Invoke(controller, "TryMoveSelectedPieceOnGrid", SelectedPiece);
+            }
+
+            public void MovePieceOnGrid(Component piece, int anchorX, int anchorY)
+            {
+                object[] args = { piece, Coord(anchorX, anchorY), null };
+                bool moved = (bool)BoardType.GetMethod("TryMovePieceOnGrid").Invoke(board, args);
+                Assert.That(moved, Is.True, "Test setup could not move the blocker on the grid.");
             }
 
             public void ReleaseDrag()

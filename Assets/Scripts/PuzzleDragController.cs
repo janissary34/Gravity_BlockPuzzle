@@ -70,6 +70,11 @@ namespace GravityPuzzle
         private GridCoordinate lastCanonicalDragAnchor;
         private bool hasLastCanonicalDragAnchor;
         private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
+        // Released pieces left off the canonical lattice because every snap
+        // candidate was blocked at release time. Each gravity tick retries the
+        // snap until the transient blocker clears.
+        private readonly List<PuzzlePiece> pendingCanonicalResettlePieces = new List<PuzzlePiece>();
+        private readonly List<PuzzlePiece> resettleGroupBuffer = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> selectionResetGroupBuffer = new List<PuzzlePiece>();
         private readonly List<string> lockedRopeIdsBuffer = new List<string>(PieceDefinition.MaxRopeScissorCount);
         private readonly HashSet<PuzzlePiece> lockedUnlockTargetsBuffer = new HashSet<PuzzlePiece>();
@@ -404,6 +409,8 @@ namespace GravityPuzzle
                 fallingPiece.GridFallView?.Cancel();
             gridFallingPieces.Clear();
             pendingSettleAssertions.Clear();
+            pendingCanonicalResettlePieces.Clear();
+            resettleGroupBuffer.Clear();
             settleCheckBlockedColumns.Clear();
             coordinatedFallReleaseMode.Clear();
             fallStartSpeedCaps.Clear();
@@ -544,6 +551,8 @@ namespace GravityPuzzle
                     : null;
                 if (snapshot == null)
                     return gridFallingPieces.Count > 0;
+
+                TryResettlePendingCanonicalPieces(activeBoard);
 
                 if (pendingGridGravityMoves.Count == 0)
                     TryBuildSettledGridGravityPlan(activeBoard, snapshot);
@@ -2681,6 +2690,10 @@ namespace GravityPuzzle
                     $"[GridRelease] Failed to restore '{selectedPiece.name}' cleanly to a Placed state.",
                     selectedPiece);
             }
+            else
+            {
+                QueueCanonicalResettleIfOffLattice(activeBoard, selectedPiece);
+            }
 
             ResetDragSelectionState();
             if (allowGravityAdvance)
@@ -2885,6 +2898,7 @@ namespace GravityPuzzle
                     requireAllMembersCanonical: isCombined,
                     out releasePosition))
             {
+                lastResolvedDragPosition = releasePosition;
                 return true;
             }
 
@@ -2900,10 +2914,119 @@ namespace GravityPuzzle
                     requireAllMembersCanonical: false,
                     out releasePosition))
             {
+                lastResolvedDragPosition = releasePosition;
                 return true;
             }
 
             return false;
+        }
+
+        private void QueueCanonicalResettleIfOffLattice(PrototypeBoard board, PuzzlePiece piece)
+        {
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (board == null || piece == null || level == null)
+                return;
+
+            int alignmentStride = AlignmentStride(level);
+            if (alignmentStride <= 1 ||
+                board.AreAllJointGroupMembersCanonical(piece, alignmentStride) ||
+                ContainsPieceReference(pendingCanonicalResettlePieces, piece))
+            {
+                return;
+            }
+
+            pendingCanonicalResettlePieces.Add(piece);
+        }
+
+        /// <summary>
+        /// Retries the release snap for pieces that a transient blocker (a
+        /// shredder follower, an off-board freefall footprint) left off the
+        /// canonical lattice. Uses the same candidates and traversal rule as a
+        /// drag release, so a retry never moves a piece through a blocker.
+        /// Runs only while no release presentation owns the shared view state.
+        /// </summary>
+        private void TryResettlePendingCanonicalPieces(PrototypeBoard board)
+        {
+            if (pendingCanonicalResettlePieces.Count == 0)
+                return;
+
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (level == null)
+                return;
+
+            int alignmentStride = AlignmentStride(level);
+            for (int index = pendingCanonicalResettlePieces.Count - 1; index >= 0; index--)
+            {
+                PuzzlePiece piece = pendingCanonicalResettlePieces[index];
+                if (piece == null || !piece.gameObject.activeInHierarchy ||
+                    piece.IsShredderInteractionLocked ||
+                    !board.TryGetPieceModel(piece, out PieceModel model) ||
+                    !model.IsOnBoard ||
+                    board.AreAllJointGroupMembersCanonical(piece, alignmentStride))
+                {
+                    pendingCanonicalResettlePieces.RemoveAt(index);
+                    continue;
+                }
+
+                if (gridReleasePresentationPiece != null ||
+                    !CanResettlePieceGroupNow(board, piece) ||
+                    board.IsLandingSupportedByShredderReservation(model, model.Anchor))
+                {
+                    continue;
+                }
+
+                GridReleaseSnapPlanner.CollectCanonicalCandidates(
+                    model.Anchor,
+                    model.Anchor,
+                    false,
+                    default,
+                    false,
+                    default,
+                    alignmentStride,
+                    snapCandidateBuffer);
+
+                bool isCombined = resettleGroupBuffer.Count > 1;
+                bool committed = TryCommitFirstTraversableCandidate(
+                                     piece, board, model, level, alignmentStride,
+                                     requireAllMembersCanonical: isCombined, out Vector2 releasePosition) ||
+                                 (isCombined && TryCommitFirstTraversableCandidate(
+                                     piece, board, model, level, alignmentStride,
+                                     requireAllMembersCanonical: false, out releasePosition));
+                if (!committed)
+                    continue;
+
+                pendingCanonicalResettlePieces.RemoveAt(index);
+                releaseFromMovableInteraction = false;
+                if (isCombined)
+                    StartGridReleasePresentation(piece, resettleGroupBuffer);
+                else
+                    StartGridReleasePresentation(piece, releasePosition);
+
+                AssertCanonicalRestingGroupInvariant(piece, resettleGroupBuffer, "canonical resettle");
+            }
+
+            resettleGroupBuffer.Clear();
+        }
+
+        // A resettle may only move a resting group: no member is selected,
+        // falling, or animating.
+        private bool CanResettlePieceGroupNow(PrototypeBoard board, PuzzlePiece piece)
+        {
+            board.CollectJointGroupPieces(piece, resettleGroupBuffer);
+            for (int index = 0; index < resettleGroupBuffer.Count; index++)
+            {
+                PuzzlePiece member = resettleGroupBuffer[index];
+                if (member == null || member == selectedPiece || member.IsSelected ||
+                    gridFallingPieces.Contains(member) ||
+                    !board.TryGetPieceModel(member, out PieceModel memberModel) ||
+                    memberModel.State != PieceState.Placed ||
+                    (member.GridFallView != null && member.GridFallView.IsAnimating))
+                {
+                    return false;
+                }
+            }
+
+            return resettleGroupBuffer.Count > 0;
         }
 
         private bool TryCommitFirstTraversableCandidate(
@@ -2937,9 +3060,7 @@ namespace GravityPuzzle
                 GridCoordinate snappedPivot = new GridCoordinate(
                     candidateAnchor.X - model.PivotOffset.X,
                     candidateAnchor.Y - model.PivotOffset.Y);
-                Vector2 snappedPosition = GravityLevelGridCoordinates.FineCellToWorld(level, snappedPivot);
-                lastResolvedDragPosition = snappedPosition;
-                releasePosition = snappedPosition;
+                releasePosition = GravityLevelGridCoordinates.FineCellToWorld(level, snappedPivot);
                 return true;
             }
 
@@ -2979,9 +3100,9 @@ namespace GravityPuzzle
                 if (alignmentStride > 1 &&
                     !GridReleaseSnapPlanner.IsCanonicalAnchor(currentAnchor, alignmentStride))
                 {
-                    Debug.LogError(
+                    Debug.LogWarning(
                         $"[GridAlignment] All canonical snap candidates failed for '{piece.name}'; " +
-                        $"fell back to ({currentAnchor.X},{currentAnchor.Y}) (subdivisions={alignmentStride}).",
+                        $"holding ({currentAnchor.X},{currentAnchor.Y}) until a snap retry succeeds (subdivisions={alignmentStride}).",
                         piece);
                 }
             }

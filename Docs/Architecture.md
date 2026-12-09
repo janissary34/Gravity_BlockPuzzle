@@ -129,7 +129,11 @@ fall or the active drag to finish. During active drag, `PuzzleDragController` bl
 remaining vertical visual sweep of animating `Falling` pieces (from current transform
 height down to their committed destination) and clamps overhanging sub-cell drag
 remainders after gravity commits, while `CommitDragEnd` canonical release snapping
-remains strictly grid-authoritative. Within `OpenFreefall`, `BlockShredder`
+remains strictly grid-authoritative. If every canonical candidate is blocked at
+release (a transient blocker such as a shredder follower or an off-board freefall
+footprint), the piece holds its release cell and joins
+`pendingCanonicalResettlePieces`; each gravity tick retries the same snap rules
+until a reachable canonical anchor opens. Within `OpenFreefall`, `BlockShredder`
 topologically orders freefall pieces per shared X column (`under` before `above`)
 instead of scalar lowest-Y alone and softly caps unobstructed seam arrivals so
 intersecting/interlocking or tall pieces cannot invert or pop upward on entry. Gravity
