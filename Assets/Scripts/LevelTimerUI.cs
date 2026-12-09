@@ -518,7 +518,15 @@ namespace GravityPuzzle
             SetTimerTextUrgencyPulseVisible(false);
             
             if (failPopupPanel != null)
+            {
+                if (!failPopupPanel.activeSelf)
+                    SoundFeedbackRuntime.LevelFailed();
                 failPopupPanel.SetActive(true);
+            }
+            else
+            {
+                SoundFeedbackRuntime.LevelFailed();
+            }
         }
 
         private void ShowKeepOnPlayingPopup()

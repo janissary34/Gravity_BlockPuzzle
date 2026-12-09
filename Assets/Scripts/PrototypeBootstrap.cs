@@ -3714,20 +3714,7 @@ namespace GravityPuzzle
 
         private void PlayWinFanfare()
         {
-            if (!SoundFeedbackRuntime.IsSoundEnabled || winFanfareAudioClip == null)
-                return;
-
-            if (winAudioSource == null)
-                winAudioSource = GetComponent<AudioSource>();
-
-            if (winAudioSource != null)
-                winAudioSource.PlayOneShot(winFanfareAudioClip);
-            else
-                AudioSource.PlayClipAtPoint(
-                    winFanfareAudioClip,
-                    PrototypeBootstrap.SceneCamera != null
-                        ? PrototypeBootstrap.SceneCamera.transform.position
-                        : Vector3.zero);
+            SoundFeedbackRuntime.LevelCompleted(winFanfareAudioClip);
         }
 
         private bool nextLevelTransitionPending;

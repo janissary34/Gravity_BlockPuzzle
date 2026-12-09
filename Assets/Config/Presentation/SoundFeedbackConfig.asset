@@ -21,12 +21,27 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 4281a29818897491bbd1f5f16476bcb5, type: 3}
   - {fileID: 8300000, guid: 0462b6c901aaa4e699354381d642f78c, type: 3}
   pieceDropVolume: 1
+  pieceLandingClips:
+  - {fileID: 8300000, guid: 2515192a0b5ff4b66a7c75164b8de10d, type: 3}
+  - {fileID: 8300000, guid: 097fb5777f48342528d4f2f220ebfe8a, type: 3}
+  - {fileID: 8300000, guid: ce1f8162a936d46608bb9be575c36feb, type: 3}
+  pieceLandingVolume: 0.75
+  pieceLandingMinInterval: 0.12
+  pieceLandingSmallPitch: 1.08
+  pieceLandingLargePitch: 0.88
+  pieceLandingLargeCellCount: 4
+  pieceLandingSourcePrefab: {fileID: 0}
+  lockedPieceTapClips:
+  - {fileID: 8300000, guid: ca75dc945f2464b97b6a583287f8f69d, type: 3}
+  lockedPieceTapVolume: 0.65
+  lockedPieceTapMinInterval: 0.2
   barFillClips:
   - {fileID: 8300000, guid: 9a58604edbd544ab990b80f7691aa429, type: 3}
   barFillVolume: 1
   barFillMinInterval: 0.12
   clockTickingClip: {fileID: 8300000, guid: c4d5d19a63be24d058ad8bbf7156100b, type: 3}
   clockTickingVolume: 1
+  clockTickingBombDuckMultiplier: 0.55
   hammerBreakClips:
   - {fileID: 8300000, guid: 004987eaeea064c77a8523b2e279b85c, type: 3}
   hammerBreakVolume: 1
@@ -86,3 +101,19 @@ MonoBehaviour:
   shredderComboSemitoneStep: 1
   shredderComboMaxSteps: 7
   shredderComboResetSeconds: 1.2
+  shredderLoopComboPitchScale: 0.45
+  backgroundMusicClip: {fileID: 8300000, guid: a8768646622a84c66abf81811ea7a6a2, type: 3}
+  backgroundMusicVolume: 0.35
+  backgroundMusicSourcePrefab: {fileID: 820000002, guid: b8e4c2d1a3f54e6790123456789abcde, type: 3}
+  musicJingleDuckMultiplier: 0.2
+  musicJingleDuckDuration: 0.85
+  musicJingleDuckRecoverDuration: 0.35
+  levelWinClips:
+  - {fileID: 8300000, guid: 6c1965c0ce57145888c107feaf373868, type: 3}
+  levelWinVolume: 1
+  levelFailClips:
+  - {fileID: 8300000, guid: ac887302e90d34de183312308f3e4d26, type: 3}
+  levelFailVolume: 0.85
+  featureUnlockClips:
+  - {fileID: 8300000, guid: 030220fa61d0643fa92269307f9b97d1, type: 3}
+  featureUnlockVolume: 0.9

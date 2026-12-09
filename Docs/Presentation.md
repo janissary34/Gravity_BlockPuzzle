@@ -364,3 +364,9 @@ active cell bounds, and never writes gameplay or piece state.
 * Scene setup: `Gravity Puzzle/Presentation/Create Fall Trail In Active Scene`
   creates `Assets/Config/Presentation/FallTrailConfig.asset`,
   `Assets/Materials/M_FallTrail.mat` and the scene object.
+
+## Background Music & Scene Transition
+
+* `SoundFeedbackConfig` owns `BackgroundMusicClip`, `BackgroundMusicVolume`, and the pre-authored `BackgroundMusicSourcePrefab` (`Assets/MainPrefabs/MusicAudioSource.prefab`), as well as `LevelWinClips` and `LevelFailClips`. `RuntimePieceFactoryBootstrap` instantiates the music source once if absent and `SoundFeedbackRuntime` persists it via `DontDestroyOnLoad` across level reloads, governed independently of SFX mute by `GravityPuzzle.MusicEnabled` (`SettingsPopupView` / `SettingsPanelButton`). `SoundFeedbackRuntime.LevelCompleted` and `LevelFailed` briefly duck background music (`MusicJingleDuckMultiplier`, `MusicJingleDuckDuration`, `MusicJingleDuckRecoverDuration`) so win/fail jingles stay clean.
+* `BlockShredder` triggers a subtle `DOShakePosition` micro-shake on `PrototypeBootstrap.SceneCamera` when the final remaining piece finishes shredding (`ShredderConfig.FinalPieceCameraShake*`).
+* `SplashScreenController` (`Assets/MainPrefabs/LoadingScreen.prefab`) fades its `CanvasGroup` (`FadeDurationSeconds`, default `0.15 s`) in before `LoadSceneAsync` on in-game transitions and out after `NotifyLevelReady()`.

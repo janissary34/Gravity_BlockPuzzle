@@ -18,6 +18,8 @@ namespace GravityPuzzle.Presentation.Views
         [Header("Presentation")]
         [SerializeField] private Image loadingBarFill;
         [SerializeField] private Canvas rootCanvas;
+        [SerializeField] private CanvasGroup fadeCanvasGroup;
+        [SerializeField, Min(0f)] private float fadeDurationSeconds = .15f;
 
         [Header("Scene Handoff")]
         [SerializeField] private string destinationSceneName = "Scene1";
@@ -41,8 +43,17 @@ namespace GravityPuzzle.Presentation.Views
             if (rootCanvas == null)
                 rootCanvas = GetComponent<Canvas>();
 
+            if (fadeCanvasGroup == null)
+                fadeCanvasGroup = GetComponent<CanvasGroup>();
+
             if (rootCanvas != null)
                 rootCanvas.sortingOrder = 999;
+
+            if (fadeCanvasGroup != null)
+            {
+                fadeCanvasGroup.alpha = 1f;
+                fadeCanvasGroup.blocksRaycasts = true;
+            }
 
             SetProgress(0f);
         }
@@ -64,7 +75,7 @@ namespace GravityPuzzle.Presentation.Views
                 yield break;
             }
 
-            activeTransitionRoutine = StartCoroutine(ExecuteTransition(destinationSceneName));
+            activeTransitionRoutine = StartCoroutine(ExecuteTransition(destinationSceneName, fadeIn: false));
         }
 
         /// <summary>
@@ -78,7 +89,7 @@ namespace GravityPuzzle.Presentation.Views
             if (activeTransitionRoutine != null)
                 StopCoroutine(activeTransitionRoutine);
 
-            activeTransitionRoutine = StartCoroutine(ExecuteTransition(targetScene));
+            activeTransitionRoutine = StartCoroutine(ExecuteTransition(targetScene, fadeIn: true));
         }
 
         /// <summary>
@@ -90,7 +101,7 @@ namespace GravityPuzzle.Presentation.Views
             isLevelReady = true;
         }
 
-        private IEnumerator ExecuteTransition(string targetScene)
+        private IEnumerator ExecuteTransition(string targetScene, bool fadeIn)
         {
             isLevelReady = false;
             SetProgress(0f);
@@ -101,6 +112,19 @@ namespace GravityPuzzle.Presentation.Views
                 rootCanvas.sortingOrder = 999;
             }
 
+            if (fadeCanvasGroup != null)
+            {
+                fadeCanvasGroup.blocksRaycasts = true;
+                if (fadeIn && fadeDurationSeconds > 0f)
+                {
+                    yield return FadeCanvasGroup(0f, 1f, fadeDurationSeconds);
+                }
+                else
+                {
+                    fadeCanvasGroup.alpha = 1f;
+                }
+            }
+
             // Ensure the loading screen is drawn before the active scene is torn down
             yield return new WaitForEndOfFrame();
 
@@ -108,6 +132,11 @@ namespace GravityPuzzle.Presentation.Views
             if (loadOperation == null)
             {
                 Debug.LogError($"[Splash] Unable to begin loading '{targetScene}'.", this);
+                if (fadeCanvasGroup != null)
+                {
+                    fadeCanvasGroup.alpha = 0f;
+                    fadeCanvasGroup.blocksRaycasts = false;
+                }
                 if (rootCanvas != null)
                     rootCanvas.enabled = false;
                 activeTransitionRoutine = null;
@@ -140,10 +169,32 @@ namespace GravityPuzzle.Presentation.Views
             // Brief frame buffer so the newly initialized board renders cleanly
             yield return null;
 
+            if (fadeCanvasGroup != null)
+            {
+                if (fadeDurationSeconds > 0f)
+                    yield return FadeCanvasGroup(fadeCanvasGroup.alpha, 0f, fadeDurationSeconds);
+                else
+                    fadeCanvasGroup.alpha = 0f;
+                fadeCanvasGroup.blocksRaycasts = false;
+            }
+
             if (rootCanvas != null)
                 rootCanvas.enabled = false;
 
             activeTransitionRoutine = null;
+        }
+
+        private IEnumerator FadeCanvasGroup(float fromAlpha, float toAlpha, float duration)
+        {
+            float elapsed = 0f;
+            fadeCanvasGroup.alpha = fromAlpha;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                fadeCanvasGroup.alpha = Mathf.Lerp(fromAlpha, toAlpha, Mathf.Clamp01(elapsed / duration));
+                yield return null;
+            }
+            fadeCanvasGroup.alpha = toAlpha;
         }
 
         private void SetProgress(float progress)

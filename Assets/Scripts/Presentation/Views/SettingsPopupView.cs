@@ -28,6 +28,8 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private Sprite toggleOnSprite;
         [Tooltip("Artist-authored red strike shown only while sound is disabled.")]
         [SerializeField] private GameObject soundDisabledIndicator;
+        [Tooltip("Artist-authored red strike shown only while music is disabled.")]
+        [SerializeField] private GameObject musicDisabledIndicator;
         [Tooltip("Artist-authored red strike shown only while haptics are disabled.")]
         [SerializeField] private GameObject vibrationDisabledIndicator;
         [SerializeField] private string mainMenuSceneName = "Main_Menu";
@@ -40,12 +42,13 @@ namespace GravityPuzzle.Presentation.Views
 
         public event Action Closed;
         public event Action<bool> SoundChanged;
+        public event Action<bool> MusicChanged;
         public event Action<bool> VibrationChanged;
 
         private void Awake()
         {
             soundEnabled = PlayerPrefs.GetInt(SoundFeedbackRuntime.SoundPreferenceKey, 1) == 1;
-            musicEnabled = PlayerPrefs.GetInt("GravityPuzzle.MusicEnabled", 1) == 1;
+            musicEnabled = PlayerPrefs.GetInt(SoundFeedbackRuntime.MusicPreferenceKey, 1) == 1;
             vibrationEnabled = PlayerPrefs.GetInt(VibrationPreferenceKey, 1) == 1;
 
             if (closeButton != null)
@@ -62,12 +65,14 @@ namespace GravityPuzzle.Presentation.Views
                 vibrationToggleButton.onClick.AddListener(ToggleVibration);
 
             SoundFeedbackRuntime.NotifyPreferenceChanged(soundEnabled);
+            SoundFeedbackRuntime.NotifyMusicPreferenceChanged(musicEnabled);
             RefreshToggleVisuals();
         }
 
         private void OnEnable()
         {
             soundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+            musicEnabled = SoundFeedbackRuntime.IsMusicEnabled;
             RefreshToggleVisuals();
 
             // The popup can be opened through a parent overlay as well as the
@@ -128,9 +133,11 @@ namespace GravityPuzzle.Presentation.Views
         private void ToggleMusic()
         {
             musicEnabled = !musicEnabled;
-            PlayerPrefs.SetInt("GravityPuzzle.MusicEnabled", musicEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(SoundFeedbackRuntime.MusicPreferenceKey, musicEnabled ? 1 : 0);
             PlayerPrefs.Save();
+            SoundFeedbackRuntime.NotifyMusicPreferenceChanged(musicEnabled);
             RefreshToggleVisuals();
+            MusicChanged?.Invoke(musicEnabled);
         }
 
         private void ToggleVibration()
@@ -154,6 +161,8 @@ namespace GravityPuzzle.Presentation.Views
 
             if (soundDisabledIndicator != null)
                 soundDisabledIndicator.SetActive(!soundEnabled);
+            if (musicDisabledIndicator != null)
+                musicDisabledIndicator.SetActive(!musicEnabled);
             if (vibrationDisabledIndicator != null)
                 vibrationDisabledIndicator.SetActive(!vibrationEnabled);
         }

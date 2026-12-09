@@ -94,6 +94,12 @@ namespace GravityPuzzle.Config
         [Tooltip("Duration multiplier of the finish flash for the last piece of the level.")]
         [Min(1f)] [SerializeField] private float finalPieceFlashDurationScale = 1.6f;
 
+        [Header("Final Piece Camera Shake")]
+        [Min(0f)] [SerializeField] private float finalPieceCameraShakeDuration = .16f;
+        [Min(0f)] [SerializeField] private float finalPieceCameraShakeStrength = .08f;
+        [Min(1)] [SerializeField] private int finalPieceCameraShakeVibrato = 16;
+        [Min(0f)] [SerializeField] private float finalPieceCameraShakeRandomness = 90f;
+
         [Header("Combo Intensity")]
         [Tooltip("Per shredder combo step, a feeding piece's contact glow gets this much brighter (0.15 = +15% per step).")]
         [Min(0f)] [SerializeField] private float comboGlowIntensityPerStep = .15f;
@@ -262,6 +268,10 @@ namespace GravityPuzzle.Config
         public float PieceFinishFlashComboScalePerStep => pieceFinishFlashComboScalePerStep;
         public float FinalPieceFlashScale => finalPieceFlashScale;
         public float FinalPieceFlashDurationScale => finalPieceFlashDurationScale;
+        public float FinalPieceCameraShakeDuration => finalPieceCameraShakeDuration;
+        public float FinalPieceCameraShakeStrength => finalPieceCameraShakeStrength;
+        public int FinalPieceCameraShakeVibrato => finalPieceCameraShakeVibrato;
+        public float FinalPieceCameraShakeRandomness => finalPieceCameraShakeRandomness;
         public float FeedMaskVerticalOffset => feedMaskVerticalOffset;
         public Vector2 FeedMaskScale => feedMaskScale;
         /// <summary>Authored low-friction material used only during a shredder feed.</summary>

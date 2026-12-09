@@ -164,6 +164,7 @@ GameObject:
   - component: {fileID: 9140673113214379799}
   - component: {fileID: 3647564606044172592}
   - component: {fileID: 4628598574946639061}
+  - component: {fileID: 2250000000000000001}
   m_Layer: 5
   m_Name: LoadingScreen
   m_TagString: Untagged
@@ -270,8 +271,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   loadingBarFill: {fileID: 2194404711784677383}
+  rootCanvas: {fileID: 1871603980511463716}
+  fadeCanvasGroup: {fileID: 2250000000000000001}
+  fadeDurationSeconds: 0.15
   destinationSceneName: Scene1
   minimumDisplaySeconds: 0.6
+--- !u!225 &2250000000000000001
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2415646414292003558}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &5194939551916388709
 GameObject:
   m_ObjectHideFlags: 0

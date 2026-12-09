@@ -168,13 +168,22 @@ namespace GravityPuzzle.Bootstrap
             activePieceLandingAudioSource = pieceLandingAudioSource;
             if (activePieceLandingAudioSource == null && soundFeedbackConfig != null && soundFeedbackConfig.PieceLandingSourcePrefab != null)
                 activePieceLandingAudioSource = Instantiate(soundFeedbackConfig.PieceLandingSourcePrefab, transform);
+            AudioSource persistentMusicSource = null;
+            if (!SoundFeedbackRuntime.HasBackgroundMusicSource &&
+                soundFeedbackConfig != null &&
+                soundFeedbackConfig.BackgroundMusicSourcePrefab != null)
+            {
+                persistentMusicSource = Instantiate(soundFeedbackConfig.BackgroundMusicSourcePrefab);
+                persistentMusicSource.name = "BackgroundMusicAudioSource";
+            }
             SoundFeedbackRuntime.Configure(
                 soundFeedbackConfig,
                 soundFeedbackAudioSource,
                 clockTickingAudioSource,
                 shredderComboAudioSource,
                 activeBombFuseAudioSource,
-                activePieceLandingAudioSource);
+                activePieceLandingAudioSource,
+                persistentMusicSource);
 
             if (gameplayCamera == null)
             {

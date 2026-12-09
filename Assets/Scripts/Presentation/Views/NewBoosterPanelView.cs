@@ -400,6 +400,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void SetOverlayVisible(bool visible)
         {
+            bool wasVisible = IsOverlayVisible;
             if (visible)
                 HideHud();
 
@@ -412,7 +413,11 @@ namespace GravityPuzzle.Presentation.Views
             // above all of them so their graphics cannot consume its button
             // raycasts.
             if (visible)
+            {
                 target.transform.SetAsLastSibling();
+                if (!wasVisible)
+                    SoundFeedbackRuntime.FeatureUnlocked();
+            }
 
             if (!visible)
                 RestoreHud();

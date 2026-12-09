@@ -124,6 +124,30 @@ namespace GravityPuzzle.Config
         [Tooltip("Fraction of ShredderComboSemitoneStep applied to the continuous grinding loop pitch while chaining pieces.")]
         [Range(0f, 1f)] [SerializeField] private float shredderLoopComboPitchScale = .45f;
 
+        [Header("Music")]
+        [Tooltip("Looping background music track played across gameplay and kept alive across level transitions.")]
+        [SerializeField] private AudioClip backgroundMusicClip;
+        [Range(0f, 1f)] [SerializeField] private float backgroundMusicVolume = .35f;
+        [Tooltip("Optional 2D AudioSource prefab prewarmed once by the bootstrap when no music source is already active.")]
+        [SerializeField] private AudioSource backgroundMusicSourcePrefab;
+        [Tooltip("Volume multiplier applied to background music while a win or fail jingle plays.")]
+        [Range(0f, 1f)] [SerializeField] private float musicJingleDuckMultiplier = .2f;
+        [Tooltip("Seconds background music stays lowered after a win or fail jingle starts.")]
+        [Min(0f)] [SerializeField] private float musicJingleDuckDuration = .85f;
+        [Tooltip("Seconds background music takes to fade back to normal volume after ducking.")]
+        [Min(.01f)] [SerializeField] private float musicJingleDuckRecoverDuration = .35f;
+
+        [Header("Level Result & Unlocks")]
+        [Tooltip("Played when the level win panel is revealed.")]
+        [SerializeField] private AudioClip[] levelWinClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float levelWinVolume = 1f;
+        [Tooltip("Played when the level fail popup is revealed.")]
+        [SerializeField] private AudioClip[] levelFailClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float levelFailVolume = .85f;
+        [Tooltip("Played when the New Feature or New Booster unlock popup opens.")]
+        [SerializeField] private AudioClip[] featureUnlockClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float featureUnlockVolume = .9f;
+
         public AudioClip[] ButtonClickClips => buttonClickClips;
         public float ButtonClickVolume => buttonClickVolume;
         public AudioClip[] PieceDropClips => pieceDropClips;
@@ -180,5 +204,17 @@ namespace GravityPuzzle.Config
         public int ShredderComboMaxSteps => shredderComboMaxSteps;
         public float ShredderComboResetSeconds => shredderComboResetSeconds;
         public float ShredderLoopComboPitchScale => shredderLoopComboPitchScale;
+        public AudioClip BackgroundMusicClip => backgroundMusicClip;
+        public float BackgroundMusicVolume => backgroundMusicVolume;
+        public AudioSource BackgroundMusicSourcePrefab => backgroundMusicSourcePrefab;
+        public float MusicJingleDuckMultiplier => musicJingleDuckMultiplier;
+        public float MusicJingleDuckDuration => musicJingleDuckDuration;
+        public float MusicJingleDuckRecoverDuration => musicJingleDuckRecoverDuration;
+        public AudioClip[] LevelWinClips => levelWinClips;
+        public float LevelWinVolume => levelWinVolume;
+        public AudioClip[] LevelFailClips => levelFailClips;
+        public float LevelFailVolume => levelFailVolume;
+        public AudioClip[] FeatureUnlockClips => featureUnlockClips;
+        public float FeatureUnlockVolume => featureUnlockVolume;
     }
 }

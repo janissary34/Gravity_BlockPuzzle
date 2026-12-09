@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Pieces;
@@ -1920,6 +1921,26 @@ namespace GravityPuzzle
 
                     EmitFinalDebrisBurst(lastContactCenter, lastContactWidth, tileColor, comboDebrisScale);
                     int comboStep = SoundFeedbackRuntime.ShredderPieceCompleted();
+                    PrototypeBoard finishBoard = PrototypeBoard.Active;
+                    bool isFinalPiece = finishBoard != null && finishBoard.IsFinalRemainingPiece(piece);
+                    if (isFinalPiece && shredderConfig != null &&
+                        shredderConfig.FinalPieceCameraShakeDuration > 0f &&
+                        shredderConfig.FinalPieceCameraShakeStrength > 0f)
+                    {
+                        Camera sceneCamera = PrototypeBootstrap.SceneCamera;
+                        if (sceneCamera != null)
+                        {
+                            sceneCamera.transform.DOShakePosition(
+                                    shredderConfig.FinalPieceCameraShakeDuration,
+                                    shredderConfig.FinalPieceCameraShakeStrength,
+                                    shredderConfig.FinalPieceCameraShakeVibrato,
+                                    shredderConfig.FinalPieceCameraShakeRandomness,
+                                    false,
+                                    true)
+                                .SetLink(sceneCamera.gameObject, LinkBehaviour.KillOnDisable)
+                                .SetAutoKill(true);
+                        }
+                    }
                     if (activeGlowView != null)
                     {
                         if (shredderConfig != null && shredderConfig.EnablePieceFinishFlash)
@@ -1928,8 +1949,6 @@ namespace GravityPuzzle
                             // the glow; re-show it at the final contact before it flares.
                             activeGlowView.UpdateGlow(lastContactCenter, lastContactWidth, tileColor, shredderConfig.GlowIntensity * comboGlowScale);
                             // The flash now owns the view and returns it to the pool itself.
-                            PrototypeBoard finishBoard = PrototypeBoard.Active;
-                            bool isFinalPiece = finishBoard != null && finishBoard.IsFinalRemainingPiece(piece);
                             activeGlowView.PlayFinishFlash(shredderConfig, comboStep, isFinalPiece, returnContactGlowToPool);
                             activeGlowView = null;
                         }

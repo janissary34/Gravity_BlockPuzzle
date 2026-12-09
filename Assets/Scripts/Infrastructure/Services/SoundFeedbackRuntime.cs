@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
+using DG.Tweening.Core;
 using GravityPuzzle.Config;
 using UnityEngine;
 
@@ -12,6 +14,7 @@ namespace GravityPuzzle.Infrastructure.Services
     public static class SoundFeedbackRuntime
     {
         public const string SoundPreferenceKey = "GravityPuzzle.SoundEnabled";
+        public const string MusicPreferenceKey = "GravityPuzzle.MusicEnabled";
 
         private static SoundFeedbackConfig config;
         private static AudioSource source;
@@ -19,11 +22,14 @@ namespace GravityPuzzle.Infrastructure.Services
         private static AudioSource shredderComboSource;
         private static AudioSource bombFuseBurningSource;
         private static AudioSource pieceLandingSource;
+        private static AudioSource backgroundMusicSource;
         private static int shredderComboStep;
         private static float lastShredderCompletionTime = float.NegativeInfinity;
         private static int lastShredderCompletionFrame = -1;
         private static bool preferenceLoaded;
         private static bool soundEnabled = true;
+        private static bool musicPreferenceLoaded;
+        private static bool musicEnabled = true;
         private static bool clockTickingRequested;
         private static bool bombFuseBurningPaused;
         private static bool bombFuseBurningStartedPlayback;
@@ -36,6 +42,13 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastKeyUnlockFrame = -1;
         private static int lastSpringBreakFrame = -1;
         private static int lastScissorCutFrame = -1;
+        private static int lastLevelFailFrame = -1;
+        private static int lastLevelWinFrame = -1;
+        private static int lastFeatureUnlockFrame = -1;
+        private static float backgroundMusicDuckFactor = 1f;
+        private static Sequence musicDuckSequence;
+        private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
+        private static readonly DOSetter<float> musicDuckSetter = ApplyBackgroundMusicDuckFactor;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceLandings = new ShuffledClipSequence();
@@ -58,8 +71,33 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence bombExplosions = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence coinsCollected = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence scissorCuts = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence levelWins = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence levelFails = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence featureUnlocks = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
+        public static event Action<bool> MusicEnabledChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticAudioState()
+        {
+            config = null;
+            source = null;
+            clockTickingSource = null;
+            shredderComboSource = null;
+            bombFuseBurningSource = null;
+            pieceLandingSource = null;
+            backgroundMusicSource = null;
+            KillMusicDuckSequence();
+            preferenceLoaded = false;
+            musicPreferenceLoaded = false;
+            clockTickingRequested = false;
+            bombFuseBurningPaused = false;
+            bombFuseBurningStartedPlayback = false;
+            urgentBurningBombUrgencies.Clear();
+        }
+
+        public static bool HasBackgroundMusicSource => backgroundMusicSource != null;
 
         public static bool IsSoundEnabled
         {
@@ -70,13 +108,23 @@ namespace GravityPuzzle.Infrastructure.Services
             }
         }
 
+        public static bool IsMusicEnabled
+        {
+            get
+            {
+                EnsureMusicPreferenceLoaded();
+                return musicEnabled;
+            }
+        }
+
         public static void Configure(
             SoundFeedbackConfig value,
             AudioSource audioSource,
             AudioSource clockTickSource = null,
             AudioSource shredderComboAudioSource = null,
             AudioSource bombFuseAudioSource = null,
-            AudioSource pieceLandingAudioSource = null)
+            AudioSource pieceLandingAudioSource = null,
+            AudioSource musicAudioSource = null)
         {
             if (clockTickingSource != null && clockTickingSource != clockTickSource && clockTickingSource.isPlaying)
                 clockTickingSource.Stop();
@@ -89,6 +137,17 @@ namespace GravityPuzzle.Infrastructure.Services
             shredderComboSource = shredderComboAudioSource;
             bombFuseBurningSource = bombFuseAudioSource;
             pieceLandingSource = pieceLandingAudioSource;
+            if (musicAudioSource != null && backgroundMusicSource != musicAudioSource)
+            {
+                if (backgroundMusicSource != null && backgroundMusicSource.isPlaying)
+                    backgroundMusicSource.Stop();
+                backgroundMusicSource = musicAudioSource;
+                backgroundMusicSource.playOnAwake = false;
+                backgroundMusicSource.loop = true;
+                backgroundMusicSource.spatialBlend = 0f;
+                if (backgroundMusicSource.transform.parent == null)
+                    UnityEngine.Object.DontDestroyOnLoad(backgroundMusicSource.gameObject);
+            }
             if (shredderComboSource != null)
             {
                 shredderComboSource.playOnAwake = false;
@@ -114,6 +173,9 @@ namespace GravityPuzzle.Infrastructure.Services
             lastKeyUnlockFrame = -1;
             lastSpringBreakFrame = -1;
             lastScissorCutFrame = -1;
+            lastLevelFailFrame = -1;
+            lastLevelWinFrame = -1;
+            lastFeatureUnlockFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -137,6 +199,9 @@ namespace GravityPuzzle.Infrastructure.Services
             bombExplosions.Reset(config != null ? config.BombExplosionClips : null);
             coinsCollected.Reset(config != null ? config.CoinCollectedClips : null);
             scissorCuts.Reset(config != null ? config.ScissorCutClips : null);
+            levelWins.Reset(config != null ? config.LevelWinClips : null);
+            levelFails.Reset(config != null ? config.LevelFailClips : null);
+            featureUnlocks.Reset(config != null ? config.FeatureUnlockClips : null);
 
             if (clockTickingSource != null)
             {
@@ -161,7 +226,10 @@ namespace GravityPuzzle.Infrastructure.Services
 
             soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
             preferenceLoaded = true;
+            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) == 1;
+            musicPreferenceLoaded = true;
             ApplySoundState(soundEnabled);
+            ApplyMusicState(musicEnabled);
 
             if (config == null)
                 Debug.LogWarning("[Sound] SoundFeedbackConfig is not assigned on the bootstrap; sound cues are disabled.");
@@ -171,12 +239,20 @@ namespace GravityPuzzle.Infrastructure.Services
                 Debug.Log("[Sound] Audio started muted because GravityPuzzle.SoundEnabled = 0 in PlayerPrefs. Open Settings (or Gravity Puzzle/Audio/Unmute All Audio) to re-enable sound.");
         }
 
-        /// <summary>Applies a sound preference toggle immediately to all active audio playback.</summary>
+        /// <summary>Applies a sound preference toggle immediately to all active SFX playback.</summary>
         public static void NotifyPreferenceChanged(bool enabled)
         {
             soundEnabled = enabled;
             preferenceLoaded = true;
             ApplySoundState(enabled);
+        }
+
+        /// <summary>Applies a music preference toggle immediately to background music playback.</summary>
+        public static void NotifyMusicPreferenceChanged(bool enabled)
+        {
+            musicEnabled = enabled;
+            musicPreferenceLoaded = true;
+            ApplyMusicState(enabled);
         }
 
         /// <summary>Releases the sources when their owning scene object is destroyed.</summary>
@@ -428,6 +504,61 @@ namespace GravityPuzzle.Infrastructure.Services
             Play(bombExplosions.Next(), config.BombExplosionVolume);
         }
 
+        /// <summary>Plays once when the level win panel is revealed and briefly ducks background music.</summary>
+        public static void LevelCompleted(AudioClip fallbackClip = null)
+        {
+            if (!IsSoundEnabled)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastLevelWinFrame)
+                return;
+
+            AudioClip clip = config != null ? levelWins.Next() : null;
+            if (clip == null)
+                clip = fallbackClip;
+            if (clip == null)
+                return;
+
+            lastLevelWinFrame = frame;
+            float volume = config != null ? config.LevelWinVolume : 1f;
+            Play(clip, volume);
+            DuckBackgroundMusic();
+        }
+
+        /// <summary>Plays once when the level fail popup is revealed and briefly ducks background music.</summary>
+        public static void LevelFailed()
+        {
+            if (config == null || !IsSoundEnabled)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastLevelFailFrame)
+                return;
+
+            AudioClip clip = levelFails.Next();
+            if (clip == null)
+                return;
+
+            lastLevelFailFrame = frame;
+            Play(clip, config.LevelFailVolume);
+            DuckBackgroundMusic();
+        }
+
+        /// <summary>Plays once when the New Feature or New Booster unlock popup opens.</summary>
+        public static void FeatureUnlocked()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastFeatureUnlockFrame)
+                return;
+
+            lastFeatureUnlockFrame = frame;
+            Play(featureUnlocks.Next(), config.FeatureUnlockVolume);
+        }
+
         /// <summary>
         /// Plays while shredded voxels fill the progress bar, rate-limited. It
         /// uses the shredder combo source, so it carries the current combo pitch
@@ -624,13 +755,23 @@ namespace GravityPuzzle.Infrastructure.Services
 
             soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
             preferenceLoaded = true;
-            AudioListener.volume = soundEnabled ? 1f : 0f;
+            AudioListener.volume = 1f;
+        }
+
+        private static void EnsureMusicPreferenceLoaded()
+        {
+            if (musicPreferenceLoaded)
+                return;
+
+            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) == 1;
+            musicPreferenceLoaded = true;
         }
 
         private static void ApplySoundState(bool enabled)
         {
+            // Keep AudioListener active so SFX mute never silences independent background music.
             AudioListener.pause = false;
-            AudioListener.volume = enabled ? 1f : 0f;
+            AudioListener.volume = 1f;
             if (source != null)
             {
                 source.mute = !enabled;
@@ -656,6 +797,75 @@ namespace GravityPuzzle.Infrastructure.Services
             UpdateBombFuseBurningPlayback();
 
             SoundEnabledChanged?.Invoke(enabled);
+        }
+
+        private static void ApplyMusicState(bool enabled)
+        {
+            if (!enabled)
+                KillMusicDuckSequence();
+            UpdateBackgroundMusicPlayback();
+            MusicEnabledChanged?.Invoke(enabled);
+        }
+
+        private static void DuckBackgroundMusic()
+        {
+            if (backgroundMusicSource == null || !IsMusicEnabled || !backgroundMusicSource.isPlaying)
+                return;
+
+            float duckMultiplier = config != null ? config.MusicJingleDuckMultiplier : .2f;
+            float holdSeconds = config != null ? config.MusicJingleDuckDuration : .85f;
+            float recoverSeconds = config != null ? config.MusicJingleDuckRecoverDuration : .35f;
+
+            musicDuckSequence?.Kill();
+            musicDuckSequence = DOTween.Sequence()
+                .Append(DOTween.To(musicDuckGetter, musicDuckSetter, duckMultiplier, .06f).SetEase(Ease.OutQuad))
+                .AppendInterval(holdSeconds)
+                .Append(DOTween.To(musicDuckGetter, musicDuckSetter, 1f, recoverSeconds).SetEase(Ease.InOutSine))
+                .SetUpdate(true)
+                .SetLink(backgroundMusicSource.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private static void KillMusicDuckSequence()
+        {
+            musicDuckSequence?.Kill();
+            musicDuckSequence = null;
+            ApplyBackgroundMusicDuckFactor(1f);
+        }
+
+        private static void ApplyBackgroundMusicDuckFactor(float factor)
+        {
+            backgroundMusicDuckFactor = Mathf.Clamp01(factor);
+            if (backgroundMusicSource != null)
+                backgroundMusicSource.volume = (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor;
+        }
+
+        private static void UpdateBackgroundMusicPlayback()
+        {
+            if (backgroundMusicSource == null)
+                return;
+
+            bool enabled = IsMusicEnabled;
+            backgroundMusicSource.mute = !enabled;
+
+            AudioClip clip = config != null ? config.BackgroundMusicClip : backgroundMusicSource.clip;
+            if (!enabled || clip == null)
+            {
+                if (backgroundMusicSource.isPlaying)
+                    backgroundMusicSource.Pause();
+                return;
+            }
+
+            EnsureClipLoaded(clip);
+            if (backgroundMusicSource.clip != clip)
+                backgroundMusicSource.clip = clip;
+
+            backgroundMusicSource.loop = true;
+            backgroundMusicSource.spatialBlend = 0f;
+            backgroundMusicSource.volume = (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor;
+
+            if (!backgroundMusicSource.isPlaying)
+                backgroundMusicSource.Play();
         }
 
         private static void UpdateClockTickingPlayback()

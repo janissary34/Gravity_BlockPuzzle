@@ -60,6 +60,7 @@ namespace GravityPuzzle
             {
                 settingsPopupView.Closed += CloseSettingsPanel;
                 settingsPopupView.SoundChanged += SetSoundEnabledFromPopup;
+                settingsPopupView.MusicChanged += SetMusicEnabledFromPopup;
             }
 
             if (settingsButton != null)
@@ -101,6 +102,7 @@ namespace GravityPuzzle
             {
                 settingsPopupView.Closed -= CloseSettingsPanel;
                 settingsPopupView.SoundChanged -= SetSoundEnabledFromPopup;
+                settingsPopupView.MusicChanged -= SetMusicEnabledFromPopup;
             }
 
             listenersBound = false;
@@ -145,9 +147,16 @@ namespace GravityPuzzle
             ApplyAudioState();
         }
 
+        private void SetMusicEnabledFromPopup(bool enabled)
+        {
+            musicEnabled = enabled;
+            ApplyAudioState();
+        }
+
         private void ApplyAudioState()
         {
             SoundFeedbackRuntime.NotifyPreferenceChanged(soundEnabled);
+            SoundFeedbackRuntime.NotifyMusicPreferenceChanged(musicEnabled);
             ApplyMuteState(soundSources, !soundEnabled);
             ApplyMuteState(musicSources, !musicEnabled);
         }
