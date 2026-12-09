@@ -448,57 +448,5 @@ namespace GravityPuzzle.Tests.PlayMode
                 UnityEngine.Object.DestroyImmediate(level);
             }
         }
-
-        [Test]
-        public void GridGravityPlanner_WhenLowerPieceBlockedByClosedBox_PlansHigherFreePieceFirst()
-        {
-            Type snapshotType = Type.GetType("GravityPuzzle.Core.Grid.LevelBoardSnapshot, Assembly-CSharp");
-            Type plannerType = Type.GetType("GravityPuzzle.Gameplay.Gravity.GridGravityPlanner, Assembly-CSharp");
-            Type moveType = Type.GetType("GravityPuzzle.Gameplay.Gravity.GridGravityMove, Assembly-CSharp");
-            Type issueListType = typeof(List<>).MakeGenericType(Type.GetType("GravityPuzzle.Core.Grid.LevelBoardSnapshotIssue, Assembly-CSharp"));
-
-            object grid = CreateGrid(10, 10);
-            // Lower piece 1 at X:2, Y:6 directly on top of box at X:[2..5], Y:[2..5].
-            // It cannot fall any further.
-            object pieceBlocked = CreatePieceModel(1, 2, 6, 2, 2);
-            // Higher piece 2 at X:8, Y:8 in free column. It can fall to Y=0.
-            object pieceFree = CreatePieceModel(2, 8, 8, 1, 1);
-
-            Type pieceListType = typeof(List<>).MakeGenericType(PieceModelType);
-            IList pieces = (IList)Activator.CreateInstance(pieceListType);
-            pieces.Add(pieceBlocked);
-            pieces.Add(pieceFree);
-
-            object issues = Activator.CreateInstance(issueListType);
-            object snapshot = Activator.CreateInstance(snapshotType, grid, pieces, issues);
-
-            GameObject boardGo = new GameObject("BoardGo");
-            ScriptableObject level = (ScriptableObject)CreateLevelWithBox(2, 2, 2, 4, 4);
-            try
-            {
-                Component board = boardGo.AddComponent(BoardType);
-                object coordinator = Activator.CreateInstance(CoordinatorType);
-                CoordinatorType.GetMethod("Initialize").Invoke(coordinator, new object[] { board, level });
-
-                BoardType.GetMethod("ConfigureRevealAreas").Invoke(board, new object[] { coordinator });
-                Delegate canMoveDelegate = (Delegate)BoardType.GetProperty("CanMovePieceDelegate").GetValue(board);
-
-                MethodInfo tryPlan = plannerType.GetMethod("TryPlanNextMove", new Type[] { snapshotType, typeof(Predicate<>).MakeGenericType(PieceModelType), canMoveDelegate.GetType(), moveType.MakeByRefType() });
-                Assert.That(tryPlan, Is.Not.Null);
-
-                object[] parameters = new object[] { snapshot, null, canMoveDelegate, null };
-                bool found = (bool)tryPlan.Invoke(null, parameters);
-
-                Assert.That(found, Is.True, "Planner must find a legal move for the free piece.");
-                object move = parameters[3];
-                int pieceId = (int)moveType.GetProperty("PieceId").GetValue(move);
-                Assert.That(pieceId, Is.EqualTo(2), "Planner must select the free piece (ID=2), skipping the piece blocked by the closed box.");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(boardGo);
-                UnityEngine.Object.DestroyImmediate(level);
-            }
-        }
     }
 }

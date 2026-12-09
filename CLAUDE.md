@@ -23,7 +23,8 @@
 
 ## Doğrulanmış tuzaklar
 - `Packages/com.ardacelik.game-foundation` Assets'ten hiç kullanılmıyor. Oyun `Infrastructure/Pooling`, `Core/StateMachine`, `UISafeArea` kopyalarını kullanır; doğru kopyayı düzenle.
-- `Core/Events` kanalları ve `Gameplay/Gravity/GridGravityPlanner` kullanılmıyor. Gerçek gravity planlayıcısı `PuzzleDragController.TryCommitIndependentGravityGroup`.
+- `Core/Events` kanalları kullanılmıyor. Gerçek gravity planlayıcısı `PuzzleDragController.TryCommitIndependentGravityGroup`.
+- Saf kural çekirdeği dosyaları `Tests/Editor/CorePurityTests` ile korunur (UnityEngine, rastgelelik, saat yasak); listeye dosya eklerken bu testi güncelle.
 - `BlockPiece.prefab` composite'i Outlines; spawn'da `RuntimePieceFactory.ConfigureComposite` Polygons'a çevirir. Prefab değerine güvenme.
 - `ShredderPhysicsFreefall` (layer 9) yalnız kendisiyle çarpışır; freefall'da engel/harita teması yok (ADR-005, kasıtlı).
 - Combined block'ta shredder'a değen üye tek başına çıkar; joint'i map-exit'te kırılır ve spiral efekti o anda oynar, ortak tahtada kalır (ADR-009, ADR-008'in yerine).
