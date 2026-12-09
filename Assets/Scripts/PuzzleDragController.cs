@@ -1241,16 +1241,29 @@ namespace GravityPuzzle
                 GridGravityMove move = pendingGridGravityMoves.Dequeue();
                 PuzzlePiece piece = FindActivePiece(move.PieceId);
                 if (piece == null || piece.IsShredderInteractionLocked ||
-                    piece.GridFallView == null || !piece.GridFallView.CanPlay ||
                     !snapshot.TryGetPiece(move.PieceId, out PieceModel model))
                 {
-                    pendingGridGravityMoves.Clear();
-                    return playedAny;
+                    // The move is already committed on the grid; only its
+                    // presentation is skipped. Later moves still play.
+                    fallStartSpeedCaps.Remove(move.PieceId);
+                    continue;
                 }
 
                 GridCoordinate targetPivot = new GridCoordinate(
                     move.ToAnchor.X - model.PivotOffset.X,
                     move.ToAnchor.Y - model.PivotOffset.Y);
+                if (piece.GridFallView == null || !piece.GridFallView.CanPlay)
+                {
+                    // No fall view: show the committed target at once and
+                    // finish the fall, as a failed tween start does below.
+                    fallStartSpeedCaps.Remove(move.PieceId);
+                    piece.PrepareGridPresentationProfile();
+                    piece.SetGridPresentationPosition(
+                        GravityLevelGridCoordinates.FineCellToWorld(level, targetPivot));
+                    activeBoard.TrySetPieceState(piece, PieceState.Placed);
+                    continue;
+                }
+
                 piece.PrepareGridPresentationProfile();
                 GridCoordinate sourcePivot = new GridCoordinate(
                     move.FromAnchor.X - model.PivotOffset.X,

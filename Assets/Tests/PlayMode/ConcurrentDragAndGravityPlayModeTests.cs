@@ -357,6 +357,34 @@ namespace GravityPuzzle.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator QueuedGravityMoveForMissingPiece_DoesNotDropLaterMoves()
+        {
+            ConcurrentDragFixture fixture = new ConcurrentDragFixture();
+            try
+            {
+                fixture.Create(columns: 4, rows: 4, subdivisions: 4);
+                var falling = fixture.AddBlock(1, anchorX: 0, anchorY: 8, widthCells: 4, heightCells: 4);
+                fixture.InitializeBoard();
+
+                // A committed move whose piece has no runtime view is queued first.
+                // It must be skipped without discarding the real fall queued after it.
+                fixture.CommitGravityMove(1, fromX: 0, fromY: 8, toX: 0, toY: 0);
+                fixture.EnqueueGravityMove(99, fromX: 8, fromY: 8, toX: 8, toY: 0);
+                fixture.EnqueueGravityMove(1, fromX: 0, fromY: 8, toX: 0, toY: 0);
+                fixture.PlayQueuedGravityMoves();
+
+                Assert.That(fixture.IsFallAnimating(falling.piece), Is.True,
+                    "The move queued after the missing piece must still start its fall.");
+                yield return new WaitForSeconds(0.6f);
+                Assert.That(fixture.GetStateName(falling.model), Is.EqualTo("Placed"));
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+        }
+
         private sealed class ConcurrentDragFixture : IDisposable
         {
             private readonly List<UnityEngine.Object> cleanupObjects = new List<UnityEngine.Object>();
@@ -509,6 +537,32 @@ namespace GravityPuzzle.Tests.PlayMode
                 object[] args = { piece, Coord(anchorX, anchorY), null };
                 bool moved = (bool)BoardType.GetMethod("TryMovePieceOnGrid").Invoke(board, args);
                 Assert.That(moved, Is.True, "Test setup could not move the blocker on the grid.");
+            }
+
+            private static readonly Type GravityMoveType =
+                Type.GetType("GravityPuzzle.Gameplay.Gravity.GridGravityMove, Assembly-CSharp");
+
+            public void CommitGravityMove(int pieceId, int fromX, int fromY, int toX, int toY)
+            {
+                object move = Activator.CreateInstance(GravityMoveType, pieceId, Coord(fromX, fromY), Coord(toX, toY));
+                object[] args = { move, null };
+                bool committed = (bool)BoardType.GetMethod("TryCommitGridGravityMove").Invoke(board, args);
+                Assert.That(committed, Is.True, "Test setup could not commit the gravity move.");
+            }
+
+            public void EnqueueGravityMove(int pieceId, int fromX, int fromY, int toX, int toY)
+            {
+                object move = Activator.CreateInstance(GravityMoveType, pieceId, Coord(fromX, fromY), Coord(toX, toY));
+                object queue = DragControllerType
+                    .GetField("pendingGridGravityMoves", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(controller);
+                queue.GetType().GetMethod("Enqueue").Invoke(queue, new[] { move });
+            }
+
+            public void PlayQueuedGravityMoves()
+            {
+                object snapshot = BoardType.GetProperty("BoardSnapshot").GetValue(board);
+                Invoke(controller, "TryPlayQueuedGridGravityMoves", board, snapshot);
             }
 
             public void ReleaseDrag()
