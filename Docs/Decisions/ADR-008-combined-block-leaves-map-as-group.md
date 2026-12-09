@@ -16,8 +16,9 @@ again. The spring view travelled with the lower piece through all of this.
 ## Decision
 
 * When a joint-group member reaches the map exit, the whole group leaves if
-  every member's exposed branches rest on the exit lane, on empty space, or on
-  another member (`ShredderCatchZone.ContainsMapExitGroupFootprint`).
+  every member's exposed branches rest on the exit lane, or have a clear drop
+  (empty cells or other members) down to an open, unfrozen lane column
+  (`ShredderCatchZone.ContainsMapExitGroupFootprint`).
 * `BlockShredder` reserves every member, and
   `PrototypeBoard.TryEnterOpenFreefallGroupAtMapExit` clears all their grid
   footprints and enters `OpenFreefall` in one step. All members use the same

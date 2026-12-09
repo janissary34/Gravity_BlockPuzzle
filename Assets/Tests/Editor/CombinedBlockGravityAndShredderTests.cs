@@ -495,5 +495,58 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(supportedPartnerModel.State, Is.EqualTo(PieceState.Placed));
             Assert.That(exitMember.IsInOpenFreefall, Is.False);
         }
+
+        [Test]
+        public void ShredderCatchZone_HangingBranchWithObstacleFurtherBelow_IsNotAdmitted()
+        {
+            GravityLevelDefinition level = Track(CreateLevel(4, 6, 4));
+            ConfigureRuntimeLevel(level);
+
+            GameObject zoneGo = Track(new GameObject("CatchZone"));
+            zoneGo.AddComponent<BoxCollider2D>();
+            ShredderCatchZone zone = zoneGo.AddComponent<ShredderCatchZone>();
+            InvokeNonPublicMethod(zone, "Awake");
+            InvokeNonPublicMethod(zone, "OnEnable");
+            float shredY = -level.boardRows * 0.5f - 1.0f;
+            zone.Configure(new Vector2(0f, shredY - 5f), new Vector2(4f, 10f), shredY, 0.7f, 0.5f);
+
+            GameObject boardGo = Track(new GameObject("Board"));
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeNonPublicMethod(board, "OnEnable");
+
+            // Gamma shape: a 1x3 coarse column on the exit row plus a coarse arm
+            // at its top, hanging two coarse rows above the exit row.
+            List<GridCoordinate> cells = new List<GridCoordinate>();
+            for (int y = 0; y < 12; y++)
+            for (int x = 0; x < 4; x++)
+                cells.Add(new GridCoordinate(x, y));
+            for (int y = 8; y < 12; y++)
+            for (int x = 4; x < 8; x++)
+                cells.Add(new GridCoordinate(x, y));
+
+            GravityBoardGrid grid = new GravityBoardGrid(16, 24);
+            PieceModel gammaModel = new PieceModel(1, new GridCoordinate(0, 0), new GridCoordinate(0, 0), cells);
+            Assert.That(grid.TryPlace(gammaModel), Is.True);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { gammaModel },
+                new List<LevelBoardSnapshotIssue>()));
+
+            PuzzlePiece gammaPiece = CreateRuntimePieceStub(1, 0, 0, 1f, 3f, level);
+
+            Assert.That(
+                zone.ContainsMapExitFootprint(gammaPiece),
+                Is.True,
+                "A hanging arm with a clear drop to the exit row may leave with the piece.");
+
+            for (int y = 0; y < 4; y++)
+            for (int x = 4; x < 8; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            Assert.That(
+                zone.ContainsMapExitFootprint(gammaPiece),
+                Is.False,
+                "Freefall ignores obstacles, so an obstacle anywhere under a hanging arm must keep the piece on the grid.");
+        }
     }
 }

@@ -162,7 +162,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   3. `IsMovementLocked` (`Ice`, `Lock`, `Rope`) veya `IsShredderInteractionLocked` olmamalı.
   4. Reveal alanı koordinatörü serbest düşüşe izin vermeli (kapalı/kısmi kutu içinde kilitli olmamalı; `CanAdmitPieceAtMapExit` yalnızca görünür tahta dışı fizik engellerinin sütunla çakışmadığını doğrular).
   5. **Tüm Alt Dalların Açık Olması (`TryEvaluateMapExitMember`):**
-     - Parçanın her alt-uzantısı/kolu kontrol edilir (`cell.Y == 0` olmayan kolonlarda en azından altında `Empty` hücre bulunmalıdır; yani bir L-şekilli parçanın bir bacağı `Y = 0` çıkışına basarken diğer bacağı bir `Obstacle` veya başka parçanın üstüne takılı kalıyorsa parça shredder'a **giremez**!).
+     - Parçanın her alt-uzantısı/kolu kontrol edilir: `Y = 0`'a basmayan bir kolun altındaki sütun `Y = 0`'a kadar tamamen boş (veya aynı parça/grup) olmalı, o sütun shredder şeridinde olmalı ve donmuş olmamalıdır. Kolun altında herhangi bir yükseklikte engel, başka parça veya donmuş bölüm varsa parça shredder'a **giremez** (`IsHangingBranchDropClear`).
      - `cell.Y == 0` noktasındaki sütunlarda o coarse sütundaki `FrozenShredder` aktifse (`IsColumnFrozen` ve `RemainingCount > 0`) giriş **tamamen engellenir**.
      - En az bir hücresi aktif (donmamış) bir `Y = 0` shredder sütununa basıyor olmalıdır.
 - **Birleşik Blok (Combined Block) Çıkış Kuralı (`TryCaptureJointGroupAtMapExit` — ADR-008):**

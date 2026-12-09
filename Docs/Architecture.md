@@ -65,9 +65,12 @@ driven approach phase: Rigidbody2D is the only movement owner below the map
 until the cutter seam. This prevents an invisible reservation from making
 pieces above wait and prevents a second motor from slowing or repositioning
 the freefall body. Because freefall cannot touch obstacles or the map floor,
-admission also requires every other exposed branch of the footprint to have an
-empty cell below it; a branch resting on an obstacle, another piece, or the
-floor beside the lane keeps the piece under grid gravity.
+admission also requires every other exposed branch of the footprint to have a
+clear drop: every cell below it down to the exit row must be empty (or belong to
+the same piece or joint group), and that column must be inside the lane and not
+frozen. An obstacle, another piece or a frozen section anywhere under a hanging
+branch keeps the piece under grid gravity instead of letting freefall pass
+through it.
 
 A combined block leaves as one unit (ADR-008). When a joint-group member reaches
 the exit, `BlockShredder.TryCapturePiece` asks

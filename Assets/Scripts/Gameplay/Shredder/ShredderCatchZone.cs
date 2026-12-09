@@ -151,15 +151,42 @@ namespace GravityPuzzle
                     continue;
                 }
 
-                // Open freefall ignores obstacles and the map floor (ADR-005).
-                // A branch resting on anything other than the exit would pass
-                // through it, so keep the piece under grid gravity until that
-                // support is gone. Outside the grid reads as Blocked.
-                if (grid.GetCellState(below) != GridCellState.Empty)
+                // Open freefall ignores obstacles, board pieces and the map
+                // floor (ADR-005). A hanging branch would pass through anything
+                // in its column, so its whole drop to the exit row must be clear
+                // and must land in an open lane column.
+                if (!IsHangingBranchDropClear(board, level, grid, model, groupModels, cell))
                     return false;
             }
 
             return true;
+        }
+
+        private bool IsHangingBranchDropClear(
+            PrototypeBoard board,
+            GravityLevelDefinition level,
+            GravityBoardGrid grid,
+            PieceModel model,
+            List<PieceModel> groupModels,
+            GridCoordinate branchCell)
+        {
+            for (int y = branchCell.Y - 1; y >= 0; y--)
+            {
+                GridCoordinate probe = new GridCoordinate(branchCell.X, y);
+                // A lower cell of this piece or its group in the same column
+                // evaluates the rest of the column itself.
+                if (grid.TryGetOccupantId(probe, out int occupantId) &&
+                    (occupantId == model.Id || ContainsModelId(groupModels, occupantId)))
+                    return true;
+
+                // Outside the grid reads as Blocked.
+                if (grid.GetCellState(probe) != GridCellState.Empty)
+                    return false;
+            }
+
+            GridCoordinate exitCell = new GridCoordinate(branchCell.X, 0);
+            return IsInsideShredderLane(level, exitCell) &&
+                   !board.IsShredderFineColumnFrozen(branchCell.X);
         }
 
         private static bool ContainsModelId(List<PieceModel> models, int id)
