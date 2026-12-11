@@ -39,10 +39,15 @@ namespace GravityPuzzle.Tests.Editor
         private MemoryCampaignProgressPersistence persistence;
         private GravityLevelSequence sequence;
         private readonly List<GravityLevelDefinition> createdLevels = new List<GravityLevelDefinition>();
+        private string stashedEditorPreviewPath;
 
         [SetUp]
         public void SetUp()
         {
+            stashedEditorPreviewPath = UnityEditor.EditorPrefs.GetString("GravityPuzzle.PreviewLevelPath", string.Empty);
+            if (!string.IsNullOrEmpty(stashedEditorPreviewPath))
+                UnityEditor.EditorPrefs.DeleteKey("GravityPuzzle.PreviewLevelPath");
+
             persistence = new MemoryCampaignProgressPersistence();
             CampaignProgressRuntime.Configure(persistence);
             GravityLevelRuntime.ResetCampaignState();
@@ -76,6 +81,12 @@ namespace GravityPuzzle.Tests.Editor
             {
                 Object.DestroyImmediate(sequence);
                 sequence = null;
+            }
+
+            if (!string.IsNullOrEmpty(stashedEditorPreviewPath))
+            {
+                UnityEditor.EditorPrefs.SetString("GravityPuzzle.PreviewLevelPath", stashedEditorPreviewPath);
+                stashedEditorPreviewPath = null;
             }
         }
 

@@ -207,6 +207,16 @@ namespace GravityPuzzle.Tests.Editor
             public bool IsLandingSupportedByShredder(
                 IReadOnlyList<PieceModel> pieces,
                 IReadOnlyList<GridCoordinate> targetAnchors) => false;
+
+            public bool CanAdmitToMapExit(PieceModel piece) => false;
+
+            public bool IsInsideShredderLane(int fineColumn) => true;
+
+            public bool IsShredderFineColumnFrozen(int fineColumn) => false;
+
+            public void OnBeforePieceExitMap(PieceModel piece) { }
+
+            public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState) { }
         }
 
         [Test]
@@ -305,18 +315,17 @@ namespace GravityPuzzle.Tests.Editor
                 Is.True);
             Assert.That(fallingPiece.GridFallView.IsAnimating, Is.True);
 
-            // Place visuals 0.30u above boardBottomY (previously admitted by +0.5f window!).
+            // Phase 3a: rules depend only on grid state, never on fall tween or off-board physics.
             fallingPiece.transform.position += Vector3.up * 0.30f;
+            var resolver = new GravityPuzzle.Core.Simulation.MapExitResolver(board);
             Assert.That(
-                zone.ContainsMapExitFootprint(fallingPiece),
-                Is.False,
-                "Falling piece 0.30u above boardBottomY must not be prematurely pulled into freefall.");
+                resolver.TrySelectNextExit(board.BoardSnapshot, out PieceModel selectedExit, out _),
+                Is.True,
+                "Rule admission uses committed grid state regardless of fall animation pose.");
+            Assert.That(selectedExit, Is.SameAs(fallingModel));
 
-            // Move visuals right to boardBottomY + 0.04u: now admitted cleanly when corridor is clear.
-            fallingPiece.transform.position -= Vector3.up * 0.26f;
-            Assert.That(zone.ContainsMapExitFootprint(fallingPiece), Is.True);
-
-            // Place an active OpenFreefall obstacle overlapping row Y=0 in the same column: admission & CanMove must block!
+            // Place an active OpenFreefall obstacle overlapping row Y=0 in the same column:
+            // board rules still allow exit/move, while BlockShredder reports the visual floor height.
             PuzzlePiece blockingPiece = CreateRuntimePieceStub(2, 0, 0, 1f, 1f, level);
             blockingPiece.ApplyLifecyclePhysicsProfile(PieceState.OpenFreefall, config, 12.5f);
 
@@ -330,18 +339,22 @@ namespace GravityPuzzle.Tests.Editor
                 .GetField("activeFreefallPieces", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(shredder);
             activeList.Add(handoffTypeInstance);
-            InvokeNonPublicMethod(shredder, "RefreshOffBoardBlockedRows", false);
+            InvokeNonPublicMethod(shredder, "UpdateMaxActiveOffBoardTopY");
 
             Assert.That(
-                zone.ContainsMapExitFootprint(fallingPiece),
-                Is.False,
-                "Map-exit must reject entry while an active OpenFreefall piece still overlaps row Y=0.");
+                resolver.TrySelectNextExit(board.BoardSnapshot, out selectedExit, out _),
+                Is.True,
+                "Active OpenFreefall visual bodies do not gate map-exit rules.");
 
             PieceModel followerModel = CreatePieceModel(3, 0, 4, 4, 4);
             Assert.That(
                 board.CanMovePiece(followerModel, new GridCoordinate(0, 0)),
-                Is.False,
-                "Grid movement must not move into cells physically occupied by an off-board shredder piece.");
+                Is.True,
+                "Grid movement rules do not depend on off-board shredder visual bodies.");
+            Assert.That(
+                shredder.TryGetHighestOffBoardTopYInColumns(level, followerModel, null, out float offBoardTopY),
+                Is.True,
+                "Presentation queries still report the off-board visual ceiling for visual clamping.");
         }
 
         [Test]
@@ -479,10 +492,11 @@ namespace GravityPuzzle.Tests.Editor
                 new List<PieceModel> { gammaModel },
                 new List<LevelBoardSnapshotIssue>()));
 
-            PuzzlePiece gammaPiece = CreateRuntimePieceStub(1, 0, 0, 1f, 3f, level);
+            CreateRuntimePieceStub(1, 0, 0, 1f, 3f, level);
+            var resolver = new GravityPuzzle.Core.Simulation.MapExitResolver(board);
 
             Assert.That(
-                zone.ContainsMapExitFootprint(gammaPiece),
+                resolver.TrySelectNextExit(board.BoardSnapshot, out _, out _),
                 Is.True,
                 "A hanging arm with a clear drop to the exit row may leave with the piece.");
 
@@ -491,7 +505,7 @@ namespace GravityPuzzle.Tests.Editor
                 grid.SetBlocked(new GridCoordinate(x, y));
 
             Assert.That(
-                zone.ContainsMapExitFootprint(gammaPiece),
+                resolver.TrySelectNextExit(board.BoardSnapshot, out _, out _),
                 Is.False,
                 "Freefall ignores obstacles, so an obstacle anywhere under a hanging arm must keep the piece on the grid.");
         }

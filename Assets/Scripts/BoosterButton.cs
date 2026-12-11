@@ -77,7 +77,7 @@ namespace GravityPuzzle
         {
             get
             {
-                if (!hasBoosterType)
+                if (!HasBoosterType)
                     return 0;
 
                 int count = BoosterInventoryRuntime.Current.GetCount(boosterType);
@@ -287,6 +287,7 @@ namespace GravityPuzzle
 
         private void OnDestroy()
         {
+            BoosterFirstUseTutorialRuntime.UnregisterButton(this);
             SetIdleHintHighlighted(false);
         }
 

@@ -57,6 +57,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -175,6 +176,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -293,6 +295,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -411,6 +414,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -529,6 +533,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -647,6 +652,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -733,6 +739,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -819,6 +826,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -905,6 +913,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 0, y: 0}
       type: 0
@@ -970,8 +979,150 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 3, y: -1}
       type: 0
+  - pieceId: 348974936ce94175a0f82fa486ac61d2
+    name: Single 10
+    tutorialTargetId: 
+    visualId: 
+    paletteId: Purple
+    color: {r: 0.48199984, g: 0.3, b: 1, a: 1}
+    origin: {x: 0, y: 4}
+    quarterTurns: 0
+    specialBlockType: 0
+    frozenMoveCount: 0
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
+  - pieceId: 1eea7d0efc1847a0b08930c67d3bc558
+    name: Single 11
+    tutorialTargetId: 
+    visualId: 
+    paletteId: Pink
+    color: {r: 1, g: 0.3, b: 0.72000027, a: 1}
+    origin: {x: 32, y: 4}
+    quarterTurns: 0
+    specialBlockType: 0
+    frozenMoveCount: 0
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
   joints: []
-  boxes: []
+  boxes:
+  - areaId: cb068a42-7a13-4fa7-a8d7-81c26ba9952f
+    name: Box 1
+    bounds:
+      origin: {x: 0, y: 36}
+      size: {x: 16, y: 12}
+    editorLocked: 0
+    hiddenPieces: []
+    targetShredCount: 1
+  - areaId: 67589a3a-e28e-4a8f-84b9-5fb0df45ef52
+    name: Box 2
+    bounds:
+      origin: {x: 20, y: 36}
+      size: {x: 16, y: 12}
+    editorLocked: 0
+    hiddenPieces: []
+    targetShredCount: 1
+  - areaId: 5ed7a09e-54f7-4bba-b6d3-8705d28e9a85
+    name: Box 3
+    bounds:
+      origin: {x: 4, y: 0}
+      size: {x: 12, y: 12}
+    editorLocked: 0
+    hiddenPieces: []
+    targetShredCount: 1
+  - areaId: 77f4ab04-b2b4-4319-b647-abe14461a6fd
+    name: Box 4
+    bounds:
+      origin: {x: 20, y: 0}
+      size: {x: 12, y: 12}
+    editorLocked: 0
+    hiddenPieces: []
+    targetShredCount: 1
   elevators:
   - areaId: 2a7dccfa-ad0b-4460-bf67-c3f25579adb0
     name: Elevator 1
@@ -1095,5 +1246,6 @@ MonoBehaviour:
     quarterTurns: 0
     color: {r: 0.38, g: 0.42, b: 0.55, a: 1}
   shredders: []
+  frozenShredderSections: []
   inactiveBoardCells: []
   inactiveFineCells: []

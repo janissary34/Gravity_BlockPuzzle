@@ -6,7 +6,7 @@
 * The board grid/matrix is authoritative for occupancy and gameplay rules.
 * Piece transforms, colliders, sprites, VFX, and tweens represent gameplay state; they do not define it.
 * Haptics are presentation-only. `HapticFeedbackConfig` owns cue presets, per-cue cooldowns, priorities, and the global minimum interval; `RuntimePieceFactoryBootstrap` configures the centralized `HapticFeedbackRuntime`. Gameplay owners notify it only after a successful authoritative outcome. `HapticFeedbackRuntime` decides whether a cue plays (preference, cooldown, global interval with higher-priority bypass); the third-party `Assets/MOST_HapticFeedback` package is the only device backend (iOS UIKit presets / Android waveforms, its own Xcode post-process and VIBRATE manifest). Shredder feedback is a repeating preset tick driven by `BlockShredder`'s feed tick from real cutter contact until every concurrent feed ends, and haptics stop on app pause, preference disable, or scene teardown.
-* Sound cues are presentation-only. `SoundFeedbackConfig` owns the clip sets and volumes; `RuntimePieceFactoryBootstrap` configures the centralized `SoundFeedbackRuntime` with that config and its own 2D `AudioSource`. Each cue plays its clips in shuffled rounds so the same clip rarely repeats. `ButtonClickSound` (added to game buttons by `Gravity Puzzle/Audio/Wire Sound Feedback`) plays the click cue on interactable clicks; `PuzzleDragController` plays the drop cue, with the valid-drop haptic, only after a committed valid drop; a rejected drop plays the invalid-drop haptic and the piece shake instead. `HammerBooster` plays the hammer-break cue only when a hit takes effect (cell removed, ice chipped, or Box counter lowered). Cues respect the `GravityPuzzle.SoundEnabled` preference. `PuzzlePiece` plays a quiet ice counter-step cue when ice counters drop and an ice-break cue when ice fully melts (each once per frame, since every ice counter drops together), and a key-unlock cue when a Key flies into its Lock and opens it (not on a Hammer break). `RopeBadgePresentation` plays a scissor-cut cue as a flown-in Scissor's blades close on its rope (not on a Hammer break), once per frame. `JointSpringPresenter` plays a spring-break cue whenever combined-block springs break apart (map exit or shredder seam), once per frame. `BombExplosionPresentation` plays the bomb-explosion cue at the burst moment. A cue with two or more clips never repeats the same clip back to back. `BlockShredder` plays the piece-completed cue when a feed finishes a whole piece (once per frame); completions within `ShredderComboResetSeconds` of each other rise in pitch by a semitone step up to a cap. That pitch is set on a dedicated combo `AudioSource` on the bootstrap so other one-shots never inherit it; without that source the cue plays at base pitch on the shared source. `LevelProgressManager` plays the rate-limited bar-fill cue as shredded voxels fill the progress bar; it plays on that same combo source, so it carries the current combo pitch.
+* Sound cues are presentation-only. `SoundFeedbackConfig` owns the clip sets and volumes; `RuntimePieceFactoryBootstrap` configures the centralized `SoundFeedbackRuntime` with that config and its own 2D `AudioSource`. Each cue plays its clips in shuffled rounds so the same clip rarely repeats. `PrototypeBootstrap.BeginLevelEntrance` plays `LevelEntranceClips` once per frame when board pieces animate onto the screen at level start. `ButtonClickSound` (added to game buttons by `Gravity Puzzle/Audio/Wire Sound Feedback`) plays the click cue on interactable clicks; `PuzzleDragController` plays the drop cue, with the valid-drop haptic, only after a committed valid drop; a rejected drop plays the invalid-drop haptic and the piece shake instead. `HammerBooster` plays target-specific audio on effective hits: `HammerBombDefuse` on armed Bomb defusal, `HammerLockBreak` on Lock break, `HammerRopeBreak` on Rope break (each falling back to `HammerBreak` if unassigned), `HammerBreak` on normal cells/Boxes/frozen shredders, and suppresses `HammerBreak` on Ice blocks so `PuzzlePiece`'s foregrounded `IceCounterStep` (`HammerIceCounterStepVolume`) or `IceBroken` cue stands out cleanly. Cues respect the `GravityPuzzle.SoundEnabled` preference. `PuzzlePiece` plays a quiet ice counter-step cue when ice counters drop and an ice-break cue when ice fully melts (each once per frame, since every ice counter drops together), and a key-unlock cue when a Key flies into its Lock and opens it (not on a Hammer break). `RopeBadgePresentation` plays a scissor-cut cue as a flown-in Scissor's blades close on its rope (not on a Hammer break), once per frame. `JointSpringPresenter` plays a spring-break cue whenever combined-block springs break apart (map exit or shredder seam), once per frame. `BombExplosionPresentation` plays the bomb-explosion cue at the burst moment. `TimerBooster` plays the Freeze Timer entrance swish, center ticking loop, and post-freeze flight swish on a dedicated prewarmed `AudioSource` (`FreezeTimerAudioSource.prefab`) so each stage stops cleanly on transition, then triggers `FreezeTimerImpact` on arrival. `RocketBooster` plays `RocketEntrance` while flying onto the board, `RocketLatch` when locking onto the target piece or Box, and `RocketLaunch` on take-off, synchronized with `TweenConfig` rocket timings. A cue with two or more clips never repeats the same clip back to back. `BlockShredder` plays the piece-completed cue when a feed finishes a whole piece (once per frame); completions within `ShredderComboResetSeconds` of each other rise in pitch by a semitone step up to a cap. That pitch is set on a dedicated combo `AudioSource` on the bootstrap so other one-shots never inherit it; without that source the cue plays at base pitch on the shared source. `LevelProgressManager` plays the rate-limited bar-fill cue as shredded voxels fill the progress bar; it plays on that same combo source, so it carries the current combo pitch.
 * Booster unlock milestones, initial unlock grants, and first-clear periodic completion rewards are data-driven by `BoosterEconomyConfig`. `RuntimePieceFactoryBootstrap` configures `BoosterEconomyRuntime` with `BoosterEconomyService`, `BoosterInventoryRuntime.Current`, and `PlayerPrefsBoosterEconomyPersistence`. `PrototypeBoard` notifies `BoosterEconomyRuntime.Current.ProcessFirstTimeLevelCompletion` only on authoritative level completion (replays do not re-grant), while `BoosterButton`, `NewBoosterPanelView`, and `BoosterFirstUseTutorialCoordinator` read unlock levels from the same service and receive live quantity/unlock refreshes via `IPlayerBoosterInventory.CountChanged`.
 * Campaign level persistence is owned by `CampaignProgressRuntime` (`ICampaignProgressPersistence` / `PlayerPrefsCampaignProgressPersistence`), configured at boot in `RuntimePieceFactoryBootstrap.Awake`. `GravityLevelRuntime` restores the saved 0-based `LevelSequence` index on initial launch (`FindLevelToPlay`, ignored during editor level previews), saves changes when stepping levels or restarting, and records the next unlocked level when `PrototypeBoard` clears a board (`SaveCompletedLevelProgression`) without mutating the active win panel's level display.
 * Level completion is committed by `PrototypeBoard` as soon as every authoritative piece is `Despawned` and no reveal content is pending: it enters `LevelComplete` and raises the cleared events in that frame. `LevelProgressManager`'s final voxel flights and slider fill are presentation only and never gate that transition; they gate only the win panel reveal, which opens when they finish or after `TweenConfig.LevelCompleteRevealMaxDelay`, whichever comes first.
@@ -43,56 +43,56 @@ sole composition root.
 
 ## Shredder admission and temporary physics
 
-Grid gravity is a rule of the plain C# simulation core
-(`Core/Simulation/GravityResolver`, ADR-010). `PrototypeBoard.TryResolveGravity`
-runs it on events (board occupancy changes, `WakeUpGravity`, game-state and
-entrance-lock changes), never on an idle poll: every resting `Placed` piece or
-combined group the board rules allow (`IBoardRuleQueries`, implemented by
-`PrototypeBoard`: movement locks, reveal areas, shredder support) drops to its
-landing in one step, lowest landing first and smallest piece id on ties, until
-the board is at rest. A group falls as one; a support under any member stops
-all of them. Downward traversal consults `CanMovePiece` (reveal areas and, until
-map exit moves into the core, off-board freefall bodies) at each step. A group
-whose commit fails is excluded for that resolve; a resolve that reaches
-pieces x fine rows commits logs an error and stops. Moved pieces stay `Placed`
-at their landing, so the vacated path is open at once and animation never
-delays the rule; grid gravity does not enter `Falling`.
+Grid gravity and map-exit admission are rules of the plain C# simulation core
+(`Core/Simulation/BoardSimulationResolver`, `GravityResolver`,
+`MapExitResolver`, ADR-010). `PrototypeBoard.TryResolveSimulation` runs them on
+events (board occupancy changes, `WakeUpGravity`, game-state and entrance-lock
+changes), never on an idle poll: each pass settles resting `Placed` pieces or
+combined groups (`IBoardRuleQueries`, implemented by `PrototypeBoard`: movement
+locks, reveal areas, shredder support) lowest landing first, then admits the
+lowest-Y (smallest piece id tie-break) eligible `Placed` piece whose footprint
+reaches row `0` in an unfrozen shredder lane with clear hanging branches. Each
+committed exit clears its grid cells, breaks its joints (ADR-009), transitions
+to `OpenFreefall`, and immediately applies Frozen Shredder countdown, Box progress,
+and Key/Scissor consumption before the next pass, while Ice counter decrements
+and thaw (`DestroyedPieceCount` / `RefreshFreezeState`) wait until the piece
+actually enters the shredder cutter (`TryCaptureFreefallPieceAtCutter` ->
+`NotifyPieceDestroyed`, matching Hammer/Rocket destruction and Key/Scissor badge
+flights). A commit/iteration bound logs an
+error and stops any rule loop. Moved pieces stay `Placed` at their landing and
+board rules never consult `PieceGridFallView.IsAnimating` or off-board
+`BlockShredder` physics bodies.
 
-`PuzzleDragController.PlayResolvedGravityMoves` plays the committed moves in
-commit order. A piece still falling extends its running fall to the new landing
-at its current speed; a piece in a release snap finishes the snap and then falls
-on from the snap target (`FinishGridReleasePresentation`). Every grid fall uses
-the same `TweenConfig` acceleration curve, so a new fall starts no faster than
-an animating fall below it in a shared column and no slower than one above it
-(`ResolveFallStartSpeedBounds`). While off-board freefall pieces exist,
-`FixedUpdate` requests a resolve every step, because a landing refused for
-overlapping their bodies clears without an event; this bridge goes away when
-map exit joins the core.
+`PuzzleDragController.PlayResolvedGravityMoves` plays committed gravity moves
+(coalesced per piece when cascaded in one resolve) followed by
+`BlockShredder.BeginCommittedOpenFreefall` for committed exits. Every grid fall
+uses the same `TweenConfig` acceleration curve, keeping start speed bounded by
+adjacent falls in shared columns (`ResolveFallStartSpeedBounds`), while
+`PieceGridFallView.SetVisualFloorCenterY` prevents falling visuals from visually
+overlapping active off-board freefall/feed bodies or slower falls below them;
+non-exiting settling holds expire on a visual timeout (`MaxOffBoardVisualWaitSeconds`)
+so presentation queues never deadlock, and dragging across any fall or hold
+clears the clamp and finishes it at once (`FinishFallsCrossingSelection`).
+`FixedUpdate` runs zero rule polling while idle.
 
-`BlockShredder` owns admission to each authored `ShredderCatchZone`, but does
-not reserve a queue, lane, or grid column. A piece whose authoritative footprint
-reaches the map-bottom exit in that zone enters `HandoffToPhysics` immediately:
-targeting is locked and `PrototypeBoard` atomically clears its grid footprint
-and enters `OpenFreefall` at that same exit boundary. There is no transform-
-driven approach phase: Rigidbody2D is the only movement owner below the map
-until the cutter seam. This prevents an invisible reservation from making
-pieces above wait and prevents a second motor from slowing or repositioning
-the freefall body. Because freefall cannot touch obstacles or the map floor,
-admission also requires every other exposed branch of the footprint to have a
-clear drop: every cell below it down to the exit row must be empty (or belong to
-the same piece), and that column must be inside the lane and not
-frozen. An obstacle, another piece or a frozen section anywhere under a hanging
-branch keeps the piece under grid gravity instead of letting freefall pass
-through it.
+`BlockShredder` owns visual off-board presentation (`OpenFreefall` and the
+cutter `Shredding` feed) after map-exit admission has already been committed by
+the simulation core. There is no transform-driven approach phase: `Rigidbody2D`
+owns vertical freefall descent until the cutter seam while presentation never
+mutates grid occupancy or destruction counters. Because freefall visuals ignore
+obstacles and the map floor, `MapExitResolver` requires at least one bottom-row
+(`y = 0`) cell inside an unfrozen shredder lane and every hanging branch column
+above row `0` to have an unobstructed empty drop down to an unfrozen shredder
+lane.
 
 A combined block member leaves alone (ADR-009). When a joint-group member
-passes the per-piece exit check, `BlockShredder.TryCapturePiece` sends only that
-member to `OpenFreefall`; `PrototypeBoard.TryEnterOpenFreefallAtMapExit` breaks
-its joints at once, while each spring rides down with the member and snaps when
-it reaches the cutter line (`JointSpringPresenter.UpdateShredderSprings`,
-presentation only). Partners stay on the grid and
-fall, rest or exit on their own. A partner is not an exit surface: a hanging
-branch above a partner keeps the member on the grid.
+commits map exit in `BoardSimulationResolver`, `OnBeforePieceExitMap` transfers
+its spring presentation (`JointSpringPresenter.PrepareForShredder`) right before
+its joints break in `PieceJointGraph`; each carried spring snaps when reaching
+the cutter line (`JointSpringPresenter.UpdateShredderSprings`, presentation
+only). Partners stay on the grid and fall, rest or exit on their own. A partner
+is not an exit surface: a hanging branch above a partner keeps the member on
+the grid.
 
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer
@@ -109,39 +109,37 @@ straight drop; any drift is restored and logged once). No grid reservation,
 queue, drag, or targeting logic owns it after that release.
 
 Grid drag, gravity presentation, and release snap are transform-owned by
-`PieceGridFallView`; they do not tween the non-simulated grid Rigidbody2D. Active
-dragging tracks sub-cell offset within `(-1, 1)` fine cells so a piece steps onto a
-fine cell at `±1` without visual snaps, applies bounded `1:1` corner beveling around
-blocked diagonals and adjacent `±1` fine-cell corridor openings (so 1-block pieces glide
-smoothly into exact 1-block gaps without snapping or catching), and shows a
+`PieceGridFallView`; they do not tween the non-simulated grid Rigidbody2D. Active dragging tracks sub-cell offset within `(-1, 1)` fine cells in pure
+integer fixed-point `1/1024` ticks via `Core/Simulation/DragMoveResolver` +
+`DragSessionState` so a piece steps onto a fine cell at `±1024` ticks without
+visual snaps or float drift, applies bounded `1:1` corner beveling around
+blocked diagonals and adjacent `±1` fine-cell corridor openings (so 1-block pieces
+glide smoothly into exact 1-block gaps without snapping or catching), and shows a
 piece grabbed mid-fall or mid-snap at its committed cells at once, while every drag
-end/interruption gates through `PuzzleDragController` + `GridReleaseSnapPlanner` so
-resting `Placed` pieces stay aligned to canonical coarse-block coordinates
-(`Anchor % subdivisions == 0`) without falling back to unsnapped half-block commits. Gravity preserves 1-fine-cell
+end/interruption and resettle gates through `Core/Simulation/ReleaseSnapResolver`
++ `GridReleaseSnapPlanner` so resting `Placed` pieces stay aligned to canonical
+coarse-block coordinates (`Anchor % subdivisions == 0`) without falling back to
+unsnapped half-block commits. Gravity preserves 1-fine-cell tracking when a piece
 tracking when a piece is transitively supported by an active shredder `Reserved`
 reservation or an off-board `OpenFreefall`/`Shredding` cell protruding above the board
 bottom (traversing across both grid support links and `PieceJointGraph` edges for
 cantilevered combined blocks), and otherwise trims non-shredder falls to canonical coarse
 rows; coarse Box partial-exposure row gates (`RevealAreaCoordinator`) likewise quantize
-to whole `subdivisions` rows. `BlockShredder` prevents grid movement and map-exit
-admission into cells still physically overlapped by active `OpenFreefall` or unclipped
-`Shredding` pieces and wakes gravity whenever a fine column's blocked row drops;
-`PuzzleDragController` (`[DefaultExecutionOrder(-50)]`) runs before `BlockShredder`
-(`[DefaultExecutionOrder(0)]`), defers boundary capture while a co-falling joint
-partner is finishing its tween, and admits a piece whose fall still animates only
-once its visual cells reach the board bottom (`ShredderCatchZone.IsMapExitMemberAdmitted`
-checks `PieceGridFallView.IsAnimating`; the model is already `Placed` at its landing).
-Gravity resolves immediately while a drag is active (on committed fine-grid drag
+to whole `subdivisions` rows. `BlockShredder` exposes off-board visual cell
+heights (`TryGetHighestOffBoardTopYInColumns`) solely for visual fall clamping
+(`PieceGridFallView.SetVisualFloorCenterY`) and never gates board rules or
+wakes grid gravity for off-board transform movement. Gravity resolves immediately
+while a drag is active (on committed fine-grid drag
 steps and wakeups) without waiting for any fall or the drag to finish. A dragged
 selection never waits for a fall: a fall whose remaining visual sweep crosses the
-selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`,
-presentation only). `PuzzleDragController` clamps overhanging sub-cell drag
-remainders after gravity commits, while `CommitDragEnd` canonical release snapping
-remains strictly grid-authoritative. If every canonical candidate is blocked at
-release (a transient blocker such as a shredder follower or an off-board freefall
-footprint), the piece holds its release cell and joins
-`pendingCanonicalResettlePieces`; each gravity resolve retries the same snap rules
-until a reachable canonical anchor opens. Within `OpenFreefall`, `BlockShredder`
+selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`, presentation only). `PuzzleDragController`
+clamps overhanging sub-cell drag remainders through `DragMoveResolver` after
+gravity commits, while `ReleaseSnapResolver` owns canonical release snapping,
+fallback order, and delayed resettle strictly from grid state. If every canonical
+candidate is blocked at release (a transient blocker such as a shredder follower
+or an off-board freefall footprint), the piece holds its release cell and joins
+`pendingCanonicalResettlePieces`; each gravity resolve retries the same snap
+rules until a reachable canonical anchor opens. Within `OpenFreefall`, `BlockShredder`
 topologically orders freefall pieces per shared X column (`under` before `above`)
 instead of scalar lowest-Y alone and softly caps unobstructed seam arrivals so
 intersecting/interlocking or tall pieces cannot invert or pop upward on entry. Gravity
@@ -167,25 +165,27 @@ never observe a one-frame registration gap or post-physics feed lag. It does not
 take transform or Rigidbody ownership before the cutter transition, so it cannot
 block or slow a piece in the open freefall area.
 
-Frozen shredder gate: `ShredderCatchZone.ContainsMapExitFootprint` rejects a
-piece when any of its exposed bottom-row (`y = 0`) cells lies in a fine column
-whose shredder section is frozen (`PrototypeBoard.IsShredderFineColumnFrozen`),
-and `ContainsPhysicsIslandFootprint` rejects any member with a cell in a frozen
-column. A blocked piece stays `Placed` on the bottom row, supports pieces above
-it, and can still be dragged sideways onto an open column. Because boundary
-capture runs every `PuzzleDragController.Update`, waiting pieces that are not
-held are captured on the first update after their section thaws.
+Frozen shredder gate: `MapExitResolver` (reading `IBoardRuleQueries.IsShredderFineColumnFrozen`)
+rejects a piece when any of its exposed bottom-row (`y = 0`) cells or hanging
+branch landing columns lies in a fine column whose shredder section is frozen
+(`PrototypeBoard.IsShredderFineColumnFrozen`). A blocked piece stays `Placed`
+on the bottom row, supports pieces above it, and can still be dragged sideways
+onto an open column. Thawing a frozen section immediately calls `WakeUpGravity`
+so waiting pieces exit in the same deterministic resolve step.
 
-`ShredderCatchZone` validates physical capture using per-cell geometry and then
-confirms the authoritative grid state. `CollisionBounds` is not used to decide
-capture or candidate order for irregular shapes. Pieces supported above a feed
-may remain in normal `Placed`/occupied grid state or enter a prevalidated
-temporary physics island. In both cases each piece is admitted independently
-when its own coordinate reaches the catch zone. Temporary Unity physics never
-owns gameplay admission or queue progress. The physics mouth has vertical guides
-only: support members freeze lateral movement and rotation on handoff, and their
-lowest cell crossing the capture half-space promotes them immediately. No
-horizontal shelf may retain a member below the cutter.
+Level outcome evaluation (`Core/Simulation/BoardOutcomeResolver`, ADR-010):
+`PrototypeBoard` delegates Win (`Completed` / `LogicallyWonPendingPresentation`),
+timer-expiry/bomb failure checks, `IsFinalRemainingPiece`, and timer continue
+eligibility (`CanResumeAfterTimerExpiry`) to `BoardOutcomeResolver`. Once all
+playable pieces leave the board (`OpenFreefall`, `Shredding`, or `Despawned`)
+with no pending reveal content, `logicalWinLocked` pauses timer countdown and
+prevents timer-expiry failure while off-board visual feeds finish; `CompleteLevel`
+transitions `GameState` to `LevelComplete` once all pieces reach `Despawned`.
+
+`ShredderCatchZone.ContainsFreefallCutterFootprint` validates cutter arrival
+using per-cell geometry rather than collider enclosing bounds. The older
+`ShredderPhysicsIsland` / physics-mouth admission path has been removed (3c);
+off-board `OpenFreefall` and `Shredding` bodies exist solely for presentation.
 
 ## Current level construction
 

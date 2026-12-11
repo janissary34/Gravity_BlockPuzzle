@@ -57,6 +57,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: -10, y: 6}
       type: 0
@@ -111,6 +112,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 10, y: 8}
       type: 0
@@ -238,5 +240,6 @@ MonoBehaviour:
     quarterTurns: 0
     color: {r: 0.38, g: 0.42, b: 0.55, a: 1}
   shredders: []
+  frozenShredderSections: []
   inactiveBoardCells: []
   inactiveFineCells: []

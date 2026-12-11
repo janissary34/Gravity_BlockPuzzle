@@ -2351,6 +2351,23 @@ namespace GravityPuzzle.Editor
 
         private bool IsLinkedToAnotherRope(PieceDefinition ropePiece, string scissorId, out string otherRopeName)
         {
+            return IsScissorLinkedToAnotherRope(level, ropePiece, scissorId, out otherRopeName);
+        }
+
+        /// <summary>
+        /// Returns true if another Rope piece in <paramref name="level"/> already links
+        /// <paramref name="scissorId"/>.
+        /// </summary>
+        public static bool IsScissorLinkedToAnotherRope(
+            GravityLevelDefinition level,
+            PieceDefinition ropePiece,
+            string scissorId,
+            out string otherRopeName)
+        {
+            otherRopeName = null;
+            if (level == null || string.IsNullOrEmpty(scissorId))
+                return false;
+
             foreach (PieceDefinition candidate in level.EnumerateAllPieceDefinitions())
             {
                 if (candidate == null || candidate == ropePiece ||
@@ -2363,8 +2380,45 @@ namespace GravityPuzzle.Editor
                 return true;
             }
 
-            otherRopeName = null;
             return false;
+        }
+
+        /// <summary>
+        /// A Scissor piece appears in a Rope's Add Scissor menu only when it is not
+        /// already bound to another Rope piece.
+        /// </summary>
+        public static bool CanShowScissorInRopeMenu(
+            GravityLevelDefinition level,
+            PieceDefinition ropePiece,
+            PieceDefinition candidate)
+        {
+            if (level == null || ropePiece == null || candidate == null || candidate == ropePiece ||
+                candidate.specialBlockType != PieceSpecialBlockType.Scissor ||
+                string.IsNullOrEmpty(candidate.pieceId))
+                return false;
+
+            return !IsScissorLinkedToAnotherRope(level, ropePiece, candidate.pieceId, out _);
+        }
+
+        /// <summary>
+        /// Returns true when <paramref name="scissorPiece"/> can be added as a new link
+        /// on <paramref name="ropePiece"/> (under cap, not duplicate, not bound to another Rope).
+        /// </summary>
+        public static bool CanAddRopeScissor(
+            GravityLevelDefinition level,
+            PieceDefinition ropePiece,
+            PieceDefinition scissorPiece)
+        {
+            if (level == null || ropePiece == null || scissorPiece == null || scissorPiece == ropePiece ||
+                string.IsNullOrEmpty(scissorPiece.pieceId))
+                return false;
+
+            if (ropePiece.ropeScissorPieceIds != null &&
+                (ropePiece.ropeScissorPieceIds.Count >= PieceDefinition.MaxRopeScissorCount ||
+                 ropePiece.ropeScissorPieceIds.Contains(scissorPiece.pieceId)))
+                return false;
+
+            return !IsScissorLinkedToAnotherRope(level, ropePiece, scissorPiece.pieceId, out _);
         }
 
         private void ShowRopeScissorMenu(PieceDefinition ropePiece, Rect buttonRect)
@@ -2376,14 +2430,14 @@ namespace GravityPuzzle.Editor
             bool hasScissor = false;
             foreach (PieceDefinition candidate in level.EnumerateAllPieceDefinitions())
             {
-                if (candidate == null || candidate == ropePiece ||
-                    candidate.specialBlockType != PieceSpecialBlockType.Scissor)
+                if (!CanShowScissorInRopeMenu(level, ropePiece, candidate))
                     continue;
 
                 hasScissor = true;
                 PieceDefinition scissor = candidate;
                 string itemLabel = $"{GetScissorPairLabel(scissor.pieceId)} {scissor.name}";
-                if (ropePiece.ropeScissorPieceIds.Contains(scissor.pieceId))
+                if (ropePiece.ropeScissorPieceIds != null &&
+                    ropePiece.ropeScissorPieceIds.Contains(scissor.pieceId))
                     menu.AddDisabledItem(new GUIContent(itemLabel + " (linked)"));
                 else
                     menu.AddItem(new GUIContent(itemLabel), false, () => AddRopeScissor(ropePiece, scissor));
@@ -2395,7 +2449,8 @@ namespace GravityPuzzle.Editor
                 PieceDefinition candidate = level.pieces[index];
                 if (candidate == null || candidate == ropePiece ||
                     (candidate.specialBlockType != PieceSpecialBlockType.Normal &&
-                     candidate.specialBlockType != PieceSpecialBlockType.Ice))
+                     candidate.specialBlockType != PieceSpecialBlockType.Ice) ||
+                    IsScissorLinkedToAnotherRope(level, ropePiece, candidate.pieceId, out _))
                     continue;
 
                 if (!hasNormal && hasScissor)
@@ -2416,15 +2471,11 @@ namespace GravityPuzzle.Editor
 
         private void AddRopeScissor(PieceDefinition ropePiece, PieceDefinition scissorPiece)
         {
-            if (level == null || ropePiece == null || scissorPiece == null || scissorPiece == ropePiece ||
-                string.IsNullOrEmpty(scissorPiece.pieceId))
+            if (!CanAddRopeScissor(level, ropePiece, scissorPiece))
                 return;
 
             if (ropePiece.ropeScissorPieceIds == null)
                 ropePiece.ropeScissorPieceIds = new List<string>();
-            if (ropePiece.ropeScissorPieceIds.Count >= PieceDefinition.MaxRopeScissorCount ||
-                ropePiece.ropeScissorPieceIds.Contains(scissorPiece.pieceId))
-                return;
 
             Undo.RecordObject(level, "Add Rope Scissor");
             if (scissorPiece.specialBlockType != PieceSpecialBlockType.Scissor)

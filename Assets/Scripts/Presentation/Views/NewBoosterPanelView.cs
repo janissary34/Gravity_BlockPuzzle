@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
@@ -42,6 +43,21 @@ namespace GravityPuzzle.Presentation.Views
 
         public static string GetFeatureTargetNameForLevel(int levelNumber)
         {
+            return GetFeatureTargetNameForLevel(levelNumber, GravityLevelRuntime.ActiveSequenceLevels);
+        }
+
+        /// <summary>
+        /// Resolves the New Booster / New Feature popup slot for <paramref name="levelNumber"/>.
+        /// Booster milestones come from <see cref="BoosterEconomyRuntime"/>; blocker milestones
+        /// come from the first level in <paramref name="sequenceLevels"/> introducing each mechanic.
+        /// </summary>
+        public static string GetFeatureTargetNameForLevel(
+            int levelNumber,
+            IReadOnlyList<GravityLevelDefinition> sequenceLevels)
+        {
+            if (levelNumber < 1)
+                return null;
+
             if (BoosterEconomyRuntime.Current.TryGetUnlockedBoosterForLevel(levelNumber, out BoosterRewardType unlockedBooster))
             {
                 return unlockedBooster switch
@@ -53,17 +69,151 @@ namespace GravityPuzzle.Presentation.Views
                 };
             }
 
+            if (sequenceLevels != null && sequenceLevels.Count > 0)
+                return ResolveIntroducedFeatureFromSequence(levelNumber, sequenceLevels);
+
             return levelNumber switch
             {
-                5 => "CombinedBlock",
-                8 => "Ice_block",
-                16 => "BombBlock",
-                23 => "Box",
-                32 => "Elevator",
-                53 => "KeyLock",
-                60 => "RopeBlock",
+                8 => "CombinedBlock",
+                16 => "Ice_block",
+                23 => "BombBlock",
+                33 => "Box",
+                47 => "Elevator",
+                64 => "KeyLock",
+                79 => "RopeBlock",
                 _ => null
             };
+        }
+
+        private static string ResolveIntroducedFeatureFromSequence(
+            int levelNumber,
+            IReadOnlyList<GravityLevelDefinition> sequenceLevels)
+        {
+            bool seenCombined = false;
+            bool seenIce = false;
+            bool seenBomb = false;
+            bool seenBox = false;
+            bool seenElevator = false;
+            bool seenKeyLock = false;
+            bool seenRope = false;
+
+            int validLevelNumber = 0;
+            for (int index = 0; index < sequenceLevels.Count; index++)
+            {
+                GravityLevelDefinition level = sequenceLevels[index];
+                if (level == null)
+                    continue;
+
+                validLevelNumber++;
+                ScanLevelFeatures(
+                    level,
+                    out bool hasCombined,
+                    out bool hasIce,
+                    out bool hasBomb,
+                    out bool hasBox,
+                    out bool hasElevator,
+                    out bool hasKeyLock,
+                    out bool hasRope);
+
+                if (validLevelNumber == levelNumber)
+                {
+                    if (!seenCombined && hasCombined) return "CombinedBlock";
+                    if (!seenIce && hasIce) return "Ice_block";
+                    if (!seenBomb && hasBomb) return "BombBlock";
+                    if (!seenBox && hasBox) return "Box";
+                    if (!seenElevator && hasElevator) return "Elevator";
+                    if (!seenKeyLock && hasKeyLock) return "KeyLock";
+                    if (!seenRope && hasRope) return "RopeBlock";
+                    return null;
+                }
+
+                seenCombined |= hasCombined;
+                seenIce |= hasIce;
+                seenBomb |= hasBomb;
+                seenBox |= hasBox;
+                seenElevator |= hasElevator;
+                seenKeyLock |= hasKeyLock;
+                seenRope |= hasRope;
+            }
+
+            return null;
+        }
+
+        private static void ScanLevelFeatures(
+            GravityLevelDefinition level,
+            out bool hasCombined,
+            out bool hasIce,
+            out bool hasBomb,
+            out bool hasBox,
+            out bool hasElevator,
+            out bool hasKeyLock,
+            out bool hasRope)
+        {
+            hasCombined = level.joints != null && level.joints.Count > 0;
+            hasBox = level.boxes != null && level.boxes.Count > 0;
+            hasElevator = level.elevators != null && level.elevators.Count > 0;
+            hasIce = false;
+            hasBomb = false;
+            hasKeyLock = false;
+            hasRope = false;
+
+            ScanPieceListFeatures(level.pieces, ref hasIce, ref hasBomb, ref hasKeyLock, ref hasRope);
+
+            if (level.boxes != null)
+            {
+                for (int i = 0; i < level.boxes.Count; i++)
+                {
+                    BoxRevealDefinition box = level.boxes[i];
+                    if (box != null)
+                        ScanPieceListFeatures(box.hiddenPieces, ref hasIce, ref hasBomb, ref hasKeyLock, ref hasRope);
+                }
+            }
+
+            if (level.elevators != null)
+            {
+                for (int i = 0; i < level.elevators.Count; i++)
+                {
+                    ElevatorRevealDefinition elevator = level.elevators[i];
+                    if (elevator != null)
+                        ScanPieceListFeatures(elevator.hiddenPieces, ref hasIce, ref hasBomb, ref hasKeyLock, ref hasRope);
+                }
+            }
+        }
+
+        private static void ScanPieceListFeatures(
+            List<PieceDefinition> pieces,
+            ref bool hasIce,
+            ref bool hasBomb,
+            ref bool hasKeyLock,
+            ref bool hasRope)
+        {
+            if (pieces == null)
+                return;
+
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PieceDefinition piece = pieces[i];
+                if (piece == null)
+                    continue;
+
+                if (piece.frozenMoveCount > 0)
+                    hasIce = true;
+
+                switch (piece.specialBlockType)
+                {
+                    case PieceSpecialBlockType.Bomb:
+                        hasBomb = true;
+                        break;
+                    case PieceSpecialBlockType.Key:
+                    case PieceSpecialBlockType.Lock:
+                        hasKeyLock = true;
+                        break;
+                    case PieceSpecialBlockType.Scissor:
+                    case PieceSpecialBlockType.Rope:
+                        hasRope = true;
+                        break;
+                }
+            }
         }
 
         public static bool IsBoosterMilestoneLevel(int levelNumber)

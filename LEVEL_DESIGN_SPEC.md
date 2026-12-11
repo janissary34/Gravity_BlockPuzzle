@@ -70,11 +70,11 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 
 ### 2.4 Engeller (`ObstacleDefinition`) ve Pinler (`PinDefinition`)
 - **Engeller (`ObstacleDefinition`):**
-  - **Dayanak:** `Assets/Scripts/Core/Grid/LevelBoardSnapshotBuilder.cs` (`MarkObstacles`), `Assets/Scripts/Level/GravityLevelRuntime.cs` (`CreateObstacles`), `Assets/Scripts/Presentation/Views/LevelRuntimeRoot.cs` (`RentObstacleCollision`), `Assets/Scripts/PrototypeBootstrap.cs` (statik `PrototypeBootstrap.RegisterPhysicsIslandGridBlocker`).
-  - **Kurallar:** `usesGridCells == true` ise `gridCell` ve `sizeInGridCells` (coarse) `subdivisions` ile çarpılarak fine grid'de `Blocked` işaretlenir. `usesGridCells == false` (legacy) ise `centreCell` etrafında `sizeInFineCells` boyutu kadar `Blocked` işaretlenir. Her iki yolda da `quarterTurns % 2 != 0` ise en-boy yer değiştirir. Her engel için oluşturulan collider `physicsIslandGridBlockerColliders` listesine eklenir; ancak shredder giriş kabulü (`CanAdmitPieceAtMapExit`) bu listeyi kullanmaz.
+  - **Dayanak:** `Assets/Scripts/Core/Grid/LevelBoardSnapshotBuilder.cs` (`MarkObstacles`), `Assets/Scripts/Level/GravityLevelRuntime.cs` (`CreateObstacles`), `Assets/Scripts/Presentation/Views/LevelRuntimeRoot.cs` (`RentObstacleCollision`).
+  - **Kurallar:** `usesGridCells == true` ise `gridCell` ve `sizeInGridCells` (coarse) `subdivisions` ile çarpılarak fine grid'de `Blocked` işaretlenir. `usesGridCells == false` (legacy) ise `centreCell` etrafında `sizeInFineCells` boyutu kadar `Blocked` işaretlenir. Her iki yolda da `quarterTurns % 2 != 0` ise en-boy yer değiştirir.
 - **Pinler (`PinDefinition`):**
   - **Dayanak:** `Assets/Scripts/Level/GravityLevelRuntime.cs` (`CreatePin`), `Assets/Scripts/PrototypeBootstrap.cs` (`CreateStaticCircle`).
-  - **BELİRSİZ / Ölü Kod Durumu:** `PinDefinition` sahnede üzerinde `CircleCollider2D` olan statik bir daire objesi oluşturur (`CreateStaticCircle`). Pinlerin tek başka etkisi, `GravityLevelDefinition.CountOpenEmptyBottomRows` hesabında içerik sayılmalarıdır (shredder düşme boşluğunu etkiler). `LevelBoardSnapshotBuilder` `level.pins` listesini okumaz ve `GravityBoardGrid` üzerinde `Blocked` işaretlemesi yapmaz; `CreateStaticCircle` da collider'ı `physicsIslandGridBlockerColliders` listesine kaydetmez. Normal grid oyununda parçaların collider'ları kapalı ve `Body.simulated = false` olduğu için pinlerin mevcut grid/yerçekimi/sürükleme kurallarına etkisi **yoktur** (yalnızca legacy fizik prototipinden kalma olma ihtimali vardır — geliştirici sorusu olarak aşağıda listelenmiştir).
+  - **BELİRSİZ / Ölü Kod Durumu:** `PinDefinition` sahnede üzerinde `CircleCollider2D` olan statik bir daire objesi oluşturur (`CreateStaticCircle`). Pinlerin tek başka etkisi, `GravityLevelDefinition.CountOpenEmptyBottomRows` hesabında içerik sayılmalarıdır (shredder düşme boşluğunu etkiler). `LevelBoardSnapshotBuilder` `level.pins` listesini okumaz ve `GravityBoardGrid` üzerinde `Blocked` işaretlemesi yapmaz. Normal grid oyununda parçaların collider'ları kapalı ve `Body.simulated = false` olduğu için pinlerin mevcut grid/yerçekimi/sürükleme kurallarına etkisi **yoktur**.
 
 ### 2.5 `PieceCellType.Hook` Hücreleri
 - **Dayanak:** `Assets/Scripts/Level/GravityLevelDefinition.cs` (`PieceCellType`), `Assets/Scripts/Core/Grid/LevelBoardSnapshotBuilder.cs` (`HasBlockCells`, `CreatePieceModel`), `Assets/Scripts/Gameplay/Pieces/RuntimePieceFactory.cs` (`BuildPartGeometry`).
@@ -98,43 +98,42 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
     2. `IsShredderInteractionLocked` (`HandoffToPhysics`, `OpenFreefall`, `Shredding`, aktif freefall/shredding kaydı) ise.
     3. `RevealAreaCoordinator.CanBeginInteraction(member)` `false` dönüyorsa (ör. kapalı/kısmen açık kutu içi veya engele dayanmamış kutu içeriği).
     4. Üyelerden biri `Placed` veya `Dragging` durumunda değilse. Düşüş animasyonu süren parça `Placed` olduğu için yakalanabilir; görseli anında commit edilmiş hücresine oturur (görsel fark grid hamlesine çevrilmez).
-  - `CanBeginPieceInteraction` geçen ilk dokunuş `PrototypeBoard.StartTimer()` çağırır (timer başlar, `Playing`'e geçilir). `StartTimer`, `TryBeginPieceDrag`'den önce çağrılır; sürükleme bu adımda reddedilse bile timer başlar. Bu **kasıtlıdır**: geçerli bir parçaya ilk dokunuş hamle sayılır.
+  - `TryBeginPieceDrag` geçip seçilen parça tahtada hareket edebiliyorsa (`HasValidIdleHintMove(piece)` veya ilk grid adımı `TryCommitSelectedStep`) `PrototypeBoard.StartTimer()` çağrılır (timer başlar, `Playing`'e geçilir). Tamamen sıkışmış veya kilitli parçaya dokunmak timer'ı başlatmaz ve idle-hint sayacını sıfırlamaz.
   - Sürükleme başlarken grup üyeleri `PieceState.Dragging` durumuna geçer, ancak grid üzerindeki `Occupied` hücreleri **korunur**.
 
 ### 3.2 Grid Üzerinde Sürükleme ve Köşe Yuvarlama (Sub-Cell Stepping & Beveling)
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`TryMoveSelectedPieceOnGrid`, `TryResolveBlockedAxis`, `FinishFallsCrossingSelection`), `Assets/Scripts/Core/Grid/FineGridDragStepper.cs` (`TryGetTraversalSteps`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.CanMovePiece`).
+- **Dayanak:** `Assets/Scripts/Core/Simulation/DragMoveResolver.cs`, `DragSessionState.cs`, `Assets/Scripts/Core/Grid/FineGridDragStepper.cs` (`TryGetTraversalSteps`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryApplyDragDeltaFixed`, `CanMovePiece`, `CanMovePieceGroupBy`), `Assets/Scripts/PuzzleDragController.cs` (`TryMoveSelectedPieceOnGrid`, `FinishFallsCrossingSelection`).
 - **Kurallar:**
-  - Hareket fine-cell adım adım (`1` fine hücre) hesaplanır. Çok hücreli diyagonal farklarda `FineGridDragStepper` önce büyük ekseni dener; eşitlikte X eksenine öncelik verir.
-  - Birleşik parçalarda (`PieceJointGraph`) tüm grup aynı `(dx, dy)` ötelemesiyle `PrototypeBoard.CanMovePieceGroupBy` → `Grid.CheckGroupPlacementIgnoringMembers` üzerinden kontrol edilir.
+  - Hareket fine-cell adım adım (`1` fine hücre) ve `1/1024` fine hücre tamsayı hassasiyetiyle (`DragSessionState.FixedScale = 1024`) hesaplanır. Çok hücreli diyagonal farklarda `FineGridDragStepper` önce büyük ekseni dener; eşitlikte X eksenine öncelik verir.
+  - Birleşik parçalarda (`PieceJointGraph`) tüm grup aynı `(dx, dy)` ötelemesiyle `DragMoveResolver` → `Grid.CheckGroupPlacementIgnoringMembers` üzerinden kontrol edilir.
   - **Düşen parçanın boşalttığı yol hemen açıktır:** Sürükleme, düşüş animasyonunu beklemez. Sürüklenen grup, animasyonu süren bir düşüşün kalan görsel aralığına girerse o düşüş görsel olarak anında inişine tamamlanır (`FinishFallsCrossingSelection`). Bu yalnızca görseldir; kural yalnız grid'e bakar.
   - **Serbest Düşüş / Shredding Alanı Engeli (`PrototypeBoard.CanMovePiece`):** Tahta dışındaki `OpenFreefall` / `Shredding` parçaların ayak iziyle çakışan hareketlere ve `RevealAreaCoordinator.CanMovePiece` engellerine izin verilmez.
-  - **1:1 Köşe Yuvarlama (Beveling / Funneling - `TryResolveBlockedAxis`):** Ana eksen tıkandığında ve parça bir alt hücre sınırını en az `SubCellAxisDeadzone` (`0.02f`) kadar aşmışsa, tek fine hücrelik kaydırmayla diğer eksende yol açılıyorsa sistem parçayı `1` fine hücre yana kaydırarak köşeden geçmesine yardım eder.
-  - Tam fine hücre dışında, seçili parça fine hücre biriminde yaklaşık `±0.99996` aralığında görsel alt-hücre kaydırması alabilir (`fineDragRemainder`; sınır adımı başarısız olduğunda sıkıştırılır); ancak **tüm oyun kuralları fine grid koordinatı üzerinden işler**.
+  - **1:1 Köşe Yuvarlama (Beveling / Funneling - `DragMoveResolver.TryResolveBlockedAxis`):** Ana eksen tıkandığında ve parça bir alt hücre sınırını `AxisDeadzoneTicks` (`20` tick ≈ `0.02` fine hücre) üstünde aşmışsa, tek fine hücrelik kaydırmayla diğer eksende yol açılıyorsa sistem parçayı `1` fine hücre yana kaydırarak köşeden geçmesine yardım eder.
+  - Tam fine hücre dışında, seçili parça fine hücre biriminde `±1023/1024` aralığında görsel alt-hücre kaydırması tutabilir (`DragSessionState.RemainderTicks` → `fineDragRemainder`; sınır adımı başarısız olduğunda sıkıştırılır); ancak **tüm oyun kuralları fine grid koordinatı üzerinden işler**.
   - Bir engele veya kilitli parçaya çarpıp başladığı hücrede kalan sürüklemelerde çekilen mesafe yeterliyse (`PuzzlePiece.IsBlockedDragAttempt`) bırakma anında titreşim geri bildirimi (`PlayRejectShake`) tetiklenir.
 
 ### 3.3 Bırakma ve Kanonik Hizalama (Canonical Snap Release)
-- **Dayanak:** `Assets/Scripts/PuzzleDragController.cs` (`CommitDragEnd`, `TryCommitCanonicalSnapRelease`, `TryRestoreDragEndFallback`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.CanTraversePieceGroupTo`), `Assets/Scripts/Core/Grid/GridReleaseSnapPlanner.cs` (`IsCanonicalAnchor`, `CollectCanonicalCandidates`).
+- **Dayanak:** `Assets/Scripts/Core/Simulation/ReleaseSnapResolver.cs`, `DragMoveResolver.cs` (`CanTraverseGroupTo`), `Assets/Scripts/Core/Grid/GridReleaseSnapPlanner.cs` (`IsCanonicalAnchor`, `CollectCanonicalCandidates`), `Assets/Scripts/PrototypeBootstrap.cs` (`TryCommitCanonicalSnapRelease`, `TryRestoreDragEndFallback`, `TryResettlePendingCanonical`), `Assets/Scripts/PuzzleDragController.cs` (`CommitDragEnd`).
 - **Kurallar:**
   - Parça bırakıldığında (`CommitDragEnd`), yalnızca altındaki grid boşsa değil **kanonik (coarse grid hizalı) koordinata** oturmak zorundadır: `Anchor.X % subdivisions == 0 && Anchor.Y % subdivisions == 0` (`GridReleaseSnapPlanner.IsCanonicalAnchor`).
   - Bırakmada seçili parçanın anchor'ı için kanonik adaylar şu sırayla denenir (`GridReleaseSnapPlanner.CollectCanonicalCandidates`): yuvarlanmış hedef, görsel ve grid anchor'ını çevreleyen köşeler, son kanonik sürükleme noktası, kanonik başlangıç noktası, ardından ±2 coarse hücrelik 5x5 tarama. Birleşik grupta önce tüm üyelerin kanonik kalması şartı aranır, bulunamazsa bu şart olmadan tekrar denenir.
   - Parça grubu yalnızca mevcut konumdan aday konuma engel aşmadan (`CanTraversePieceGroupTo`) ulaşabiliyorsa oraya oturur; duvar/parça arkasından ışınlanamaz.
   - **Fallback Sırası (`TryRestoreDragEndFallback`):** Geçerli hiçbir kanonik aday bulunamazsa sırasıyla (1) son kanonik sürükleme noktası (`lastCanonicalDragAnchor`), (2) sürükleme başlangıç noktası (`selectedPieceStartAnchor`) — ikisi de yalnızca kanonikse ve oraya engelsiz ulaşılabiliyorsa — veya (3) mevcut konum denenir. (3) kanonik olmayabilir; bu durumda parça bekleme listesine alınır (`pendingCanonicalResettlePieces`) ve engel kalkınca her yerçekimi çözümünde aynı snap kurallarıyla en yakın ulaşılabilir kanonik noktaya oturtulur (`TryResettlePendingCanonicalPieces`). Kanonik snap başarısız olduğunda, geri dönüş başarılı olsun olmasın `PlayRejectShake` oynatılır.
-  - **Mid-Drag Shredder Yakalaması:** Sürükleme sırasındaki seçili parça (`selectedPiece` veya aynı `jointGroup` içindeki ortağı), `PuzzleDragController.CapturePiecesAtShredderBoundary` tarafından **bilinçli olarak atlanır** (`KnownIssues.md` ile uyumlu). Parça ancak bırakıldıktan sonra veya seçili değilken alt çıkıştan yakalanır.
+  - **Mid-Drag Shredder Yakalaması:** Sürükleme sırasındaki seçili parça ve aynı `jointGroup` içindeki ortakları `Dragging` durumundadır; `MapExitResolver` yalnızca `Placed` durumunu kabul ettiği ve `IBoardRuleQueries.CanAdmitToMapExit` seçili parçaları kapattığı için sürüklenen parça bırakılana kadar shredder'a alınmaz (`KnownIssues.md` ile uyumlu). Parça ancak bırakıldıktan sonra alt çıkıştan yakalanır.
 
 ---
 
 ## 4. Yerçekimi (Gravity) Sistemi
 
 ### 4.1 Çözüm, Sıralama ve Eşzamanlı Düşüş
-- **Dayanak:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (`ResolveToRest`), `Assets/Scripts/Core/Simulation/IBoardRuleQueries.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryResolveGravity`), `Assets/Scripts/PuzzleDragController.cs` (`AdvanceGridGravityPresentation`, `PlayResolvedGravityMoves`).
+- **Dayanak:** `Assets/Scripts/Core/Simulation/BoardSimulationResolver.cs`, `GravityResolver.cs`, `MapExitResolver.cs`, `Assets/Scripts/Core/Simulation/IBoardRuleQueries.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryResolveSimulation`), `Assets/Scripts/PuzzleDragController.cs` (`AdvanceGridGravityPresentation`, `PlayResolvedGravityMoves`).
 - **Kurallar:**
-  - Yerçekimi saf C# çekirdekte (`GravityResolver`) **tek adımda tahta durana kadar** çözülür; sonuç animasyon zamanlamasından bağımsızdır (ADR-010).
-  - Çözüm olaylarla tetiklenir: `WakeUpGravity`, tahta doluluk değişikliği, oyun durumu ve giriş kilidi değişikliği. Boştayken her adımda yeniden planlama yapılmaz. Geçici istisna: tahta dışında freefall parçası varken `FixedUpdate` her adımda çözüm ister (bu gövdelerle çakışma kuralı olaysız kalkar; harita çıkışı çekirdeğe taşınınca kalkacak).
-  - Katılım: parça `Placed` olmalı, çalışan bir runtime parçası olmalı, `IsShredderInteractionLocked` olmamalı ve `CanPieceParticipateInGravity` (`IsMovementLocked` değil, `RevealAreaCoordinator.CanParticipateInGravity`) geçmeli. Joint grubunun **herhangi** bir üyesi geçmezse tüm grup düşmez. Animasyon durumu (süren düşüş, bırakma snap'i) katılımı etkilemez.
-  - **Öncelik:** İniş Y'si en düşük grup önce commit edilir; eşitlikte en küçük parça kimliği kazanır. Her commit sonrası seçim baştan yapılır; böylece alttakinin boşalttığı yere üstteki aynı çözümde iner.
-  - Grup tek parça gibi düşer: herhangi bir üyenin altındaki destek tüm grubu durdurur. Aşağı her adımda `PrototypeBoard.CanMovePiece` (reveal alanları, tahta dışı freefall gövdesi çakışması) sorulur.
-  - Commit'i başarısız olan grup o çözüm için dışarıda bırakılır. Commit sayısı `parça sayısı × fine satır sayısı`'na ulaşırsa çözüm durur ve hata logu yazılır.
-  - **Eşzamanlı Düşüş (görsel):** Hamleler commit sırasıyla oynatılır. Düşüşü süren parçanın yeni hamlesi, süren animasyonun hedefini aynı hızla uzatır. Bırakma snap'i süren parça önce snap hedefine varır, sonra oradan inişine düşer. Tüm grid düşüşleri aynı ivme eğrisini kullanır; yeni düşüş, paylaşılan sütunda altında düşen parçanın o anki hızından hızlı, üstünde düşen parçanın hızından yavaş başlamaz (`ResolveFallStartSpeedBounds`; çelişkide üst sınır kazanır).
+  - Yerçekimi ve harita çıkışı saf C# çekirdekte (`BoardSimulationResolver`) **tek adımda tahta durana kadar** birlikte çözülür; sonuç animasyon zamanlamasından ve tahta dışı fizik gövdelerinden bağımsızdır (ADR-010).
+  - Çözüm yalnızca olaylarla tetiklenir: `WakeUpGravity`, tahta doluluk değişikliği, oyun durumu ve giriş kilidi değişikliği. Boştayken ve tahta dışı freefall parçaları varken `FixedUpdate` kural polling'i yapmaz.
+  - Katılım: parça `Placed` olmalı, çalışan bir runtime parçası olmalı, `IsShredderInteractionLocked` olmamalı ve `CanPieceParticipateInGravity` (`IsMovementLocked` değil, `RevealAreaCoordinator.CanParticipateInGravity`) geçmeli. Joint grubunun **herhangi** bir üyesi geçmezse tüm grup düşmez. Animasyon durumu katılımı etkilemez.
+  - **Öncelik:** İniş Y'si en düşük grup önce commit edilir; eşitlikte en küçük parça kimliği kazanır. Her çıkış commit'inden sonra sayaçlar düşer ve yerçekimi yeniden çözülür.
+  - Grup tek parça gibi düşer: herhangi bir üyenin altındaki destek tüm grubu durdurur. Aşağı her adımda `PrototypeBoard.CanMovePiece` (yalnızca reveal alanları ve hareket kilitleri; fizik gövdeleri sorulmaz) kontrol edilir.
+  - **Eşzamanlı Düşüş (görsel):** Çekirdek hamleleri parça bazında birleştirilir ve commit sırasıyla oynatılır. Altındaki off-board freefall/besleme gövdesi veya daha yavaş düşüş varsa görsel Y, alt parçanın tepe Y'sinin üzerinde kelepçelenir (`PieceGridFallView.SetVisualFloorCenterY`, bekleme zaman aşımı `MaxOffBoardVisualWaitSeconds = 2.5f`); sürükleme önceliği kesişen görsel kelepçeleri anında bitirir.
 
 ### 4.2 Kanonik Y Kırpma vs. Shredder Altı Takip
 - **Dayanak:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (`TryPlanGroupFall`, `TryTrimToCanonicalY`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.HasTransitiveShredderSupportBelow`).
@@ -154,35 +153,35 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - `GravityLevelDefinition.shredderCount` hiçbir yerde okunmaz (ölü alan). `shredders` dizisi yalnızca level editör penceresi (`GravityLevelEditorWindow`) tarafından okunur; çalışma anında kullanılmaz.
 
 ### 5.2 Harita Çıkış Kabulü (Map-Exit Admission / `OpenFreefall`)
-- **Dayanak:** `Assets/Scripts/Gameplay/Shredder/ShredderCatchZone.cs` (`ContainsMapExitFootprint`, `TryEvaluateMapExitMember`), `Assets/Scripts/BlockShredder.cs` (`TryCapturePiece`, `CanAdmitPieceAtMapExit`), `Assets/Scripts/PuzzleDragController.cs` (`CapturePiecesAtShredderBoundary`; `Update`, `FixedUpdate` ve iniş anında çağrılır, `TryCapturePiece`'in tek çağırıcısıdır).
+- **Dayanak:** `Assets/Scripts/Core/Simulation/MapExitResolver.cs`, `BoardSimulationResolver.cs`, `Assets/Scripts/PrototypeBootstrap.cs` (`IBoardRuleQueries`, `OnPieceCommittedMapExit`), `Assets/Scripts/BlockShredder.cs` (`BeginCommittedOpenFreefall`), `Assets/Scripts/PuzzleDragController.cs` (`BeginCommittedOffBoardFreefall`).
 - **Bir parçanın shredder'a girebilmesi (ve `OpenFreefall`'a geçmesi) için tüm koşullar:**
-  1. `GameState` aktif olmalı (`Playing` — veya level son an kontrolü).
-  2. Parça durumu `Placed` veya `Dragging` olmalı. Düşüş animasyonu süren parça (`PieceGridFallView.IsAnimating`) yalnızca en alt hücre kenarı `-boardRows * 0.5f + 0.08f` sınırına indiğinde yakalanır; model zaten iniş hücresinde olduğu için kapı görsel varışa bakar. **Seçili/sürüklenen parça (`selectedPiece` ve ortakları) bırakılana kadar atlanır.**
+  1. Sahnede aktif shredder bölgesi (`ShredderCatchZone`) bulunmalı.
+  2. Parça durumu `Placed` olmalı (düşüş animasyonu süresi kuralı geciktirmez). **Seçili/sürüklenen parça (`IsSelected`) bırakılana kadar atlanır.**
   3. `IsMovementLocked` (`Ice`, `Lock`, `Rope`) veya `IsShredderInteractionLocked` olmamalı.
-  4. Reveal alanı koordinatörü serbest düşüşe izin vermeli (kapalı/kısmi kutu içinde kilitli olmamalı; `CanAdmitPieceAtMapExit` engel collider'larına bakmaz; yalnızca parçanın hücrelerinin tahta dışındaki aktif `OpenFreefall` / kesilmemiş `Shredding` parçalarıyla çakışmadığını doğrular).
-  5. **Tüm Alt Dalların Açık Olması (`TryEvaluateMapExitMember`):**
-     - Parçanın her alt-uzantısı/kolu kontrol edilir: `Y = 0`'a basmayan bir kolun altındaki sütun `Y = 0`'a kadar tamamen boş (veya aynı parçanın hücresi) olmalı; birleşik ortak da engel sayılır, o sütun shredder şeridinde olmalı ve donmuş olmamalıdır. Kolun altında herhangi bir yükseklikte engel, başka parça veya donmuş bölüm varsa parça shredder'a **giremez** (`IsHangingBranchDropClear`).
-     - `cell.Y == 0` noktasındaki sütunlarda o coarse sütundaki `FrozenShredder` bölümü donmuşsa (`PrototypeBoard.IsShredderFineColumnFrozen` → `FrozenShredderCoordinator.IsFineColumnFrozen`) giriş **tamamen engellenir**.
+  4. Reveal alanı koordinatörü serbest düşüşe izin vermeli (`CanParticipateInGravity` — kapalı/kısmi kutu içinde kilitli olmamalı).
+  5. **Tüm Alt Dalların Açık Olması (`MapExitResolver`):**
+     - Parçanın her alt-uzantısı/kolu kontrol edilir: `Y = 0`'a basmayan bir kolun altındaki sütun `Y = 0`'a kadar tamamen boş (veya aynı parçanın hücresi) olmalı; birleşik ortak da engel sayılır, o sütun shredder şeridinde olmalı ve donmuş olmamalıdır. Kolun altında herhangi bir yükseklikte engel, başka parça veya donmuş bölüm varsa parça shredder'a **giremez**.
+     - `cell.Y == 0` noktasındaki sütunlarda o coarse sütundaki `FrozenShredder` bölümü donmuşsa (`PrototypeBoard.IsShredderFineColumnFrozen`) giriş **tamamen engellenir**.
      - En az bir hücresi aktif (donmamış) bir `Y = 0` shredder sütununa basıyor olmalıdır.
+  - **Öncelik ve Sayaçlar:** Aynı adımda birden fazla parça uygunsa önce en düşük dünya `Y` hücresine sahip parça, eşitlikte en küçük kimlik seçilir. Çıkış commit edildiği anda `Grid.ClearPiece` çalışır, `DestroyedPieceCount` artar; `Ice`, `Box` ve `FrozenShredder` sayaçları hemen düşer ve `Key`/`Scissor` kimlikleri tüketilmiş işaretlenir.
 - **Birleşik Blok (Combined Block) Çıkış Kuralı (ADR-009):**
   - Birleşik bloğun shredder'a değen üyesi, yukarıdaki koşulları tek başına sağlıyorsa **yalnız** o üye `OpenFreefall`'a geçer.
-  - Bağı (joint) kural olarak tam bu anda kopar (`PrototypeBoard.TryEnterOpenFreefallAtMapExit` → `BreakJointsForPiece`). Yay görseli üyeyle birlikte iner ve kesici hizasına gelince kopma efektiyle kopar (`JointSpringPresenter.PrepareForShredder` → `UpdateShredderSprings`, `BlockShredder.TickFreefallPieces`).
+  - Bağı (joint) kural olarak çekirdekte çıkış anında kopar (`PieceJointGraph.RemoveJointsForMember`). Yay görseli üyeyle birlikte iner (`OnBeforePieceExitMap` → `JointSpringPresenter.PrepareForShredder`) ve kesici hizasına gelince kopma efektiyle kopar (`BlockShredder.TickFreefallPieces`).
   - Diğer üyeler tahtada kalır; desteksiz kalırlarsa yerçekimiyle düşer, shredder'a ulaşırlarsa onlar da tek tek girer.
 
-### 5.3 `OpenFreefall` -> `Shredding` Aşamaları
-- **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`TickFreefallPieces`, `LimitFreefallDescentAboveObstacles`, `TryCaptureFreefallPieceAtCutter`, `FeedPieceIntoShredder`), `Assets/Scripts/PuzzlePiece.cs` (`TryBeginShredderExitHandoff`, `TryBeginOffBoardFreefallShredding`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.TryEnterOpenFreefallAtMapExit`, `TryBeginOffBoardShredding`).
+### 5.3 `OpenFreefall` -> `Shredding` Aşamaları (Sunum)
+- **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`BeginCommittedOpenFreefall`, `TickFreefallPieces`, `LimitFreefallDescentAboveObstacles`, `TryCaptureFreefallPieceAtCutter`, `FeedPieceIntoShredder`), `Assets/Scripts/PuzzlePiece.cs` (`TryBeginOffBoardFreefallShredding`).
 - **Kurallar:**
-  - `OpenFreefall` başladığında grid üzerindeki hücreler `PrototypeBoard.TryEnterOpenFreefallAtMapExit` içinde temizlenir (`Grid.ClearPiece`) ve parça `BlockShredder.activeFreefallPieces` listesine eklenir. Üstteki parçalar hemen yerçekimi ile aşağı kaymaya başlayabilir.
+  - Çekirdek harita çıkışını (`OpenFreefall`) commit ettikten sonra parça düşüş animasyonunu tamamlayınca (ya da zaten `ExitAnchor`'daysa hemen) `BlockShredder.BeginCommittedOpenFreefall` üzerinden görsel serbest düşüşe devredilir. Bu aşama görsel sunumdur; grid hücrelerini veya sayaçları yeniden değiştirmez.
   - Parça `ShredderPhysicsFreefall` fizik katmanında (`KeepFreefallVertical` ile X ekseni ve rotasyon kilitli, yalnızca dikey `Dynamic` düşüş) ivmelenir; hızı `PhysicsFreefallMaxSpeed` ile sınırlanır.
   - Aynı anda düşen veya altta beslenen başka bir parça varsa üstteki parça onun tepesine bindirilmez (`LimitFreefallDescentAboveObstacles` hız ve konumu üstte tutar).
-  - Parçanın en alt kenarı `cutterSeamY = ShredY - WheelRadius * GearClippingRatio` sınırını geçtiğinde (`BlockShredder.TryCaptureFreefallPieceAtCutter` → `PuzzlePiece.TryBeginOffBoardFreefallShredding`):
-    - **Destruction tetiklenir:** `ReportDestroyed` burada çağrılır (`DestroyedPieceCount` artar, `Ice` sayaçları düşer, `FrozenShredder` sayacı düşer, `Box` sayacı düşer, `Key`/`Scissor` uçuşu burada başlar!).
+  - Parçanın en alt kenarı `cutterSeamY = ShredY - WheelRadius * GearClippingRatio` sınırını geçtiğinde (`TryCaptureFreefallPieceAtCutter` → `PuzzlePiece.TryBeginOffBoardFreefallShredding`):
+    - **`Ice`/`Box`/`FrozenShredder` sayaçları harita çıkışında sayıldığı için burada ikinci kez artırılmaz; ancak `Key`/`Scissor` uçuş animasyonları (`NotifyPieceDestroyed`) bu anda kesici hattından başlatılır** (kilidin varışta açılması ADR-006/ADR-007'yi korur).
     - `PieceState.Shredding` durumuna geçilir ve `FeedPieceIntoShredder` korutini parçayı kinematik olarak aşağı çekip render seviyesinde keser (`clipBounds`, voxel VFX ve ses). Maksimum güvenlik süresi `FeedPieceIntoShredder` içinde yerel `maxTime = 6.0f` değeridir.
   - Feed bittiğinde `TryDespawnPieceFromGrid` çalışır ve parça havuza iade edilir (`PieceState.Despawned`).
 
-### 5.4 Legacy `ShredderPhysicsIsland` Yolu
-- **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`TryStartPhysicsIsland`), `Assets/Scripts/Gameplay/Shredder/ShredderPhysicsIsland.cs`, `Assets/Scripts/PuzzlePiece.cs` (`TryBeginShredderHandoff`, `TryEnterShredderPhysicsIslandHandoff`).
-- **BELİRSİZ / Ölü Kod Durumu:** `BlockShredder.TryStartPhysicsIsland` (`private`) ve `PuzzlePiece.TryBeginShredderHandoff` (`public`) metotlarının aktif çağırıcısı **bulunmamaktadır**; aktif yol `PuzzleDragController.CapturePiecesAtShredderBoundary` → `BlockShredder.TryCapturePiece` (`OpenFreefall` hattı) üzerindendir. `PuzzlePiece.AdvanceShredderGridReleaseFrontier` da hiç çağrılmaz. Bu sınıfların yalnızca legacy/yedek kalıntı olup olmadığı belirsizdir.
+### 5.4 Kaldırılan Legacy Fizik Yolları (3c)
+- `ShredderPhysicsIsland`, `BlockShredder.TryCapturePiece`, `ShredderCatchZone.ContainsMapExitFootprint`, `PrototypeBoard.TryEnterOpenFreefallAtMapExit` ve `PuzzlePiece.AdvanceShredderGridReleaseFrontier` kalıntıları 3c aşamasında temizlenmiştir; harita çıkışı yalnızca `BoardSimulationResolver` → `BlockShredder.BeginCommittedOpenFreefall` hattından ilerler.
 
 ### 5.5 Shredder Combo Sistemi
 - **Dayanak:** `Assets/Scripts/Infrastructure/Services/SoundFeedbackRuntime.cs` (`ShredderPieceCompleted`, `NextShredderComboStep`), `Assets/Scripts/Config/SoundFeedbackConfig.cs` (`shredderComboResetSeconds` = 1.2, `shredderComboSemitoneStep`, `shredderComboMaxSteps` = 7), `Assets/Scripts/BlockShredder.cs` (feed bitişi).
@@ -204,7 +203,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
   - Kalan buz sayacı: `Mathf.Max(0, frozenUntilDestroyedCount - (board.DestroyedPieceCount + hammerIceHitCount))`.
   - Herhangi bir parça shredder kesim aşamasına geçtiğinde, Rocket bir parçayı tahta dışına çıkarıp yok ettiğinde, Hammer kilitsiz bir parçanın son modülünü kırdığında veya bir parça `removalHeight` altına düşüp kaldırıldığında `DestroyedPieceCount` `1` artar ve tahtadaki tüm buzların sayacı `1` düşer. (Hammer'ın tek hücre kırması veya buza 1 vurması `DestroyedPieceCount`'ı artırmaz!)
   - `frozenMoveCount` > 0 olan bir parçada `Bomb`, `Key`, `Lock`, `Scissor`, `Rope` varsa buz çözülene kadar bu modifier görselleri gizlenir (`RefreshFreezeState`).
-  - Sayaç `0` olduğunda buz çözülür, parça `WakeUpGravity` ve `CapturePiecesAtShredderBoundary` ile anında yerçekimi/shredder kontrolüne girer.
+  - Sayaç `0` olduğunda buz çözülür, parça `WakeUpGravity` ile anında yerçekimi/harita çıkışı çözümüne katılır.
 
 ### 6.3 Bomba Blok (`PieceSpecialBlockType.Bomb`)
 - **Dayanak:** `Assets/Scripts/PuzzlePiece.cs` (`ConfigureBomb`, `TickBombTimer`, `DefuseBomb`, `ReportDestroyed`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.UpdateBombTimers`, `NotifyPieceDestroyed`), `Assets/Scripts/Config/BombExplosionConfig.cs`.
@@ -310,25 +309,24 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 ## 7. Kazanma ve Kaybetme Koşulları
 
 ### 7.1 Kazanma (`LevelComplete`)
-- **Dayanak:** `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.Update`, `HasRemainingBoardPieces`, `TryTransitionGameState`), `Assets/Scripts/Gameplay/Reveal/RevealAreaCoordinator.cs` (`HasPendingRevealContent`), `Assets/Scripts/LevelProgressManager.cs`.
+- **Dayanak:** `Assets/Scripts/Core/Simulation/BoardOutcomeResolver.cs` (`Evaluate`, `IsFinalRemainingPiece`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.EvaluateBoardOutcome`, `CompleteLevel`), `Assets/Scripts/Gameplay/Reveal/RevealAreaCoordinator.cs` (`HasPendingRevealContent`), `Assets/Scripts/LevelProgressManager.cs`.
 - **Kurallar:**
-  - `GameState == Playing` iken:
-    1. `BoardSnapshot.Pieces` içindeki **tüm** parçalar `PieceState.Despawned` durumuna ulaşmışsa (`!HasRemainingBoardPieces()`), **ve**
-    2. Tüm `Box` ve `Elevator` alanları açılmışsa (`!revealAreaCoordinator.HasPendingRevealContent`)
-    -> `PrototypeBoard.Update` içinde `TryTransitionGameState(GameState.LevelComplete)` çağrılır (ayrı bir `CompleteLevel` metodu yoktur).
-  - `LevelProgressManager` görsel ilerleme çubuğunu ve uçan voxel'leri yönetir; kazanma kararını belirleyen otorite `PrototypeBoard`'dur (progress bar sadece kazanma paneli gecikmesinde görsel tamamlanma rolü oynar).
+  - `GameState == Ready` veya `Playing` iken saf C# çekirdek (`BoardOutcomeResolver.Evaluate`):
+    1. Oynanabilir durumda (`Spawned`, `Placed`, `Dragging`, `Falling`, `HandoffToPhysics`) hiç parça kalmamış ve bekleyen reveal içeriği yoksa (`!HasPendingRevealContent`) **mantıksal kazanma** kilitlenir (`LogicallyWonPendingPresentation`, `PrototypeBoard.logicalWinLocked = true`). Süre sayacı durur ve tahta dışı görsel düşüş/kesim sırasında süre dolsa dahi kaybedilmez.
+    2. `BoardSnapshot.Pieces` içindeki **tüm** parçalar `PieceState.Despawned` durumuna ulaştığında ve bekleyen reveal içeriği kalmadığında (`Completed`) `PrototypeBoard.CompleteLevel()` ile `GameState.LevelComplete` tetiklenir.
+  - `LevelProgressManager` görsel ilerleme çubuğunu ve uçan voxel'leri yönetir; kazanma kararını belirleyen otorite `BoardOutcomeResolver` + `PrototypeBoard`'dur (progress bar sadece kazanma paneli gecikmesinde görsel tamamlanma rolü oynar).
 
 ### 7.2 Kaybetme (`FailLevel` / `Result`)
-- **Dayanak:** `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.Update`, `UpdateBombTimers`, `NotifyPieceDestroyed`, `FailLevel`, `TryResumeAfterTimerExpiry`), `Assets/Scripts/LevelTimerUI.cs` (`ShowKeepOnPlayingPopup`, `continueTimeStages`, `continueCoinCosts`, `GetContinueSecondsForStage`, `GetContinueCoinCostForStage`).
+- **Dayanak:** `Assets/Scripts/Core/Simulation/BoardOutcomeResolver.cs` (`Evaluate`, `CanResumeAfterTimerExpiry`), `Assets/Scripts/PrototypeBootstrap.cs` (`PrototypeBoard.EvaluateBoardOutcome`, `UpdateBombTimers`, `NotifyPieceDestroyed`, `FailLevel`, `TryResumeAfterTimerExpiry`), `Assets/Scripts/LevelTimerUI.cs` (`ShowKeepOnPlayingPopup`, `continueTimeStages`, `continueCoinCosts`, `GetContinueSecondsForStage`, `GetContinueCoinCostForStage`).
 - **Üç Bağımsız Kaybetme Yolu:**
   1. **Süre Bitimi (`TimeLimit > 0 && TimeRemaining <= 0`):**
-     - **Final-Piece Grace (`finalShredderGraceSeconds`; alan varsayılanı `1.0f`, ama çalışma anında `ShredderConfig.finalPieceTimerGraceSeconds` ile üzerine yazılır — mevcut asset'te **1.8** sn):** Sahada yalnızca **1** aktif parça kalmışsa ve o parça `TimeRemaining <= finalShredderGraceSeconds` anında shredder kesimine girdiyse `finalShredderOutcomeLocked = true` olur ve süre sıfırlansa dahi oyuncu kaybetmez.
-     - **Settled Kontrolü (`allSettled`):** Süre sıfıra indiğinde `finalShredderOutcomeLocked` yoksa tüm aktif parçaların fiziksel olarak durması (`Body.velocity.sqrMagnitude <= 0.01f && Mathf.Abs(Body.angularVelocity) <= 1f`) beklenir; sonra `WasTimerExpiryFailure = true` ile `FailLevel()` tetiklenir.
-     - **Continue / Revive (`LevelTimerUI` & `TryResumeAfterTimerExpiry`):** Süre bitimiyle kaybedildiğinde "Keep on Playing" penceresi açılır. Coin ile aşamalı ek süreler (prefab'da `[60, 120, 180]` saniye, son aşama tekrar eder; maliyet `[900, 1900, 2900, 3900]` coin; aşama `board.TimerExpiryContinueCount` ile seçilir) veya reklam izleme (`liveAddsButton`) ile devam edilebilir. *(Not: `TryResumeAfterTimerExpiry` yorumunda "only one recovery per level" yazsa da kodda revive sayısını sınırlayan bir şey yoktur; sayaç yalnızca fiyat aşamasını seçer.)*
-  2. **Bomba Patlaması:** Herhangi bir aktif bombanın süresi `<= 0` olduğunda anında `FailLevel()` (`WasTimerExpiryFailure = false`, coin revive sunmaz).
+     - **Mantıksal Kazanma & Final-Piece Grace:** Çekirdek `IsLogicallyWon == true` ise (tüm parçalar shredder/Rocket/Hammer ile temizlenmişse) veya `TryLockFinalShredderOutcome` ile kilitlenmişse (`finalShredderOutcomeLocked == true`, `ShredderConfig.finalPieceTimerGraceSeconds` **1.8** sn) süre sıfırlansa dahi oyuncu kaybetmez.
+     - **Settled Kontrolü (`allSettled`):** Süre sıfıra indiğinde yukarıdaki kilitler yoksa tüm aktif parçaların fiziksel olarak durması (`ArePhysicsBodiesSettled`: `Body.velocity.sqrMagnitude <= 0.01f && Mathf.Abs(Body.angularVelocity) <= 1f`) beklenir; sonra `BoardOutcomeResolver.Evaluate` → `BoardFailureReason.TimeExpired` ile `FailLevel(wasTimerExpiry: true)` tetiklenir.
+     - **Continue / Revive (`LevelTimerUI` & `TryResumeAfterTimerExpiry`):** Kurallar `BoardOutcomeResolver.CanResumeAfterTimerExpiry` ile doğrulanır; coin ile aşamalı ek süreler veya reklam izleme ile devam edilebilir. *(Not: `TryResumeAfterTimerExpiry` yorumunda "only one recovery per level" yazsa da sayaç yalnızca fiyat aşamasını seçer.)*
+  2. **Bomba Patlaması:** Herhangi bir aktif bombanın süresi `<= 0` olduğunda `BoardOutcomeResolver.Evaluate(..., bombExpired: true)` → `BoardFailureReason.BombExpired` ile anında `FailLevel()` (`WasTimerExpiryFailure = false`).
   3. **Bombanın Shredder Dışında Yok Edilmesi veya Tahta Altına Düşmesi:**
-     - Defuse edilmemiş bomba shredder dışında imha edilirse (Rocket vb.) `NotifyPieceDestroyed` içinde anında `FailLevel()` tetiklenir.
-     - `PrototypeBoard.Update` içinde herhangi bir parça `transform.position.y < removalHeight` (`-boardRows / 2 - 15`, `GravityLevelRuntime` tarafından ayarlanır) altına düşerse (shredder kilitli parçalar hariç) `ReportDestroyed()` + `ReleaseInstance()` ile kaldırılır. `Update` içinde ayrı bir bomba dalı yoktur; defuse edilmemiş bomba ise `NotifyPieceDestroyed` içindeki kural yüzünden `FailLevel()` tetikler.
+     - Defuse edilmemiş bomba shredder dışında imha edilirse (Rocket vb.) `BoardOutcomeResolver.Evaluate(..., undefusedBombRemoved: true)` → `BoardFailureReason.UndefusedBombRemoved` ile `NotifyPieceDestroyed` içinde anında `FailLevel()` tetiklenir.
+     - `PrototypeBoard.Update` içinde herhangi bir parça `transform.position.y < removalHeight` altına düşerse (shredder kilitli parçalar hariç) `ReportDestroyed()` + `ReleaseInstance()` ile kaldırılır; defuse edilmemiş bomba ise yine aynı kuraldan `FailLevel()` tetikler.
 
 ---
 
@@ -336,7 +334,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 
 | Mekanik Çifti | Gerçekleşen Davranış | Dayanak (Dosya / Metot) |
 |---|---|---|
-| **Buzlu Blok (`Ice`) + Shredder** | Buzlu parça shredder ağzında (`Y = 0`) dursa bile `IsMovementLocked == true` olduğu için `ShredderCatchZone` tarafından içeri alınmaz; buz çözülene kadar ağızda bekler. Buz `0` olduğu anda otomatik yakalanıp kesilir. | `ShredderCatchZone.TryGetMapExitMemberModel`, `PuzzlePiece.RefreshFreezeState` |
+| **Buzlu Blok (`Ice`) + Shredder** | Buzlu parça shredder ağzında (`Y = 0`) dursa bile `IsMovementLocked == true` olduğu için `MapExitResolver` / `CanAdmitToMapExit` tarafından içeri alınmaz; buz çözülene kadar ağızda bekler. Buz `0` olduğu anda otomatik yakalanıp kesilir. | `MapExitResolver`, `PrototypeBoard.CanAdmitToMapExit`, `PuzzlePiece.RefreshFreezeState` |
 | **Buzlu Blok + Bomba / Key / Lock / Rope / Scissor** | Parça üzerinde hem buz hem başka özel tip varsa buz çözülene kadar kilitli kalır; bomba geri sayımı buz çözülene kadar **duraklar**, diğer özel rozetler gizlenir. Buz çözülünce bomba sayacı akar ve özel tip görünür/aktif olur. | `PuzzlePiece.UsesIceCountdown`, `PuzzlePiece.RefreshFreezeState`, `PrototypeBoard.UpdateBombTimers` |
 | **Buzlu Blok + Hammer** | Tek vuruşta buzu `1` düşürür; parça hala buzluysa hücre silmez ve bomba/lock/rope kırmaz. Ancak `DestroyedPieceCount` artmadığı için diğer buzların sayacını düşürmez. | `HammerBooster.ApplyHammerWholePieceHit`, `PuzzlePiece.TryChipIceWithHammer` |
 | **Buzlu Blok + Rocket** | Hedef alınamaz (`IsMovementLocked`). | `RocketBooster.TryStartRocketImpact` |
@@ -345,7 +343,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 | **Bomba + Rocket** | Defuse edilmemiş bombayı Rocket ile kaldırmak **anında Level Kaybettirir (`FailLevel()`)**. Önce Hammer ile defuse edilmişse Rocket güvenle kaldırabilir. | `PrototypeBoard.NotifyPieceDestroyed`, `RocketBooster` |
 | **Bomba + FreezeTimer** | FreezeTimer aktifken `IsTimerPaused == true` olduğu için hem level süresi hem tahtadaki tüm bombalar duraklar. | `PrototypeBoard.UpdateBombTimers`, `FreezeTimerBooster` |
 | **Bomba + Box / Elevator** | Kutudan henüz **tamamen** çıkmamış (`HasLeftBox`) içerikteki bombanın sayacı kutu `Unlocked` olana kadar durur; kısmen çıkmak yetmez. Asansörde ise yalnızca kapı animasyonu (`Unlocking`) sırasında durur; `Locked` asansörün içeriği henüz tahtada yoktur. | `PrototypeBoard.UpdateBombTimers`, `RevealAreaCoordinator.IsPieceInBoxOrElevator` |
-| **Combined (Joint) + Shredder** | Shredder'a değen üye tek başına `OpenFreefall`'a geçer; bağı o anda kopar, yay görseli kesici hizasında kopar; ortak parça tahtada kalır ve shred olmaz. | `BlockShredder.TryCapturePiece`, `PrototypeBoard.TryEnterOpenFreefallAtMapExit` |
+| **Combined (Joint) + Shredder** | Shredder'a değen üye tek başına `OpenFreefall`'a geçer; bağı o anda kopar, yay görseli kesici hizasında kopar; ortak parça tahtada kalır ve shred olmaz. | `BoardSimulationResolver.TryCommitMapExit`, `PrototypeBoard.OnBeforePieceExitMap` |
 | **Combined (Joint) + Tek Kilitli Ortak** | Grubun tek bir üyesi `Ice`, `Lock` veya `Rope` ile kilitliyse (ya da kapalı Box içindeyse) **bütün grup** sürüklenemez ve düşemez. | `PrototypeBoard.CanBeginPieceInteraction`, `PrototypeBoard.CanPieceParticipateInGravity` |
 | **Combined (Joint) + Hammer / Rocket** | Hammer yalnızca kırılan hücreye bağlı joint'i koparır; Rocket fırlattığı parçanın joint'lerini kalkışta koparır. | `PrototypeBoard.RemapHammeredJointEndpoints`, `RocketBooster.BreakTargetJointsForLaunch` → `PrototypeBoard.BreakJointsForPiece` |
 | **Combined (Joint) + Box** | Kutu içindeki birleşik grup, kısmi açılmada grubun **tüm üyeleri** tamamen açığa çıkana kadar aktive edilmez; açılınca grup olarak serbest kalır. | `RevealAreaCoordinator`, ADR-003 |
@@ -362,8 +360,8 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 
 ## 9. BELİRSİZ Noktalar ve Geliştiriciye Sorular
 
-1. **Pinler (`PinDefinition`) ve Legacy `ShredderPhysicsIsland` / `TryBeginShredderHandoff`:**
-   - `PinDefinition` grid üzerinde engel yaratmıyor ve yalnızca `CircleCollider2D` üretiyor; normal grid parçalarının collider'ları devre dışı olduğu için pinler şu an oyunda **işlevsiz** görünüyor. Aynı şekilde `BlockShredder.TryStartPhysicsIsland` ve `PuzzlePiece.TryBeginShredderHandoff` metotları hiç çağrılmıyor. Bunlar tamamen kaldırılacak legacy kodlar mı, yoksa ileride kullanılacak mı?
+1. **Pinler (`PinDefinition`):**
+   - `PinDefinition` grid üzerinde engel yaratmıyor ve yalnızca `CircleCollider2D` üretiyor; normal grid parçalarının collider'ları devre dışı olduğu için pinler şu an oyunda **işlevsiz** görünüyor. Pinler tamamen kaldırılacak legacy kalıntı mı, yoksa ileride kullanılacak mı?
 2. **`PieceCellType.Hook` Hücrelerinin Amacı:**
    - `LevelBoardSnapshotBuilder.HasBlockCells` en az bir `Block` arıyor ancak `CreatePieceModel` `Hook` hücrelerini de `LocalCells` içine katarak grid rezervasyonuna dahil ediyor. `Hook` hücrelerinin görsel/oynanış açısından özel bir rolü var mı?
 3. **`exitWidth` vs. `ShredderWheelLayout` ve `shredderCount`:**
@@ -391,19 +389,19 @@ Aşağıdaki özet, hangi kuralların saf C# içinde yaşayabildiğini, hangiler
 - **Grid Doluluk & Hareket Doğrulaması:** `Assets/Scripts/Core/Grid/GravityBoardGrid.cs`, `FineGridDragStepper.cs`, `GridReleaseSnapPlanner.cs`, `GravityLevelGridCoordinates.cs`, `LevelBoardSnapshotBuilder.cs`
 - **Oyun & Parça Durum Makineleri:** `Assets/Scripts/Core/StateMachine/StateMachine.cs`, `Assets/Scripts/Gameplay/Pieces/PieceModel.cs`
 - **Birleşik Grup Çizgesi:** `Assets/Scripts/Core/Grid/PieceJointGraph.cs`
-- **Yerçekimi Çözümü:** `Assets/Scripts/Core/Simulation/GravityResolver.cs` (kurallar `IBoardRuleQueries` ile `PrototypeBoard`'dan okunur). Saflık `Tests/Editor/CorePurityTests` ile korunur.
+- **Sürükleme, Bırakma, Yerçekimi, Harita Çıkışı & Sonuç Çözümü:** `Assets/Scripts/Core/Simulation/BoardSimulationResolver.cs`, `GravityResolver.cs`, `MapExitResolver.cs`, `MapExitEvent.cs`, `BoardOutcomeResolver.cs`, `DragSessionState.cs`, `DragMoveResolver.cs`, `ReleaseSnapResolver.cs`, `IBoardRuleQueries.cs` (saflık `Tests/Editor/CorePurityTests` ile korunur).
 - **Reveal & Koordinasyon Mantığı (kısmen):** `Assets/Scripts/Gameplay/Reveal/RevealAreaCoordinator.cs` (`CanMovePiece`, `CanBeginInteraction`, `CanParticipateInGravity`, `RefreshElevatorOccupancy`), `KeyLockCoordinator.cs`, `RopeScissorCoordinator.cs`, `FrozenShredderCoordinator.cs` (not: `ShredderCatchZone` bir `MonoBehaviour`'dır, bu katmana girmez)
 
 ### 10.2 `MonoBehaviour` / Coroutine / Sahne Döngüsüne Bağlı Oyun Mantığı
 - **`PrototypeBootstrap.cs` (`PrototypeBoard`):**
-  - `Update()`: Level süre sayacı (`TimeRemaining`), bomba süreleri (`UpdateBombTimers`), tahta altı düşme eşiği (`removalHeight` kontrolü, **`Transform.position.y`** okur!), kazanma/kaybetme tespiti (`TryTransitionGameState(LevelComplete)`, `FailLevel`).
+  - `Update()`: Level süre sayacı (`TimeRemaining`), bomba süreleri (`UpdateBombTimers`), tahta altı düşme eşiği (`removalHeight` kontrolü, **`Transform.position.y`** okur!) ve olay/kare bazlı sonuç değerlendirmesi (`EvaluateBoardOutcome` → saf C# `BoardOutcomeResolver.Evaluate`).
   - Çok sayıda alt sistemin sahipliği ve koordinasyonu tek büyük `MonoBehaviour` içinde tutulur.
 - **`PuzzleDragController.cs`:**
-  - `Update()` ve `FixedUpdate()` içinde sürükleme girdi işleme, alt-hücre stepping, olayla tetiklenen yerçekimi çözümü ve hamle oynatma (`AdvanceGridGravityPresentation` → `PrototypeBoard.TryResolveGravity` → `PlayResolvedGravityMoves`) ve shredder yakalama taraması (`CapturePiecesAtShredderBoundary` → `BlockShredder.TryCapturePiece`). Yerçekimi kuralının kendisi saf C#'tır (`Core/Simulation/GravityResolver`).
+  - `Update()` ve `FixedUpdate()` içinde pointer girdisini tam sayı `1/1024` fine-hücre tick'ine çevirir (`DragSessionState.FineUnitsToFixedTicks`), olayla tetiklenen simülasyon ve sürükleme çözümünü (`PrototypeBoard.TryApplyDragDeltaFixed`, `TryCommitCanonicalSnapRelease`, `TryRestoreDragEndFallback`, `TryResettlePendingCanonical`, `TryResolveSimulation`) başlatır ve düşüş/yerleştirme görsellerini oynatır. Sürükleme, bırakma, yerçekimi ve harita çıkışı kurallarının kendisi saf C#'tır (`Core/Simulation`).
 - **`PuzzlePiece.cs`:**
   - Tüm modifier durumları (`IsFrozen`, `IsBomb`, `IsKeyLocked`, `IsRopeLocked`), bomba sayacı (`TickBombTimer`), `SplitDisconnectedCells` ve Rocket/Shredder handoff korutin/tween akışları `MonoBehaviour` üstünde tutulur (hem model hem görünüm rolü taşır).
 - **`BlockShredder.cs`:**
-  - `FixedUpdate()` içinde freefall adımlama (`TickFreefallPieces`), besleme ilerleyişi (`TickActiveFeeds`), legacy fizik adası döngüsü ve `FeedPieceIntoShredder` korutini. Yakalama taraması burada değil, `PuzzleDragController` içindedir.
+  - `FixedUpdate()` içinde freefall adımlama (`TickFreefallPieces`), besleme ilerleyişi (`TickActiveFeeds`) ve `FeedPieceIntoShredder` korutini; harita çıkışını takip eden görsel serbest düşüş (`BeginCommittedOpenFreefall`) sunar, oyun kuralı vermez.
 - **Booster ve UI Tetikleyicileri (`HammerBooster.cs`, `RocketBooster.cs`, `FreezeTimerBooster.cs`, `TimerBooster.cs`, `LevelTimerUI.cs`, `BoosterButton.cs`):**
   - Çoğu booster etkisi görsel `DOTween` veya `Coroutine` tamamlanma callback'ine (`OnComplete`, `ActivateFreezeFromPresentation`) bağlı olarak state tüketir / uygular (`HammerBooster.Update`, `RocketBooster.Update`, `TimerBooster.Update`, `FreezeTimerBooster.Update`).
 
@@ -416,6 +414,5 @@ Aşağıdaki özet, hangi kuralların saf C# içinde yaşayabildiğini, hangiler
 3. **Hammer Bölünmesinde Anlık Fizik Senkronizasyonu (`PuzzlePiece.cs` - `SplitDisconnectedCells`):**
    - Kopan parçalar havuzdan üretildikten hemen sonra `Physics2D.SyncTransforms()` çağrılır.
 4. **Engel & Harita Çarpışıcıları (`GravityLevelRuntime.cs` - `CreateMapCollisionBlocks`, `CreateObstacles`, `CreatePin`):**
-   - Harita duvarları, engeller ve kullanılmayan pinler sahnede `BoxCollider2D` / `CircleCollider2D` oluşturur (`BlockShredder.CanAdmitPieceAtMapExit` bu collider'ları kontrol etmez).
-5. **Legacy Fizik Adası Kalıntıları (`ShredderPhysicsIsland.cs`, `BlockShredder.TryStartPhysicsIsland`):**
-   - `Physics2D` temas/ada mantığı için yazılmış ancak aktif akışta çağrılmayan collider/rigidbody bağımlı sınıf mevcuttur.
+   - Harita duvarları, engeller ve kullanılmayan pinler sahnede `BoxCollider2D` / `CircleCollider2D` oluşturur (`MapExitResolver` bu collider'ları kontrol etmez).
+   *(Eski `ShredderPhysicsIsland.cs` ve `BlockShredder.TryStartPhysicsIsland` kalıntıları 3c aşamasında kaldırılmıştır.)*

@@ -52,9 +52,35 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when the hammer breaks a piece cell.")]
         [SerializeField] private AudioClip[] hammerBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float hammerBreakVolume = 1f;
+        [Tooltip("Played when the hammer defuses an armed Bomb block instead of the normal rock break. Falls back to HammerBreak when empty.")]
+        [SerializeField] private AudioClip[] hammerBombDefuseClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float hammerBombDefuseVolume = 1f;
+        [Tooltip("Played when the hammer breaks a Lock block's padlock instead of the normal rock break. Falls back to HammerBreak when empty.")]
+        [SerializeField] private AudioClip[] hammerLockBreakClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float hammerLockBreakVolume = 1f;
+        [Tooltip("Played when the hammer cuts a Rope block's ropes instead of the normal rock break. Falls back to HammerBreak when empty.")]
+        [SerializeField] private AudioClip[] hammerRopeBreakClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float hammerRopeBreakVolume = 1f;
+        [Tooltip("Played while the Freeze Timer clock travels from off-screen to the center of the screen.")]
+        [SerializeField] private AudioClip[] freezeTimerEntranceSwishClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float freezeTimerEntranceSwishVolume = 1f;
+        [Tooltip("Looping clock-ticking track played while the Freeze Timer clock is at the center of the screen.")]
+        [SerializeField] private AudioClip freezeTimerCenterTickingClip;
+        [Range(0f, 1f)] [SerializeField] private float freezeTimerCenterTickingVolume = 1f;
+        [Tooltip("Played after the Freeze Timer clock freezes over at center until it hits the countdown timer.")]
+        [SerializeField] private AudioClip[] freezeTimerFlightSwishClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float freezeTimerFlightSwishVolume = 1f;
+        [Tooltip("Optional 2D AudioSource prefab prewarmed by the bootstrap for Freeze Timer sequence cues so each stage stops cleanly on transition.")]
+        [SerializeField] private AudioSource freezeTimerSequenceSourcePrefab;
         [Tooltip("Played at the exact impact moment when the shrinking Freeze Timer clock arrives at the countdown and bursts.")]
         [SerializeField] private AudioClip[] freezeTimerImpactClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float freezeTimerImpactVolume = 1f;
+        [Tooltip("Played while the Rocket booster flies onto the board toward its target.")]
+        [SerializeField] private AudioClip[] rocketEntranceClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float rocketEntranceVolume = 1f;
+        [Tooltip("Played when the Rocket booster arrives and latches onto the target piece or box.")]
+        [SerializeField] private AudioClip[] rocketLatchClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float rocketLatchVolume = 1f;
         [Tooltip("Played when the Rocket booster launches a piece or box off the board.")]
         [SerializeField] private AudioClip[] rocketLaunchClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketLaunchVolume = 1f;
@@ -74,6 +100,8 @@ namespace GravityPuzzle.Config
         [Tooltip("Played once per frame when ice counters go down by one. Keep it quiet: it fires on every piece destruction while ice is on the board.")]
         [SerializeField] private AudioClip[] iceCounterStepClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float iceCounterStepVolume = .45f;
+        [Tooltip("Volume applied when the hammer directly chips an Ice block's counter (foregrounded instead of HammerBreak).")]
+        [Range(0f, 1f)] [SerializeField] private float hammerIceCounterStepVolume = 1f;
         [Tooltip("Played once per frame when an ice block fully melts. With two or more clips the same clip never plays twice in a row.")]
         [SerializeField] private AudioClip[] iceBreakClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float iceBreakVolume = 1f;
@@ -147,6 +175,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when the New Feature or New Booster unlock popup opens.")]
         [SerializeField] private AudioClip[] featureUnlockClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float featureUnlockVolume = .9f;
+        [Tooltip("Played once when the level opens and the board pieces animate onto screen.")]
+        [SerializeField] private AudioClip[] levelEntranceClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float levelEntranceVolume = 1f;
 
         public AudioClip[] ButtonClickClips => buttonClickClips;
         public float ButtonClickVolume => buttonClickVolume;
@@ -170,8 +201,25 @@ namespace GravityPuzzle.Config
         public float ClockTickingBombDuckMultiplier => clockTickingBombDuckMultiplier;
         public AudioClip[] HammerBreakClips => hammerBreakClips;
         public float HammerBreakVolume => hammerBreakVolume;
+        public AudioClip[] HammerBombDefuseClips => hammerBombDefuseClips;
+        public float HammerBombDefuseVolume => hammerBombDefuseVolume;
+        public AudioClip[] HammerLockBreakClips => hammerLockBreakClips;
+        public float HammerLockBreakVolume => hammerLockBreakVolume;
+        public AudioClip[] HammerRopeBreakClips => hammerRopeBreakClips;
+        public float HammerRopeBreakVolume => hammerRopeBreakVolume;
+        public AudioClip[] FreezeTimerEntranceSwishClips => freezeTimerEntranceSwishClips;
+        public float FreezeTimerEntranceSwishVolume => freezeTimerEntranceSwishVolume;
+        public AudioClip FreezeTimerCenterTickingClip => freezeTimerCenterTickingClip;
+        public float FreezeTimerCenterTickingVolume => freezeTimerCenterTickingVolume;
+        public AudioClip[] FreezeTimerFlightSwishClips => freezeTimerFlightSwishClips;
+        public float FreezeTimerFlightSwishVolume => freezeTimerFlightSwishVolume;
+        public AudioSource FreezeTimerSequenceSourcePrefab => freezeTimerSequenceSourcePrefab;
         public AudioClip[] FreezeTimerImpactClips => freezeTimerImpactClips;
         public float FreezeTimerImpactVolume => freezeTimerImpactVolume;
+        public AudioClip[] RocketEntranceClips => rocketEntranceClips;
+        public float RocketEntranceVolume => rocketEntranceVolume;
+        public AudioClip[] RocketLatchClips => rocketLatchClips;
+        public float RocketLatchVolume => rocketLatchVolume;
         public AudioClip[] RocketLaunchClips => rocketLaunchClips;
         public float RocketLaunchVolume => rocketLaunchVolume;
         public AudioClip[] ElevatorOpenClips => elevatorOpenClips;
@@ -182,6 +230,7 @@ namespace GravityPuzzle.Config
         public float BoxBreakVolume => boxBreakVolume;
         public AudioClip[] IceCounterStepClips => iceCounterStepClips;
         public float IceCounterStepVolume => iceCounterStepVolume;
+        public float HammerIceCounterStepVolume => hammerIceCounterStepVolume;
         public AudioClip[] IceBreakClips => iceBreakClips;
         public float IceBreakVolume => iceBreakVolume;
         public AudioClip[] KeyUnlockClips => keyUnlockClips;
@@ -216,5 +265,7 @@ namespace GravityPuzzle.Config
         public float LevelFailVolume => levelFailVolume;
         public AudioClip[] FeatureUnlockClips => featureUnlockClips;
         public float FeatureUnlockVolume => featureUnlockVolume;
+        public AudioClip[] LevelEntranceClips => levelEntranceClips;
+        public float LevelEntranceVolume => levelEntranceVolume;
     }
 }

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   boosterType: 8
   visualPrefab: {fileID: 0}
-  presentationLevel: 5
+  presentationLevel: 8
   grantAmount: 1
   tutorialId: 
   tutorialTargetPieceId: 

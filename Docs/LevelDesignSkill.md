@@ -51,22 +51,23 @@ Yeni bir özellik tanıtılırken kural:
 * Kurtarma: Freeze Timer, Hammer, Rocket booster'ları (level başına sayı `rocket/hammer/timerBoosterCount`).
 * Zorluk etiketi: `LevelDifficulty { Normal, Hard, VeryHard }` — yalnız sunum metadatası, kuralı değiştirmez.
 
-### Tanıtım seviyeleri (kaynak: `Assets/Config/Boosters/*RewardConfig.asset` → `presentationLevel`)
-Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil.
+### Tanıtım seviyeleri (kaynak: `BoosterEconomyConfig` booster'lar için, `LevelSequence` ilk görünüm engel/mekanikler için; `Assets/Config/Boosters/*RewardConfig.asset` senkron tutulur)
+Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil. `NewBoosterPanelView.GetFeatureTargetNameForLevel` aktif `LevelSequence` üzerinden her engel/mekaniğin ilk göründüğü seviyeyi ve `BoosterEconomyRuntime` üzerinden booster kilit açılışlarını dinamik çözer.
 Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N` oyundaki sıradır (`LevelSequence` sırası + 1). Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu veya `Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order` menüsü (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Plan Excel'indeki Level No tasarlanmamış slotları da sayar; eşleşme "Oyun No" sütunundadır.
 
-| Seviye | Özellik | Tür |
+| Seviye (Oyun No) | Özellik | Tür |
 | :--- | :--- | :--- |
 | 1–3 | Sürükleme + gravity + shredder | Çekirdek loop |
 | 4 | Freeze Timer | Booster |
 | 6 | Hammer | Booster |
-| 8 | Ice Block (`PieceSpecialBlockType.Ice`) | Engel / dayanıklılık |
+| 8 | Combined Block (`Joints`) | Birleşik blok |
 | 10 | Rocket | Booster |
-| 15 | Bomb Block (`PieceSpecialBlockType.Bomb`) | Aciliyet kısıtı |
-| 25 | Elevator reveal | Erişim / reveal |
-| 40 | Box reveal | Erişim / reveal |
-| 53 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
-| 60 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
+| 16 | Ice Block (`frozenMoveCount > 0`) | Engel / dayanıklılık |
+| 23 | Bomb Block (`PieceSpecialBlockType.Bomb`) | Aciliyet kısıtı |
+| 33 | Box reveal | Erişim / reveal |
+| 47 | Elevator reveal | Erişim / reveal |
+| 64 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
+| 79 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
 ### Mevcut durumun skill'e göre değerlendirmesi (2026-11 itibarıyla)
 * **Reveal sıralama uyumsuzluğu:** `elevator_level` sekansta 17. sırada, `box_level` 23. sırada; ödül/tanıtım popup'ları ise 25 ve 40'ta. Oyuncu mekaniği tanıtımından 8–17 level önce görüyor. Ya level'lar taşınmalı ya `presentationLevel` düzeltilmeli.

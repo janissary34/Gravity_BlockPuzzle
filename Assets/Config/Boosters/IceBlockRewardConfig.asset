@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   boosterType: 3
   visualPrefab: {fileID: 0}
-  presentationLevel: 8
+  presentationLevel: 16
   usesPerLevel: 3

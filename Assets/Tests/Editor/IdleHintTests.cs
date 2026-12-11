@@ -18,6 +18,22 @@ namespace GravityPuzzle.Tests.Editor
     {
         private readonly List<UnityEngine.Object> cleanupObjects = new List<UnityEngine.Object>();
 
+        [SetUp]
+        public void SetUp()
+        {
+            // Previous PlayMode or EditMode runs without domain reload may leave static flags set.
+            typeof(LevelTimerUI)
+                .GetProperty("IsGameOver", BindingFlags.Static | BindingFlags.Public)?
+                .GetSetMethod(nonPublic: true)?
+                .Invoke(null, new object[] { false });
+            typeof(HammerBooster).GetField("activeBooster", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, null);
+            typeof(HammerBooster).GetField("suppressGameplayThroughFrame", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, -1);
+            typeof(HammerBooster).GetField("activeImpactCount", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, 0);
+            typeof(RocketBooster).GetField("activeBooster", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, null);
+            typeof(RocketBooster).GetField("suppressGameplayThroughFrame", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, -1);
+            typeof(RocketBooster).GetField("activeLaunchCount", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, 0);
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -559,18 +575,34 @@ namespace GravityPuzzle.Tests.Editor
             hammerGo.AddComponent<UnityEngine.UI.Button>();
             hammerGo.AddComponent<HammerBooster>();
             BoosterButton hammerButton = hammerGo.AddComponent<BoosterButton>();
+            InvokeNonPublicMethod(hammerButton, "Awake");
             GameObject rocketGo = Track(new GameObject("RocketHintButton"));
             rocketGo.AddComponent<UnityEngine.UI.Button>();
             rocketGo.AddComponent<RocketBooster>();
             BoosterButton rocketButton = rocketGo.AddComponent<BoosterButton>();
+            InvokeNonPublicMethod(rocketButton, "Awake");
             GameObject freezeGo = Track(new GameObject("FreezeHintButton"));
             freezeGo.AddComponent<UnityEngine.UI.Button>();
             freezeGo.AddComponent<TimerBooster>();
             BoosterButton freezeButton = freezeGo.AddComponent<BoosterButton>();
+            InvokeNonPublicMethod(freezeButton, "Awake");
+
+            FieldInfo registeredButtonsField = typeof(BoosterFirstUseTutorialRuntime)
+                .GetField("registeredButtons", BindingFlags.Static | BindingFlags.NonPublic);
+            FieldInfo tutorialCurrentField = typeof(BoosterFirstUseTutorialRuntime)
+                .GetField("current", BindingFlags.Static | BindingFlags.NonPublic);
+            List<BoosterButton> registeredButtons = (List<BoosterButton>)registeredButtonsField.GetValue(null);
+            List<BoosterButton> savedButtons = new List<BoosterButton>(registeredButtons);
+            object savedTutorial = tutorialCurrentField.GetValue(null);
+            registeredButtons.Clear();
+            tutorialCurrentField.SetValue(null, null);
 
             BoosterInventoryRuntime.Configure(new TestBoosterInventory(count: 1, unlocked: true));
             try
             {
+                InvokeNonPublicMethod(hammerButton, "OnEnable");
+                InvokeNonPublicMethod(rocketButton, "OnEnable");
+                InvokeNonPublicMethod(freezeButton, "OnEnable");
                 BoosterFirstUseTutorialRuntime.RegisterButton(hammerButton);
                 BoosterFirstUseTutorialRuntime.RegisterButton(rocketButton);
                 BoosterFirstUseTutorialRuntime.RegisterButton(freezeButton);
@@ -602,6 +634,12 @@ namespace GravityPuzzle.Tests.Editor
             }
             finally
             {
+                InvokeNonPublicMethod(hammerButton, "OnDisable");
+                InvokeNonPublicMethod(rocketButton, "OnDisable");
+                InvokeNonPublicMethod(freezeButton, "OnDisable");
+                registeredButtons.Clear();
+                registeredButtons.AddRange(savedButtons);
+                tutorialCurrentField.SetValue(null, savedTutorial);
                 BoosterInventoryRuntime.Configure(new PlayerPrefsBoosterInventory());
             }
         }

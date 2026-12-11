@@ -192,10 +192,7 @@ namespace GravityPuzzle
         public static GravityLevelDefinition FindLevelToPlay()
         {
             if (levelSequenceInitialized)
-            {
-                CurrentLevel?.LockUnlockedBoxes();
                 return CurrentLevel;
-            }
 
             levelSequenceInitialized = true;
             levels = FindAllLevels();
@@ -256,6 +253,15 @@ namespace GravityPuzzle
         }
 
         public static int CurrentLevelNumber => Mathf.Max(1, currentLevelIndex + 1);
+
+        /// <summary>
+        /// Authoritative 1-based campaign sequence levels used to resolve campaign-wide
+        /// milestones such as the first Hard level and feature introductions.
+        /// </summary>
+        public static IReadOnlyList<GravityLevelDefinition> ActiveSequenceLevels =>
+            configuredSequence != null && configuredSequence.levels != null && configuredSequence.levels.Count > 0
+                ? configuredSequence.levels
+                : (levels != null && levels.Length > 0 ? levels : null);
 
         /// <summary>
         /// Returns the 1-based campaign level number of the first level in the

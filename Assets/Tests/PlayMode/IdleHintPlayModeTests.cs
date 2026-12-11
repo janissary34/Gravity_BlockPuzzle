@@ -44,7 +44,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 var trapped = fixture.AddBlock(1, anchorX: 0, anchorY: 0, widthCells: 4, heightCells: 4);
                 var locked = fixture.AddBlock(2, anchorX: 12, anchorY: 0, widthCells: 4, heightCells: 4);
                 fixture.SetPieceFrozen(locked.piece, true);
-                var movable = fixture.AddBlock(3, anchorX: 8, anchorY: 8, widthCells: 4, heightCells: 4);
+                var movable = fixture.AddBlock(3, anchorX: 8, anchorY: 0, widthCells: 4, heightCells: 4);
 
                 fixture.InitializeBoard();
                 yield return null;

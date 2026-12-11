@@ -309,7 +309,8 @@ namespace GravityPuzzle.Tests.PlayMode
         public IEnumerator PieceOnFrozenColumn_StaysOnBottomRow_UntilHammerThaws()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);
-            AddFrozenSection(sim.level, 0, 1, 2);
+            // open shreds at t~0.08s (3 -> 2), first Hammer hit takes 2 -> 1 (still frozen), second Hammer hit thaws (1 -> 0).
+            AddFrozenSection(sim.level, 0, 1, 3);
             ConfigureFrozenShredders(sim.board, sim.level);
 
             object grid = Activator.CreateInstance(GridType, 16, 24);

@@ -591,37 +591,6 @@ namespace GravityPuzzle.Core.Grid
             piece.MarkOffBoard();
         }
 
-        /// <summary>
-        /// Releases a subset of a shredding piece's footprint. The shredder
-        /// hands a piece through HandoffToPhysics and Shredding on separate
-        /// lifecycle calls; both states must expose the cells that have already
-        /// crossed the cutter. Remaining cells continue to block gravity.
-        /// </summary>
-        public bool TryReleaseReservedCells(
-            PieceModel piece,
-            IReadOnlyList<GridCoordinate> localCells)
-        {
-            if (piece == null || localCells == null)
-                return false;
-
-            bool releasedAny = false;
-            for (int index = 0; index < localCells.Count; index++)
-            {
-                GridCoordinate coordinate = piece.Anchor.Offset(localCells[index]);
-                if (!IsInside(coordinate) ||
-                    (cellStates[coordinate.X, coordinate.Y] != GridCellState.Reserved &&
-                     cellStates[coordinate.X, coordinate.Y] != GridCellState.Occupied) ||
-                    occupantIds[coordinate.X, coordinate.Y] != piece.Id)
-                    continue;
-
-                cellStates[coordinate.X, coordinate.Y] = GridCellState.Empty;
-                occupantIds[coordinate.X, coordinate.Y] = default;
-                releasedAny = true;
-            }
-
-            return releasedAny;
-        }
-
         private void SetPieceCells(PieceModel piece, GridCellState state)
         {
             for (int index = 0; index < piece.LocalCells.Count; index++)

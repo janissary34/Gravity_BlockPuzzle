@@ -12,22 +12,29 @@ namespace GravityPuzzle.Tests.Editor
     public sealed class FeatureMilestoneTests
     {
         [TestCase(4, "Freeze_Timer", true)]
-        [TestCase(5, "CombinedBlock", false)]
         [TestCase(6, "Hammer", true)]
-        [TestCase(8, "Ice_block", false)]
+        [TestCase(8, "CombinedBlock", false)]
         [TestCase(10, "Rocket", true)]
-        [TestCase(16, "BombBlock", false)]
-        [TestCase(23, "Box", false)]
-        [TestCase(32, "Elevator", false)]
-        [TestCase(53, "KeyLock", false)]
-        [TestCase(60, "RopeBlock", false)]
+        [TestCase(16, "Ice_block", false)]
+        [TestCase(23, "BombBlock", false)]
+        [TestCase(33, "Box", false)]
+        [TestCase(47, "Elevator", false)]
+        [TestCase(64, "KeyLock", false)]
+        [TestCase(79, "RopeBlock", false)]
         public void GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(
             int levelNumber,
             string expectedTargetName,
             bool expectedIsBooster)
         {
+            GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(
+                "Assets/Resources/LevelSequence.asset");
+            Assert.That(sequence, Is.Not.Null);
+
             Assert.That(
                 NewBoosterPanelView.GetFeatureTargetNameForLevel(levelNumber),
+                Is.EqualTo(expectedTargetName));
+            Assert.That(
+                NewBoosterPanelView.GetFeatureTargetNameForLevel(levelNumber, sequence.levels),
                 Is.EqualTo(expectedTargetName));
             Assert.That(
                 NewBoosterPanelView.IsBoosterMilestoneLevel(levelNumber),
@@ -35,17 +42,25 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [TestCase(1)]
+        [TestCase(5)]
         [TestCase(11)]
         [TestCase(15)]
         [TestCase(18)]
         [TestCase(21)]
         [TestCase(24)]
         [TestCase(25)]
-        [TestCase(33)]
-        [TestCase(54)]
+        [TestCase(32)]
+        [TestCase(53)]
+        [TestCase(60)]
+        [TestCase(80)]
         public void GetFeatureTargetNameForLevel_ReturnsNullForNonMilestoneLevels(int levelNumber)
         {
+            GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(
+                "Assets/Resources/LevelSequence.asset");
+            Assert.That(sequence, Is.Not.Null);
+
             Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(levelNumber), Is.Null);
+            Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(levelNumber, sequence.levels), Is.Null);
         }
 
         [Test]
@@ -55,33 +70,121 @@ namespace GravityPuzzle.Tests.Editor
                 "Assets/Resources/LevelSequence.asset");
             Assert.That(sequence, Is.Not.Null);
             Assert.That(sequence.levels, Is.Not.Null);
-            Assert.That(sequence.levels.Count, Is.GreaterThanOrEqualTo(53));
+            Assert.That(sequence.levels.Count, Is.GreaterThanOrEqualTo(79));
 
-            Assert.That(sequence.levels[4], Is.Not.Null, "Level 5 (CombinedBlock milestone) must be assigned.");
+            GravityLevelDefinition combinedLevel = sequence.levels[7];
+            Assert.That(combinedLevel, Is.Not.Null, "Level 8 (CombinedBlock milestone) must be assigned.");
+            Assert.That(combinedLevel.joints != null && combinedLevel.joints.Count > 0, Is.True,
+                "Level 8 must contain at least one Joint.");
+
             Assert.That(sequence.levels[9], Is.Not.Null, "Level 10 (Rocket milestone) must be assigned.");
 
-            GravityLevelDefinition bombLevel = sequence.levels[15];
-            Assert.That(bombLevel, Is.Not.Null, "Level 16 (BombBlock milestone) must be assigned.");
+            GravityLevelDefinition iceLevel = sequence.levels[15];
+            Assert.That(iceLevel, Is.Not.Null, "Level 16 (Ice_block milestone) must be assigned.");
+            Assert.That(HasIcePiece(iceLevel), Is.True, "Level 16 must contain at least one Ice piece.");
+
+            GravityLevelDefinition bombLevel = sequence.levels[22];
+            Assert.That(bombLevel, Is.Not.Null, "Level 23 (BombBlock milestone) must be assigned.");
             Assert.That(HasSpecialBlockType(bombLevel, PieceSpecialBlockType.Bomb), Is.True,
-                "Level 16 must contain at least one Bomb block.");
+                "Level 23 must contain at least one Bomb block.");
 
-            GravityLevelDefinition boxLevel = sequence.levels[22];
-            Assert.That(boxLevel, Is.Not.Null, "Level 23 (Box milestone) must be assigned.");
+            GravityLevelDefinition boxLevel = sequence.levels[32];
+            Assert.That(boxLevel, Is.Not.Null, "Level 33 (Box milestone) must be assigned.");
             Assert.That(boxLevel.boxes != null && boxLevel.boxes.Count > 0, Is.True,
-                "Level 23 must contain at least one Box reveal area.");
+                "Level 33 must contain at least one Box reveal area.");
 
-            GravityLevelDefinition elevatorLevel = sequence.levels[31];
-            Assert.That(elevatorLevel, Is.Not.Null, "Level 32 (Elevator milestone) must be assigned.");
+            GravityLevelDefinition elevatorLevel = sequence.levels[46];
+            Assert.That(elevatorLevel, Is.Not.Null, "Level 47 (Elevator milestone) must be assigned.");
             Assert.That(elevatorLevel.elevators != null && elevatorLevel.elevators.Count > 0, Is.True,
-                "Level 32 must contain at least one Elevator reveal area.");
+                "Level 47 must contain at least one Elevator reveal area.");
 
-            GravityLevelDefinition keyLockLevel = sequence.levels[52];
-            Assert.That(keyLockLevel, Is.Not.Null, "Level 53 (KeyLock milestone) must be assigned.");
+            GravityLevelDefinition keyLockLevel = sequence.levels[63];
+            Assert.That(keyLockLevel, Is.Not.Null, "Level 64 (KeyLock milestone) must be assigned.");
             Assert.That(
                 HasSpecialBlockType(keyLockLevel, PieceSpecialBlockType.Key) &&
                 HasSpecialBlockType(keyLockLevel, PieceSpecialBlockType.Lock),
                 Is.True,
-                "Level 53 must contain both Key and Lock blocks.");
+                "Level 64 must contain both Key and Lock blocks.");
+
+            GravityLevelDefinition ropeLevel = sequence.levels[78];
+            Assert.That(ropeLevel, Is.Not.Null, "Level 79 (RopeBlock milestone) must be assigned.");
+            Assert.That(
+                HasSpecialBlockType(ropeLevel, PieceSpecialBlockType.Rope) &&
+                HasSpecialBlockType(ropeLevel, PieceSpecialBlockType.Scissor),
+                Is.True,
+                "Level 79 must contain both Rope and Scissor blocks.");
+        }
+
+        [Test]
+        public void GetFeatureTargetNameForLevel_ShiftsDynamicallyWithSequence()
+        {
+            GravityLevelDefinition emptyLevel = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+            GravityLevelDefinition ropeLevel = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+            try
+            {
+                ropeLevel.pieces.Add(new PieceDefinition
+                {
+                    specialBlockType = PieceSpecialBlockType.Rope
+                });
+
+                var shifted = new[] { emptyLevel, emptyLevel, ropeLevel, emptyLevel, ropeLevel };
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(1, shifted), Is.Null);
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(2, shifted), Is.Null);
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(3, shifted), Is.EqualTo("RopeBlock"));
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(5, shifted), Is.Null);
+
+                var furtherShifted = new[] { emptyLevel, emptyLevel, emptyLevel, emptyLevel, ropeLevel };
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(3, furtherShifted), Is.Null);
+                Assert.That(NewBoosterPanelView.GetFeatureTargetNameForLevel(5, furtherShifted), Is.EqualTo("RopeBlock"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(emptyLevel);
+                Object.DestroyImmediate(ropeLevel);
+            }
+        }
+
+        [Test]
+        public void NewBoosterPanelPrefab_ContainsRopeBlockSlotAndConfig()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/MainPrefabs/UI/New_Booster_Panel.prefab");
+            BoosterRewardConfig ropeConfig = AssetDatabase.LoadAssetAtPath<BoosterRewardConfig>(
+                "Assets/Config/Boosters/RopeBlockRewardConfig.asset");
+
+            Assert.That(prefab, Is.Not.Null);
+            Assert.That(ropeConfig, Is.Not.Null);
+            Assert.That(ropeConfig.BoosterType, Is.EqualTo(BoosterRewardType.RopeBlock));
+
+            Transform ropeSlot = null;
+            Transform[] children = prefab.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i].name == "RopeBlock")
+                {
+                    ropeSlot = children[i];
+                    break;
+                }
+            }
+
+            Assert.That(ropeSlot, Is.Not.Null, "New_Booster_Panel.prefab must include a RopeBlock slot.");
+            BoosterRewardContentView contentView = ropeSlot.GetComponent<BoosterRewardContentView>();
+            Assert.That(contentView, Is.Not.Null);
+            Assert.That(contentView.RewardConfig, Is.SameAs(ropeConfig));
+        }
+
+        private static bool HasIcePiece(GravityLevelDefinition level)
+        {
+            if (level == null)
+                return false;
+
+            foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
+            {
+                if (piece != null && piece.frozenMoveCount > 0)
+                    return true;
+            }
+
+            return false;
         }
 
         [Test]
@@ -276,8 +379,26 @@ namespace GravityPuzzle.Tests.Editor
                 "Assets/Config/Presentation/SoundFeedbackConfig.asset");
             Assert.That(config, Is.Not.Null);
             Assert.That(config.ClockTickingClip, Is.Not.Null);
+            Assert.That(config.HammerBombDefuseClips, Is.Not.Null.And.Length.EqualTo(2));
+            Assert.That(config.HammerBombDefuseClips[0], Is.Not.Null);
+            Assert.That(config.HammerBombDefuseClips[1], Is.Not.Null);
+            Assert.That(config.HammerLockBreakClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.HammerLockBreakClips[0], Is.Not.Null);
+            Assert.That(config.HammerRopeBreakClips, Is.Not.Null.And.Length.EqualTo(2));
+            Assert.That(config.HammerRopeBreakClips[0], Is.Not.Null);
+            Assert.That(config.HammerRopeBreakClips[1], Is.Not.Null);
+            Assert.That(config.FreezeTimerEntranceSwishClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.FreezeTimerEntranceSwishClips[0], Is.Not.Null);
+            Assert.That(config.FreezeTimerCenterTickingClip, Is.Not.Null);
+            Assert.That(config.FreezeTimerFlightSwishClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.FreezeTimerFlightSwishClips[0], Is.Not.Null);
+            Assert.That(config.FreezeTimerSequenceSourcePrefab, Is.Not.Null);
             Assert.That(config.FreezeTimerImpactClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.FreezeTimerImpactClips[0], Is.Not.Null);
+            Assert.That(config.RocketEntranceClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.RocketEntranceClips[0], Is.Not.Null);
+            Assert.That(config.RocketLatchClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.RocketLatchClips[0], Is.Not.Null);
             Assert.That(config.RocketLaunchClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.RocketLaunchClips[0], Is.Not.Null);
             Assert.That(config.ElevatorOpenClips, Is.Not.Null.And.Not.Empty);
@@ -286,6 +407,143 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(config.BoxCounterStepClips[0], Is.Not.Null);
             Assert.That(config.BoxBreakClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.BoxBreakClips[0], Is.Not.Null);
+            Assert.That(config.LevelEntranceClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.LevelEntranceClips[0], Is.Not.Null);
+        }
+
+        [Test]
+        public void SoundFeedbackRuntime_FreezeTimerSequence_SwitchesAndMutesCuesCleanly()
+        {
+            var audioGo = new GameObject("FreezeTimerSoundTest");
+            var sfxSource = audioGo.AddComponent<AudioSource>();
+            var sequenceSource = audioGo.AddComponent<AudioSource>();
+            var config = ScriptableObject.CreateInstance<SoundFeedbackConfig>();
+            AudioClip firstClip = AudioClip.Create("SwishFirst", 4410, 1, 4410, false);
+            AudioClip tickClip = AudioClip.Create("AntiqueTick", 4410, 1, 4410, false);
+            AudioClip secondClip = AudioClip.Create("SwishSecond", 4410, 1, 4410, false);
+            bool previousSoundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+
+            try
+            {
+                System.Reflection.BindingFlags flags =
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(SoundFeedbackConfig).GetField("freezeTimerEntranceSwishClips", flags)
+                    .SetValue(config, new[] { firstClip });
+                typeof(SoundFeedbackConfig).GetField("freezeTimerEntranceSwishVolume", flags)
+                    .SetValue(config, 0.8f);
+                typeof(SoundFeedbackConfig).GetField("freezeTimerCenterTickingClip", flags)
+                    .SetValue(config, tickClip);
+                typeof(SoundFeedbackConfig).GetField("freezeTimerCenterTickingVolume", flags)
+                    .SetValue(config, 0.7f);
+                typeof(SoundFeedbackConfig).GetField("freezeTimerFlightSwishClips", flags)
+                    .SetValue(config, new[] { secondClip });
+                typeof(SoundFeedbackConfig).GetField("freezeTimerFlightSwishVolume", flags)
+                    .SetValue(config, 0.9f);
+
+                SoundFeedbackRuntime.Configure(
+                    config,
+                    sfxSource,
+                    freezeTimerSequenceAudioSource: sequenceSource);
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+
+                SoundFeedbackRuntime.StartFreezeTimerEntranceSwish();
+                Assert.That(sequenceSource.clip, Is.SameAs(firstClip));
+                Assert.That(sequenceSource.loop, Is.False);
+                Assert.That(sequenceSource.volume, Is.EqualTo(0.8f).Within(0.001f));
+
+                SoundFeedbackRuntime.StartFreezeTimerCenterTicking();
+                Assert.That(sequenceSource.clip, Is.SameAs(tickClip));
+                Assert.That(sequenceSource.loop, Is.True);
+                Assert.That(sequenceSource.volume, Is.EqualTo(0.7f).Within(0.001f));
+
+                SoundFeedbackRuntime.NotifyPreferenceChanged(false);
+                Assert.That(sequenceSource.mute, Is.True);
+
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+                Assert.That(sequenceSource.mute, Is.False);
+                Assert.That(sequenceSource.clip, Is.SameAs(tickClip));
+                Assert.That(sequenceSource.loop, Is.True);
+
+                SoundFeedbackRuntime.StartFreezeTimerFlightSwish();
+                Assert.That(sequenceSource.clip, Is.SameAs(secondClip));
+                Assert.That(sequenceSource.loop, Is.False);
+                Assert.That(sequenceSource.volume, Is.EqualTo(0.9f).Within(0.001f));
+
+                SoundFeedbackRuntime.StopFreezeTimerSequenceAudio();
+            }
+            finally
+            {
+                SoundFeedbackRuntime.NotifyPreferenceChanged(previousSoundEnabled);
+                SoundFeedbackRuntime.Release(
+                    sfxSource,
+                    freezeTimerSequenceAudioSource: sequenceSource);
+                Object.DestroyImmediate(audioGo);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(firstClip);
+                Object.DestroyImmediate(tickClip);
+                Object.DestroyImmediate(secondClip);
+            }
+        }
+
+        [Test]
+        public void SoundFeedbackRuntime_HammerCues_UseSpecializedConfigAndFallBackCleanly()
+        {
+            var audioGo = new GameObject("HammerCueTest");
+            var sfxSource = audioGo.AddComponent<AudioSource>();
+            var config = ScriptableObject.CreateInstance<SoundFeedbackConfig>();
+            AudioClip fallbackBreak = AudioClip.Create("FallbackBreak", 4410, 1, 4410, false);
+            AudioClip bombDefuse = AudioClip.Create("BombDefuse", 4410, 1, 4410, false);
+            AudioClip lockBreak = AudioClip.Create("LockBreak", 4410, 1, 4410, false);
+            AudioClip ropeBreak = AudioClip.Create("RopeBreak", 4410, 1, 4410, false);
+            AudioClip iceStep = AudioClip.Create("IceStep", 4410, 1, 4410, false);
+
+            try
+            {
+                System.Reflection.BindingFlags flags =
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(SoundFeedbackConfig).GetField("hammerBreakClips", flags)
+                    .SetValue(config, new[] { fallbackBreak });
+                typeof(SoundFeedbackConfig).GetField("iceCounterStepClips", flags)
+                    .SetValue(config, new[] { iceStep });
+
+                SoundFeedbackRuntime.Configure(config, sfxSource);
+
+                // Empty specialized slots must not fail when triggered (fall back to HammerBreak).
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerBombDefuse);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerLockBreak);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerRopeBreak);
+                Assert.DoesNotThrow(() => SoundFeedbackRuntime.IceCounterStep(fromHammer: true));
+
+                typeof(SoundFeedbackConfig).GetField("hammerBombDefuseClips", flags)
+                    .SetValue(config, new[] { bombDefuse });
+                typeof(SoundFeedbackConfig).GetField("hammerLockBreakClips", flags)
+                    .SetValue(config, new[] { lockBreak });
+                typeof(SoundFeedbackConfig).GetField("hammerRopeBreakClips", flags)
+                    .SetValue(config, new[] { ropeBreak });
+                typeof(SoundFeedbackConfig).GetField("hammerIceCounterStepVolume", flags)
+                    .SetValue(config, 0.95f);
+
+                SoundFeedbackRuntime.Configure(config, sfxSource);
+                Assert.That(config.HammerBombDefuseClips[0], Is.SameAs(bombDefuse));
+                Assert.That(config.HammerLockBreakClips[0], Is.SameAs(lockBreak));
+                Assert.That(config.HammerRopeBreakClips[0], Is.SameAs(ropeBreak));
+                Assert.That(config.HammerIceCounterStepVolume, Is.EqualTo(0.95f).Within(0.001f));
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerBombDefuse);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerLockBreak);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.HammerRopeBreak);
+                Assert.DoesNotThrow(() => SoundFeedbackRuntime.IceCounterStep(fromHammer: true));
+            }
+            finally
+            {
+                SoundFeedbackRuntime.Release(sfxSource);
+                Object.DestroyImmediate(audioGo);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(fallbackBreak);
+                Object.DestroyImmediate(bombDefuse);
+                Object.DestroyImmediate(lockBreak);
+                Object.DestroyImmediate(ropeBreak);
+                Object.DestroyImmediate(iceStep);
+            }
         }
 
         [TestCase("Assets/MainPrefabs/UI_Booster/Time_Booster_Button.prefab", "Level 4")]

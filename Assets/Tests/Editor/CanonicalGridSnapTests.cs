@@ -306,6 +306,21 @@ namespace GravityPuzzle.Tests.Editor
                 IReadOnlyList<PieceModel> pieces,
                 IReadOnlyList<GridCoordinate> targetAnchors) =>
                 ((IBoardRuleQueries)board).IsLandingSupportedByShredder(pieces, targetAnchors);
+
+            public bool CanAdmitToMapExit(PieceModel piece) =>
+                ((IBoardRuleQueries)board).CanAdmitToMapExit(piece);
+
+            public bool IsInsideShredderLane(int fineColumn) =>
+                ((IBoardRuleQueries)board).IsInsideShredderLane(fineColumn);
+
+            public bool IsShredderFineColumnFrozen(int fineColumn) =>
+                ((IBoardRuleQueries)board).IsShredderFineColumnFrozen(fineColumn);
+
+            public void OnBeforePieceExitMap(PieceModel piece) =>
+                ((IBoardRuleQueries)board).OnBeforePieceExitMap(piece);
+
+            public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState) =>
+                ((IBoardRuleQueries)board).OnPieceCommittedMapExit(piece, previousState);
         }
 
         private static List<GridCoordinate> CreateBoxCells(int width, int height)

@@ -175,7 +175,7 @@ namespace GravityPuzzle.Presentation.Views
                 JointSpringView view = entry.Value;
                 if (view == null || (view.MemberA != model.Id && view.MemberB != model.Id))
                     continue;
-                view.transform.SetParent(piece.transform, true);
+                view.DetachToPieceForShredder(piece.transform);
                 feedingSprings.Add(new FeedingSpring { Piece = piece, View = view });
                 springKeysToRemove.Add(entry.Key);
             }
@@ -319,6 +319,14 @@ namespace GravityPuzzle.Presentation.Views
         {
             int targetSortingLayer = anchorPiece != null ? anchorPiece.PrimarySortingLayerID : 0;
             int targetSortingOrder = Mathf.Max(sortingOrder, 20);
+            int anchorMemberId = anchorPiece != null ? anchorPiece.SourcePieceId : -1;
+            Transform springParent = anchorPiece != null ? anchorPiece.PresentationRoot : null;
+            Vector3 localPosition = anchorPiece != null
+                ? anchorPiece.transform.InverseTransformPoint(worldPosition)
+                : worldPosition;
+            Quaternion localRotation = anchorPiece != null
+                ? Quaternion.Inverse(anchorPiece.transform.rotation) * rotation
+                : rotation;
 
             if (!activeSpringViews.TryGetValue(key, out JointSpringView view))
             {
@@ -335,17 +343,10 @@ namespace GravityPuzzle.Presentation.Views
                         targetSortingOrder,
                         scale);
 
+                    view.SetAnchorMemberId(anchorMemberId);
                     view.SetSorting(targetSortingLayer, targetSortingOrder);
-
-                    if (anchorPiece != null)
-                    {
-                        view.transform.SetParent(anchorPiece.transform, false);
-                        view.transform.localPosition = anchorPiece.transform.InverseTransformPoint(worldPosition);
-                        view.transform.localRotation = Quaternion.Inverse(anchorPiece.transform.rotation) * rotation;
-                        view.transform.localScale = Vector3.one * scale;
-                    }
-
-                        view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
+                    view.SetParentedRestingTransform(springParent, localPosition, localRotation, scale);
+                    view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
                     activeSpringViews[key] = view;
                 }
                 else if (!loggedPoolExhaustion)
@@ -358,25 +359,11 @@ namespace GravityPuzzle.Presentation.Views
             }
             else
             {
+                view.SetAnchorMemberId(anchorMemberId);
                 view.SetSprite(chosenSprite);
                 view.SetSorting(targetSortingLayer, targetSortingOrder);
                 view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
-
-                if (anchorPiece != null)
-                {
-                    if (view.transform.parent != anchorPiece.transform)
-                        view.transform.SetParent(anchorPiece.transform, false);
-
-                    view.transform.localPosition = anchorPiece.transform.InverseTransformPoint(worldPosition);
-                    view.transform.localRotation = Quaternion.Inverse(anchorPiece.transform.rotation) * rotation;
-                    view.transform.localScale = Vector3.one * scale;
-                }
-                else
-                {
-                    view.transform.position = worldPosition;
-                    view.transform.rotation = rotation;
-                    view.transform.localScale = Vector3.one * scale;
-                }
+                view.SetParentedRestingTransform(springParent, localPosition, localRotation, scale);
             }
         }
 
@@ -501,6 +488,8 @@ namespace GravityPuzzle.Presentation.Views
                         TryFindStud(pieceA, studA2, out Vector3 a2) && TryFindStud(pieceB, studB2, out Vector3 b2))
                     {
                         if (sign < 0f) { Vector3 t = a1; a1 = b1; b1 = t; t = a2; a2 = b2; b2 = t; }
+                        AlignStudPairToJointAxis(ref a1, ref b1, isVertical);
+                        AlignStudPairToJointAxis(ref a2, ref b2, isVertical);
 
                         if (useVerticalSprite &&
                             TryFitSpring(verticalSprite, a1, b1, vertEndA, vertEndB, out Vector3 vp1, out Quaternion vr1, out float vs1) &&
@@ -537,18 +526,18 @@ namespace GravityPuzzle.Presentation.Views
             result = Vector3.zero;
             float best = .3f * .3f;
             bool found = false;
-            ConsiderRenderer(piece.WholePieceVisual, expected, ref best, ref found, ref result);
+            ConsiderRenderer(piece, piece.WholePieceVisual, expected, ref best, ref found, ref result);
             var joined = piece.JoinedPieceVisuals;
             for (int i = 0; i < joined.Count; i++)
-                ConsiderRenderer(joined[i], expected, ref best, ref found, ref result);
+                ConsiderRenderer(piece, joined[i], expected, ref best, ref found, ref result);
             var cells = piece.CollisionCellVisuals;
             if (cells != null)
                 for (int i = 0; i < cells.Count; i++)
-                    ConsiderRenderer(cells[i], expected, ref best, ref found, ref result);
+                    ConsiderRenderer(piece, cells[i], expected, ref best, ref found, ref result);
             return found;
         }
 
-        private void ConsiderRenderer(SpriteRenderer renderer, Vector3 expected, ref float best, ref bool found, ref Vector3 result)
+        private void ConsiderRenderer(PuzzlePiece piece, SpriteRenderer renderer, Vector3 expected, ref float best, ref bool found, ref Vector3 result)
         {
             if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy || renderer.sprite == null ||
                 !anchorConfig.TryGetStuds(renderer.sprite, out List<Vector2> studs))
@@ -559,16 +548,17 @@ namespace GravityPuzzle.Presentation.Views
                 for (int i = 0; i < studs.Count; i++)
                 {
                     Vector2 local = JointAnchorConfig.SpriteLocalPoint(renderer.sprite, studs[i]);
-                    ConsiderLocalStud(renderer, local, expected, ref best, ref found, ref result);
+                    ConsiderLocalStud(piece, renderer, local, expected, ref best, ref found, ref result);
                 }
                 return;
             }
 
             if (renderer.drawMode == SpriteDrawMode.Tiled)
-                ConsiderTiledRendererStuds(renderer, studs, expected, ref best, ref found, ref result);
+                ConsiderTiledRendererStuds(piece, renderer, studs, expected, ref best, ref found, ref result);
         }
 
         private static void ConsiderTiledRendererStuds(
+            PuzzlePiece piece,
             SpriteRenderer renderer,
             List<Vector2> studs,
             Vector3 expected,
@@ -613,12 +603,13 @@ namespace GravityPuzzle.Presentation.Views
                     Vector2 local = isHorizontal
                         ? new Vector2(moduleCenterOffset + localInModule, crossLocal)
                         : new Vector2(crossLocal, moduleCenterOffset + localInModule);
-                    ConsiderLocalStud(renderer, local, expected, ref best, ref found, ref result);
+                    ConsiderLocalStud(piece, renderer, local, expected, ref best, ref found, ref result);
                 }
             }
         }
 
         private static void ConsiderLocalStud(
+            PuzzlePiece piece,
             SpriteRenderer renderer,
             Vector2 local,
             Vector3 expected,
@@ -628,7 +619,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             if (renderer.flipX) local.x = -local.x;
             if (renderer.flipY) local.y = -local.y;
-            Vector3 world = renderer.transform.TransformPoint(local);
+            Vector3 world = TransformPointInRestingPieceSpace(piece, renderer, local);
             float distance = ((Vector2)(world - expected)).sqrMagnitude;
             if (distance >= best)
                 return;
@@ -638,6 +629,59 @@ namespace GravityPuzzle.Presentation.Views
             found = true;
         }
 
+        // PresentationRoot scales temporarily during entrance and drag lifts (including
+        // 0 scale before entrance starts). Walking up to PresentationRoot and then
+        // transforming through piece.transform yields consistent resting stud anchors.
+        private static Vector3 TransformPointInRestingPieceSpace(PuzzlePiece piece, SpriteRenderer renderer, Vector2 local)
+        {
+            Transform stopRoot = piece.PresentationRoot;
+            Vector3 point = local;
+            Transform current = renderer.transform;
+            while (current != null && current != stopRoot && current != piece.transform)
+            {
+                point = current.localPosition + current.localRotation * Vector3.Scale(point, current.localScale);
+                current = current.parent;
+            }
+
+            return piece.transform.TransformPoint(point);
+        }
+
+        // Cross-shape stud layouts vary slightly along the perpendicular axis due to
+        // perspective bevels. Projecting onto the joint axis preserves spacing across
+        // the seam without tilting the spring diagonally.
+        private static void AlignStudPairToJointAxis(ref Vector3 a, ref Vector3 b, bool isVertical)
+        {
+            if (isVertical)
+            {
+                float sharedX = (a.x + b.x) * .5f;
+                a.x = sharedX;
+                b.x = sharedX;
+            }
+            else
+            {
+                float sharedY = (a.y + b.y) * .5f;
+                a.y = sharedY;
+                b.y = sharedY;
+            }
+        }
+
+        private static void AlignSpriteAnchorsToPrimaryAxis(ref Vector2 localA, ref Vector2 localB)
+        {
+            Vector2 delta = localB - localA;
+            if (Mathf.Abs(delta.y) > Mathf.Abs(delta.x))
+            {
+                float sharedX = (localA.x + localB.x) * .5f;
+                localA.x = sharedX;
+                localB.x = sharedX;
+            }
+            else
+            {
+                float sharedY = (localA.y + localB.y) * .5f;
+                localA.y = sharedY;
+                localB.y = sharedY;
+            }
+        }
+
         private static bool TryFitSpring(Sprite sprite, Vector3 a, Vector3 b, Vector2 anchorA, Vector2 anchorB,
             out Vector3 position, out Quaternion rotation, out float scale)
         {
@@ -645,6 +689,7 @@ namespace GravityPuzzle.Presentation.Views
             if (sprite == null || sprite.pixelsPerUnit <= 0f) return false;
             Vector2 localA = JointAnchorConfig.SpriteLocalPoint(sprite, anchorA);
             Vector2 localB = JointAnchorConfig.SpriteLocalPoint(sprite, anchorB);
+            AlignSpriteAnchorsToPrimaryAxis(ref localA, ref localB);
             Vector2 localDelta = localB - localA;
             Vector2 worldDelta = b - a;
             if (localDelta.sqrMagnitude < .000001f || worldDelta.sqrMagnitude < .000001f) return false;
@@ -691,7 +736,15 @@ namespace GravityPuzzle.Presentation.Views
 
                 float delayA = delayByPieceId.TryGetValue(view.MemberA, out float a) ? a : 0f;
                 float delayB = delayByPieceId.TryGetValue(view.MemberB, out float b) ? b : 0f;
-                view.PlayLevelEntrance(Mathf.Max(delayA, delayB), duration, scale, ease);
+                float maxDelay = Mathf.Max(delayA, delayB);
+                float anchorDelay = view.AnchorMemberId == view.MemberB ? delayB : delayA;
+                PuzzlePiece anchorPiece = boardState != null ? boardState.FindActivePiece(view.AnchorMemberId) : null;
+                bool followsPresentationRoot = anchorPiece != null && anchorPiece.PresentationRoot != anchorPiece.transform;
+
+                if (followsPresentationRoot && maxDelay <= anchorDelay + .0001f)
+                    view.ResetEntranceScale();
+                else
+                    view.PlayLevelEntrance(maxDelay, duration, scale, ease);
             }
         }
     }

@@ -514,10 +514,10 @@ MonoBehaviour:
   springEndB: {x: 0.9738562, y: 0.74825174}
   springEndsAuthored: 1
   useReferenceFit: 1
-  referenceFitA: {x: 0.167981, y: 0.671026}
-  referenceFitB: {x: 0.829441, y: 0.684597}
+  referenceFitA: {x: 0.167981, y: 0.6778115}
+  referenceFitB: {x: 0.829441, y: 0.6778115}
   verticalSpringSprite: {fileID: 21300000, guid: 21b5cd291eb2d46859c5c99d75aabb13, type: 3}
-  verticalSpringEndA: {x: 0.155, y: 0.149}
-  verticalSpringEndB: {x: 0.167, y: 0.86}
+  verticalSpringEndA: {x: 0.161, y: 0.149}
+  verticalSpringEndB: {x: 0.161, y: 0.86}
   verticalSpringEndsAuthored: 1
   verticalSpringSeamCentering: 1

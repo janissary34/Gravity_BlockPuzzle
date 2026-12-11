@@ -19,6 +19,7 @@ namespace GravityPuzzle.Presentation.Views
         public int JointId { get; private set; }
         public int MemberA { get; private set; }
         public int MemberB { get; private set; }
+        public int AnchorMemberId { get; private set; } = -1;
 
         private void Awake()
         {
@@ -93,6 +94,55 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
+        public void SetAnchorMemberId(int anchorMemberId)
+        {
+            AnchorMemberId = anchorMemberId;
+        }
+
+        /// <summary>
+        /// Parents the spring in resting pose under its anchor's visual root,
+        /// preserving any in-flight entrance tween's current scale while updating
+        /// the resting target.
+        /// </summary>
+        public void SetParentedRestingTransform(
+            Transform parent,
+            Vector3 localPosition,
+            Quaternion localRotation,
+            float scale)
+        {
+            restingScale = Vector3.one * scale;
+            if (parent != null)
+            {
+                if (transform.parent != parent)
+                    transform.SetParent(parent, false);
+                transform.localPosition = localPosition;
+                transform.localRotation = localRotation;
+            }
+            else
+            {
+                transform.position = localPosition;
+                transform.rotation = localRotation;
+            }
+
+            if (entranceTween == null || !entranceTween.IsActive())
+                transform.localScale = restingScale;
+        }
+
+        public void ResetEntranceScale()
+        {
+            entranceTween?.Kill();
+            entranceTween = null;
+            transform.localScale = restingScale;
+        }
+
+        public void DetachToPieceForShredder(Transform pieceTransform)
+        {
+            entranceTween?.Kill();
+            entranceTween = null;
+            transform.SetParent(pieceTransform, true);
+            transform.localScale = restingScale;
+        }
+
         public void UpdateTransform(Vector3 worldPosition, bool isVertical)
         {
             transform.position = worldPosition;
@@ -132,8 +182,11 @@ namespace GravityPuzzle.Presentation.Views
             JointId = -1;
             MemberA = -1;
             MemberB = -1;
+            AnchorMemberId = -1;
+            restingScale = Vector3.one;
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
+            transform.localScale = Vector3.one;
             if (spriteRenderer != null)
             {
                 spriteRenderer.sprite = defaultSprite;

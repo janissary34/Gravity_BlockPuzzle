@@ -145,7 +145,6 @@ namespace GravityPuzzle.Presentation.Views
                 mapCompositeCollider.generationType = CompositeCollider2D.GenerationType.Synchronous;
                 mapCompositeCollider.edgeRadius = 0f;
                 mapCompositeCollider.enabled = true;
-                PrototypeBootstrap.RegisterPhysicsIslandGridBlocker(mapCompositeCollider);
             }
         }
 
@@ -334,7 +333,6 @@ namespace GravityPuzzle.Presentation.Views
                 PrototypeBootstrap.RoundColliderCorners(collider, size);
 
             PrototypeBootstrap.RegisterAuthoredObstacleCollider(collider);
-            PrototypeBootstrap.RegisterPhysicsIslandGridBlocker(collider);
             return collider;
         }
 

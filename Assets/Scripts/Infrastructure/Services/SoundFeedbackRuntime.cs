@@ -16,12 +16,21 @@ namespace GravityPuzzle.Infrastructure.Services
         public const string SoundPreferenceKey = "GravityPuzzle.SoundEnabled";
         public const string MusicPreferenceKey = "GravityPuzzle.MusicEnabled";
 
+        private enum FreezeTimerAudioStage
+        {
+            None,
+            EntranceSwish,
+            CenterTicking,
+            FlightSwish
+        }
+
         private static SoundFeedbackConfig config;
         private static AudioSource source;
         private static AudioSource clockTickingSource;
         private static AudioSource shredderComboSource;
         private static AudioSource bombFuseBurningSource;
         private static AudioSource pieceLandingSource;
+        private static AudioSource freezeTimerSequenceSource;
         private static AudioSource backgroundMusicSource;
         private static int shredderComboStep;
         private static float lastShredderCompletionTime = float.NegativeInfinity;
@@ -31,6 +40,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static bool musicPreferenceLoaded;
         private static bool musicEnabled = true;
         private static bool clockTickingRequested;
+        private static FreezeTimerAudioStage freezeTimerAudioStage;
         private static bool bombFuseBurningPaused;
         private static bool bombFuseBurningStartedPlayback;
         private static readonly Dictionary<int, float> urgentBurningBombUrgencies = new Dictionary<int, float>(8);
@@ -45,6 +55,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastLevelFailFrame = -1;
         private static int lastLevelWinFrame = -1;
         private static int lastFeatureUnlockFrame = -1;
+        private static int lastLevelEntranceFrame = -1;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
         private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
@@ -56,7 +67,14 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence lockedPieceTaps = new ShuffledClipSequence();
         private static float nextLockedPieceTapSoundTime;
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence hammerBombDefuses = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence hammerLockBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence hammerRopeBreaks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence freezeTimerEntranceSwishes = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence freezeTimerFlightSwishes = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence freezeTimerImpacts = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence rocketEntrances = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence rocketLatches = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence rocketLaunches = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence elevatorOpens = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxCounterSteps = new ShuffledClipSequence();
@@ -74,6 +92,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence levelWins = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelFails = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence featureUnlocks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence levelEntrances = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
         public static event Action<bool> MusicEnabledChanged;
@@ -87,11 +106,13 @@ namespace GravityPuzzle.Infrastructure.Services
             shredderComboSource = null;
             bombFuseBurningSource = null;
             pieceLandingSource = null;
+            freezeTimerSequenceSource = null;
             backgroundMusicSource = null;
             KillMusicDuckSequence();
             preferenceLoaded = false;
             musicPreferenceLoaded = false;
             clockTickingRequested = false;
+            freezeTimerAudioStage = FreezeTimerAudioStage.None;
             bombFuseBurningPaused = false;
             bombFuseBurningStartedPlayback = false;
             urgentBurningBombUrgencies.Clear();
@@ -124,19 +145,34 @@ namespace GravityPuzzle.Infrastructure.Services
             AudioSource shredderComboAudioSource = null,
             AudioSource bombFuseAudioSource = null,
             AudioSource pieceLandingAudioSource = null,
-            AudioSource musicAudioSource = null)
+            AudioSource musicAudioSource = null,
+            AudioSource freezeTimerSequenceAudioSource = null)
         {
             if (clockTickingSource != null && clockTickingSource != clockTickSource && clockTickingSource.isPlaying)
                 clockTickingSource.Stop();
             if (bombFuseBurningSource != null && bombFuseBurningSource != bombFuseAudioSource && bombFuseBurningSource.isPlaying)
                 bombFuseBurningSource.Stop();
+            if (freezeTimerSequenceSource != null &&
+                freezeTimerSequenceSource != freezeTimerSequenceAudioSource &&
+                freezeTimerSequenceSource.isPlaying)
+            {
+                freezeTimerSequenceSource.Stop();
+            }
 
+            KillMusicDuckSequence();
             config = value;
             source = audioSource;
+            if (source != null)
+                source.pitch = 1f;
             clockTickingSource = clockTickSource;
+            if (clockTickingSource != null)
+                clockTickingSource.pitch = 1f;
             shredderComboSource = shredderComboAudioSource;
             bombFuseBurningSource = bombFuseAudioSource;
-            pieceLandingSource = pieceLandingAudioSource;
+            if (bombFuseBurningSource != null)
+                bombFuseBurningSource.pitch = 1f;
+            pieceLandingSource = pieceLandingAudioSource != audioSource ? pieceLandingAudioSource : null;
+            freezeTimerSequenceSource = freezeTimerSequenceAudioSource != audioSource ? freezeTimerSequenceAudioSource : null;
             if (musicAudioSource != null && backgroundMusicSource != musicAudioSource)
             {
                 if (backgroundMusicSource != null && backgroundMusicSource.isPlaying)
@@ -145,6 +181,7 @@ namespace GravityPuzzle.Infrastructure.Services
                 backgroundMusicSource.playOnAwake = false;
                 backgroundMusicSource.loop = true;
                 backgroundMusicSource.spatialBlend = 0f;
+                backgroundMusicSource.pitch = 1f;
                 if (backgroundMusicSource.transform.parent == null)
                     UnityEngine.Object.DontDestroyOnLoad(backgroundMusicSource.gameObject);
             }
@@ -158,10 +195,21 @@ namespace GravityPuzzle.Infrastructure.Services
                 pieceLandingSource.playOnAwake = false;
                 pieceLandingSource.loop = false;
             }
+            if (freezeTimerSequenceSource != null)
+            {
+                freezeTimerSequenceSource.playOnAwake = false;
+                freezeTimerSequenceSource.loop = false;
+                freezeTimerSequenceSource.spatialBlend = 0f;
+                freezeTimerSequenceSource.pitch = 1f;
+                freezeTimerSequenceSource.clip = null;
+                if (freezeTimerSequenceSource.isPlaying)
+                    freezeTimerSequenceSource.Stop();
+            }
             shredderComboStep = 0;
             lastShredderCompletionTime = float.NegativeInfinity;
             lastShredderCompletionFrame = -1;
             clockTickingRequested = false;
+            freezeTimerAudioStage = FreezeTimerAudioStage.None;
             bombFuseBurningPaused = false;
             bombFuseBurningStartedPlayback = false;
             urgentBurningBombUrgencies.Clear();
@@ -176,6 +224,7 @@ namespace GravityPuzzle.Infrastructure.Services
             lastLevelFailFrame = -1;
             lastLevelWinFrame = -1;
             lastFeatureUnlockFrame = -1;
+            lastLevelEntranceFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
@@ -184,7 +233,14 @@ namespace GravityPuzzle.Infrastructure.Services
             lockedPieceTaps.Reset(config != null ? config.LockedPieceTapClips : null);
             nextLockedPieceTapSoundTime = 0f;
             hammerBreaks.Reset(config != null ? config.HammerBreakClips : null);
+            hammerBombDefuses.Reset(config != null ? config.HammerBombDefuseClips : null);
+            hammerLockBreaks.Reset(config != null ? config.HammerLockBreakClips : null);
+            hammerRopeBreaks.Reset(config != null ? config.HammerRopeBreakClips : null);
+            freezeTimerEntranceSwishes.Reset(config != null ? config.FreezeTimerEntranceSwishClips : null);
+            freezeTimerFlightSwishes.Reset(config != null ? config.FreezeTimerFlightSwishClips : null);
             freezeTimerImpacts.Reset(config != null ? config.FreezeTimerImpactClips : null);
+            rocketEntrances.Reset(config != null ? config.RocketEntranceClips : null);
+            rocketLatches.Reset(config != null ? config.RocketLatchClips : null);
             rocketLaunches.Reset(config != null ? config.RocketLaunchClips : null);
             elevatorOpens.Reset(config != null ? config.ElevatorOpenClips : null);
             boxCounterSteps.Reset(config != null ? config.BoxCounterStepClips : null);
@@ -202,6 +258,7 @@ namespace GravityPuzzle.Infrastructure.Services
             levelWins.Reset(config != null ? config.LevelWinClips : null);
             levelFails.Reset(config != null ? config.LevelFailClips : null);
             featureUnlocks.Reset(config != null ? config.FeatureUnlockClips : null);
+            levelEntrances.Reset(config != null ? config.LevelEntranceClips : null);
 
             if (clockTickingSource != null)
             {
@@ -255,22 +312,52 @@ namespace GravityPuzzle.Infrastructure.Services
             ApplyMusicState(enabled);
         }
 
+        /// <summary>
+        /// Silences all audio while the app is backgrounded (the project runs in background, so
+        /// loops would otherwise keep playing) and restarts the requested loops on return, since
+        /// OS audio interruptions can leave a source stopped.
+        /// </summary>
+        public static void NotifyApplicationPaused(bool paused)
+        {
+            AudioListener.pause = paused;
+            if (paused)
+                return;
+
+            UpdateBackgroundMusicPlayback();
+            UpdateClockTickingPlayback();
+            UpdateBombFuseBurningPlayback();
+            if (freezeTimerAudioStage == FreezeTimerAudioStage.CenterTicking)
+                UpdateFreezeTimerCenterTickingPlayback(forceRestart: false);
+        }
+
         /// <summary>Releases the sources when their owning scene object is destroyed.</summary>
         public static void Release(
             AudioSource audioSource,
             AudioSource clockTickSource = null,
             AudioSource shredderComboAudioSource = null,
             AudioSource bombFuseAudioSource = null,
-            AudioSource pieceLandingAudioSource = null)
+            AudioSource pieceLandingAudioSource = null,
+            AudioSource freezeTimerSequenceAudioSource = null)
         {
             if (source == audioSource)
+            {
                 source = null;
+                KillMusicDuckSequence();
+            }
 
             if (shredderComboAudioSource != null && shredderComboSource == shredderComboAudioSource)
                 shredderComboSource = null;
 
             if (pieceLandingAudioSource != null && pieceLandingSource == pieceLandingAudioSource)
                 pieceLandingSource = null;
+
+            if (freezeTimerSequenceAudioSource != null && freezeTimerSequenceSource == freezeTimerSequenceAudioSource)
+            {
+                if (freezeTimerSequenceSource.isPlaying)
+                    freezeTimerSequenceSource.Stop();
+                freezeTimerSequenceSource = null;
+                freezeTimerAudioStage = FreezeTimerAudioStage.None;
+            }
 
             if (clockTickSource != null && clockTickingSource == clockTickSource)
             {
@@ -367,9 +454,90 @@ namespace GravityPuzzle.Infrastructure.Services
             if (config != null) Play(hammerBreaks.Next(), config.HammerBreakVolume);
         }
 
+        public static void HammerBombDefuse()
+        {
+            PlayHammerCueOrFallback(
+                hammerBombDefuses.Next(),
+                config != null ? config.HammerBombDefuseVolume : 1f);
+        }
+
+        public static void HammerLockBreak()
+        {
+            PlayHammerCueOrFallback(
+                hammerLockBreaks.Next(),
+                config != null ? config.HammerLockBreakVolume : 1f);
+        }
+
+        public static void HammerRopeBreak()
+        {
+            PlayHammerCueOrFallback(
+                hammerRopeBreaks.Next(),
+                config != null ? config.HammerRopeBreakVolume : 1f);
+        }
+
+        private static void PlayHammerCueOrFallback(AudioClip specializedClip, float volume)
+        {
+            if (config == null)
+                return;
+
+            if (specializedClip != null)
+            {
+                Play(specializedClip, volume);
+                return;
+            }
+
+            Play(hammerBreaks.Next(), config.HammerBreakVolume);
+        }
+
         public static void FreezeTimerImpact()
         {
             if (config != null) Play(freezeTimerImpacts.Next(), config.FreezeTimerImpactVolume);
+        }
+
+        /// <summary>Plays the first Freeze Timer swish while the clock travels to screen center.</summary>
+        public static void StartFreezeTimerEntranceSwish()
+        {
+            PlayFreezeTimerSequenceClip(
+                FreezeTimerAudioStage.EntranceSwish,
+                config != null ? freezeTimerEntranceSwishes.Next() : null,
+                config != null ? config.FreezeTimerEntranceSwishVolume : 1f,
+                loop: false,
+                forceRestart: true);
+        }
+
+        /// <summary>Stops the entrance swish and loops the antique clock ticking while the clock freezes at center.</summary>
+        public static void StartFreezeTimerCenterTicking()
+        {
+            UpdateFreezeTimerCenterTickingPlayback(forceRestart: true);
+        }
+
+        /// <summary>Stops the center ticking loop and plays the second swish until the frozen clock hits the timer.</summary>
+        public static void StartFreezeTimerFlightSwish()
+        {
+            PlayFreezeTimerSequenceClip(
+                FreezeTimerAudioStage.FlightSwish,
+                config != null ? freezeTimerFlightSwishes.Next() : null,
+                config != null ? config.FreezeTimerFlightSwishVolume : 1f,
+                loop: false,
+                forceRestart: true);
+        }
+
+        /// <summary>Stops any active Freeze Timer sequence cue (swish or center ticking).</summary>
+        public static void StopFreezeTimerSequenceAudio()
+        {
+            freezeTimerAudioStage = FreezeTimerAudioStage.None;
+            if (freezeTimerSequenceSource != null && freezeTimerSequenceSource.isPlaying)
+                freezeTimerSequenceSource.Stop();
+        }
+
+        public static void RocketEntrance()
+        {
+            if (config != null) Play(rocketEntrances.Next(), config.RocketEntranceVolume);
+        }
+
+        public static void RocketLatch()
+        {
+            if (config != null) Play(rocketLatches.Next(), config.RocketLatchVolume);
         }
 
         public static void RocketLaunch()
@@ -416,18 +584,22 @@ namespace GravityPuzzle.Infrastructure.Services
             Play(boxBreaks.Next(), config.BoxBreakVolume);
         }
 
-        /// <summary>Every ice counter drops together, so the cue plays once per frame.</summary>
-        public static void IceCounterStep()
+        /// <summary>
+        /// Every ice counter drops together, so the cue plays once per frame.
+        /// Direct Hammer chips foreground the ice cue at <see cref="SoundFeedbackConfig.HammerIceCounterStepVolume"/>.
+        /// </summary>
+        public static void IceCounterStep(bool fromHammer = false)
         {
             if (config == null)
                 return;
 
             int frame = Time.frameCount;
-            if (frame == lastIceCounterStepFrame)
+            if (frame == lastIceCounterStepFrame && !fromHammer)
                 return;
 
             lastIceCounterStepFrame = frame;
-            Play(iceCounterSteps.Next(), config.IceCounterStepVolume);
+            float volume = fromHammer ? config.HammerIceCounterStepVolume : config.IceCounterStepVolume;
+            Play(iceCounterSteps.Next(), volume);
         }
 
         /// <summary>Plays when an ice block fully melts; several melting in one frame play once.</summary>
@@ -557,6 +729,24 @@ namespace GravityPuzzle.Infrastructure.Services
 
             lastFeatureUnlockFrame = frame;
             Play(featureUnlocks.Next(), config.FeatureUnlockVolume);
+        }
+
+        /// <summary>Plays once when a level opens and the board pieces animate onto screen.</summary>
+        public static void LevelEntrance()
+        {
+            if (config == null || !IsSoundEnabled)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastLevelEntranceFrame)
+                return;
+
+            AudioClip clip = levelEntrances.Next();
+            if (clip == null)
+                return;
+
+            lastLevelEntranceFrame = frame;
+            Play(clip, config.LevelEntranceVolume);
         }
 
         /// <summary>
@@ -793,6 +983,20 @@ namespace GravityPuzzle.Infrastructure.Services
                     pieceLandingSource.Stop();
             }
 
+            if (freezeTimerSequenceSource != null)
+            {
+                freezeTimerSequenceSource.mute = !enabled;
+                if (!enabled)
+                {
+                    if (freezeTimerSequenceSource.isPlaying)
+                        freezeTimerSequenceSource.Stop();
+                }
+                else if (freezeTimerAudioStage == FreezeTimerAudioStage.CenterTicking)
+                {
+                    UpdateFreezeTimerCenterTickingPlayback(forceRestart: false);
+                }
+            }
+
             UpdateClockTickingPlayback();
             UpdateBombFuseBurningPlayback();
 
@@ -866,6 +1070,57 @@ namespace GravityPuzzle.Infrastructure.Services
 
             if (!backgroundMusicSource.isPlaying)
                 backgroundMusicSource.Play();
+        }
+
+        private static void UpdateFreezeTimerCenterTickingPlayback(bool forceRestart)
+        {
+            PlayFreezeTimerSequenceClip(
+                FreezeTimerAudioStage.CenterTicking,
+                config != null ? config.FreezeTimerCenterTickingClip : null,
+                config != null ? config.FreezeTimerCenterTickingVolume : 1f,
+                loop: true,
+                forceRestart: forceRestart);
+        }
+
+        private static void PlayFreezeTimerSequenceClip(
+            FreezeTimerAudioStage stage,
+            AudioClip clip,
+            float volume,
+            bool loop,
+            bool forceRestart)
+        {
+            freezeTimerAudioStage = stage;
+            if (freezeTimerSequenceSource == null)
+                return;
+
+            bool enabled = IsSoundEnabled;
+            freezeTimerSequenceSource.mute = !enabled;
+
+            if (!enabled || config == null || clip == null)
+            {
+                if (freezeTimerSequenceSource.isPlaying)
+                    freezeTimerSequenceSource.Stop();
+                return;
+            }
+
+            if (!forceRestart && freezeTimerSequenceSource.isPlaying && freezeTimerSequenceSource.clip == clip)
+            {
+                freezeTimerSequenceSource.volume = volume;
+                freezeTimerSequenceSource.loop = loop;
+                return;
+            }
+
+            if (freezeTimerSequenceSource.isPlaying)
+                freezeTimerSequenceSource.Stop();
+
+            EnsureClipLoaded(clip);
+            freezeTimerSequenceSource.playOnAwake = false;
+            freezeTimerSequenceSource.spatialBlend = 0f;
+            freezeTimerSequenceSource.pitch = 1f;
+            freezeTimerSequenceSource.loop = loop;
+            freezeTimerSequenceSource.clip = clip;
+            freezeTimerSequenceSource.volume = volume;
+            freezeTimerSequenceSource.Play();
         }
 
         private static void UpdateClockTickingPlayback()

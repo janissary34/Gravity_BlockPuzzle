@@ -401,34 +401,27 @@ namespace GravityPuzzle.Tests.PlayMode
                 SpriteRenderer panelRenderer = panel.GetComponent<SpriteRenderer>();
                 SpriteMask previewMask = mask.GetComponent<SpriteMask>();
 
-                Sprite expectedOverlaySprite = (Sprite)PieceVisualConfigType.GetProperty("IceOverlaySprite").GetValue(visualConfig);
+                Sprite expectedWholeIceSprite = (Sprite)PieceVisualConfigType.GetProperty("IceOverlaySprite").GetValue(visualConfig);
                 Material expectedIceMaterial = (Material)PieceVisualConfigType.GetProperty("IceMaterial").GetValue(visualConfig);
-                Color expectedOverlayTint = (Color)PieceVisualConfigType.GetProperty("IceOverlayTint").GetValue(visualConfig);
-                object[] materialArgs = new object[] { "Orange", null };
-                Assert.That((bool)PieceVisualConfigType.GetMethod("TryGetPaletteMaterial").Invoke(visualConfig, materialArgs), Is.True);
-                Material expectedOrangeMaterial = (Material)materialArgs[1];
 
                 Assert.That(baseSlot.gameObject.activeSelf, Is.True);
-                Assert.That(baseRenderer.sharedMaterial, Is.EqualTo(expectedOrangeMaterial));
+                Assert.That(baseRenderer.sprite, Is.EqualTo(expectedWholeIceSprite));
+                Assert.That(baseRenderer.sharedMaterial, Is.EqualTo(expectedIceMaterial));
                 Assert.That(baseRenderer.maskInteraction, Is.EqualTo(SpriteMaskInteraction.VisibleInsideMask));
                 Assert.That(baseShadowSlot.gameObject.activeSelf, Is.True);
                 Assert.That(baseShadowRenderer.sortingOrder, Is.LessThan(baseRenderer.sortingOrder));
 
-                Assert.That(overlaySlot.gameObject.activeSelf, Is.True);
-                Assert.That(overlayRenderer.sprite, Is.EqualTo(expectedOverlaySprite));
-                Assert.That(overlayRenderer.sharedMaterial, Is.EqualTo(expectedIceMaterial));
-                Assert.That(overlayRenderer.maskInteraction, Is.EqualTo(SpriteMaskInteraction.VisibleInsideMask));
-                Assert.That(overlayRenderer.sortingOrder, Is.GreaterThan(baseRenderer.sortingOrder));
-                Assert.That(overlayRenderer.sortingOrder, Is.LessThan(panelRenderer.sortingOrder));
+                Assert.That(overlaySlot.gameObject.activeSelf, Is.False);
                 Assert.That(overlayShadowSlot.gameObject.activeSelf, Is.False);
                 Assert.That(thirdSlot.gameObject.activeSelf, Is.False);
 
                 Assert.That(previewMask.backSortingOrder, Is.LessThan(baseShadowRenderer.sortingOrder));
-                Assert.That(previewMask.frontSortingOrder, Is.GreaterThan(overlayRenderer.sortingOrder));
+                Assert.That(previewMask.frontSortingOrder, Is.GreaterThan(baseRenderer.sortingOrder));
+                Assert.That(panelRenderer.sortingOrder, Is.GreaterThan(baseRenderer.sortingOrder));
 
                 applyShutterHeight.Invoke(view, new object[] { 1f });
-                Assert.That(overlayRenderer.color.a, Is.EqualTo(expectedOverlayTint.a).Within(.001f));
-                Assert.That(overlayRenderer.color.r, Is.LessThan(expectedOverlayTint.r));
+                Assert.That(baseRenderer.color.a, Is.EqualTo(1f).Within(.001f));
+                Assert.That(baseRenderer.color.r, Is.LessThan(1f));
 
                 setPreviewVisible.Invoke(view, new object[] { 0, false });
                 Assert.That(baseSlot.gameObject.activeSelf, Is.False);
@@ -438,7 +431,7 @@ namespace GravityPuzzle.Tests.PlayMode
 
                 setPreviewVisible.Invoke(view, new object[] { 0, true });
                 Assert.That(baseSlot.gameObject.activeSelf, Is.True);
-                Assert.That(overlaySlot.gameObject.activeSelf, Is.True);
+                Assert.That(overlaySlot.gameObject.activeSelf, Is.False);
                 Assert.That(baseShadowSlot.gameObject.activeSelf, Is.True);
                 Assert.That(overlayShadowSlot.gameObject.activeSelf, Is.False);
 
@@ -476,6 +469,8 @@ namespace GravityPuzzle.Tests.PlayMode
 
             var config = UnityEngine.Object.Instantiate(sourceConfig);
             var clonedVisualConfig = UnityEngine.Object.Instantiate((UnityEngine.Object)sourceVisualConfig);
+            PieceVisualConfigType.GetField("useUnifiedModularIce", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(clonedVisualConfig, true);
             PieceVisualConfigType.GetField("iceOverlaySprite", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(clonedVisualConfig, null);
 

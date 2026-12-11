@@ -14,6 +14,7 @@ namespace GravityPuzzle.Gameplay.Pieces
     public sealed class KeyLockCoordinator
     {
         private readonly HashSet<string> consumedKeyIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> launchedFlightKeyIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Action wakeGravity;
         private readonly Action<PuzzlePiece> keyArrivedHandler;
 
@@ -26,11 +27,23 @@ namespace GravityPuzzle.Gameplay.Pieces
         public void Reset()
         {
             consumedKeyIds.Clear();
+            launchedFlightKeyIds.Clear();
         }
 
         public bool IsKeyConsumed(string keyId)
         {
             return !string.IsNullOrEmpty(keyId) && consumedKeyIds.Contains(keyId);
+        }
+
+        /// <summary>
+        /// Marks a Key id as logically consumed when the Key exits the map in
+        /// the simulation core, so Locks revealed in the same step start open.
+        /// Visual badge flight launches once the Key enters shredding.
+        /// </summary>
+        public void ConsumeKeyId(string keyId)
+        {
+            if (!string.IsNullOrEmpty(keyId))
+                consumedKeyIds.Add(keyId);
         }
 
         /// <summary>
@@ -41,8 +54,11 @@ namespace GravityPuzzle.Gameplay.Pieces
         public void NotifyPieceDestroyed(PuzzlePiece destroyedPiece, IReadOnlyList<PuzzlePiece> activePieces)
         {
             if (destroyedPiece == null || !destroyedPiece.IsKey ||
-                !consumedKeyIds.Add(destroyedPiece.KeyLinkId))
+                string.IsNullOrEmpty(destroyedPiece.KeyLinkId) ||
+                !launchedFlightKeyIds.Add(destroyedPiece.KeyLinkId))
                 return;
+
+            consumedKeyIds.Add(destroyedPiece.KeyLinkId);
 
             Vector3 flightStart = destroyedPiece.DetachKeyBadgeForFlight();
             bool anyOpenedImmediately = false;
@@ -92,7 +108,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         /// </summary>
         public bool TryBreakLockWithHammer(PuzzlePiece lockPiece, IReadOnlyList<PuzzlePiece> activePieces)
         {
-            if (lockPiece == null || !lockPiece.TryReleaseKeyLock(false))
+            if (lockPiece == null || !lockPiece.TryReleaseKeyLock(false, splitBadge: true))
                 return false;
 
             if (!consumedKeyIds.Add(lockPiece.KeyLinkId))

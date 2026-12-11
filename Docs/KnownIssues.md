@@ -24,14 +24,12 @@ use authored assets or prewarmed typed pools (`LevelRuntimeRoot`, `RevealAreaPoo
 Do not extend that path. Migrate pin objects to authored or prewarmed adapters in a
 separate change while preserving pin collision behaviour.
 
-## Mid-drag shredder capture strands joint-group members in Dragging
+## Mid-drag shredder capture guards
 
-Status: guarded in `PuzzleDragController`; residual surface remains if called externally.
+Status: guarded in the simulation core (`MapExitResolver`).
 
 Starting a drag moves every joint-group member to `Dragging`
-(`PrototypeBoard.TryBeginPieceDrag`). `PuzzleDragController.CapturePiecesAtShredderBoundary`
-skips `selectedPiece`, `IsSelected`, and all joint-group members of `selectedPiece`, so
-normal gameplay input no longer tears a held group mid-drag. However, `ShredderCatchZone`
-still admits `PieceState.Dragging` directly and `PuzzleDragController.Update` resets
-selection without transitioning other `Dragging` members back to `Placed` if an external
-caller captures a held piece directly.
+(`PrototypeBoard.TryBeginPieceDrag`). Both `MapExitResolver` (which admits only
+`Placed` models) and `PrototypeBoard.CanAdmitToMapExit` skip `Dragging` / `IsSelected`
+pieces and their held partners, and the legacy `ShredderCatchZone` map-exit gate has
+been removed, so held groups cannot be torn mid-drag.

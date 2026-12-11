@@ -55,6 +55,8 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
+                for (int x = 20; x < 36; x++)
+                    fixture.SetBlockedCell(x, 23);
                 yield return null;
 
                 fixture.DragByWorld(.1f, 0f, false);
@@ -65,6 +67,8 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.Dispose();
                 fixture = new DragRuntimeFixture();
                 fixture.Create();
+                for (int x = 4; x < 16; x++)
+                    fixture.SetBlockedCell(x, 3);
                 yield return null;
 
                 fixture.DragByWorld(.1f, 0f, true);
@@ -89,9 +93,11 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
+                for (int x = 24; x < 40; x++)
+                    fixture.SetBlockedCell(x, 23);
+                fixture.BlockEveryVerticalCandidateForNormalPiece(8);
                 yield return null;
 
-                fixture.BlockEveryVerticalCandidateForNormalPiece(8);
                 fixture.DragByFineCells(8, 4, false);
                 Assert.That(fixture.AnchorX(false), Is.EqualTo(fixture.InitialAnchorX(false) + 8));
                 Assert.That(fixture.AnchorY(false), Is.EqualTo(fixture.InitialAnchorY(false)));
@@ -99,9 +105,11 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.Dispose();
                 fixture = new DragRuntimeFixture();
                 fixture.Create();
+                for (int x = 24; x < 40; x++)
+                    fixture.SetBlockedCell(x, 23);
+                fixture.BlockNormalPieceAtHorizontalOffset(3);
                 yield return null;
 
-                fixture.BlockNormalPieceAtHorizontalOffset(3);
                 fixture.DragByFineCells(8, 0, false);
                 Assert.That(fixture.AnchorX(false), Is.EqualTo(fixture.InitialAnchorX(false) + 2));
                 Assert.That(fixture.BodyMatchesCommittedPivot(false), Is.True);
@@ -119,6 +127,8 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
+                for (int x = 24; x < 32; x++)
+                    fixture.SetBlockedCell(x, 23);
                 yield return null;
 
                 fixture.DragByFineCells(-100, 0, false);
@@ -128,6 +138,8 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.Dispose();
                 fixture = new DragRuntimeFixture();
                 fixture.Create();
+                for (int x = 4; x < 16; x++)
+                    fixture.SetBlockedCell(x, 3);
                 yield return null;
 
                 fixture.DragByFineCells(6, 0, true);
@@ -149,8 +161,10 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
+                for (int x = 20; x < 36; x++)
+                    fixture.SetBlockedCell(x, 23);
                 fixture.ConfigureBoxAdjacentToDraggedPiece(false, false, false);
+                yield return null;
                 fixture.BeginDrag(false);
 
                 for (int index = 0; index < 5; index++)
@@ -178,8 +192,10 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
+                for (int x = 24; x < 32; x++)
+                    fixture.SetBlockedCell(x, 23);
                 fixture.ConfigureBoxAdjacentToDraggedPiece(false, true, false);
+                yield return null;
                 fixture.BeginDrag(false);
                 fixture.MoveSelectedByWorld(0f, .1f);
                 Assert.That(fixture.AnchorY(false), Is.EqualTo(fixture.InitialAnchorY(false)));
@@ -188,8 +204,10 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.Dispose();
                 fixture = new DragRuntimeFixture();
                 fixture.Create();
-                yield return null;
+                for (int x = 24; x < 32; x++)
+                    fixture.SetBlockedCell(x, 23);
                 fixture.ConfigureBoxAdjacentToDraggedPiece(false, false, true);
+                yield return null;
                 fixture.BeginDrag(false);
                 fixture.MoveSelectedByWorld(.1f, 0f);
                 Assert.That(fixture.BodyMatchesCommittedPivot(false), Is.True,
@@ -208,8 +226,10 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
+                for (int x = 4; x < 16; x++)
+                    fixture.SetBlockedCell(x, 3);
                 fixture.ConfigureBoxAdjacentToDraggedPiece(true, false, false);
+                yield return null;
                 fixture.BeginDrag(true);
                 fixture.MoveSelectedByWorld(.1f, 0f);
 
@@ -229,12 +249,14 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
-
+                for (int x = 24; x < 40; x++)
+                    fixture.SetBlockedCell(x, 23);
                 // Stop +6 fine cells from InitialAnchorX (24 -> 30) against a blocker at +7.
                 // Rounding +6 forward (+8 -> 32) is blocked; B+ must retract cleanly to canonical +4 (28)
                 // instead of abandoning snap at 30.
                 fixture.BlockNormalPieceAtHorizontalOffset(7);
+                yield return null;
+
                 fixture.DragByFineCells(8, 0, false);
                 Assert.That(fixture.AnchorX(false), Is.EqualTo(fixture.InitialAnchorX(false) + 6));
                 fixture.ReleaseCurrentDrag();
@@ -341,10 +363,12 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
-
+                for (int x = 24; x < 36; x++)
+                    fixture.SetBlockedCell(x, 23);
                 // Block only the diagonal corner (x = 32, y = 28) relative to normal piece 8 (x=24..31, y=24..27).
                 fixture.SetBlockedCell(32, 28);
+                yield return null;
+
                 fixture.BeginDrag(false);
 
                 // Move +0.10u (+0.40 fine) right into open X, then drag right with smaller upward wobble.
@@ -385,10 +409,13 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 fixture.Create();
-                yield return null;
-
+                // Support the combined piece at y=4 so pre-drag FixedUpdate gravity does not drop it during yield return null.
+                for (int x = 4; x < 16; x++)
+                    fixture.SetBlockedCell(x, 3);
                 // Diagonal corner right-above combined upper L-piece 6's lower arm (x=4..11, y=8..11; upper arm x=4..7, y=12..15).
                 fixture.SetBlockedCell(12, 12);
+                yield return null;
+
                 fixture.BeginDrag(true);
 
                 fixture.MoveSelectedByWorld(.10f, 0f);
@@ -443,11 +470,11 @@ namespace GravityPuzzle.Tests.PlayMode
                     fixture.Create(
                         normalAnchorOverride: new Vector2Int(testCase.startAnchorX, 24),
                         singleBlockNormalPiece: true);
-                    yield return null;
-
                     // Exact 4-fine-cell vertical gap at x=24..27, y=16..23 between left (20..23) and right (28..31) walls.
                     fixture.BlockVerticalGapWalls(gapMinX: 24, wallBottomY: 16, wallTopY: 23);
                     fixture.BeginDrag(false);
+                    yield return null;
+
                     fixture.MoveSelectedByWorld(testCase.setupMoveWorldX, 0f);
 
                     Vector2 previous = fixture.BodyWorldPosition(8);
@@ -482,10 +509,10 @@ namespace GravityPuzzle.Tests.PlayMode
             try
             {
                 sweepFixture.Create(singleBlockNormalPiece: true);
-                yield return null;
-
                 sweepFixture.BlockVerticalGapWalls(gapMinX: 24, wallBottomY: 16, wallTopY: 23);
                 sweepFixture.BeginDrag(false);
+                yield return null;
+
                 sweepFixture.MoveSelectedByWorld(.08f, 0f);
                 sweepFixture.MoveSelectedByWorld(.05f, -.01f);
                 Assert.That(sweepFixture.BodyDelta(8).x, Is.EqualTo(.13f).Within(.0001f));
@@ -498,12 +525,14 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RealController_RegrabbingMidReleaseTween_PreservesVisualPositionWithoutSnap()
+        public IEnumerator RealController_RegrabbingMidReleaseTween_ShowsCommittedCellsAtOnce()
         {
             DragRuntimeFixture fixture = new DragRuntimeFixture();
             try
             {
                 fixture.Create(withFallView: true);
+                for (int x = 24; x < 36; x++)
+                    fixture.SetBlockedCell(x, 23);
                 yield return null;
 
                 // Drag +0.40u (+1.6 fine cells: commits +1 step, leaves +0.15u visual lead), then release to start snap tween.
@@ -512,13 +541,18 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.ReleaseCurrentDrag();
 
                 // Re-grab immediately while the release presentation tween is active back toward canonical x=24.
+                // Per ADR-010, grabbing an animating piece shows its committed cells at once without replaying the visual gap.
                 Vector2 preGrabPosition = fixture.BodyWorldPosition(8);
                 Assert.That(Vector2.Distance(preGrabPosition, releasedStartPosition), Is.LessThan(.05f));
                 fixture.BeginDrag(false);
+                Assert.That(fixture.AnchorX(false), Is.EqualTo(24));
                 Assert.That(
-                    Vector2.Distance(fixture.BodyWorldPosition(8), preGrabPosition),
-                    Is.LessThan(.001f),
-                    "Re-grabbing a piece mid-release must not snap it to its release target.");
+                    fixture.BodyMatchesCommittedPivot(false),
+                    Is.True,
+                    "Re-grabbing a piece mid-release must jump immediately to its committed grid position (ADR-010).");
+
+                fixture.MoveSelectedByWorld(.10f, 0f);
+                Assert.That(fixture.BodyDelta(8).x, Is.EqualTo(.10f).Within(.0001f));
             }
             finally
             {
@@ -747,6 +781,8 @@ namespace GravityPuzzle.Tests.PlayMode
                 Component piece = pieces[id];
                 dragPointer = piece.GetComponent<Rigidbody2D>().position;
                 Invoke(controller, "TrySelectPiece", dragPointer);
+                // Re-align synthetic dragTarget cursor after TrySelectPiece snaps any mid-fall/mid-release piece to its committed pose (mirrors pointer + grabOffset).
+                dragPointer = piece.GetComponent<Rigidbody2D>().position;
             }
 
             public void MoveSelectedByWorld(float deltaX, float deltaY)

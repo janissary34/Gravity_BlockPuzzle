@@ -24,9 +24,12 @@ namespace GravityPuzzle
         // A valid hammer hit removes its targeted runtime cell, then commits
         // the remaining topology to the authoritative board grid.
         private const bool TopologyEditingEnabled = true;
+        private const float PostExecutionCooldownSeconds = 0.25f;
 
         public static bool IsTargeting =>
             activeBooster != null || Time.frameCount <= suppressGameplayThroughFrame;
+        public static bool IsExecuting => activeImpactCount > 0;
+        public static bool IsInCooldown => Time.unscaledTime < cooldownUntilUnscaledTime;
         public static bool IsBusy => IsTargeting || activeImpactCount > 0;
 
         [Header("Hammer Booster")]
@@ -62,6 +65,7 @@ namespace GravityPuzzle
         private static HammerBooster activeBooster;
         private static int suppressGameplayThroughFrame = -1;
         private static int activeImpactCount;
+        private static float cooldownUntilUnscaledTime;
         private PrototypeBoard boundBoard;
         private BoosterButton boosterButtonRef;
         private bool impactInProgress;
@@ -136,6 +140,7 @@ namespace GravityPuzzle
             activeBooster = null;
             suppressGameplayThroughFrame = -1;
             activeImpactCount = 0;
+            cooldownUntilUnscaledTime = 0f;
         }
 
         private void OnEnable()
@@ -201,6 +206,8 @@ namespace GravityPuzzle
 
             impactInProgress = active;
             activeImpactCount = Mathf.Max(0, activeImpactCount + (active ? 1 : -1));
+            if (!active && activeImpactCount == 0 && gameObject.activeInHierarchy)
+                cooldownUntilUnscaledTime = Time.unscaledTime + PostExecutionCooldownSeconds;
         }
 
         private void HandleInventoryCountChanged(BoosterRewardType changedType, int count)
@@ -231,6 +238,9 @@ namespace GravityPuzzle
                     CancelHammerSelection();
                 return;
             }
+
+            if (IsExecuting || RocketBooster.IsExecuting || IsInCooldown || RocketBooster.IsInCooldown)
+                return;
 
             SynchronizeLevel();
             IBoosterFirstUseTutorialGate tutorialGate = BoosterFirstUseTutorialRuntime.Gate;
@@ -713,13 +723,18 @@ namespace GravityPuzzle
 
         private void ApplyHammerCellRemoval(PuzzlePiece piece, Vector2 impactPosition, PrototypeBoard board)
         {
+            bool wasArmedBomb = piece != null && piece.IsBomb && !piece.IsBombDefused;
             if (!TopologyEditingEnabled ||
                 piece == null || !piece.TryRemoveCellWithHammer(impactPosition, out PuzzlePiece.RemovedCell cell))
                 return;
 
+            bool defusedBomb = wasArmedBomb && piece.IsBombDefused;
             impactSucceeded = true;
-            SoundFeedbackRuntime.HammerBreak();
-            HapticFeedbackRuntime.HammerImpact(piece.IsBomb && piece.IsBombDefused);
+            if (defusedBomb)
+                SoundFeedbackRuntime.HammerBombDefuse();
+            else
+                SoundFeedbackRuntime.HammerBreak();
+            HapticFeedbackRuntime.HammerImpact(defusedBomb);
             if (cell.progressUnits <= 0f)
                 return;
 
@@ -743,18 +758,26 @@ namespace GravityPuzzle
         /// </summary>
         private void ApplyHammerWholePieceHit(PuzzlePiece piece, PrototypeBoard board)
         {
+            bool hitIce = piece.IsFrozen;
+            bool hitLock = !hitIce && piece.IsKeyLocked;
+            bool hitRope = !hitIce && !hitLock && piece.IsRopeLocked;
             bool hit;
-            if (piece.IsFrozen)
+            if (hitIce)
                 hit = piece.TryChipIceWithHammer(board != null ? board.DestroyedPieceCount : 0);
-            else if (piece.IsKeyLocked)
+            else if (hitLock)
                 hit = board != null && board.TryBreakLockWithHammer(piece);
             else
-                hit = piece.IsRopeLocked && board != null && board.TryBreakRopeWithHammer(piece);
+                hit = hitRope && board != null && board.TryBreakRopeWithHammer(piece);
             if (!hit)
                 return;
 
             impactSucceeded = true;
-            SoundFeedbackRuntime.HammerBreak();
+            if (hitLock)
+                SoundFeedbackRuntime.HammerLockBreak();
+            else if (hitRope)
+                SoundFeedbackRuntime.HammerRopeBreak();
+            else if (!hitIce)
+                SoundFeedbackRuntime.HammerBreak();
             HapticFeedbackRuntime.HammerImpact(false);
             if (!piece.IsMovementLocked)
                 PuzzleDragController.WakeUpGravity();

@@ -636,6 +636,12 @@ namespace GravityPuzzle.Gameplay.Tutorial
             current?.RegisterButton(button);
         }
 
+        public static void UnregisterButton(BoosterButton button)
+        {
+            if (button != null)
+                registeredButtons.Remove(button);
+        }
+
         public static void RefreshButtons(BoosterRewardType boosterType)
         {
             for (int i = registeredButtons.Count - 1; i >= 0; i--)

@@ -173,6 +173,41 @@ namespace GravityPuzzle.Tests.Editor
             return $"{piece.Id}:{piece.Anchor.X},{piece.Anchor.Y}:{piece.State};";
         }
 
+        [Test]
+        public void ResolveToRest_PieceInsideCShapedJoint_DropsTogetherWhenReleased()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(8, 24);
+            PieceModel bottom = Place(grid, 1, 0, 8, 8, 4);
+            PieceModel middleRight = Place(grid, 2, 4, 12, 4, 4);
+            PieceModel top = Place(grid, 3, 0, 16, 8, 4);
+            PieceModel inside = Place(grid, 4, 0, 12, 4, 4);
+            LevelBoardSnapshot snapshot = Snapshot(grid, bottom, middleRight, top, inside);
+
+            PieceJointGraph joints = new PieceJointGraph();
+            joints.Configure(
+                new[] { 1, 2, 3, 4 },
+                new[]
+                {
+                    new PieceJointGraph.Joint(1, 1, 2, default, default),
+                    new PieceJointGraph.Joint(2, 2, 3, default, default)
+                });
+
+            TestRules rules = new TestRules();
+            rules.HeldPieceIds.Add(inside.Id);
+            List<GridGravityMove> lockedMoves = Resolve(snapshot, rules, joints);
+            Assert.That(lockedMoves.Count, Is.EqualTo(0),
+                "While the enclosed 1x1 piece is locked, it supports the joint above it.");
+
+            rules.HeldPieceIds.Clear();
+            List<GridGravityMove> freedMoves = Resolve(snapshot, rules, joints);
+            Assert.That(freedMoves.Count, Is.EqualTo(4),
+                "Once the enclosed 1x1 piece is released, it and the C-shaped joint drop together.");
+            Assert.That(bottom.Anchor, Is.EqualTo(new GridCoordinate(0, 0)));
+            Assert.That(middleRight.Anchor, Is.EqualTo(new GridCoordinate(4, 4)));
+            Assert.That(top.Anchor, Is.EqualTo(new GridCoordinate(0, 8)));
+            Assert.That(inside.Anchor, Is.EqualTo(new GridCoordinate(0, 4)));
+        }
+
         private static List<GridGravityMove> Resolve(
             LevelBoardSnapshot snapshot,
             TestRules rules,
@@ -225,6 +260,16 @@ namespace GravityPuzzle.Tests.Editor
             public bool IsLandingSupportedByShredder(
                 IReadOnlyList<PieceModel> pieces,
                 IReadOnlyList<GridCoordinate> targetAnchors) => ShredderSupportsEverything;
+
+            public bool CanAdmitToMapExit(PieceModel piece) => false;
+
+            public bool IsInsideShredderLane(int fineColumn) => true;
+
+            public bool IsShredderFineColumnFrozen(int fineColumn) => false;
+
+            public void OnBeforePieceExitMap(PieceModel piece) { }
+
+            public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState) { }
         }
     }
 }

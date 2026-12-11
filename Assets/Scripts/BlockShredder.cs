@@ -43,16 +43,12 @@ namespace GravityPuzzle
         private readonly List<Bounds> ceilingFeedCells = new List<Bounds>();
         private readonly List<Bounds> sortCellBoundsBuffer = new List<Bounds>();
         private readonly List<Bounds> queryOffBoardCellsBuffer = new List<Bounds>(32);
-        private readonly List<Bounds> queryCandidatePieceCellsBuffer = new List<Bounds>(32);
         private readonly List<ExitHandoff> sortedFreefallBuffer = new List<ExitHandoff>(16);
         private int[] topoCellStart = new int[16];
         private int[] topoCellCount = new int[16];
         private int[] topoInDegree = new int[16];
         private bool[] topoVisited = new bool[16];
         private bool[] topoEdges = new bool[256];
-        private int[] offBoardBlockedRowByColumn;
-        private int[] previousBlockedRowByColumn;
-        private int offBoardBlockedCols;
         private float maxActiveOffBoardTopY = float.NegativeInfinity;
         private long nextFreefallEntrySequence = 1L;
 
@@ -101,8 +97,6 @@ namespace GravityPuzzle
         private ShredderFeedMask activeFeedMask;
         private int activeFeedCount;
         private float nextParticleShredSoundTime;
-        private readonly List<ShredderPhysicsIsland> activePhysicsIslands =
-            new List<ShredderPhysicsIsland>();
         private readonly List<ExitHandoff> activeFreefallPieces = new List<ExitHandoff>();
 
         private sealed class ExitHandoff
@@ -170,16 +164,8 @@ namespace GravityPuzzle
         private static readonly VoxelShardYComparer ShardYComparer = new VoxelShardYComparer();
         private static readonly ExitHandoffYComparer FreefallYComparer = new ExitHandoffYComparer();
 
-        private readonly List<PuzzlePiece> physicsIslandMemberBuffer =
-            new List<PuzzlePiece>(8);
         private readonly Stack<FeedScratchBuffers> feedScratchPool =
             new Stack<FeedScratchBuffers>(8);
-        // One pooled mouth is owned by each authored catch zone while its
-        // support island or its final feed is still alive. A mouth must never
-        // be silently reused at a different world-space cutter.
-        private readonly Dictionary<ShredderCatchZone, ShredderPhysicsMouth> activePhysicsMouths =
-            new Dictionary<ShredderCatchZone, ShredderPhysicsMouth>();
-        private bool physicsIslandAvailable;
 
         private readonly struct CutterContactSegment
         {
@@ -200,7 +186,6 @@ namespace GravityPuzzle
         private readonly CutterContactSegment[] activeSegmentsBuffer = new CutterContactSegment[16];
         private readonly Vector2[] rawContactBoundsBuffer = new Vector2[32];
         private readonly List<Bounds> cachedCellBoundsBuffer = new List<Bounds>(32);
-        private readonly List<Bounds> guideDepthCellBoundsBuffer = new List<Bounds>(32);
 
 
         private void Awake()
@@ -230,28 +215,9 @@ namespace GravityPuzzle
                     shredderConfig.CatchZonePrefab,
                     transform,
                     shredderConfig.CatchZonePoolCapacity);
-            // OpenFreefall always needs its isolated collision layer. The
-            // optional support island must not decide whether map-exit
-            // freefall receives that layer.
-            bool shredderPhysicsLayersAvailable = shredderConfig != null &&
-                                                  ShredderPhysicsLayers.Configure();
-            physicsIslandAvailable = shredderConfig != null &&
-                                     shredderConfig.EnablePhysicsIsland &&
-                                     shredderPhysicsLayersAvailable;
-            if (physicsIslandAvailable && shredderConfig.PhysicsMouthPrefab == null)
-            {
-                physicsIslandAvailable = false;
-                Debug.LogWarning(
-                    "[ShredderPhysicsIsland] Physics Mouth prefab is not assigned; using the legacy single-piece feed.",
-                    this);
-            }
-            else if (physicsIslandAvailable)
-            {
-                ShredderPhysicsMouthPool.Configure(
-                    shredderConfig.PhysicsMouthPrefab,
-                    transform,
-                    shredderConfig.PhysicsMouthPoolCapacity);
-            }
+            // OpenFreefall always needs its isolated collision layer.
+            if (shredderConfig != null)
+                ShredderPhysicsLayers.Configure();
             if (shredderConfig != null && shredderConfig.FeedMaskPrefab != null)
                 ShredderFeedMaskPool.Configure(shredderConfig.FeedMaskPrefab, transform);
             if (shredderConfig != null && shredderConfig.ContactGlowPrefab != null)
@@ -290,16 +256,6 @@ namespace GravityPuzzle
         {
             TickActiveFeeds();
             TickFreefallPieces();
-            for (int index = activePhysicsIslands.Count - 1; index >= 0; index--)
-            {
-                ShredderPhysicsIsland island = activePhysicsIslands[index];
-                island.FixedTick();
-                if (!island.IsComplete)
-                    continue;
-
-                activePhysicsIslands.RemoveAt(index);
-                ReleasePhysicsMouthIfIdle(island.Zone);
-            }
         }
 
         private void EnsureActiveFeedEntry(PuzzlePiece piece, float clippingSeamY, float feedSpeed)
@@ -357,7 +313,7 @@ namespace GravityPuzzle
             }
 
             if (movedAny)
-                RefreshOffBoardBlockedRows(wakeIfCleared: true);
+                UpdateMaxActiveOffBoardTopY();
         }
 
         private float GetLowestCellY(PuzzlePiece piece)
@@ -389,9 +345,25 @@ namespace GravityPuzzle
 
             if (activeFreefallPieces.Count == 0)
             {
-                if (HasTrackedBlockedBoardRows())
-                    RefreshOffBoardBlockedRows(wakeIfCleared: true);
+                if (maxActiveOffBoardTopY != float.NegativeInfinity)
+                    UpdateMaxActiveOffBoardTopY();
                 return;
+            }
+
+            // Dynamic freefall bodies use RigidbodyInterpolation2D.Interpolate, which
+            // leaves Transform.position lagged/interpolated from the previous Update().
+            // Sync Transform to Body.position before reading cell bounds so topological
+            // sorting and ceiling clamping act on the authoritative physics pose.
+            for (int index = 0; index < activeFreefallPieces.Count; index++)
+            {
+                PuzzlePiece freefallPiece = activeFreefallPieces[index].Piece;
+                if (freefallPiece == null || !freefallPiece.IsInOpenFreefall || freefallPiece.Body == null)
+                    continue;
+
+                Vector2 bodyPos = freefallPiece.Body.position;
+                Vector3 tfPos = freefallPiece.transform.position;
+                if (!Mathf.Approximately(tfPos.x, bodyPos.x) || !Mathf.Approximately(tfPos.y, bodyPos.y))
+                    freefallPiece.transform.position = new Vector3(bodyPos.x, bodyPos.y, tfPos.z);
             }
 
             SortActiveFreefallPiecesTopologically();
@@ -419,7 +391,7 @@ namespace GravityPuzzle
                 LimitFreefallDescentAboveObstacles(freefall, index);
             }
 
-            RefreshOffBoardBlockedRows(wakeIfCleared: true);
+            UpdateMaxActiveOffBoardTopY();
         }
 
         private void EnsureFreefallSortCapacity(int count)
@@ -783,15 +755,15 @@ namespace GravityPuzzle
                 Debug.LogError(
                     "[ShredderFreefall] Could not align the freefall footprint to the cutter seam.",
                     piece);
-                RefreshOffBoardBlockedRows(wakeIfCleared: false);
+                UpdateMaxActiveOffBoardTopY();
                 PuzzleDragController.WakeUpGravity();
                 return false;
             }
 
-            // Joints already broke at map exit (TryEnterOpenFreefallAtMapExit).
+            // Joints already broke at map exit in the simulation core.
             float feedSpeed = shredderConfig.FeedSpeed > 0f ? shredderConfig.FeedSpeed : 3.8f;
             EnsureActiveFeedEntry(piece, cutterSeamY, feedSpeed);
-            RefreshOffBoardBlockedRows(wakeIfCleared: false);
+            UpdateMaxActiveOffBoardTopY();
             PuzzleDragController.WakeUpGravity();
 
             // Cutter contact ends open physics ownership. The established
@@ -818,16 +790,8 @@ namespace GravityPuzzle
             sortedFreefallBuffer.Clear();
             sortCellBoundsBuffer.Clear();
             queryOffBoardCellsBuffer.Clear();
-            queryCandidatePieceCellsBuffer.Clear();
             ceilingFreefallCells.Clear();
             ceilingFeedCells.Clear();
-            bool notifyWake = gameObject.scene.isLoaded &&
-                              PrototypeBoard.Active != null &&
-                              PrototypeBoard.Active.IsLevelRunning;
-            RefreshOffBoardBlockedRows(wakeIfCleared: notifyWake);
-            offBoardBlockedRowByColumn = null;
-            previousBlockedRowByColumn = null;
-            offBoardBlockedCols = 0;
             maxActiveOffBoardTopY = float.NegativeInfinity;
         }
 
@@ -838,7 +802,6 @@ namespace GravityPuzzle
                 particleShredAudioSource.Stop();
             activeShredSoundCount = 0;
 
-            ReturnAllPhysicsMouths();
             if (Instance == this)
             {
                 Instance = null;
@@ -846,38 +809,25 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Starts the coordinate-authorized handoff for a piece that has
-        /// reached the shredder mouth itself.
+        /// Starts visual off-board freefall presentation for a piece whose
+        /// map exit was already committed by the simulation core. Presentation
+        /// never changes grid occupancy or counters here.
         /// </summary>
-        public bool TryCapturePiece(PuzzlePiece piece, ShredderCatchZone zone)
+        public bool BeginCommittedOpenFreefall(
+            PuzzlePiece piece,
+            ShredderCatchZone zone,
+            float handoffSpeed)
         {
-            if (piece == null || piece.IsMovementLocked || zone == null || shredderConfig == null ||
-                !zone.ContainsMapExitFootprint(piece))
+            if (piece == null || zone == null || shredderConfig == null || !piece.IsInOpenFreefall)
                 return false;
 
-            // A combined block member leaves alone. TryEnterOpenFreefallAtMapExit
-            // breaks its joints; the springs ride down with it and snap at the
-            // cutter line. Partners stay on the grid and fall or exit on their own.
-            PuzzleDragController.CancelGridFallForShredderCapture(piece);
-            float handoffSpeed = piece.GridFallView != null
-                ? piece.GridFallView.ConsumeHandoffSpeedThisFrame()
-                : 0f;
-
-            if (!piece.TryBeginShredderExitHandoff())
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null || !board.TryEnterOpenFreefallAtMapExit(piece, wakeGravity: false))
+            for (int index = 0; index < activeFreefallPieces.Count; index++)
             {
-                Debug.LogError(
-                    "[ShredderFreefall] Accepted map exit could not enter isolated freefall.",
-                    piece);
-                return false;
+                if (activeFreefallPieces[index].Piece == piece)
+                    return true;
             }
 
-            // There is deliberately no transform-driven approach phase here.
-            // The exact grid-exit pose becomes the initial Dynamic pose and
-            // Rigidbody2D is the sole movement owner until the cutter seam.
+            piece.GridFallView?.Cancel();
             Physics2D.SyncTransforms();
             piece.ApplyLifecyclePhysicsProfile(PieceState.OpenFreefall, shredderConfig, handoffSpeed);
             activeFreefallPieces.Add(new ExitHandoff
@@ -888,8 +838,6 @@ namespace GravityPuzzle
                 EntryX = piece.Body != null ? piece.Body.position.x : piece.transform.position.x,
             });
 
-            // Immediately sort & clamp against active obstacles below so a capture arriving
-            // in Update() or after BlockShredder.FixedUpdate() cannot step into them for 1 tick.
             SortActiveFreefallPiecesTopologically();
             for (int index = 0; index < activeFreefallPieces.Count; index++)
             {
@@ -900,121 +848,27 @@ namespace GravityPuzzle
                 }
             }
 
-            RefreshOffBoardBlockedRows(wakeIfCleared: false);
-            PuzzleDragController.WakeUpGravity();
+            UpdateMaxActiveOffBoardTopY();
             return true;
         }
 
-        public bool HasActiveOffBoardPieces => activeFreefallPieces.Count > 0 || activeFeedPieces.Count > 0;
-
         /// <summary>
-        /// True when a grid piece placed at candidateAnchor physically intersects an active
-        /// OpenFreefall or unclipped Shredding piece protruding into or near the board.
+        /// Presentation-only query returning the highest world Y of any active
+        /// off-board freefall or unclipped feed cell whose horizontal footprint
+        /// overlaps any cell column of <paramref name="model"/>.
         /// </summary>
-        public bool DoesPiecePlacementOverlapOffBoardPieces(
+        public bool TryGetHighestOffBoardTopYInColumns(
             GravityLevelDefinition level,
             PieceModel model,
-            GridCoordinate candidateAnchor)
+            PuzzlePiece ignoredPiece,
+            out float highestTopY)
         {
+            highestTopY = float.NegativeInfinity;
             if (!HasActiveOffBoardPieces || level == null || model == null || model.LocalCells.Count == 0)
                 return false;
 
-            int subdivisions = Mathf.Max(1, level.subdivisions);
-            float fineCellSize = 1f / subdivisions;
-            float halfFineCell = fineCellSize * 0.5f;
+            float halfFineCell = 0.5f / Mathf.Max(1, level.subdivisions);
 
-            // O(1) broadphase reject for pieces strictly above all active off-board bodies.
-            if (maxActiveOffBoardTopY != float.NegativeInfinity)
-            {
-                int minLocalY = int.MaxValue;
-                for (int i = 0; i < model.LocalCells.Count; i++)
-                {
-                    if (model.LocalCells[i].Y < minLocalY)
-                        minLocalY = model.LocalCells[i].Y;
-                }
-
-                float candidateMinWorldY =
-                    GravityLevelGridCoordinates.FineCellToWorld(
-                        level,
-                        new GridCoordinate(candidateAnchor.X, candidateAnchor.Y + minLocalY)).y - halfFineCell;
-                if (candidateMinWorldY >= maxActiveOffBoardTopY - OffBoardBoardOverlapY)
-                    return false;
-            }
-
-            for (int i = 0; i < model.LocalCells.Count; i++)
-            {
-                GridCoordinate cell = candidateAnchor.Offset(model.LocalCells[i]);
-                if (IsFineCellBlockedByOffBoardPieces(level, cell))
-                    return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// True when a single fine grid cell physically intersects an active OpenFreefall
-        /// or unclipped Shredding piece. Shared by placement guards and shredder-support checks.
-        /// </summary>
-        public bool IsFineCellBlockedByOffBoardPieces(
-            GravityLevelDefinition level,
-            GridCoordinate fineCell)
-        {
-            if (!HasActiveOffBoardPieces || level == null)
-                return false;
-
-            int subdivisions = Mathf.Max(1, level.subdivisions);
-            float halfFineCell = 0.5f / subdivisions;
-            Vector2 center = GravityLevelGridCoordinates.FineCellToWorld(level, fineCell);
-            float cellMinX = center.x - halfFineCell;
-            float cellMaxX = center.x + halfFineCell;
-            float cellMinY = center.y - halfFineCell;
-            float cellMaxY = center.y + halfFineCell;
-
-            if (maxActiveOffBoardTopY != float.NegativeInfinity &&
-                cellMinY >= maxActiveOffBoardTopY - OffBoardBoardOverlapY)
-            {
-                return false;
-            }
-
-            return IsWorldBoxBlockedByOffBoardPieces(cellMinX, cellMaxX, cellMinY, cellMaxY, ignoredPiece: null);
-        }
-
-        /// <summary>
-        /// Verifies that no off-board OpenFreefall or Shredding obstacle physically occupies
-        /// the map-exit cell columns at or above the candidate piece's current footprint.
-        /// </summary>
-        public bool CanAdmitPieceAtMapExit(PuzzlePiece piece, ShredderCatchZone zone)
-        {
-            if (piece == null)
-                return false;
-            if (!HasActiveOffBoardPieces)
-                return true;
-
-            piece.GetActiveCellBounds(queryCandidatePieceCellsBuffer);
-            for (int i = 0; i < queryCandidatePieceCellsBuffer.Count; i++)
-            {
-                Bounds candidateCell = queryCandidatePieceCellsBuffer[i];
-                if (IsWorldBoxBlockedByOffBoardPieces(
-                        candidateCell.min.x,
-                        candidateCell.max.x,
-                        candidateCell.min.y,
-                        candidateCell.max.y,
-                        ignoredPiece: piece))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private bool IsWorldBoxBlockedByOffBoardPieces(
-            float boxMinX,
-            float boxMaxX,
-            float boxMinY,
-            float boxMaxY,
-            PuzzlePiece ignoredPiece)
-        {
             for (int i = 0; i < activeFeedPieces.Count; i++)
             {
                 ActiveFeedEntry feedEntry = activeFeedPieces[i];
@@ -1029,8 +883,8 @@ namespace GravityPuzzle
                     if (under.max.y <= feedEntry.ClippingSeamY + FeedCeilingSeamEpsilon)
                         continue;
 
-                    if (DoesCellOverlapBox(under, boxMinX, boxMaxX, boxMinY, boxMaxY))
-                        return true;
+                    if (DoesBoundsOverlapModelColumns(level, model, halfFineCell, under))
+                        highestTopY = Mathf.Max(highestTopY, under.max.y);
                 }
             }
 
@@ -1044,82 +898,39 @@ namespace GravityPuzzle
                 for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
                 {
                     Bounds under = queryOffBoardCellsBuffer[c];
-                    if (DoesCellOverlapBox(under, boxMinX, boxMaxX, boxMinY, boxMaxY))
-                        return true;
+                    if (DoesBoundsOverlapModelColumns(level, model, halfFineCell, under))
+                        highestTopY = Mathf.Max(highestTopY, under.max.y);
                 }
             }
 
-            return false;
+            return highestTopY > float.NegativeInfinity;
         }
 
-        private static bool DoesCellOverlapBox(
-            Bounds under,
-            float boxMinX,
-            float boxMaxX,
-            float boxMinY,
-            float boxMaxY)
+        private bool DoesBoundsOverlapModelColumns(
+            GravityLevelDefinition level,
+            PieceModel model,
+            float halfFineCell,
+            Bounds under)
         {
-            float overlapX = Mathf.Min(boxMaxX, under.max.x) - Mathf.Max(boxMinX, under.min.x);
-            if (overlapX <= OffBoardBoardOverlapX)
-                return false;
-
-            return under.max.y > boxMinY + OffBoardBoardOverlapY &&
-                   under.min.y < boxMaxY - OffBoardBoardOverlapY;
-        }
-
-        private bool HasTrackedBlockedBoardRows()
-        {
-            if (offBoardBlockedRowByColumn == null)
-                return maxActiveOffBoardTopY != float.NegativeInfinity;
-
-            if (maxActiveOffBoardTopY != float.NegativeInfinity)
-                return true;
-
-            for (int i = 0; i < offBoardBlockedCols; i++)
+            for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
             {
-                if (offBoardBlockedRowByColumn[i] >= 0)
+                float centerX = GravityLevelGridCoordinates.FineCellToWorld(
+                    level,
+                    model.GetWorldCell(cellIndex)).x;
+                float cellMinX = centerX - halfFineCell;
+                float cellMaxX = centerX + halfFineCell;
+                if (Mathf.Min(cellMaxX, under.max.x) - Mathf.Max(cellMinX, under.min.x) > OffBoardBoardOverlapX)
                     return true;
             }
 
             return false;
         }
 
-        private void RefreshOffBoardBlockedRows(bool wakeIfCleared)
+        public bool HasActiveOffBoardPieces => activeFreefallPieces.Count > 0 || activeFeedPieces.Count > 0;
+
+        private void UpdateMaxActiveOffBoardTopY()
         {
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (level == null)
-            {
-                maxActiveOffBoardTopY = float.NegativeInfinity;
-                return;
-            }
-
-            int subdivisions = Mathf.Max(1, level.subdivisions);
-            int fineCols = Mathf.Max(1, level.boardColumns) * subdivisions;
-            int fineRows = Mathf.Max(1, level.boardRows) * subdivisions;
-            if (offBoardBlockedRowByColumn == null || offBoardBlockedRowByColumn.Length != fineCols)
-            {
-                offBoardBlockedRowByColumn = new int[fineCols];
-                previousBlockedRowByColumn = new int[fineCols];
-                for (int c = 0; c < fineCols; c++)
-                {
-                    offBoardBlockedRowByColumn[c] = -1;
-                    previousBlockedRowByColumn[c] = -1;
-                }
-                offBoardBlockedCols = fineCols;
-            }
-            else
-            {
-                Array.Copy(offBoardBlockedRowByColumn, previousBlockedRowByColumn, fineCols);
-                for (int c = 0; c < fineCols; c++)
-                    offBoardBlockedRowByColumn[c] = -1;
-            }
-
             maxActiveOffBoardTopY = float.NegativeInfinity;
-
-            float boardLeftX = -level.boardColumns * 0.5f;
-            float boardRightX = level.boardColumns * 0.5f;
-            float boardBottomY = -level.boardRows * 0.5f;
-            float fineCellSize = 1f / subdivisions;
 
             for (int i = 0; i < activeFeedPieces.Count; i++)
             {
@@ -1128,15 +939,14 @@ namespace GravityPuzzle
                 if (feed == null || feed.PhysicsProfile != PiecePhysicsProfile.Shredding)
                     continue;
 
-                ProjectCellsIntoBlockedRows(
-                    feed,
-                    feedEntry.ClippingSeamY + FeedCeilingSeamEpsilon,
-                    boardLeftX,
-                    boardRightX,
-                    boardBottomY,
-                    fineCellSize,
-                    fineCols,
-                    fineRows);
+                float minRelevantMaxY = feedEntry.ClippingSeamY + FeedCeilingSeamEpsilon;
+                feed.GetActiveCellBounds(queryOffBoardCellsBuffer);
+                for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
+                {
+                    Bounds under = queryOffBoardCellsBuffer[c];
+                    if (under.max.y > minRelevantMaxY && under.max.y > maxActiveOffBoardTopY)
+                        maxActiveOffBoardTopY = under.max.y;
+                }
             }
 
             for (int i = 0; i < activeFreefallPieces.Count; i++)
@@ -1145,74 +955,12 @@ namespace GravityPuzzle
                 if (freefall == null || !freefall.IsInOpenFreefall)
                     continue;
 
-                ProjectCellsIntoBlockedRows(
-                    freefall,
-                    float.NegativeInfinity,
-                    boardLeftX,
-                    boardRightX,
-                    boardBottomY,
-                    fineCellSize,
-                    fineCols,
-                    fineRows);
-            }
-
-            if (!wakeIfCleared)
-                return;
-
-            for (int c = 0; c < fineCols; c++)
-            {
-                if (offBoardBlockedRowByColumn[c] < previousBlockedRowByColumn[c])
+                freefall.GetActiveCellBounds(queryOffBoardCellsBuffer);
+                for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
                 {
-                    PuzzleDragController.WakeUpGravity();
-                    return;
-                }
-            }
-        }
-
-        private void ProjectCellsIntoBlockedRows(
-            PuzzlePiece piece,
-            float minRelevantMaxY,
-            float boardLeftX,
-            float boardRightX,
-            float boardBottomY,
-            float fineCellSize,
-            int fineCols,
-            int fineRows)
-        {
-            piece.GetActiveCellBounds(queryOffBoardCellsBuffer);
-            for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
-            {
-                Bounds under = queryOffBoardCellsBuffer[c];
-                if (under.max.y <= minRelevantMaxY)
-                    continue;
-
-                if (under.max.y > maxActiveOffBoardTopY)
-                    maxActiveOffBoardTopY = under.max.y;
-
-                if (under.max.y <= boardBottomY + OffBoardBoardOverlapY)
-                    continue;
-
-                if (under.max.x - OffBoardBoardOverlapX <= boardLeftX ||
-                    under.min.x + OffBoardBoardOverlapX >= boardRightX)
-                    continue;
-
-                int minCol = Mathf.Clamp(
-                    Mathf.FloorToInt((under.min.x + OffBoardBoardOverlapX - boardLeftX) / fineCellSize),
-                    0,
-                    fineCols - 1);
-                int maxCol = Mathf.Clamp(
-                    Mathf.FloorToInt((under.max.x - OffBoardBoardOverlapX - boardLeftX) / fineCellSize),
-                    0,
-                    fineCols - 1);
-                int topRow = Mathf.Clamp(
-                    Mathf.FloorToInt((under.max.y - OffBoardBoardOverlapY - boardBottomY) / fineCellSize),
-                    0,
-                    fineRows - 1);
-
-                for (int col = minCol; col <= maxCol; col++)
-                {
-                    if (topRow > offBoardBlockedRowByColumn[col])
-                        offBoardBlockedRowByColumn[col] = topRow;
+                    Bounds under = queryOffBoardCellsBuffer[c];
+                    if (under.max.y > maxActiveOffBoardTopY)
+                        maxActiveOffBoardTopY = under.max.y;
                 }
             }
         }
@@ -1224,266 +972,6 @@ namespace GravityPuzzle
                 if (activeFeedPieces[i].Piece == piece)
                     activeFeedPieces.RemoveAt(i);
             }
-        }
-
-        private bool TryStartPhysicsIsland(
-            PuzzlePiece root,
-            ShredderCatchZone zone)
-        {
-            if (!physicsIslandAvailable || root == null || zone == null || shredderConfig == null)
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null ||
-                !ShredderPhysicsIslandPlanner.TryBuild(
-                    board,
-                    root,
-                    zone,
-                    physicsIslandMemberBuffer) ||
-                physicsIslandMemberBuffer.Count <= 1)
-                return false;
-
-            if (!EnsurePhysicsMouth(zone, physicsIslandMemberBuffer))
-                return false;
-
-            if (!board.TryReserveShredderPhysicsIsland(physicsIslandMemberBuffer))
-                return false;
-
-            for (int index = 0; index < physicsIslandMemberBuffer.Count; index++)
-            {
-                if (physicsIslandMemberBuffer[index].TryEnterShredderPhysicsIslandHandoff())
-                    continue;
-
-                // This should be unreachable after the board transaction above.
-                // Do not launch a partial visual island if an invariant was broken.
-                Debug.LogError(
-                    "[ShredderPhysicsIsland] A reserved member rejected its handoff; the feed was not started.",
-                    this);
-                AbortPhysicsIslandStart(board, physicsIslandMemberBuffer);
-                return false;
-            }
-
-            if (!root.TryBeginShredderFeedFromPhysicsIsland())
-            {
-                // The board reservation and per-member handoff were
-                // prevalidated above, so this represents a broken lifecycle
-                // invariant rather than a condition that can safely fall back.
-                Debug.LogError(
-                    "[ShredderPhysicsIsland] Reserved root rejected its feed promotion; the reservation was rolled back.",
-                    this);
-                AbortPhysicsIslandStart(board, physicsIslandMemberBuffer);
-                return false;
-            }
-
-            // The root is now committed to the feed. Split it from its
-            // combined graph before the presentation-only island continues.
-            StartRegisteredFeedFromBoard(board, root, zone);
-            activePhysicsIslands.Add(new ShredderPhysicsIsland(
-                this,
-                shredderConfig,
-                zone,
-                physicsIslandMemberBuffer));
-            return true;
-        }
-
-        private bool EnsurePhysicsMouth(
-            ShredderCatchZone zone,
-            IReadOnlyList<PuzzlePiece> members)
-        {
-            if (zone == null || members == null)
-                return false;
-
-            float requiredGuideDepth = CalculateRequiredGuideDepth(zone, members);
-            if (activePhysicsMouths.TryGetValue(zone, out ShredderPhysicsMouth activeMouth))
-            {
-                // A second independent island can be taller than the first.
-                // Growing only the upward guide extent preserves the current
-                // cutter/shelf plane and avoids exposing its upper members.
-                if (requiredGuideDepth <= activeMouth.GuideDepth)
-                    return true;
-
-                if (activeMouth.Configure(
-                        zone.LeftX,
-                        zone.RightX,
-                        zone.ShredY,
-                        shredderConfig,
-                        requiredGuideDepth))
-                {
-                    return true;
-                }
-
-                Debug.LogError(
-                    "[ShredderPhysicsIsland] The active physics mouth could not grow for a concurrent support island.",
-                    this);
-                return false;
-            }
-
-            if (!ShredderPhysicsMouthPool.TryRent(out ShredderPhysicsMouth mouth))
-            {
-                Debug.LogWarning(
-                    "[ShredderPhysicsIsland] Physics-mouth pool is unavailable; using the legacy single-piece feed.",
-                    this);
-                return false;
-            }
-
-            if (!mouth.Configure(
-                    zone.LeftX,
-                    zone.RightX,
-                    zone.ShredY,
-                    shredderConfig,
-                    requiredGuideDepth))
-            {
-                ShredderPhysicsMouthPool.Return(mouth);
-                Debug.LogError(
-                    "[ShredderPhysicsIsland] Physics-mouth prefab is missing required guides or its throat shelf; using the legacy single-piece feed.",
-                    this);
-                return false;
-            }
-
-            activePhysicsMouths.Add(zone, mouth);
-            return true;
-        }
-
-        private float CalculateRequiredGuideDepth(
-            ShredderCatchZone zone,
-            IReadOnlyList<PuzzlePiece> members)
-        {
-            float highestPoint = zone.ShredY;
-            for (int index = 0; index < members.Count; index++)
-            {
-                PuzzlePiece member = members[index];
-                if (member == null)
-                    continue;
-
-                member.GetActiveCellBounds(guideDepthCellBoundsBuffer);
-                for (int cellIndex = 0; cellIndex < guideDepthCellBoundsBuffer.Count; cellIndex++)
-                    highestPoint = Mathf.Max(highestPoint, guideDepthCellBoundsBuffer[cellIndex].max.y);
-            }
-
-            // Include one guide thickness above the top-most initial body so
-            // a tall contact chain cannot rotate around an uncovered edge.
-            return Mathf.Max(0f, highestPoint - zone.ShredY) +
-                   shredderConfig.PhysicsIslandGuideThickness;
-        }
-
-        private bool HasActivePhysicsIslandForZone(ShredderCatchZone zone)
-        {
-            for (int index = 0; index < activePhysicsIslands.Count; index++)
-            {
-                if (activePhysicsIslands[index].Zone == zone)
-                    return true;
-            }
-
-            return false;
-        }
-
-        private void ReleasePhysicsMouthIfIdle(ShredderCatchZone zone)
-        {
-            if (zone == null || HasActivePhysicsIslandForZone(zone) ||
-                !activePhysicsMouths.TryGetValue(zone, out ShredderPhysicsMouth mouth))
-            {
-                return;
-            }
-
-            activePhysicsMouths.Remove(zone);
-            ShredderPhysicsMouthPool.Return(mouth);
-        }
-
-        private void ReturnAllPhysicsMouths()
-        {
-            foreach (KeyValuePair<ShredderCatchZone, ShredderPhysicsMouth> pair in activePhysicsMouths)
-            {
-                if (pair.Value != null)
-                    ShredderPhysicsMouthPool.Return(pair.Value);
-            }
-
-            activePhysicsMouths.Clear();
-        }
-
-        private void AbortPhysicsIslandStart(
-            PrototypeBoard board,
-            IReadOnlyList<PuzzlePiece> members)
-        {
-            if (board == null || !board.TryAbortShredderPhysicsIsland(members))
-            {
-                Debug.LogError(
-                    "[ShredderPhysicsIsland] Could not roll back a failed handoff reservation.",
-                    this);
-                return;
-            }
-
-            for (int index = 0; index < members.Count; index++)
-            {
-                if (members[index] != null)
-                    members[index].CancelShredderPhysicsIslandHandoff();
-            }
-        }
-
-        /// <summary>
-        /// The physics island reaches the cutter through a coordinate capture
-        /// plane, not a trigger. From this point the established feed owns the
-        /// piece as a kinematic motor and presentation pipeline.
-        /// </summary>
-        private void StartRegisteredFeedFromBoard(
-            PrototypeBoard board,
-            PuzzlePiece piece,
-            ShredderCatchZone zone)
-        {
-            board.JointSpringPresenter?.PrepareForShredder(piece);
-            int brokenJoints = board.BreakJointsForPiece(piece, wakeGravity: false);
-            StartCoroutine(FeedPieceIntoShredder(piece, zone));
-            RefreshOffBoardBlockedRows(wakeIfCleared: false);
-            if (brokenJoints > 0 && board.IsLevelRunning)
-                PuzzleDragController.WakeUpGravity();
-        }
-
-        internal bool TryCapturePhysicsIslandMember(
-            PuzzlePiece piece,
-            ShredderCatchZone zone)
-        {
-            if (piece == null || zone == null ||
-                !piece.IsInShredderPhysicsHandoff ||
-                !zone.ContainsPhysicsIslandCaptureFootprint(
-                    piece,
-                    shredderConfig != null ? shredderConfig.PhysicsIslandCaptureDistance : 0f))
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null || !board.TryGetPieceModel(piece, out PieceModel model) ||
-                model.State != PieceState.HandoffToPhysics)
-                return false;
-
-            if (!piece.TryBeginShredderFeedFromPhysicsIsland())
-                return false;
-
-            StartRegisteredFeedFromBoard(board, piece, zone);
-            return true;
-        }
-
-        /// <summary>
-        /// Starts the existing kinematic feed for a support member whose full
-        /// vertical route was validated before the island reservation. Unlike
-        /// ordinary capture, this must not add a second mouth-approach wait:
-        /// the feed itself owns the controlled descent and only shreds cells
-        /// when they cross the cutter.
-        /// </summary>
-        internal bool TryBeginPhysicsIslandApproachFeed(
-            PuzzlePiece piece,
-            ShredderCatchZone zone)
-        {
-            if (piece == null || zone == null || !piece.IsInShredderPhysicsHandoff)
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board == null || !board.TryGetPieceModel(piece, out PieceModel model) ||
-                model.State != PieceState.HandoffToPhysics ||
-                !piece.TryBeginShredderFeedFromPhysicsIsland())
-            {
-                return false;
-            }
-
-            StartRegisteredFeedFromBoard(board, piece, zone);
-            return true;
         }
 
 
@@ -1970,7 +1458,7 @@ namespace GravityPuzzle
             finally
             {
                 RemoveActiveFeedPiece(piece);
-                RefreshOffBoardBlockedRows(wakeIfCleared: true);
+                UpdateMaxActiveOffBoardTopY();
                 PrototypeBoard.Active?.JointSpringPresenter?.FinishShredderSprings(piece);
                 IReadOnlyList<ShredderWheel> activeWheels = ShredderWheel.ActiveWheels;
                 for (int w = 0; w < activeWheels.Count; w++)

@@ -25,5 +25,25 @@ namespace GravityPuzzle.Core.Simulation
         bool IsLandingSupportedByShredder(
             IReadOnlyList<PieceModel> pieces,
             IReadOnlyList<GridCoordinate> targetAnchors);
+
+        bool CanAdmitToMapExit(PieceModel piece);
+
+        bool IsInsideShredderLane(int fineColumn);
+
+        bool IsShredderFineColumnFrozen(int fineColumn);
+
+        /// <summary>
+        /// Notifies the board just before the simulation core removes a
+        /// leaving piece's joints so visual joint springs can transfer to it.
+        /// </summary>
+        void OnBeforePieceExitMap(PieceModel piece);
+
+        /// <summary>
+        /// Called right after the simulation core clears <paramref name="piece"/>
+        /// from the grid and moves it to <see cref="PieceState.OpenFreefall"/>.
+        /// Applies deterministic destruction counters (Ice, Box, Frozen
+        /// shredder) and records consumed Keys/Scissors before the next pass.
+        /// </summary>
+        void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState);
     }
 }

@@ -17,6 +17,7 @@ namespace GravityPuzzle.Gameplay.Pieces
     public sealed class RopeScissorCoordinator
     {
         private readonly HashSet<string> consumedScissorIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> launchedFlightScissorIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<string> scissorIdBuffer = new List<string>(PieceDefinition.MaxRopeScissorCount);
         private readonly Action wakeGravity;
         private readonly Action<IRopeScissorPiece, string> scissorArrivedHandler;
@@ -30,12 +31,24 @@ namespace GravityPuzzle.Gameplay.Pieces
         public void Reset()
         {
             consumedScissorIds.Clear();
+            launchedFlightScissorIds.Clear();
             scissorIdBuffer.Clear();
         }
 
         public bool IsScissorConsumed(string scissorId)
         {
             return !string.IsNullOrEmpty(scissorId) && consumedScissorIds.Contains(scissorId);
+        }
+
+        /// <summary>
+        /// Marks a Scissor id as logically consumed when the Scissor exits the
+        /// map in the simulation core, so Ropes revealed in the same step
+        /// start cut. Visual flight launches once shredding begins.
+        /// </summary>
+        public void ConsumeScissorId(string scissorId)
+        {
+            if (!string.IsNullOrEmpty(scissorId))
+                consumedScissorIds.Add(scissorId);
         }
 
         /// <summary>
@@ -48,8 +61,10 @@ namespace GravityPuzzle.Gameplay.Pieces
         {
             if (destroyedPiece == null || !destroyedPiece.IsScissor ||
                 string.IsNullOrEmpty(destroyedPiece.ScissorLinkId) ||
-                !consumedScissorIds.Add(destroyedPiece.ScissorLinkId))
+                !launchedFlightScissorIds.Add(destroyedPiece.ScissorLinkId))
                 return;
+
+            consumedScissorIds.Add(destroyedPiece.ScissorLinkId);
 
             string scissorId = destroyedPiece.ScissorLinkId;
             Vector3 flightStart = destroyedPiece.DetachScissorBadgeForFlight();

@@ -22,8 +22,12 @@ namespace GravityPuzzle
     /// </summary>
     public sealed class RocketBooster : MonoBehaviour
     {
+        private const float PostExecutionCooldownSeconds = 0.25f;
+
         public static bool IsTargeting =>
             activeBooster != null || Time.frameCount <= suppressGameplayThroughFrame;
+        public static bool IsExecuting => activeLaunchCount > 0;
+        public static bool IsInCooldown => Time.unscaledTime < cooldownUntilUnscaledTime;
         public static bool IsBusy => IsTargeting || activeLaunchCount > 0;
 
         [Header("UI References (Assign in Inspector)")]
@@ -65,6 +69,7 @@ namespace GravityPuzzle
         private static RocketBooster activeBooster;
         private static int suppressGameplayThroughFrame = -1;
         private static int activeLaunchCount;
+        private static float cooldownUntilUnscaledTime;
         private PrototypeBoard boundBoard;
         private bool launchInProgress;
         private int remainingCount = 3;
@@ -185,6 +190,8 @@ namespace GravityPuzzle
 
             launchInProgress = active;
             activeLaunchCount = Mathf.Max(0, activeLaunchCount + (active ? 1 : -1));
+            if (!active && activeLaunchCount == 0 && gameObject.activeInHierarchy)
+                cooldownUntilUnscaledTime = Time.unscaledTime + PostExecutionCooldownSeconds;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -193,6 +200,7 @@ namespace GravityPuzzle
             activeBooster = null;
             suppressGameplayThroughFrame = -1;
             activeLaunchCount = 0;
+            cooldownUntilUnscaledTime = 0f;
         }
 
         private void HandleInventoryCountChanged(BoosterRewardType changedType, int count)
@@ -220,6 +228,9 @@ namespace GravityPuzzle
                     CancelRocketSelection();
                 return;
             }
+
+            if (IsExecuting || HammerBooster.IsExecuting || IsInCooldown || HammerBooster.IsInCooldown)
+                return;
 
             SynchronizeLevel();
             IBoosterFirstUseTutorialGate tutorialGate = BoosterFirstUseTutorialRuntime.Gate;
@@ -499,8 +510,11 @@ namespace GravityPuzzle
 
             if (!TryRentRocketVisual(out BoosterVisualView rocketView))
             {
+                SoundFeedbackRuntime.RocketEntrance();
                 yield return new WaitForSeconds(tweenConfig.RocketEntranceDuration);
+                SoundFeedbackRuntime.RocketLatch();
                 yield return new WaitForSeconds(tweenConfig.RocketTargetPauseDuration);
+                SoundFeedbackRuntime.RocketLaunch();
                 if (TryLiftBox(areaId, out IBoxRocketCarryPresentation unseenCarry))
                     unseenCarry?.EndRocketCarry();
                 yield break;
@@ -511,12 +525,14 @@ namespace GravityPuzzle
             rocket.transform.rotation = rocketView.AuthoredRotation;
             SetSortingOrder(rocket, rocketSortingOrder);
 
+            SoundFeedbackRuntime.RocketEntrance();
             Tween entranceTween = rocket.transform.DOMove(centerPos, tweenConfig.RocketEntranceDuration)
                 .SetEase(tweenConfig.RocketEntranceEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
             yield return entranceTween.WaitForCompletion();
 
+            SoundFeedbackRuntime.RocketLatch();
             float elapsed = 0f;
             while (rocket != null && elapsed < tweenConfig.RocketTargetPauseDuration)
             {
@@ -617,7 +633,9 @@ namespace GravityPuzzle
             {
                 // Preserve the same impact timing when the optional visual is
                 // unavailable.
+                SoundFeedbackRuntime.RocketEntrance();
                 yield return new WaitForSeconds(tweenConfig.RocketEntranceDuration);
+                SoundFeedbackRuntime.RocketLatch();
                 yield return new WaitForSeconds(tweenConfig.RocketTargetPauseDuration);
                 BreakTargetJointsForLaunch(piece);
                 SoundFeedbackRuntime.RocketLaunch();
@@ -633,6 +651,7 @@ namespace GravityPuzzle
             SetSortingOrder(rocket, rocketSortingOrder);
 
             // 2. Animate rocket from screen bottom up to piece center.
+            SoundFeedbackRuntime.RocketEntrance();
             Tween entranceTween = rocket.transform.DOMove(centerPos, tweenConfig.RocketEntranceDuration)
                 .SetEase(tweenConfig.RocketEntranceEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
@@ -650,6 +669,7 @@ namespace GravityPuzzle
             // centre (which can be empty for an L-shaped piece). Parenting at
             // this point makes the carrier feel physically attached to it.
             piece.transform.SetParent(rocket.transform, true);
+            SoundFeedbackRuntime.RocketLatch();
             // The carrier must remain visibly in front of the carried piece
             // for the entire flight.  The piece keeps a high order so it stays
             // above the board; its Key/Lock icons and outline sit one step

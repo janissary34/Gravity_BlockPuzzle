@@ -200,7 +200,10 @@ namespace GravityPuzzle
             BindBoard(null);
 
             if (Active == this)
+            {
                 Active = null;
+                IsGameOver = false;
+            }
         }
 
         private void Start()

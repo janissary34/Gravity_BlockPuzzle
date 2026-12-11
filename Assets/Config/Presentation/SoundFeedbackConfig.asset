@@ -45,11 +45,37 @@ MonoBehaviour:
   hammerBreakClips:
   - {fileID: 8300000, guid: 004987eaeea064c77a8523b2e279b85c, type: 3}
   hammerBreakVolume: 1
+  hammerBombDefuseClips:
+  - {fileID: 8300000, guid: ca58576ea1d824710b8ae8b468772025, type: 3}
+  - {fileID: 8300000, guid: e5770c27617a84f0688ec968f3624f31, type: 3}
+  hammerBombDefuseVolume: 1
+  hammerLockBreakClips:
+  - {fileID: 8300000, guid: b3449de475ece4970b9c1eb87651db40, type: 3}
+  hammerLockBreakVolume: 1
+  hammerRopeBreakClips:
+  - {fileID: 8300000, guid: 75a866b3f2b004d8aa07bf257b95101a, type: 3}
+  - {fileID: 8300000, guid: 219bd5e46bde24a53850687e52ae61ae, type: 3}
+  hammerRopeBreakVolume: 1
+  freezeTimerEntranceSwishClips:
+  - {fileID: 8300000, guid: 70744150fc4ea4009a2f4952350bd5ff, type: 3}
+  freezeTimerEntranceSwishVolume: 1
+  freezeTimerCenterTickingClip: {fileID: 8300000, guid: 7c87022aad41e4f0da1087a35afc2daa, type: 3}
+  freezeTimerCenterTickingVolume: 1
+  freezeTimerFlightSwishClips:
+  - {fileID: 8300000, guid: 095ee082b3ac24e80a6943ea7d7b5b2a, type: 3}
+  freezeTimerFlightSwishVolume: 1
+  freezeTimerSequenceSourcePrefab: {fileID: 820000003, guid: c7d5e9f1a2b34c8d9e0f1a2b3c4d5e6f, type: 3}
   freezeTimerImpactClips:
   - {fileID: 8300000, guid: 03ecf1bb202984378aaac770c47f4d58, type: 3}
   freezeTimerImpactVolume: 1
+  rocketEntranceClips:
+  - {fileID: 8300000, guid: f277ab09bfc26432d81043c00d8da706, type: 3}
+  rocketEntranceVolume: 1
+  rocketLatchClips:
+  - {fileID: 8300000, guid: 5d445add86f404a9ca3e2cf4ce3965a5, type: 3}
+  rocketLatchVolume: 1
   rocketLaunchClips:
-  - {fileID: 8300000, guid: 10c6088bb195941a59a1789a1ef2fa9a, type: 3}
+  - {fileID: 8300000, guid: b13fd78dbc7ac4f29aa90c34a8f1bcc7, type: 3}
   rocketLaunchVolume: 1
   elevatorOpenClips:
   - {fileID: 8300000, guid: dd5d648f991fc495e970bc317cf6bb3c, type: 3}
@@ -63,6 +89,7 @@ MonoBehaviour:
   iceCounterStepClips:
   - {fileID: 8300000, guid: d95fbeb2fde4c4a8a82a9be8ddfcf1db, type: 3}
   iceCounterStepVolume: 0.45
+  hammerIceCounterStepVolume: 1
   iceBreakClips:
   - {fileID: 8300000, guid: 0136d186b2f4646fb981ce3afdc0d080, type: 3}
   - {fileID: 8300000, guid: 76d63e80637c84537a0a83d0f952ceae, type: 3}
@@ -117,3 +144,6 @@ MonoBehaviour:
   featureUnlockClips:
   - {fileID: 8300000, guid: 030220fa61d0643fa92269307f9b97d1, type: 3}
   featureUnlockVolume: 0.9
+  levelEntranceClips:
+  - {fileID: 8300000, guid: 670ccfc81b1874ee1acaba6fc1c1ee09, type: 3}
+  levelEntranceVolume: 1

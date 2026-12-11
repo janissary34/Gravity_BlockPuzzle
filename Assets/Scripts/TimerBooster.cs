@@ -238,6 +238,11 @@ namespace GravityPuzzle
         private Coroutine _sliderRoutine;
         private Tween _sliderFadeTween;
 
+        private static readonly TweenCallback startFreezeCenterTickingCallback =
+            SoundFeedbackRuntime.StartFreezeTimerCenterTicking;
+        private static readonly TweenCallback startFreezeFlightSwishCallback =
+            SoundFeedbackRuntime.StartFreezeTimerFlightSwish;
+
         private float EntranceDuration => tweenConfig != null
             ? tweenConfig.TimerEntranceDuration
             : entranceDuration;
@@ -473,6 +478,11 @@ namespace GravityPuzzle
                 activeSequence.Kill();
             }
 
+            if (presentationSequenceOwner == null || presentationSequenceOwner == this)
+            {
+                SoundFeedbackRuntime.StopFreezeTimerSequenceAudio();
+            }
+
             if (freezeRoutine != null)
             {
                 StopCoroutine(freezeRoutine);
@@ -627,6 +637,11 @@ namespace GravityPuzzle
                 activeSequence.Kill();
             }
 
+            if (presentationSequenceOwner == null || presentationSequenceOwner == this)
+            {
+                SoundFeedbackRuntime.StopFreezeTimerSequenceAudio();
+            }
+
             Canvas.ForceUpdateCanvases();
 
             // Bring timer_obj to front of Canvas hierarchy so it is rendered on top of all panels
@@ -745,6 +760,16 @@ namespace GravityPuzzle
                 .SetLink(timer_obj, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
             activeSequence = seq;
+            seq.OnKill(() =>
+            {
+                if (activeSequence == seq)
+                {
+                    activeSequence = null;
+                    SoundFeedbackRuntime.StopFreezeTimerSequenceAudio();
+                }
+            });
+
+            SoundFeedbackRuntime.StartFreezeTimerEntranceSwish();
 
             // Step 1: Move from bottom off-screen to screen center position smoothly
             if (rectTransform != null)
@@ -757,6 +782,7 @@ namespace GravityPuzzle
             }
 
             // Step 2: Pause at center & animate 360 degree radial fill over freezeFillDuration
+            seq.AppendCallback(startFreezeCenterTickingCallback);
             if (frozenClockImage != null)
             {
                 frozenClockImage.type = Image.Type.Filled;
@@ -773,6 +799,7 @@ namespace GravityPuzzle
             }
 
             // Step 3: Fly to timer_txt; simultaneously shrink scale for a receding look
+            seq.AppendCallback(startFreezeFlightSwishCallback);
             seq.Append(timer_obj.transform.DOMove(timer_txt.position, FlyToTargetDuration).SetEase(FlyToTargetEase));
             seq.Join(timer_obj.transform
                 .DOScale(originalScale * FlightScaleTarget, FlyToTargetDuration)
@@ -786,6 +813,7 @@ namespace GravityPuzzle
                 // button press. This keeps the vignette synchronized with the
                 // clock reaching the timer display.
                 SetUrgencyPresentationVisible(true, false);
+                SoundFeedbackRuntime.StopFreezeTimerSequenceAudio();
                 SoundFeedbackRuntime.FreezeTimerImpact();
                 PlayTimerImpactParticles();
                 StartFreezeAmbientPresentation();

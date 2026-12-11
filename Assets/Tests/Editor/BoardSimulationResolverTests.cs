@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
+using GravityPuzzle.Gameplay.Gravity;
+using GravityPuzzle.Gameplay.Pieces;
+using NUnit.Framework;
+
+namespace GravityPuzzle.Tests.Editor
+{
+    public sealed class BoardSimulationResolverTests
+    {
+        [Test]
+        public void HangingBranchOverObstacle_BlocksExit_WhileClearDropExitsAndUnlocksAbove()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 16);
+            for (int y = 0; y < 4; y++)
+            for (int x = 4; x < 8; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            // Gamma piece with foot at x=0..3,y=0..3 and hanging arm at x=4..7,y=4..7.
+            List<GridCoordinate> gammaCells = new List<GridCoordinate>();
+            for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 4; x++)
+                gammaCells.Add(new GridCoordinate(x, y));
+            for (int y = 4; y < 8; y++)
+            for (int x = 4; x < 8; x++)
+                gammaCells.Add(new GridCoordinate(x, y));
+
+            PieceModel gamma = new PieceModel(1, new GridCoordinate(0, 0), new GridCoordinate(0, 0), gammaCells);
+            PieceModel freePiece = new PieceModel(2, new GridCoordinate(8, 8), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            Assert.That(grid.TryPlace(gamma), Is.True);
+            Assert.That(grid.TryPlace(freePiece), Is.True);
+
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { gamma, freePiece },
+                new List<LevelBoardSnapshotIssue>());
+
+            FakeSimulationRules rules = new FakeSimulationRules(grid.Columns);
+            BoardSimulationResolver resolver = new BoardSimulationResolver(rules);
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+
+            resolver.ResolveToRest(snapshot, null, alignmentStride: 4, moves, exits, out bool hitLimit);
+
+            Assert.That(hitLimit, Is.False);
+            Assert.That(exits.Count, Is.EqualTo(1));
+            Assert.That(exits[0].PieceId, Is.EqualTo(2));
+            Assert.That(exits[0].ExitAnchor, Is.EqualTo(new GridCoordinate(8, 0)));
+            Assert.That(freePiece.State, Is.EqualTo(PieceState.OpenFreefall));
+            Assert.That(freePiece.IsOnBoard, Is.False);
+            Assert.That(gamma.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(gamma.IsOnBoard, Is.True);
+            Assert.That(rules.DestroyedCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ExitingPiece_ThawsIceAndFrozenShredder_CascadingUpperPiecesInDeterministicOrder()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            PieceModel firstOpen = new PieceModel(3, new GridCoordinate(0, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel secondOpen = new PieceModel(1, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel thawedIce = new PieceModel(2, new GridCoordinate(0, 8), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel waitingAboveFrozen = new PieceModel(4, new GridCoordinate(8, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+
+            Assert.That(grid.TryPlace(firstOpen), Is.True);
+            Assert.That(grid.TryPlace(secondOpen), Is.True);
+            Assert.That(grid.TryPlace(thawedIce), Is.True);
+            Assert.That(grid.TryPlace(waitingAboveFrozen), Is.True);
+
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { firstOpen, secondOpen, thawedIce, waitingAboveFrozen },
+                new List<LevelBoardSnapshotIssue>());
+
+            FakeSimulationRules rules = new FakeSimulationRules(grid.Columns);
+            rules.FrozenColumns.Add(8);
+            rules.FrozenColumns.Add(9);
+            rules.FrozenColumns.Add(10);
+            rules.FrozenColumns.Add(11);
+            rules.FrozenSectionRemaining = 2; // Thaws after 2 destroyed pieces.
+            rules.IceRemainingByPieceId[2] = 1; // Thaws after 1 destroyed piece.
+
+            BoardSimulationResolver resolver = new BoardSimulationResolver(rules);
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+
+            resolver.ResolveToRest(snapshot, null, alignmentStride: 4, moves, exits, out bool hitLimit);
+
+            Assert.That(hitLimit, Is.False);
+            // Piece 1 exits first (smallest ID at Y=0), thawing Ice piece 2 while piece 3 still occupies (0,0).
+            // Piece 2 drops 8->4 onto piece 3, then piece 3 exits (thawing column 8..11), then piece 2 drops 4->0 and exits before 4.
+            Assert.That(exits.Count, Is.EqualTo(4));
+            Assert.That(exits[0].PieceId, Is.EqualTo(1));
+            Assert.That(exits[1].PieceId, Is.EqualTo(3));
+            Assert.That(exits[2].PieceId, Is.EqualTo(2));
+            Assert.That(exits[3].PieceId, Is.EqualTo(4));
+            Assert.That(rules.DestroyedCount, Is.EqualTo(4));
+            Assert.That(rules.FrozenSectionRemaining, Is.EqualTo(0));
+            Assert.That(moves.Count, Is.EqualTo(2));
+            Assert.That(moves[0].PieceId, Is.EqualTo(2));
+            Assert.That(moves[0].FromAnchor, Is.EqualTo(new GridCoordinate(0, 8)));
+            Assert.That(moves[0].ToAnchor, Is.EqualTo(new GridCoordinate(0, 4)));
+            Assert.That(moves[1].PieceId, Is.EqualTo(2));
+            Assert.That(moves[1].FromAnchor, Is.EqualTo(new GridCoordinate(0, 4)));
+            Assert.That(moves[1].ToAnchor, Is.EqualTo(new GridCoordinate(0, 0)));
+        }
+
+        [Test]
+        public void CombinedMemberExiting_BreaksJointAndLeavesPartnerBehind()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(8, 12);
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            PieceModel partner = new PieceModel(10, new GridCoordinate(0, 4), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel exitMember = new PieceModel(11, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
+            Assert.That(grid.TryPlace(partner), Is.True);
+            Assert.That(grid.TryPlace(exitMember), Is.True);
+
+            PieceJointGraph joints = new PieceJointGraph();
+            joints.Configure(
+                new[] { 10, 11 },
+                new[] { new PieceJointGraph.Joint(1, 10, 11, default, new GridCoordinate(0, 4)) });
+
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { partner, exitMember },
+                new List<LevelBoardSnapshotIssue>());
+
+            FakeSimulationRules rules = new FakeSimulationRules(grid.Columns);
+            BoardSimulationResolver resolver = new BoardSimulationResolver(rules);
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+
+            resolver.ResolveToRest(snapshot, joints, alignmentStride: 4, moves, exits, out bool hitLimit);
+
+            Assert.That(hitLimit, Is.False);
+            Assert.That(exits.Count, Is.EqualTo(1));
+            Assert.That(exits[0].PieceId, Is.EqualTo(11));
+            Assert.That(joints.JointCount, Is.EqualTo(0));
+            Assert.That(partner.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(partner.Anchor, Is.EqualTo(new GridCoordinate(0, 4)));
+            Assert.That(rules.BeforeExitCallCount, Is.EqualTo(1));
+        }
+
+        private static List<GridCoordinate> CreateBoxCells(int width, int height)
+        {
+            List<GridCoordinate> cells = new List<GridCoordinate>(width * height);
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                cells.Add(new GridCoordinate(x, y));
+            return cells;
+        }
+
+        private sealed class FakeSimulationRules : IBoardRuleQueries
+        {
+            private readonly int columns;
+            public readonly HashSet<int> FrozenColumns = new HashSet<int>();
+            public readonly Dictionary<int, int> IceRemainingByPieceId = new Dictionary<int, int>();
+            public int FrozenSectionRemaining;
+            public int DestroyedCount;
+            public int BeforeExitCallCount;
+
+            public FakeSimulationRules(int columns)
+            {
+                this.columns = columns;
+            }
+
+            public bool CanParticipateInGravity(PieceModel piece)
+            {
+                return !IceRemainingByPieceId.TryGetValue(piece.Id, out int remaining) || remaining <= 0;
+            }
+
+            public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor) => true;
+
+            public bool IsLandingSupportedByShredder(
+                IReadOnlyList<PieceModel> pieces,
+                IReadOnlyList<GridCoordinate> targetAnchors) => false;
+
+            public bool CanAdmitToMapExit(PieceModel piece)
+            {
+                return CanParticipateInGravity(piece);
+            }
+
+            public bool IsInsideShredderLane(int fineColumn)
+            {
+                return fineColumn >= 0 && fineColumn < columns;
+            }
+
+            public bool IsShredderFineColumnFrozen(int fineColumn)
+            {
+                return FrozenSectionRemaining > 0 && FrozenColumns.Contains(fineColumn);
+            }
+
+            public void OnBeforePieceExitMap(PieceModel piece)
+            {
+                BeforeExitCallCount++;
+            }
+
+            public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)
+            {
+                DestroyedCount++;
+                if (FrozenSectionRemaining > 0)
+                    FrozenSectionRemaining--;
+
+                List<int> keys = new List<int>(IceRemainingByPieceId.Keys);
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    int id = keys[i];
+                    if (IceRemainingByPieceId[id] > 0)
+                        IceRemainingByPieceId[id]--;
+                }
+            }
+        }
+    }
+}

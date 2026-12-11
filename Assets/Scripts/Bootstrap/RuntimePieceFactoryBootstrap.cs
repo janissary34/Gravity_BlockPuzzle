@@ -113,6 +113,9 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Optional dedicated 2D AudioSource for size-pitched piece landing cues.")]
         [SerializeField] private AudioSource pieceLandingAudioSource;
 
+        [Tooltip("Optional dedicated 2D AudioSource for Freeze Timer sequence cues (entrance swish, center ticking loop, flight swish). Falls back to SoundFeedbackConfig.FreezeTimerSequenceSourcePrefab when empty.")]
+        [SerializeField] private AudioSource freezeTimerSequenceAudioSource;
+
         [Header("Ice Block Particles")]
         [Tooltip("Prefab template prewarmed once per possible ice block. A separate instance plays at every ice block.")]
         [SerializeField] private ParticleSystem iceCrackParticleSystem;
@@ -139,6 +142,7 @@ namespace GravityPuzzle.Bootstrap
         private PoolService poolService;
         private AudioSource activeBombFuseAudioSource;
         private AudioSource activePieceLandingAudioSource;
+        private AudioSource activeFreezeTimerSequenceAudioSource;
         private bool isReady;
 
         private void Awake()
@@ -168,6 +172,12 @@ namespace GravityPuzzle.Bootstrap
             activePieceLandingAudioSource = pieceLandingAudioSource;
             if (activePieceLandingAudioSource == null && soundFeedbackConfig != null && soundFeedbackConfig.PieceLandingSourcePrefab != null)
                 activePieceLandingAudioSource = Instantiate(soundFeedbackConfig.PieceLandingSourcePrefab, transform);
+            activeFreezeTimerSequenceAudioSource = freezeTimerSequenceAudioSource;
+            if (activeFreezeTimerSequenceAudioSource == null && soundFeedbackConfig != null && soundFeedbackConfig.FreezeTimerSequenceSourcePrefab != null)
+            {
+                activeFreezeTimerSequenceAudioSource = Instantiate(soundFeedbackConfig.FreezeTimerSequenceSourcePrefab, transform);
+                activeFreezeTimerSequenceAudioSource.name = "FreezeTimerAudioSource";
+            }
             AudioSource persistentMusicSource = null;
             if (!SoundFeedbackRuntime.HasBackgroundMusicSource &&
                 soundFeedbackConfig != null &&
@@ -183,7 +193,8 @@ namespace GravityPuzzle.Bootstrap
                 shredderComboAudioSource,
                 activeBombFuseAudioSource,
                 activePieceLandingAudioSource,
-                persistentMusicSource);
+                persistentMusicSource,
+                activeFreezeTimerSequenceAudioSource);
 
             if (gameplayCamera == null)
             {
@@ -333,6 +344,7 @@ namespace GravityPuzzle.Bootstrap
         private void OnApplicationPause(bool paused)
         {
             HapticFeedbackRuntime.NotifyApplicationPaused(paused);
+            SoundFeedbackRuntime.NotifyApplicationPaused(paused);
         }
 
         private void OnDestroy()
@@ -344,9 +356,11 @@ namespace GravityPuzzle.Bootstrap
                 clockTickingAudioSource,
                 shredderComboAudioSource,
                 activeBombFuseAudioSource,
-                activePieceLandingAudioSource);
+                activePieceLandingAudioSource,
+                activeFreezeTimerSequenceAudioSource);
             activeBombFuseAudioSource = null;
             activePieceLandingAudioSource = null;
+            activeFreezeTimerSequenceAudioSource = null;
         }
 
         private void HandlePlayerCoinAmountChanged(int coinAmount)

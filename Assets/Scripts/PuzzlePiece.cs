@@ -61,9 +61,6 @@ namespace GravityPuzzle
         private const float MaximumBombCounterFontScale = .32f;
         private const string IceCounterPresentationName = "Ice Counter Presentation";
         private const string BombCounterPresentationName = "Bomb Counter Presentation";
-        private static readonly int BombDefuseFadeId = Shader.PropertyToID("_DefuseFade");
-        private static readonly int BombFragmentClipMinLocalId = Shader.PropertyToID("_ClipMinLocal");
-        private static readonly int BombFragmentClipMaxLocalId = Shader.PropertyToID("_ClipMaxLocal");
         private static readonly List<PuzzlePiece> activePieces = new List<PuzzlePiece>();
 
         public static IReadOnlyList<PuzzlePiece> ActivePieces => activePieces;
@@ -77,14 +74,9 @@ namespace GravityPuzzle
         internal int OutlineRendererCount => outlineRenderers.Count;
         public bool IsSelected => isSelected;
         /// <summary>
-        /// True only after this piece has won a physical shredder-mouth feed.
-        /// A support piece inside a temporary physics island is deliberately
-        /// not yet shredding: it remains visible, collidable and has not
-        /// reported gameplay destruction.
+        /// True only after this piece has entered a shredder or rocket feed.
         /// </summary>
         public bool IsBeingShredded => shredderHandoffMode == ShredderHandoffMode.Feeding;
-        public bool IsInShredderPhysicsHandoff =>
-            shredderHandoffMode == ShredderHandoffMode.PhysicsIsland;
         public bool IsInOpenFreefall
         {
             get
@@ -277,16 +269,6 @@ namespace GravityPuzzle
         private IBombFuseParticleVfxHandle bombFuseVfxHandle;
         private bool isBombFusePlaying;
         private bool isBombFuseAudioActive;
-        private readonly List<ShredderReservationCell> shredderReservationCells =
-            new List<ShredderReservationCell>();
-        private readonly List<GridCoordinate> shredderCellsReadyToRelease =
-            new List<GridCoordinate>();
-        private float shredderReservationStartBodyY;
-        // A contact-connected stack that enters the shredder together becomes
-        // a short-lived physics island. Its original grid cells stay reserved
-        // until every island member despawns, so normal grid gravity cannot
-        // enter the same space while physics owns the contact response.
-        private bool keepShredderGridReservationUntilDespawn;
         private readonly List<VoxelShard> configuredVoxelShards = new List<VoxelShard>();
         private SpriteRenderer[] configuredShredderRenderers;
         private Collider2D[] solidColliders;
@@ -313,7 +295,6 @@ namespace GravityPuzzle
         private enum ShredderHandoffMode
         {
             None,
-            PhysicsIsland,
             Feeding
         }
 
@@ -338,6 +319,7 @@ namespace GravityPuzzle
         private TextMeshPro[] targetingForegroundTexts;
         private int[] targetingForegroundTextOriginalSortingOrders;
         private bool destructionReported;
+        private bool mapExitCountersCommitted;
         private bool iceReleaseAnimating;
         private int frozenUntilDestroyedCount;
         // Per-piece ice progress from direct Hammer hits; added to the
@@ -399,11 +381,9 @@ namespace GravityPuzzle
         private int ropeBandLayoutCount;
         private Action<IRopeScissorPiece, string> scissorArrivalHandler;
         private Action<string> scissorArrivedCallback;
-        private SpriteRenderer bombDefuseLeftRenderer;
-        private SpriteRenderer bombDefuseRightRenderer;
+        private SpriteSplitBreakEffect bombDefuseSplitEffect;
         private readonly List<SpriteRenderer> bombShredderFragmentRenderers =
             new List<SpriteRenderer>(16);
-        private MaterialPropertyBlock bombDefusePropertyBlock;
         private MaterialPropertyBlock bombOverlayPropertyBlock;
         private MaterialPropertyBlock bombFuseCordPropertyBlock;
         private float lastAppliedBombBurnProgress = -1f;
@@ -475,22 +455,6 @@ namespace GravityPuzzle
             }
         }
 
-        private struct ShredderReservationCell
-        {
-            public GridCoordinate localCoordinate;
-            public float initialWorldCenterY;
-            public bool released;
-
-            public ShredderReservationCell(
-                GridCoordinate localCoordinate,
-                float initialWorldCenterY)
-            {
-                this.localCoordinate = localCoordinate;
-                this.initialWorldCenterY = initialWorldCenterY;
-                released = false;
-            }
-        }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetActivePieces()
         {
@@ -499,7 +463,6 @@ namespace GravityPuzzle
 
         private void Awake()
         {
-            bombDefusePropertyBlock = new MaterialPropertyBlock();
             bombOverlayPropertyBlock = new MaterialPropertyBlock();
             bombFuseCordPropertyBlock = new MaterialPropertyBlock();
             idleHintPropertyBlock = new MaterialPropertyBlock();
@@ -567,6 +530,7 @@ namespace GravityPuzzle
                 wholePieceRenderer = iceSlots[0];
 
             keyLockBadge = new KeyLockBadgePresentation(iceSlotsRoot);
+            bombDefuseSplitEffect = new SpriteSplitBreakEffect(iceSlotsRoot);
             keyArrivedCallback = HandleKeyArrived;
             ropeBadge = new RopeBadgePresentation(iceSlotsRoot, PieceDefinition.MaxRopeScissorCount);
             scissorArrivedCallback = HandleScissorArrived;
@@ -705,9 +669,9 @@ namespace GravityPuzzle
             RestoreShredderPresentation();
             ApplyLifecyclePhysicsProfile(PieceState.Spawned);
             shredderHandoffMode = ShredderHandoffMode.None;
-            keepShredderGridReservationUntilDespawn = false;
             gridDespawned = false;
             destructionReported = false;
+            mapExitCountersCommitted = false;
             iceReleaseAnimating = false;
             previousFrozenRemaining = -1;
             hammerIceHitCount = 0;
@@ -737,7 +701,6 @@ namespace GravityPuzzle
             // presentation state between lifetimes. Gameplay lifecycle is
             // owned by the board, never by this presentation flag.
             shredderHandoffMode = ShredderHandoffMode.None;
-            keepShredderGridReservationUntilDespawn = false;
             isSelected = false;
             ResetLiftPresentation();
             isBoosterTargeted = false;
@@ -1295,9 +1258,12 @@ namespace GravityPuzzle
                     Vector2 clipMinimum = minimum + Vector2.Scale(
                         fragmentSize,
                         new Vector2(x, y));
-                    ConfigureBombFragmentRenderer(
+                    SpriteSplitBreakEffect.ConfigureClippedFragment(
                         bombShredderFragmentRenderers[index],
                         source,
+                        PresentationRoot,
+                        bombDefuseSplitMaterial,
+                        bombOverlayPropertyBlock ?? (bombOverlayPropertyBlock = new MaterialPropertyBlock()),
                         clipMinimum,
                         clipMinimum + fragmentSize,
                         $"Bomb Shred Voxel {x}_{y}");
@@ -2038,11 +2004,8 @@ namespace GravityPuzzle
         /// </summary>
         public void PlayUnlockSourcePulse(TweenConfig tweenConfig = null)
         {
-            if (boxRevealPresentationCaptured || IsShredderInteractionLocked)
+            if (IsFrozen || boxRevealPresentationCaptured || IsShredderInteractionLocked)
                 return;
-
-            if (IsFrozen)
-                PlayLockedCounterFeedback();
 
             if (isIdleHintHighlighted || isSelected)
                 return;
@@ -2567,13 +2530,10 @@ namespace GravityPuzzle
             bombOverlayFill = .936f;
             bombDefuseSplitMaterial = null;
             bombShredderVoxelSubdivisions = 4;
-            shredderReservationCells.Clear();
-            shredderCellsReadyToRelease.Clear();
-            shredderReservationStartBodyY = 0f;
             shredderHandoffMode = ShredderHandoffMode.None;
-            keepShredderGridReservationUntilDespawn = false;
             ApplyLifecyclePhysicsProfile(PieceState.Spawned);
             destructionReported = false;
+            mapExitCountersCommitted = false;
             useFullCollisionGeometry = false;
             isSelected = false;
             ResetLiftPresentation();
@@ -3304,69 +3264,6 @@ namespace GravityPuzzle
             SetOutlineRenderersSortingOrder(shredderPresentationOutlineSortingOrder);
         }
 
-        private void CaptureShredderReservationCells(PieceModel model)
-        {
-            shredderReservationCells.Clear();
-            shredderCellsReadyToRelease.Clear();
-
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            if (model == null || level == null)
-                return;
-
-            for (int index = 0; index < model.LocalCells.Count; index++)
-            {
-                GridCoordinate localCoordinate = model.LocalCells[index];
-                Vector2 worldCenter = GravityLevelGridCoordinates.FineCellToWorld(
-                    level,
-                    model.Anchor.Offset(localCoordinate));
-                shredderReservationCells.Add(new ShredderReservationCell(
-                    localCoordinate,
-                    worldCenter.y));
-            }
-
-            shredderReservationStartBodyY = Body != null ? Body.position.y : transform.position.y;
-        }
-
-        /// <summary>
-        /// Advances the logical cutter frontier one or more fine rows. Feed
-        /// tremor and rotation are presentation-only, so the authoritative
-        /// release boundary uses the kinematic feed's vertical displacement.
-        /// All cells on a crossed row are released in one board transaction.
-        /// </summary>
-        private void AdvanceShredderGridReleaseFrontier(float shredderY)
-        {
-            if (keepShredderGridReservationUntilDespawn)
-                return;
-
-            if (shredderReservationCells.Count == 0)
-                return;
-
-            float currentBodyY = Body != null ? Body.position.y : transform.position.y;
-            float verticalFeedDistance = currentBodyY - shredderReservationStartBodyY;
-            float initialSpaceFrontierY = shredderY - verticalFeedDistance;
-            shredderCellsReadyToRelease.Clear();
-            for (int index = 0; index < shredderReservationCells.Count; index++)
-            {
-                ShredderReservationCell cell = shredderReservationCells[index];
-                if (cell.released || cell.initialWorldCenterY > initialSpaceFrontierY)
-                    continue;
-
-                cell.released = true;
-                shredderReservationCells[index] = cell;
-                shredderCellsReadyToRelease.Add(cell.localCoordinate);
-            }
-
-            if (shredderCellsReadyToRelease.Count > 0)
-            {
-                // Releasing a reserved row wakes the grid gravity owner. The
-                // grid then selects and commits the next legal fall before
-                // presentation moves any intact piece.
-                PrototypeBoard.Active?.TryReleaseShredderGridCells(
-                    this,
-                    shredderCellsReadyToRelease);
-            }
-        }
-
         private void ConfigureCollisionGeometry(
             CompositeCollider2D composite,
             List<BoxCollider2D> cells,
@@ -3770,23 +3667,43 @@ namespace GravityPuzzle
         /// play the break presentation. A Lock already carried away by the
         /// Rocket stays locked until it despawns. Returns false when nothing changed.
         /// </summary>
-        public bool TryReleaseKeyLock(bool keyTurnedInLock)
+        public bool TryReleaseKeyLock(bool keyTurnedInLock, bool splitBadge = false)
         {
             if (!IsKeyLocked || IsShredderInteractionLocked)
                 return false;
 
             IsKeyLocked = false;
             keyArrivalHandler = null;
+            TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
             if (keyTurnedInLock)
             {
-                keyLockBadge?.PlayUnlockFade(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
+                keyLockBadge?.PlayUnlockFade(tweenConfig, PresentationRoot);
                 SoundFeedbackRuntime.KeyUnlocked();
             }
-            else
-                keyLockBadge?.PlayBadgeBreak(GridFallView != null ? GridFallView.Config : null, PresentationRoot);
+            else if (!splitBadge || !TryPlayLockSplitBreak(tweenConfig))
+            {
+                keyLockBadge?.PlayBadgeBreak(tweenConfig, PresentationRoot);
+            }
             if (Body != null)
                 Body.WakeUp();
             return true;
+        }
+
+        private bool TryPlayLockSplitBreak(TweenConfig tweenConfig)
+        {
+            if (keyLockBadge == null || !keyLockBadge.HasBadge ||
+                bombDefuseSplitMaterial == null || tweenConfig == null ||
+                !TryAcquireSplitRenderers(out SpriteRenderer leftRenderer, out SpriteRenderer rightRenderer))
+            {
+                return false;
+            }
+
+            return keyLockBadge.PlayBadgeSplit(
+                leftRenderer,
+                rightRenderer,
+                bombDefuseSplitMaterial,
+                tweenConfig,
+                PresentationRoot);
         }
 
         /// <summary>
@@ -3796,11 +3713,10 @@ namespace GravityPuzzle
         public bool TryGetLockVisualImpactPoint(out Vector2 impactPoint)
         {
             impactPoint = default;
-            if (!IsKeyLocked || keyLockBadge == null ||
-                !keyLockBadge.TryGetBadgeWorldPosition(out Vector3 position))
+            if (IsFrozen || !IsKeyLocked || keyLockBadge == null ||
+                !keyLockBadge.TryGetBadgeVisualCenter(out impactPoint))
                 return false;
 
-            impactPoint = position;
             return true;
         }
 
@@ -4234,11 +4150,16 @@ namespace GravityPuzzle
                 return false;
 
             hammerIceHitCount++;
-            RefreshFreezeState(destroyedPieceCount);
+            RefreshFreezeStateCore(destroyedPieceCount, fromHammer: true);
             return true;
         }
 
         public void RefreshFreezeState(int destroyedPieceCount)
+        {
+            RefreshFreezeStateCore(destroyedPieceCount, fromHammer: false);
+        }
+
+        private void RefreshFreezeStateCore(int destroyedPieceCount, bool fromHammer)
         {
             // A frozen piece can only become interaction-locked through the
             // Rocket, which carries the ice block away whole. Keep its ice
@@ -4288,7 +4209,7 @@ namespace GravityPuzzle
                     if (countedDown)
                     {
                         PlayIceCrackFeedback();
-                        SoundFeedbackRuntime.IceCounterStep();
+                        SoundFeedbackRuntime.IceCounterStep(fromHammer);
                     }
 
                     iceReleaseAnimating = false;
@@ -4340,6 +4261,13 @@ namespace GravityPuzzle
                 if (rehideBoxReveal)
                     HideBoxRevealContentVisual();
             }
+        }
+
+        public bool IsMapExitCountersCommitted => mapExitCountersCommitted;
+
+        public void MarkMapExitCountersCommitted()
+        {
+            mapExitCountersCommitted = true;
         }
 
         public void ReportDestroyed(bool wakeGravity = true)
@@ -4991,145 +4919,41 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Atomically hands this piece from normal board ownership to the
-        /// shredder. Its current grid footprint is reserved before the visual
-        /// feed begins, so no gravity move or placement can enter it.
-        /// </summary>
-        public bool TryBeginShredderHandoff(bool reportDestructionImmediately = true)
-        {
-            if (IsMovementLocked)
-                return false;
-
-            return TryBeginHandoff(reportDestructionImmediately, allowMovementLocked: false);
-        }
-
-        /// <summary>
         /// Rocket handoff. Unlike the shredder, the Rocket may take a frozen
         /// or locked piece: it is carried away whole, ice or lock included,
         /// and never thaws or opens.
         /// </summary>
         public bool TryBeginRocketHandoff()
         {
-            if (!TryBeginHandoff(reportDestructionImmediately: false, allowMovementLocked: true))
+            if (IsShredderInteractionLocked || IsBeingShredded)
                 return false;
+
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board != null &&
+                !board.TryReservePieceInGrid(this, PieceState.HandoffToPhysics, allowMovementLocked: true))
+            {
+                return false;
+            }
+
+            GridFallView?.Cancel();
+            StopBombUrgencyPresentation();
+            shredderHandoffMode = ShredderHandoffMode.Feeding;
+            SetSelected(false);
 
             // A Lock leaving the board takes its Key with it.
             if (IsKeyLocked)
-                PrototypeBoard.Active?.NotifyLockCarriedAway(this);
+                board?.NotifyLockCarriedAway(this);
             if (IsRopeLocked)
-                PrototypeBoard.Active?.NotifyRopeCarriedAway(this);
+                board?.NotifyRopeCarriedAway(this);
+
+            PuzzleDragController.WakeUpGravity();
             return true;
-        }
-
-        private bool TryBeginHandoff(bool reportDestructionImmediately, bool allowMovementLocked)
-        {
-            if (IsShredderInteractionLocked)
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board != null)
-            {
-                if (!board.TryReservePieceInGrid(this, PieceState.HandoffToPhysics, allowMovementLocked))
-                    return false;
-            }
-
-            return TryBeginShredderFeedAfterReservation(
-                reportDestructionImmediately,
-                keepReservationUntilDespawn: false);
-        }
-
-        /// <summary>
-        /// Begins the atomic map-exit transition. The board reserves this
-        /// footprint only long enough to validate and release it directly into
-        /// OpenFreefall; no transform-driven approach phase may follow.
-        /// </summary>
-        public bool TryBeginShredderExitHandoff()
-        {
-            if (IsShredderInteractionLocked || IsMovementLocked)
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board != null &&
-                !board.TryReservePieceInGrid(this, PieceState.HandoffToPhysics))
-            {
-                return false;
-            }
-
-            GridFallView?.Cancel();
-            // Map-exit handoff has no local physics-island mode. Lifecycle is
-            // already the source of truth and the board commits OpenFreefall
-            // immediately after it clears this short reservation.
-            shredderHandoffMode = ShredderHandoffMode.None;
-            keepShredderGridReservationUntilDespawn = false;
-            SetSelected(false);
-            return true;
-        }
-
-        /// <summary>
-        /// Locks a member in the short-lived physical support island after
-        /// the board atomically reserves the full support chain. This is not a
-        /// shred: the member remains visible and has no destruction/progress
-        /// side effects until it physically reaches the mouth gate.
-        /// </summary>
-        public bool TryEnterShredderPhysicsIslandHandoff()
-        {
-            if (IsShredderInteractionLocked || IsMovementLocked)
-                return false;
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board != null &&
-                (!board.TryGetPieceModel(this, out PieceModel model) ||
-                 model.State != PieceState.HandoffToPhysics))
-            {
-                return false;
-            }
-
-            // An island must start from a grid-synchronised pose. The planner
-            // rejects falling pieces, but cancel a stale visual handle here as
-            // a defensive last line before Unity physics owns this body.
-            GridFallView?.Cancel();
-            StopBombUrgencyPresentation();
-            shredderHandoffMode = ShredderHandoffMode.PhysicsIsland;
-            keepShredderGridReservationUntilDespawn = true;
-            SetSelected(false);
-            return true;
-        }
-
-        /// <summary>
-        /// Cancels a transaction that reserved an island before any Dynamic
-        /// physics body or shred presentation was started. The board performs
-        /// the matching Reserved-to-Occupied rollback first; this method only
-        /// releases the local interaction lock.
-        /// </summary>
-        internal void CancelShredderPhysicsIslandHandoff()
-        {
-            if (!IsInShredderPhysicsHandoff)
-                return;
-
-            shredderHandoffMode = ShredderHandoffMode.None;
-            keepShredderGridReservationUntilDespawn = false;
-        }
-
-        /// <summary>
-        /// Promotes an already handoff-locked physical member to the actual
-        /// shredder feed. This is the sole point where destruction, progress,
-        /// clipping and cell-frontier release become eligible.
-        /// </summary>
-        public bool TryBeginShredderFeedFromPhysicsIsland()
-        {
-            if (!IsInShredderPhysicsHandoff)
-                return false;
-
-            return TryBeginShredderFeedAfterReservation(
-                reportDestructionImmediately: true,
-                keepReservationUntilDespawn: true);
         }
 
         /// <summary>
         /// Starts the cutter presentation for a piece already released from
-        /// the board at the freefall line.  Its grid cells were cleared before
-        /// Unity physics began, so this path deliberately has no reservation
-        /// capture or frontier-release ownership.
+        /// the board at map exit. Its grid cells were cleared before
+        /// Unity physics began.
         /// </summary>
         public bool TryBeginOffBoardFreefallShredding(bool wakeGravity = true)
         {
@@ -5144,64 +4968,9 @@ namespace GravityPuzzle
             StopBombUrgencyPresentation();
             ApplyLifecyclePhysicsProfile(PieceState.Shredding);
             shredderHandoffMode = ShredderHandoffMode.Feeding;
-            keepShredderGridReservationUntilDespawn = false;
             SetSelected(false);
             board.TryLockFinalShredderOutcome(this);
             ReportDestroyed(wakeGravity);
-            return true;
-        }
-
-        private bool TryBeginShredderFeedAfterReservation(
-            bool reportDestructionImmediately,
-            bool keepReservationUntilDespawn)
-        {
-            if (IsBeingShredded)
-                return false;
-
-            ShredderHandoffMode previousMode = shredderHandoffMode;
-            if (previousMode != ShredderHandoffMode.None &&
-                previousMode != ShredderHandoffMode.PhysicsIsland)
-            {
-                return false;
-            }
-
-            // The catch zone accepts only a settled anchor, but cancel any
-            // stale presentation handle defensively before the feed becomes
-            // the sole movement owner of the Rigidbody.
-            GridFallView?.Cancel();
-            StopBombUrgencyPresentation();
-            shredderHandoffMode = ShredderHandoffMode.Feeding;
-            keepShredderGridReservationUntilDespawn = keepReservationUntilDespawn;
-            SetSelected(false);
-
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (board != null)
-            {
-                if (!board.TryGetPieceModel(this, out PieceModel model))
-                {
-                    shredderHandoffMode = previousMode;
-                    keepShredderGridReservationUntilDespawn =
-                        previousMode == ShredderHandoffMode.PhysicsIsland;
-                    return false;
-                }
-
-                CaptureShredderReservationCells(model);
-                if (reportDestructionImmediately)
-                    board.TryLockFinalShredderOutcome(this);
-            }
-
-            // The normal shredder owns destruction at handoff time. Rocket
-            // presentation keeps the same grid reservation, but defers the
-            // destruction event until its carried piece has actually left the
-            // screen, so frozen-piece counters stay visually in sync.
-            if (reportDestructionImmediately)
-                ReportDestroyed();
-
-            // A normal feed releases its grid frontier progressively. An
-            // island keeps the whole chain reserved instead, but both modes
-            // should let unrelated settled grid pieces reconsider their state
-            // after the handoff is complete.
-            PuzzleDragController.WakeUpGravity();
             return true;
         }
 
@@ -5792,7 +5561,7 @@ namespace GravityPuzzle
                     candidate == bombOverlayRenderer || candidate == bombFuseCordRenderer || candidate == bombFuseGlowRenderer ||
                     (keyLockBadge != null && keyLockBadge.Owns(candidate)) ||
                     (ropeBadge != null && ropeBadge.Owns(candidate)) ||
-                    candidate == bombDefuseLeftRenderer || candidate == bombDefuseRightRenderer ||
+                    (bombDefuseSplitEffect != null && bombDefuseSplitEffect.Owns(candidate)) ||
                     bombShredderFragmentRenderers.Contains(candidate) || iceRenderers.Contains(candidate) ||
                     joinedPieceRenderers.Contains(candidate))
                     continue;
@@ -6367,141 +6136,54 @@ namespace GravityPuzzle
         private bool PlayBombDefusePresentation()
         {
             if (bombOverlayRenderer == null || !bombOverlayRenderer.enabled ||
-                bombOverlayRenderer.sprite == null || bombDefuseSplitMaterial == null ||
-                bombDefusePropertyBlock == null)
+                bombOverlayRenderer.sprite == null || bombDefuseSplitMaterial == null)
             {
                 return false;
             }
 
             TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
-            if (tweenConfig == null || !TryGetAvailableIceSlot(out SpriteRenderer leftRenderer))
+            if (tweenConfig == null || !TryAcquireSplitRenderers(out SpriteRenderer leftRenderer, out SpriteRenderer rightRenderer))
                 return false;
 
-            // Reserve the first pooled slot before acquiring the second so the
-            // generic allocator cannot hand back the same renderer twice.
-            bombDefuseLeftRenderer = leftRenderer;
-            if (!TryGetAvailableIceSlot(out SpriteRenderer rightRenderer))
+            if (bombDefuseSplitEffect == null)
+                bombDefuseSplitEffect = new SpriteSplitBreakEffect(iceSlotsRoot);
+
+            if (!bombDefuseSplitEffect.Play(
+                    bombOverlayRenderer,
+                    leftRenderer,
+                    rightRenderer,
+                    PresentationRoot,
+                    bombDefuseSplitMaterial,
+                    tweenConfig,
+                    "Bomb Defuse Left",
+                    "Bomb Defuse Right",
+                    iceSlotsRoot))
             {
-                bombDefuseLeftRenderer = null;
                 return false;
             }
-            bombDefuseLeftRenderer = null;
 
-            SpriteRenderer source = bombOverlayRenderer;
-            Bounds spriteBounds = source.sprite.bounds;
-            Vector2 spriteMinimum = spriteBounds.min;
-            Vector2 spriteMaximum = spriteBounds.max;
-            float splitX = spriteBounds.center.x;
-            ConfigureBombFragmentRenderer(
-                leftRenderer,
-                source,
-                spriteMinimum,
-                new Vector2(splitX, spriteMaximum.y),
-                "Bomb Defuse Left");
-            ConfigureBombFragmentRenderer(
-                rightRenderer,
-                source,
-                new Vector2(splitX, spriteMinimum.y),
-                spriteMaximum,
-                "Bomb Defuse Right");
-            bombDefuseLeftRenderer = leftRenderer;
-            bombDefuseRightRenderer = rightRenderer;
             SetBombFuseCordVisible(false);
-
-            Vector3 leftStart = leftRenderer.transform.localPosition;
-            Vector3 rightStart = rightRenderer.transform.localPosition;
-            float duration = tweenConfig.BombDefuseSplitDuration;
-            Sequence splitSequence = DOTween.Sequence()
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
-                .SetAutoKill(true);
-            splitSequence.Append(leftRenderer.transform.DOLocalMoveX(
-                leftStart.x - tweenConfig.BombDefuseHalfSeparation,
-                duration).SetEase(tweenConfig.BombDefuseSplitEase));
-            splitSequence.Join(rightRenderer.transform.DOLocalMoveX(
-                rightStart.x + tweenConfig.BombDefuseHalfSeparation,
-                duration).SetEase(tweenConfig.BombDefuseSplitEase));
-            splitSequence.Append(DOVirtual.Float(
-                0f,
-                1f,
-                tweenConfig.BombDefuseFadeDuration,
-                SetBombDefuseFade)
-                .SetEase(tweenConfig.BombDefuseFadeEase));
-            splitSequence.OnComplete(ClearBombDefusePresentation);
             return true;
         }
 
-        private void ConfigureBombFragmentRenderer(
-            SpriteRenderer renderer,
-            SpriteRenderer source,
-            Vector2 clipMinimum,
-            Vector2 clipMaximum,
-            string rendererName)
+        private bool TryAcquireSplitRenderers(out SpriteRenderer leftRenderer, out SpriteRenderer rightRenderer)
         {
-            renderer.transform.SetParent(PresentationRoot, false);
-            renderer.transform.localPosition = source.transform.localPosition;
-            renderer.transform.localRotation = source.transform.localRotation;
-            renderer.transform.localScale = source.transform.localScale;
-            renderer.gameObject.name = rendererName;
-            renderer.sprite = source.sprite;
-            renderer.color = source.color;
-            renderer.sharedMaterial = bombDefuseSplitMaterial;
-            renderer.sortingLayerID = source.sortingLayerID;
-            renderer.sortingOrder = source.sortingOrder;
-            renderer.enabled = true;
+            rightRenderer = null;
+            if (!TryGetAvailableIceSlot(out leftRenderer))
+                return false;
 
-            ApplyBombFragmentProperties(renderer, 0f, clipMinimum, clipMaximum);
-        }
+            if (!TryGetAvailableIceSlot(out rightRenderer, leftRenderer))
+            {
+                leftRenderer = null;
+                return false;
+            }
 
-        private void SetBombDefuseFade(float fade)
-        {
-            if (bombDefuseLeftRenderer != null)
-                SetBombFragmentFade(bombDefuseLeftRenderer, fade);
-            if (bombDefuseRightRenderer != null)
-                SetBombFragmentFade(bombDefuseRightRenderer, fade);
-        }
-
-        private void SetBombFragmentFade(SpriteRenderer renderer, float fade)
-        {
-            renderer.GetPropertyBlock(bombDefusePropertyBlock);
-            bombDefusePropertyBlock.SetFloat(BombDefuseFadeId, Mathf.Clamp01(fade));
-            renderer.SetPropertyBlock(bombDefusePropertyBlock);
-        }
-
-        private void ApplyBombFragmentProperties(
-            SpriteRenderer renderer,
-            float fade,
-            Vector2 clipMinimum,
-            Vector2 clipMaximum)
-        {
-            bombDefusePropertyBlock.Clear();
-            if (renderer.sprite != null && renderer.sprite.texture != null)
-                bombDefusePropertyBlock.SetTexture(MainTexShaderId, renderer.sprite.texture);
-            bombDefusePropertyBlock.SetFloat(BombDefuseFadeId, Mathf.Clamp01(fade));
-            bombDefusePropertyBlock.SetVector(BombFragmentClipMinLocalId, clipMinimum);
-            bombDefusePropertyBlock.SetVector(BombFragmentClipMaxLocalId, clipMaximum);
-            renderer.SetPropertyBlock(bombDefusePropertyBlock);
+            return true;
         }
 
         private void ClearBombDefusePresentation()
         {
-            ClearBombDefuseRenderer(ref bombDefuseLeftRenderer);
-            ClearBombDefuseRenderer(ref bombDefuseRightRenderer);
-        }
-
-        private void ClearBombDefuseRenderer(ref SpriteRenderer renderer)
-        {
-            if (renderer == null)
-                return;
-
-            DOTween.Kill(renderer);
-            DOTween.Kill(renderer.transform);
-            renderer.enabled = false;
-            renderer.sprite = null;
-            renderer.color = Color.white;
-            renderer.sharedMaterial = null;
-            renderer.SetPropertyBlock(null);
-            renderer.transform.SetParent(iceSlotsRoot, false);
-            renderer = null;
+            bombDefuseSplitEffect?.Clear(iceSlotsRoot);
         }
 
         private void ClearBombShredderFragments()

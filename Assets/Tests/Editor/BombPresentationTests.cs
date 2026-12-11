@@ -5,6 +5,8 @@ using DG.Tweening;
 using GravityPuzzle;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
+using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Presentation.VFX;
@@ -849,7 +851,6 @@ public sealed class BombPresentationTests
                 Assert.That(piece.BombRemainingSeconds, Is.EqualTo(20f));
 
                 // Thaw
-                ExpectEditModeCounterMaterialError();
                 piece.RefreshFreezeState(2);
                 Assert.That(piece.IsFrozen, Is.False);
 
@@ -1151,6 +1152,15 @@ public sealed class BombPresentationTests
         awake.Invoke(target, null);
     }
 
+    private static void InvokeLifecycle(Component target, string methodName)
+    {
+        if (target == null)
+            return;
+        target.GetType()
+            .GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.Invoke(target, null);
+    }
+
     private static void SetField<T>(PuzzlePiece piece, string name, T value)
     {
         typeof(PuzzlePiece).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(piece, value);
@@ -1217,6 +1227,7 @@ public sealed class BombPresentationTests
                 pieceRoots.Add(go);
                 PuzzlePiece piece = go.AddComponent<PuzzlePiece>();
                 InvokeAwake(piece);
+                InvokeLifecycle(piece, "OnEnable");
                 piece.ConfigureSourcePieceId(i);
             }
 
@@ -1230,7 +1241,11 @@ public sealed class BombPresentationTests
         finally
         {
             for (int i = 0; i < pieceRoots.Count; i++)
+            {
+                InvokeLifecycle(pieceRoots[i].GetComponent<PuzzlePiece>(), "OnDisable");
                 Object.DestroyImmediate(pieceRoots[i]);
+            }
+            InvokeLifecycle(boardGo.GetComponent<PrototypeBoard>(), "OnDisable");
             Object.DestroyImmediate(boardGo);
             Object.DestroyImmediate(tweenConfig);
         }
@@ -1273,6 +1288,7 @@ public sealed class BombPresentationTests
             pieceRoots.Add(frozenGo);
             PuzzlePiece frozenPiece = frozenGo.AddComponent<PuzzlePiece>();
             InvokeAwake(frozenPiece);
+            InvokeLifecycle(frozenPiece, "OnEnable");
             frozenPiece.ConfigureSourcePieceId(1);
             frozenPiece.ConfigureFreeze(1);
 
@@ -1280,12 +1296,16 @@ public sealed class BombPresentationTests
             pieceRoots.Add(movableGo);
             PuzzlePiece movablePiece = movableGo.AddComponent<PuzzlePiece>();
             InvokeAwake(movablePiece);
+            InvokeLifecycle(movablePiece, "OnEnable");
             movablePiece.ConfigureSourcePieceId(2);
 
-            MethodInfo findHint = typeof(PrototypeBoard).GetMethod("TryFindMovableHintPiece", BindingFlags.Instance | BindingFlags.NonPublic);
-            object[] args = { null };
-            Assert.That((bool)findHint.Invoke(board, args), Is.True);
-            Assert.That(args[0], Is.SameAs(movablePiece));
+            object coordinator = typeof(PrototypeBoard)
+                .GetField("idleHintCoordinator", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(board);
+            MethodInfo findHint = coordinator.GetType().GetMethod("TryFindBestMovableHintPiece", BindingFlags.Instance | BindingFlags.NonPublic);
+            object[] args = { board, null };
+            Assert.That((bool)findHint.Invoke(coordinator, args), Is.True);
+            Assert.That(args[1], Is.SameAs(movablePiece));
 
             // Tutorial targeting suppresses idle hint evaluation.
             movablePiece.SetTutorialTargeted(true, 100);
@@ -1298,17 +1318,22 @@ public sealed class BombPresentationTests
             for (int x = 4; x < 8; x++)
                 grid.SetBlocked(new GridCoordinate(x, y));
 
-            args[0] = null;
-            Assert.That((bool)findHint.Invoke(board, args), Is.False);
-            Assert.That(args[0], Is.Null);
+            args[1] = null;
+            Assert.That((bool)findHint.Invoke(coordinator, args), Is.False);
+            Assert.That(args[1], Is.Null);
         }
         finally
         {
             for (int i = 0; i < pieceRoots.Count; i++)
+            {
+                InvokeLifecycle(pieceRoots[i].GetComponent<PuzzlePiece>(), "OnDisable");
                 Object.DestroyImmediate(pieceRoots[i]);
+            }
+            InvokeLifecycle(boardGo.GetComponent<PrototypeBoard>(), "OnDisable");
             Object.DestroyImmediate(boardGo);
             Object.DestroyImmediate(tweenConfig);
             Object.DestroyImmediate(level);
+            typeof(GravityLevelRuntime).GetMethod("ResetLevelSequence", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, null);
         }
     }
 
@@ -1392,6 +1417,7 @@ public sealed class BombPresentationTests
 
             var piece = root.AddComponent<PuzzlePiece>();
             InvokeAwake(piece);
+            InvokeLifecycle(piece, "OnEnable");
 
             var slotsRoot = new GameObject("Ice Presentation Slots").transform;
             slotsRoot.SetParent(root.transform, false);
@@ -1452,6 +1478,8 @@ public sealed class BombPresentationTests
         {
             DOTween.KillAll();
             GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime.ClearAllBombFuseBurning();
+            InvokeLifecycle(root.GetComponent<PuzzlePiece>(), "OnDisable");
+            InvokeLifecycle(boardGo.GetComponent<PrototypeBoard>(), "OnDisable");
             DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
             Object.DestroyImmediate(boardGo);
             Object.DestroyImmediate(tweenConfig);
@@ -1514,6 +1542,7 @@ public sealed class BombPresentationTests
 
             var piece = root.AddComponent<PuzzlePiece>();
             InvokeAwake(piece);
+            InvokeLifecycle(piece, "OnEnable");
 
             var slotsRoot = new GameObject("Ice Presentation Slots").transform;
             slotsRoot.SetParent(root.transform, false);
@@ -1572,6 +1601,8 @@ public sealed class BombPresentationTests
         {
             DOTween.KillAll();
             GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime.Release(sfxSource, null, null, fuseSource);
+            InvokeLifecycle(root.GetComponent<PuzzlePiece>(), "OnDisable");
+            InvokeLifecycle(boardGo.GetComponent<PrototypeBoard>(), "OnDisable");
             DestroyRootAndInstantiatedMaterial(root, counterRenderer, initialCounterMaterial);
             Object.DestroyImmediate(audioGo);
             Object.DestroyImmediate(boardGo);
@@ -1584,6 +1615,182 @@ public sealed class BombPresentationTests
             Object.DestroyImmediate(clip);
             Object.DestroyImmediate(overlayTex);
             Object.DestroyImmediate(cordTex);
+        }
+    }
+
+    [Test]
+    public void HammerHitOnLock_TargetsLockBadgeCenter_AndSplitsLockInTwoHalves()
+    {
+        var root = new GameObject("Hammer lock split test");
+        var lockTex = new Texture2D(16, 16);
+        var cellTex = new Texture2D(16, 16);
+        Sprite lockSprite = Sprite.Create(lockTex, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        Sprite cellSprite = Sprite.Create(cellTex, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+        TweenConfig tweenConfig = ScriptableObject.CreateInstance<TweenConfig>();
+        Material splitMaterial = new Material(Shader.Find("Sprites/Default"));
+
+        try
+        {
+            var fallView = root.AddComponent<PieceGridFallView>();
+            typeof(PieceGridFallView)
+                .GetField("tweenConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(fallView, tweenConfig);
+
+            var piece = root.AddComponent<PuzzlePiece>();
+            var slotsRoot = new GameObject("Ice Presentation Slots").transform;
+            slotsRoot.SetParent(root.transform, false);
+            for (int i = 0; i < 6; i++)
+            {
+                var slot = new GameObject($"Slot {i}").AddComponent<SpriteRenderer>();
+                slot.transform.SetParent(slotsRoot, false);
+                slot.enabled = false;
+            }
+
+            var cellVisual = new GameObject("Cell 0").AddComponent<SpriteRenderer>();
+            cellVisual.transform.SetParent(root.transform, false);
+            cellVisual.transform.position = new Vector3(1.5f, 2.5f, 0f);
+            cellVisual.sprite = cellSprite;
+
+            InvokeAwake(piece);
+            SetField(piece, "collisionCellVisuals", new List<SpriteRenderer> { cellVisual });
+            SetField(piece, "fullCollisionCellSizes", new List<Vector2> { Vector2.one });
+            SetField(piece, "lockBadgeSprite", lockSprite);
+            SetField(piece, "keyLockBadgeFill", 1f);
+            SetField(piece, "keyLockBadgeColor", Color.yellow);
+            SetField(piece, "bombDefuseSplitMaterial", splitMaterial);
+            SetField(piece, "<IsKeyLocked>k__BackingField", true);
+            SetField(piece, "<KeyLinkId>k__BackingField", "k1");
+
+            piece.RefreshKeyLockBadge();
+
+            Assert.That(piece.TryGetLockVisualImpactPoint(out Vector2 impactPoint), Is.True);
+            Assert.That(impactPoint.x, Is.EqualTo(1.5f).Within(.001f));
+            Assert.That(impactPoint.y, Is.EqualTo(2.5f).Within(.001f));
+
+            // While frozen, the Lock icon is hidden and Hammer must not aim at a stale badge point.
+            SetField(piece, "<IsFrozen>k__BackingField", true);
+            piece.RefreshKeyLockBadge();
+            Assert.That(piece.TryGetLockVisualImpactPoint(out _), Is.False);
+
+            SetField(piece, "<IsFrozen>k__BackingField", false);
+            piece.RefreshKeyLockBadge();
+            Assert.That(piece.TryGetLockVisualImpactPoint(out impactPoint), Is.True);
+
+            Assert.That(piece.TryReleaseKeyLock(false, splitBadge: true), Is.True);
+            Assert.That(piece.IsKeyLocked, Is.False);
+
+            var iceSlots = GetField<List<SpriteRenderer>>(piece, "iceSlots");
+            SpriteRenderer leftHalf = null;
+            SpriteRenderer rightHalf = null;
+            for (int i = 0; i < iceSlots.Count; i++)
+            {
+                if (iceSlots[i].gameObject.name == "Lock Break Left")
+                    leftHalf = iceSlots[i];
+                else if (iceSlots[i].gameObject.name == "Lock Break Right")
+                    rightHalf = iceSlots[i];
+                else if (i > 0)
+                    Assert.That(iceSlots[i].enabled, Is.False);
+            }
+
+            Assert.That(leftHalf, Is.Not.Null);
+            Assert.That(rightHalf, Is.Not.Null);
+            Assert.That(leftHalf.enabled, Is.True);
+            Assert.That(rightHalf.enabled, Is.True);
+            Assert.That(leftHalf.sharedMaterial, Is.SameAs(splitMaterial));
+            Assert.That(rightHalf.sharedMaterial, Is.SameAs(splitMaterial));
+            Assert.That(leftHalf.color, Is.EqualTo(Color.yellow));
+            Assert.That(rightHalf.color, Is.EqualTo(Color.yellow));
+
+            InvokeLifecycle(piece, "OnDisable");
+            Assert.That(leftHalf.enabled, Is.False);
+            Assert.That(rightHalf.enabled, Is.False);
+        }
+        finally
+        {
+            DOTween.KillAll();
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(tweenConfig);
+            Object.DestroyImmediate(splitMaterial);
+            Object.DestroyImmediate(lockSprite);
+            Object.DestroyImmediate(cellSprite);
+            Object.DestroyImmediate(lockTex);
+            Object.DestroyImmediate(cellTex);
+        }
+    }
+
+    [Test]
+    public void IceCountdown_WaitsUntilMapExitedPieceReachesShredder()
+    {
+        var boardGo = new GameObject("Ice Shredder Timing Board");
+        var exitingGo = new GameObject("Exiting Piece");
+        var secondGo = new GameObject("Second Piece");
+        var iceGo = new GameObject("Ice Piece");
+        try
+        {
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            GravityBoardGrid grid = new GravityBoardGrid(8, 12);
+            var cell = new List<GridCoordinate> { new GridCoordinate(0, 0) };
+            PieceModel exitingModel = new PieceModel(1, new GridCoordinate(0, 0), default, cell);
+            PieceModel secondModel = new PieceModel(2, new GridCoordinate(1, 0), default, cell);
+            PieceModel iceModel = new PieceModel(3, new GridCoordinate(0, 4), default, cell);
+            grid.TryPlace(exitingModel);
+            grid.TryPlace(secondModel);
+            grid.TryPlace(iceModel);
+
+            var snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { exitingModel, secondModel, iceModel },
+                new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(snapshot);
+
+            PuzzlePiece exitingPiece = exitingGo.AddComponent<PuzzlePiece>();
+            exitingPiece.ConfigureSourcePieceId(1);
+            PuzzlePiece secondPiece = secondGo.AddComponent<PuzzlePiece>();
+            secondPiece.ConfigureSourcePieceId(2);
+            PuzzlePiece icePiece = iceGo.AddComponent<PuzzlePiece>();
+            icePiece.ConfigureSourcePieceId(3);
+            icePiece.ConfigureFreeze(2);
+
+            Assert.That(board.DestroyedPieceCount, Is.EqualTo(0));
+            Assert.That(icePiece.IsFrozen, Is.True);
+            Assert.That(GetField<int>(icePiece, "previousFrozenRemaining"), Is.EqualTo(2));
+
+            // Map exit transitions the piece to OpenFreefall before shredder contact;
+            // the Ice counter must stay at 2 while the piece is still falling.
+            grid.ClearPiece(exitingModel);
+            Assert.That(exitingModel.TrySetState(PieceState.HandoffToPhysics), Is.True);
+            Assert.That(exitingModel.TrySetState(PieceState.OpenFreefall), Is.True);
+            ((IBoardRuleQueries)board).OnPieceCommittedMapExit(exitingModel, PieceState.Placed);
+
+            Assert.That(exitingPiece.IsMapExitCountersCommitted, Is.True);
+            Assert.That(board.DestroyedPieceCount, Is.EqualTo(0));
+            Assert.That(icePiece.IsFrozen, Is.True);
+            Assert.That(GetField<int>(icePiece, "previousFrozenRemaining"), Is.EqualTo(2));
+
+            // Reaching the shredder cutter triggers ReportDestroyed -> decrements 2 -> 1.
+            exitingPiece.ReportDestroyed(wakeGravity: false);
+            Assert.That(board.DestroyedPieceCount, Is.EqualTo(1));
+            Assert.That(icePiece.IsFrozen, Is.True);
+            Assert.That(GetField<int>(icePiece, "previousFrozenRemaining"), Is.EqualTo(1));
+
+            // Second piece reaches the shredder -> Ice thaws (1 -> 0).
+            grid.ClearPiece(secondModel);
+            Assert.That(secondModel.TrySetState(PieceState.HandoffToPhysics), Is.True);
+            Assert.That(secondModel.TrySetState(PieceState.OpenFreefall), Is.True);
+            ((IBoardRuleQueries)board).OnPieceCommittedMapExit(secondModel, PieceState.Placed);
+            Assert.That(icePiece.IsFrozen, Is.True);
+
+            secondPiece.ReportDestroyed(wakeGravity: false);
+            Assert.That(board.DestroyedPieceCount, Is.EqualTo(2));
+            Assert.That(icePiece.IsFrozen, Is.False);
+        }
+        finally
+        {
+            DOTween.KillAll();
+            Object.DestroyImmediate(iceGo);
+            Object.DestroyImmediate(secondGo);
+            Object.DestroyImmediate(exitingGo);
+            Object.DestroyImmediate(boardGo);
         }
     }
 }

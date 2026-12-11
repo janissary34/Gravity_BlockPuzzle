@@ -17,6 +17,7 @@ namespace GravityPuzzle.Presentation.Views
         private const float KeyLayDownAngle = 90f;
 
         private readonly Transform slotRoot;
+        private readonly SpriteSplitBreakEffect splitEffect;
         private SpriteRenderer badgeRenderer;
         private SpriteRenderer flightRenderer;
         private Sequence flightSequence;
@@ -29,6 +30,7 @@ namespace GravityPuzzle.Presentation.Views
         public KeyLockBadgePresentation(Transform slotRoot)
         {
             this.slotRoot = slotRoot;
+            splitEffect = new SpriteSplitBreakEffect(slotRoot);
             moveKeyBehindLockCallback = MoveKeyBehindLock;
         }
 
@@ -41,6 +43,7 @@ namespace GravityPuzzle.Presentation.Views
                 badgeRenderer.sortingOrder = sortingOrder;
             if (flightRenderer != null)
                 flightRenderer.sortingOrder = GetFlightSortingOrder(sortingOrder);
+            splitEffect.SetSortingOrder(sortingOrder);
         }
 
         /// <summary>
@@ -56,9 +59,28 @@ namespace GravityPuzzle.Presentation.Views
             return hasBadgePosition;
         }
 
+        /// <summary>
+        /// Returns the live visible badge bounds centre when the badge is active,
+        /// ensuring Hammer strikes align with the rendered icon rather than a stale position.
+        /// </summary>
+        public bool TryGetBadgeVisualCenter(out Vector2 center)
+        {
+            if (badgeRenderer != null && badgeRenderer.enabled)
+            {
+                Vector3 boundsCenter = badgeRenderer.bounds.center;
+                lastBadgeWorldPosition = boundsCenter;
+                center = boundsCenter;
+                return true;
+            }
+
+            center = default;
+            return false;
+        }
+
         public bool Owns(SpriteRenderer renderer)
         {
-            return renderer != null && (renderer == badgeRenderer || renderer == flightRenderer);
+            return renderer != null &&
+                   (renderer == badgeRenderer || renderer == flightRenderer || splitEffect.Owns(renderer));
         }
 
         public void ShowBadge(
@@ -88,6 +110,7 @@ namespace GravityPuzzle.Presentation.Views
         public void ClearBadge()
         {
             KillBreak();
+            splitEffect.Clear(slotRoot);
             if (badgeRenderer != null)
                 lastBadgeWorldPosition = badgeRenderer.transform.position;
             Release(ref badgeRenderer);
@@ -201,6 +224,49 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
+        /// Splits the Lock badge into left and right halves that separate and fade
+        /// out like Bomb defusal. Falls back to false if split slots or material are unavailable.
+        /// </summary>
+        public bool PlayBadgeSplit(
+            SpriteRenderer leftRenderer,
+            SpriteRenderer rightRenderer,
+            Material splitMaterial,
+            TweenConfig config,
+            Transform owner)
+        {
+            KillFlight();
+            KillBreak();
+            splitEffect.Clear(slotRoot);
+            if (badgeRenderer == null || !badgeRenderer.enabled || badgeRenderer.sprite == null ||
+                leftRenderer == null || rightRenderer == null ||
+                splitMaterial == null || config == null || owner == null)
+            {
+                return false;
+            }
+
+            if (!splitEffect.Play(
+                    badgeRenderer,
+                    leftRenderer,
+                    rightRenderer,
+                    owner,
+                    splitMaterial,
+                    config,
+                    "Lock Break Left",
+                    "Lock Break Right",
+                    slotRoot))
+            {
+                return false;
+            }
+
+            lastBadgeWorldPosition = badgeRenderer.bounds.center;
+            Release(ref badgeRenderer);
+            Release(ref flightRenderer);
+            hasBadgePosition = false;
+            isKeyBehindLock = false;
+            return true;
+        }
+
+        /// <summary>
         /// The arrived Key finished turning: the Lock and Key icons fade out
         /// in place, then both renderers are returned. Without a config they
         /// are returned immediately.
@@ -228,6 +294,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             KillFlight();
             KillBreak();
+            splitEffect.Clear(slotRoot);
             Release(ref badgeRenderer);
             Release(ref flightRenderer);
             hasBadgePosition = false;

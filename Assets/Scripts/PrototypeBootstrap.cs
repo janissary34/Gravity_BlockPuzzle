@@ -31,11 +31,6 @@ namespace GravityPuzzle
         private static Camera sceneCamera;
         private static bool sceneStartupHandled;
         private static readonly List<Collider2D> authoredObstacleColliders = new List<Collider2D>();
-        // Only static colliders whose occupied space is already represented by
-        // blocked grid cells may constrain a temporary shredder physics island.
-        // Pins remain outside this list because they have no blocked-grid model.
-        private static readonly List<Collider2D> physicsIslandGridBlockerColliders =
-            new List<Collider2D>();
         // This material gives casts/contact resolution a stable, non-bouncy surface.
         private static PhysicsMaterial2D puzzleContactMaterial;
 
@@ -84,7 +79,6 @@ namespace GravityPuzzle
             sceneCamera = camera;
             sceneStartupHandled = false;
             authoredObstacleColliders.Clear();
-            physicsIslandGridBlockerColliders.Clear();
         }
 
         internal static void StartAuthoredLevel(GravityLevelDefinition level)
@@ -97,7 +91,6 @@ namespace GravityPuzzle
         {
             EnsurePhysicsMaterials();
             EnsurePuzzleObstacleCollisionLayers();
-            ConfigurePhysicsIslandGridBlockers();
             Physics2D.velocityIterations = Mathf.Max(Physics2D.velocityIterations, 10);
             Physics2D.positionIterations = Mathf.Max(Physics2D.positionIterations, 10);
 
@@ -170,40 +163,6 @@ namespace GravityPuzzle
             }
         }
 
-        /// <summary>
-        /// Registers a static collider whose geometry is backed by the board's
-        /// blocked-cell model. GravityLevelRuntime calls this explicitly for
-        /// its composite topology boundary; CreateStaticBlock registers authored
-        /// grid obstacles on the same path.
-        /// </summary>
-        internal static void RegisterPhysicsIslandGridBlocker(Collider2D collider)
-        {
-            if (collider != null && !physicsIslandGridBlockerColliders.Contains(collider))
-                physicsIslandGridBlockerColliders.Add(collider);
-        }
-
-        private static void ConfigurePhysicsIslandGridBlockers()
-        {
-            int blockerLayer = LayerMask.NameToLayer(ShredderPhysicsLayers.BlockerLayerName);
-            if (blockerLayer < 0)
-            {
-                Debug.LogError(
-                    $"[ShredderPhysicsIsland] Required layer '{ShredderPhysicsLayers.BlockerLayerName}' is missing. " +
-                    "Grid-backed obstacle collision is unavailable for the temporary physics island.");
-                return;
-            }
-
-            for (int index = 0; index < physicsIslandGridBlockerColliders.Count; index++)
-            {
-                Collider2D collider = physicsIslandGridBlockerColliders[index];
-                if (collider == null)
-                    continue;
-
-                SetLayerRecursively(collider.gameObject, blockerLayer);
-                collider.sharedMaterial = puzzleContactMaterial;
-            }
-        }
-
         private static void SetLayerRecursively(GameObject target, int layer)
         {
             target.layer = layer;
@@ -263,7 +222,6 @@ namespace GravityPuzzle
             if (roundCorners)
                 RoundColliderCorners(collider, size);
             authoredObstacleColliders.Add(collider);
-            RegisterPhysicsIslandGridBlocker(collider);
         }
 
         internal static void CreateStaticCircle(string obstacleName, Vector2 position, float radius, Color color)
@@ -702,6 +660,7 @@ namespace GravityPuzzle
         private float finalShredderGraceSeconds = 1f;
         private float removalHeight = -5.5f;
         private bool finalShredderOutcomeLocked;
+        private bool logicalWinLocked;
         private bool boardCleared;
         private bool winPanelRevealPending;
         private float winPanelRevealDeadline;
@@ -736,6 +695,10 @@ namespace GravityPuzzle
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
         private GravityResolver gravityResolver;
+        private BoardSimulationResolver boardSimulationResolver;
+        private DragMoveResolver dragMoveResolver;
+        private ReleaseSnapResolver releaseSnapResolver;
+        private readonly List<PieceState> preReleaseStates = new List<PieceState>(8);
         private readonly List<PuzzlePiece> jointGroupPieceBuffer = new List<PuzzlePiece>();
         private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
         private readonly List<PieceJointGraph.Joint> hammerJointReplacements = new List<PieceJointGraph.Joint>();
@@ -830,7 +793,9 @@ namespace GravityPuzzle
         public float TimeRemaining { get; private set; }
         public int DestroyedPieceCount { get; private set; }
         public bool IsTimerStarted { get; private set; }
-        public bool IsTimerActive => TimeLimit > 0f && IsTimerStarted && !boardCleared && !boardFailed;
+        public bool IsTimerActive =>
+            TimeLimit > 0f && IsTimerStarted && !boardCleared && !boardFailed &&
+            !logicalWinLocked && !finalShredderOutcomeLocked;
         public bool IsTimerPaused => timerPauseOwners.Count > 0;
         public bool IsIdleHintPaused => idleHintPauseOwners.Count > 0;
         public bool IsAwaitingBoosterRewardDismissal => awaitingBoosterRewardDismissal;
@@ -869,18 +834,6 @@ namespace GravityPuzzle
 
             if (revealAreaCoordinator != null && !revealAreaCoordinator.CanMovePiece(piece, targetAnchor))
                 return false;
-
-            BlockShredder shredder = BlockShredder.Instance;
-            if (shredder != null &&
-                shredder.HasActiveOffBoardPieces &&
-                !targetAnchor.Equals(piece.Anchor) &&
-                shredder.DoesPiecePlacementOverlapOffBoardPieces(
-                    GravityLevelRuntime.FindLevelToPlay(),
-                    piece,
-                    targetAnchor))
-            {
-                return false;
-            }
 
             return true;
         }
@@ -1151,6 +1104,7 @@ namespace GravityPuzzle
             entranceUnlockTime = 0f;
             timerPauseOwners.Clear();
             finalShredderOutcomeLocked = false;
+            logicalWinLocked = false;
             WasTimerExpiryFailure = false;
             failResultRevealTime = 0f;
             timerExpiryContinueCount = 0;
@@ -1356,39 +1310,8 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Performs the only valid map-exit handoff transaction: remove the
-        /// authoritative grid footprint and enter OpenFreefall in one owned
-        /// operation. No intermediate system may retain a Reserved footprint
-        /// or animate a transform between those two states.
-        /// </summary>
-        public bool TryEnterOpenFreefallAtMapExit(PuzzlePiece piece, bool wakeGravity = true)
-        {
-            if (!TryGetPieceModel(piece, out PieceModel model) ||
-                model.State != PieceState.HandoffToPhysics ||
-                !BoardSnapshot.Grid.IsFullyReservedBy(model))
-                return false;
-
-            BoardSnapshot.Grid.ClearPiece(model);
-            if (!TryTransitionPieceState(model, PieceState.OpenFreefall))
-            {
-                BoardSnapshot.Grid.TryRestoreReservedPiece(model);
-                return false;
-            }
-
-            // The joint breaks now; its spring rides down with the piece and
-            // snaps when it reaches the cutter line (BlockShredder).
-            JointSpringPresenter?.PrepareForShredder(piece);
-            BreakJointsForPiece(piece, wakeGravity: false);
-
-            BoardOccupancyChanged?.Invoke();
-            if (wakeGravity)
-                PuzzleDragController.WakeUpGravity();
-            return true;
-        }
-
-        /// <summary>
         /// Commits a piece that has already left the authoritative grid to the
-        /// shredder.  Freefall pieces have no remaining board footprint, so
+        /// shredder. Freefall pieces have no remaining board footprint, so
         /// this transition must never recreate a reservation merely to enter
         /// the presentation phase.
         /// </summary>
@@ -1402,161 +1325,6 @@ namespace GravityPuzzle
             }
 
             return TryTransitionPieceState(model, PieceState.Shredding);
-        }
-
-        /// <summary>
-        /// Atomically reserves a root and its board-derived support chain for
-        /// the temporary shredder physics island. The grid remains authoritative:
-        /// every footprint stays Reserved while Unity physics renders only the
-        /// short contact reaction between these pieces.
-        /// </summary>
-        public bool TryReserveShredderPhysicsIsland(IReadOnlyList<PuzzlePiece> pieces)
-        {
-            if (BoardSnapshot == null || pieces == null || pieces.Count == 0)
-                return false;
-
-            List<PieceModel> models = new List<PieceModel>(pieces.Count);
-            HashSet<int> ids = new HashSet<int>();
-            for (int index = 0; index < pieces.Count; index++)
-            {
-                PuzzlePiece piece = pieces[index];
-                if (piece == null ||
-                    piece.IsMovementLocked ||
-                    !TryGetPieceModel(piece, out PieceModel model) ||
-                    !ids.Add(model.Id) ||
-                    !CanEnterPhysicsIsland(model.State))
-                {
-                    return false;
-                }
-
-                for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
-                {
-                    GridCoordinate coordinate = model.GetWorldCell(cellIndex);
-                    if (!BoardSnapshot.Grid.TryGetOccupantId(coordinate, out int occupantId) ||
-                        occupantId != model.Id)
-                    {
-                        return false;
-                    }
-                }
-
-                models.Add(model);
-            }
-
-            // Prevalidation above makes these mutations all-or-nothing for a
-            // stable board snapshot; no visual code is allowed between them.
-            for (int index = 0; index < models.Count; index++)
-            {
-                if (!BoardSnapshot.Grid.TryReserve(models[index]) ||
-                    !TryTransitionPieceState(models[index], PieceState.HandoffToPhysics))
-                {
-                    RollBackPartialShredderPhysicsIslandReservation(models);
-                    Debug.LogError(
-                        "[ShredderPhysicsIsland] Reservation transaction changed unexpectedly after prevalidation.",
-                        this);
-                    return false;
-                }
-            }
-
-            BoardOccupancyChanged?.Invoke();
-            return true;
-        }
-
-        /// <summary>
-        /// Reverts a physics-island reservation before any member becomes a
-        /// Dynamic Rigidbody or starts shred presentation. This explicit
-        /// transaction recovery keeps board occupancy and lifecycle state in
-        /// sync if an invariant is broken after preflight.
-        /// </summary>
-        public bool TryAbortShredderPhysicsIsland(IReadOnlyList<PuzzlePiece> pieces)
-        {
-            if (BoardSnapshot == null || pieces == null || pieces.Count == 0)
-                return false;
-
-            List<PieceModel> models = new List<PieceModel>(pieces.Count);
-            HashSet<int> ids = new HashSet<int>();
-            for (int index = 0; index < pieces.Count; index++)
-            {
-                PuzzlePiece piece = pieces[index];
-                if (piece == null ||
-                    !TryGetPieceModel(piece, out PieceModel model) ||
-                    !ids.Add(model.Id) ||
-                    model.State != PieceState.HandoffToPhysics ||
-                    !BoardSnapshot.Grid.IsFullyReservedBy(model))
-                {
-                    return false;
-                }
-
-                models.Add(model);
-            }
-
-            if (!RollBackPartialShredderPhysicsIslandReservation(models))
-                return false;
-
-            BoardOccupancyChanged?.Invoke();
-            PuzzleDragController.WakeUpGravity();
-            return true;
-        }
-
-        private bool RollBackPartialShredderPhysicsIslandReservation(
-            IReadOnlyList<PieceModel> models)
-        {
-            if (models == null)
-                return false;
-
-            for (int index = 0; index < models.Count; index++)
-            {
-                PieceModel model = models[index];
-                if (model == null)
-                    return false;
-
-                bool isReserved = BoardSnapshot.Grid.IsFullyReservedBy(model);
-                if (!isReserved && model.State != PieceState.Placed)
-                    return false;
-            }
-
-            for (int index = models.Count - 1; index >= 0; index--)
-            {
-                PieceModel model = models[index];
-                if (!BoardSnapshot.Grid.IsFullyReservedBy(model))
-                    continue;
-
-                if (!BoardSnapshot.Grid.TryRestoreReservedPiece(model))
-                    return false;
-
-                if (model.State == PieceState.HandoffToPhysics &&
-                    !TryTransitionPieceState(model, PieceState.Placed))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static bool CanEnterPhysicsIsland(PieceState state)
-        {
-            // A grid gravity move commits its target before its view tween
-            // reaches that target. Only a settled Placed model is therefore
-            // safe to mirror into a temporary Dynamic Rigidbody.
-            return state == PieceState.Placed;
-        }
-
-        /// <summary>
-        /// Releases only the portion of a shredder reservation that has passed
-        /// through the cutter. This keeps the visible upper portion authoritative
-        /// until it is actually removed.
-        /// </summary>
-        public bool TryReleaseShredderGridCells(
-            PuzzlePiece piece,
-            IReadOnlyList<GridCoordinate> localCells)
-        {
-            if (!TryGetPieceModel(piece, out PieceModel model) ||
-                !BoardSnapshot.Grid.TryReleaseReservedCells(model, localCells))
-                return false;
-
-            PuzzleDragController.WakeUpGravity();
-            BoardOccupancyChanged?.Invoke();
-            return true;
         }
 
         /// <summary>
@@ -1600,6 +1368,7 @@ namespace GravityPuzzle
                 BoardOccupancyChanged?.Invoke();
                 idleHintCoordinator.NotifyBoardStateChanged(this);
                 PuzzleDragController.WakeUpGravity();
+                EvaluateBoardOutcomeAfterStateChange();
             }
             return despawned;
         }
@@ -2037,24 +1806,8 @@ namespace GravityPuzzle
         /// </summary>
         public bool CanMovePieceGroupBy(PuzzlePiece piece, GridCoordinate delta)
         {
-            if (!TryGetPieceModel(piece, out PieceModel source) ||
-                !TryCollectJointGroupModels(source.Id, jointGroupModels))
-                return false;
-
-            jointGroupTargetAnchors.Clear();
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                GridCoordinate targetAnchor = member.Anchor.Offset(delta);
-                if (!CanMovePiece(member, targetAnchor))
-                    return false;
-
-                jointGroupTargetAnchors.Add(targetAnchor);
-            }
-
-            return BoardSnapshot.Grid.CheckGroupPlacementIgnoringMembers(
-                jointGroupModels,
-                jointGroupTargetAnchors).IsSuccess;
+            return TryGetPieceModel(piece, out PieceModel source) &&
+                   DragMoveResolverInstance.CanMoveSelectionBy(BoardSnapshot, pieceJointGraph, source, delta);
         }
 
         /// <summary>
@@ -2103,49 +1856,8 @@ namespace GravityPuzzle
         /// </summary>
         public bool CanTraversePieceGroupTo(PuzzlePiece piece, GridCoordinate targetAnchor)
         {
-            if (!TryGetPieceModel(piece, out PieceModel source) ||
-                !TryCollectJointGroupModels(source.Id, jointGroupModels))
-            {
-                return false;
-            }
-
-            jointGroupTargetAnchors.Clear();
-            for (int index = 0; index < jointGroupModels.Count; index++)
-                jointGroupTargetAnchors.Add(jointGroupModels[index].Anchor);
-
-            GridCoordinate sourceAnchor = source.Anchor;
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            int traversalBudget = level != null
-                ? Mathf.Max(1, level.FineColumns + level.FineRows)
-                : int.MaxValue;
-            for (int stepIndex = 0; stepIndex < traversalBudget; stepIndex++)
-            {
-                if (!FineGridDragStepper.TryGetTraversalSteps(
-                        sourceAnchor,
-                        targetAnchor,
-                        out GridCoordinate primaryDelta,
-                        out GridCoordinate fallbackDelta))
-                {
-                    return true;
-                }
-
-                if (TryAdvanceJointGroupTraversal(primaryDelta))
-                {
-                    sourceAnchor = sourceAnchor.Offset(primaryDelta);
-                    continue;
-                }
-
-                if ((fallbackDelta.X != 0 || fallbackDelta.Y != 0) &&
-                    TryAdvanceJointGroupTraversal(fallbackDelta))
-                {
-                    sourceAnchor = sourceAnchor.Offset(fallbackDelta);
-                    continue;
-                }
-
-                return false;
-            }
-
-            return sourceAnchor.Equals(targetAnchor);
+            return TryGetPieceModel(piece, out PieceModel source) &&
+                   DragMoveResolverInstance.CanTraverseGroupTo(BoardSnapshot, pieceJointGraph, source, targetAnchor);
         }
 
         public bool CanBeginPieceInteraction(PuzzlePiece piece)
@@ -2291,19 +2003,12 @@ namespace GravityPuzzle
             if (alignmentStride <= 1)
                 return true;
 
-            if (!TryGetPieceModel(piece, out PieceModel source) ||
-                !TryCollectJointGroupModels(source.Id, jointGroupModels))
-            {
-                return false;
-            }
-
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                if (!GridReleaseSnapPlanner.IsCanonicalAnchor(jointGroupModels[index].Anchor, alignmentStride))
-                    return false;
-            }
-
-            return true;
+            return TryGetPieceModel(piece, out PieceModel source) &&
+                   DragMoveResolverInstance.AreAllGroupMembersCanonical(
+                       BoardSnapshot,
+                       pieceJointGraph,
+                       source,
+                       alignmentStride);
         }
 
         public bool WouldJointGroupRemainCanonical(
@@ -2314,31 +2019,211 @@ namespace GravityPuzzle
             if (alignmentStride <= 1)
                 return true;
 
-            if (!TryGetPieceModel(piece, out PieceModel source) ||
-                !TryCollectJointGroupModels(source.Id, jointGroupModels))
+            return TryGetPieceModel(piece, out PieceModel source) &&
+                   DragMoveResolverInstance.WouldGroupRemainCanonical(
+                       BoardSnapshot,
+                       pieceJointGraph,
+                       source,
+                       targetAnchor,
+                       alignmentStride);
+        }
+
+        private DragMoveResolver DragMoveResolverInstance => dragMoveResolver ??= new DragMoveResolver(this);
+
+        private ReleaseSnapResolver ReleaseSnapResolverInstance =>
+            releaseSnapResolver ??= new ReleaseSnapResolver(DragMoveResolverInstance, this);
+
+        public void TryRecordCanonicalDragAnchor(
+            PuzzlePiece piece,
+            GridCoordinate candidateAnchor,
+            int alignmentStride,
+            ref DragSessionState session)
+        {
+            if (!TryGetPieceModel(piece, out PieceModel source))
+                return;
+
+            DragMoveResolverInstance.TryRecordCanonicalAnchor(
+                BoardSnapshot,
+                pieceJointGraph,
+                alignmentStride,
+                source,
+                candidateAnchor,
+                ref session);
+        }
+
+        public bool TryApplyDragDeltaFixed(
+            PuzzlePiece piece,
+            int alignmentStride,
+            long deltaTicksX,
+            long deltaTicksY,
+            ref DragSessionState session,
+            out bool committedGridStep)
+        {
+            committedGridStep = false;
+            if (!TryGetPieceModel(piece, out PieceModel source))
+                return false;
+
+            if (!DragMoveResolverInstance.TryApplyDragDeltaFixed(
+                    BoardSnapshot,
+                    pieceJointGraph,
+                    alignmentStride,
+                    source,
+                    deltaTicksX,
+                    deltaTicksY,
+                    ref session,
+                    out committedGridStep))
             {
                 return false;
             }
 
-            GridCoordinate delta = new GridCoordinate(
-                targetAnchor.X - source.Anchor.X,
-                targetAnchor.Y - source.Anchor.Y);
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                GridCoordinate memberTarget = jointGroupModels[index].Anchor.Offset(delta);
-                if (!GridReleaseSnapPlanner.IsCanonicalAnchor(memberTarget, alignmentStride))
-                    return false;
-            }
+            if (committedGridStep)
+                BoardOccupancyChanged?.Invoke();
 
             return true;
         }
 
+        public bool ClampDragRemainderToLegalCells(PuzzlePiece piece, ref DragSessionState session)
+        {
+            return TryGetPieceModel(piece, out PieceModel source) &&
+                   DragMoveResolverInstance.ClampRemainderToLegalCells(
+                       BoardSnapshot,
+                       pieceJointGraph,
+                       source,
+                       ref session);
+        }
+
+        public bool TryCommitCanonicalSnapRelease(
+            PuzzlePiece piece,
+            int alignmentStride,
+            GridCoordinate visualAnchor,
+            DragSessionState session,
+            out GridCoordinate committedAnchor)
+        {
+            committedAnchor = default;
+            if (!TryGetPieceModel(piece, out PieceModel source))
+                return false;
+
+            CaptureGroupStates(source);
+            if (!ReleaseSnapResolverInstance.TryCommitCanonicalSnapRelease(
+                    BoardSnapshot,
+                    pieceJointGraph,
+                    alignmentStride,
+                    source,
+                    visualAnchor,
+                    session,
+                    out committedAnchor))
+            {
+                preReleaseStates.Clear();
+                return false;
+            }
+
+            NotifyGroupPlacedAndOccupancyChanged(notifyPlacedTransitions: true, evaluateOutcome: true);
+            return true;
+        }
+
+        public ReleaseFallbackOutcome TryRestoreDragEndFallback(
+            PuzzlePiece piece,
+            int alignmentStride,
+            DragSessionState session,
+            out GridCoordinate restoredAnchor)
+        {
+            restoredAnchor = default;
+            if (!TryGetPieceModel(piece, out PieceModel source))
+                return ReleaseFallbackOutcome.Failed;
+
+            CaptureGroupStates(source);
+            ReleaseFallbackOutcome outcome = ReleaseSnapResolverInstance.TryRestoreDragEndFallback(
+                BoardSnapshot,
+                pieceJointGraph,
+                alignmentStride,
+                source,
+                session,
+                out restoredAnchor);
+            if (outcome == ReleaseFallbackOutcome.Failed)
+            {
+                preReleaseStates.Clear();
+                return ReleaseFallbackOutcome.Failed;
+            }
+
+            NotifyGroupPlacedAndOccupancyChanged(notifyPlacedTransitions: true, evaluateOutcome: true);
+            return outcome;
+        }
+
+        public bool TryResettlePendingCanonical(
+            PuzzlePiece piece,
+            int alignmentStride,
+            out GridCoordinate resettledAnchor)
+        {
+            resettledAnchor = default;
+            if (!TryGetPieceModel(piece, out PieceModel source))
+                return false;
+
+            if (!ReleaseSnapResolverInstance.TryResettlePendingCanonical(
+                    BoardSnapshot,
+                    pieceJointGraph,
+                    alignmentStride,
+                    source,
+                    out resettledAnchor))
+            {
+                return false;
+            }
+
+            BoardOccupancyChanged?.Invoke();
+            EvaluateBoardOutcomeAfterStateChange();
+            return true;
+        }
+
         /// <summary>
-        /// Settles grid gravity to rest in one step through the simulation
-        /// core and appends the committed moves, lowest landing first.
-        /// Moved pieces stay Placed at their landing cells; presentation
-        /// plays the moves afterwards and never delays the rule.
+        /// Settles grid gravity and map-exit admission together to steady state
+        /// in the simulation core, appending the committed moves and exits in
+        /// deterministic order. Counters update synchronously with each exit;
+        /// presentation plays the moves and off-board feed afterwards.
         /// </summary>
+        public bool TryResolveSimulation(
+            List<GridGravityMove> committedMoves,
+            List<MapExitEvent> committedExits)
+        {
+            if (BoardSnapshot == null || (committedMoves == null && committedExits == null))
+                return false;
+
+            int firstMoveIndex = committedMoves != null ? committedMoves.Count : 0;
+            int firstExitIndex = committedExits != null ? committedExits.Count : 0;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
+            boardSimulationResolver ??= new BoardSimulationResolver(this);
+            boardSimulationResolver.ResolveToRest(
+                BoardSnapshot,
+                pieceJointGraph,
+                alignmentStride,
+                committedMoves,
+                committedExits,
+                out bool hitIterationLimit);
+            if (hitIterationLimit)
+            {
+                int moveCount = committedMoves != null ? committedMoves.Count - firstMoveIndex : 0;
+                int exitCount = committedExits != null ? committedExits.Count - firstExitIndex : 0;
+                Debug.LogError(
+                    $"[Simulation] Resolve stopped at its iteration limit after {moveCount} moves and {exitCount} exits; " +
+                    "a board rule is looping.",
+                    this);
+            }
+
+            bool hasMoves = committedMoves != null && committedMoves.Count > firstMoveIndex;
+            bool hasExits = committedExits != null && committedExits.Count > firstExitIndex;
+            if (!hasMoves && !hasExits)
+                return false;
+
+            if (hasMoves)
+            {
+                for (int index = firstMoveIndex; index < committedMoves.Count; index++)
+                    revealAreaCoordinator?.NotifyPieceMovedByGravity(committedMoves[index].PieceId);
+            }
+
+            BoardOccupancyChanged?.Invoke();
+            EvaluateBoardOutcomeAfterStateChange();
+            return true;
+        }
+
         public bool TryResolveGravity(List<GridGravityMove> committedMoves)
         {
             if (BoardSnapshot == null || committedMoves == null)
@@ -2369,6 +2254,7 @@ namespace GravityPuzzle
                 revealAreaCoordinator?.NotifyPieceMovedByGravity(committedMoves[index].PieceId);
 
             BoardOccupancyChanged?.Invoke();
+            EvaluateBoardOutcomeAfterStateChange();
             return true;
         }
 
@@ -2385,6 +2271,95 @@ namespace GravityPuzzle
             IReadOnlyList<GridCoordinate> targetAnchors)
         {
             return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
+        }
+
+        bool IBoardRuleQueries.CanAdmitToMapExit(PieceModel piece)
+        {
+            if (piece == null || ShredderCatchZone.ActiveZones.Count == 0)
+                return false;
+
+            PuzzlePiece activePiece = FindActivePiece(piece.Id);
+            if (activePiece == null)
+                return true;
+
+            if (activePiece.IsSelected ||
+                activePiece.IsShredderInteractionLocked ||
+                activePiece.IsMovementLocked)
+            {
+                return false;
+            }
+
+            return revealAreaCoordinator == null || revealAreaCoordinator.CanParticipateInGravity(piece);
+        }
+
+        bool IBoardRuleQueries.IsInsideShredderLane(int fineColumn)
+        {
+            if (BoardSnapshot == null || BoardSnapshot.Grid == null)
+                return false;
+
+            if (fineColumn < 0 || fineColumn >= BoardSnapshot.Grid.Columns)
+                return false;
+
+            IReadOnlyList<ShredderCatchZone> zones = ShredderCatchZone.ActiveZones;
+            if (zones.Count == 0)
+                return false;
+
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (level == null)
+                return true;
+
+            float worldX = GravityLevelGridCoordinates.FineCellToWorld(level, new GridCoordinate(fineColumn, 0)).x;
+            for (int index = 0; index < zones.Count; index++)
+            {
+                ShredderCatchZone zone = zones[index];
+                if (zone != null && worldX >= zone.LeftX && worldX <= zone.RightX)
+                    return true;
+            }
+
+            return false;
+        }
+
+        void IBoardRuleQueries.OnBeforePieceExitMap(PieceModel piece)
+        {
+            if (piece == null)
+                return;
+
+            PuzzlePiece activePiece = FindActivePiece(piece.Id);
+            if (activePiece != null)
+                JointSpringPresenter?.PrepareForShredder(activePiece);
+        }
+
+        void IBoardRuleQueries.OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)
+        {
+            if (piece == null)
+                return;
+
+            if (previousState != PieceState.OpenFreefall)
+                PieceStateChanged?.Invoke(piece.Id, previousState, PieceState.OpenFreefall);
+
+            if (boardFailed || boardCleared)
+                return;
+
+            PuzzlePiece exitedPiece = FindActivePiece(piece.Id);
+            if (exitedPiece != null)
+            {
+                exitedPiece.MarkMapExitCountersCommitted();
+                TryLockFinalShredderOutcome(exitedPiece);
+                if (exitedPiece.IsKey)
+                    keyLockCoordinator.ConsumeKeyId(exitedPiece.KeyLinkId);
+                if (exitedPiece.IsScissor)
+                    ropeScissorCoordinator.ConsumeScissorId(exitedPiece.ScissorLinkId);
+            }
+            else
+            {
+                // Headless model-only simulations have no runtime shredder capture,
+                // so track their destruction count immediately at map exit.
+                DestroyedPieceCount++;
+            }
+
+            BlockShredded?.Invoke(piece.Id);
+            frozenShredderCoordinator.NotifyPieceDestroyed(wakeGravityOnThaw: false);
+            idleHintCoordinator.NotifyBoardStateChanged(this);
         }
 
         public bool IsLandingSupportedByShredderReservation(PieceModel model, GridCoordinate candidateAnchor)
@@ -2411,9 +2386,6 @@ namespace GravityPuzzle
 
             shredderSupportVisitIds.Clear();
             GravityBoardGrid grid = BoardSnapshot.Grid;
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            BlockShredder shredder = BlockShredder.Instance;
-            bool checkOffBoardShredder = shredder != null && shredder.HasActiveOffBoardPieces && level != null;
 
             for (int index = 0; index < models.Count; index++)
             {
@@ -2442,7 +2414,7 @@ namespace GravityPuzzle
                     anchor = pieceModel.Anchor;
                 }
 
-                if (CollectShredderOrOccupiedBelow(grid, pieceModel, anchor, models, level, shredder, checkOffBoardShredder))
+                if (CollectShredderOrOccupiedBelow(grid, pieceModel, anchor, models))
                     return true;
             }
 
@@ -2478,10 +2450,7 @@ namespace GravityPuzzle
             GravityBoardGrid grid,
             PieceModel model,
             GridCoordinate anchor,
-            IReadOnlyList<PieceModel> ignoredModels,
-            GravityLevelDefinition level,
-            BlockShredder shredder,
-            bool checkOffBoardShredder)
+            IReadOnlyList<PieceModel> ignoredModels)
         {
             for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
             {
@@ -2491,11 +2460,7 @@ namespace GravityPuzzle
 
                 GridCellState state = grid.GetCellState(below);
                 if (state == GridCellState.Empty)
-                {
-                    if (checkOffBoardShredder && shredder.IsFineCellBlockedByOffBoardPieces(level, below))
-                        return true;
                     continue;
-                }
 
                 if (state != GridCellState.Reserved && state != GridCellState.Occupied)
                     continue;
@@ -2591,113 +2556,56 @@ namespace GravityPuzzle
                 targetAnchor,
                 GridCellState.Empty,
                 default);
-            if (!TryGetPieceModel(piece, out PieceModel source) ||
-                !TryCollectJointGroupModels(source.Id, jointGroupModels))
-            {
+            if (!TryGetPieceModel(piece, out PieceModel source))
                 return false;
-            }
-
-            GridCoordinate delta = new GridCoordinate(
-                targetAnchor.X - source.Anchor.X,
-                targetAnchor.Y - source.Anchor.Y);
-
-            // Preserve the established single-piece movement contract. Only
-            // an actual joint group needs the simultaneous-footprint path;
-            // routing every ordinary drag through that new path made normal
-            // drag behaviour depend on combined-block setup.
-            if (jointGroupModels.Count == 1)
-            {
-                if (!CanMovePiece(source, targetAnchor))
-                {
-                    result = GridPlacementResult.Failure(
-                        GridPlacementFailureReason.EmptyPiece,
-                        targetAnchor,
-                        GridCellState.Empty,
-                        default);
-                    return false;
-                }
-
-                if (!BoardSnapshot.Grid.TryMoveIgnoringPiece(
-                        source,
-                        targetAnchor,
-                        source.Id,
-                        out result))
-                {
-                    return false;
-                }
-
-                if (transitionToPlaced)
-                    TryTransitionPieceState(source, PieceState.Placed);
-
-                BoardOccupancyChanged?.Invoke();
-                return true;
-            }
-
-            jointGroupTargetAnchors.Clear();
-            for (int index = 0; index < jointGroupModels.Count; index++)
-            {
-                PieceModel member = jointGroupModels[index];
-                GridCoordinate memberTarget = member.Anchor.Offset(delta);
-                if (!CanMovePiece(member, memberTarget))
-                {
-                    result = GridPlacementResult.Failure(
-                        GridPlacementFailureReason.EmptyPiece,
-                        memberTarget,
-                        GridCellState.Empty,
-                        default);
-                    return false;
-                }
-
-                jointGroupTargetAnchors.Add(memberTarget);
-            }
-
-            bool moved = BoardSnapshot.Grid.TryMoveGroupIgnoringMembers(
-                jointGroupModels,
-                jointGroupTargetAnchors,
-                out result);
-            if (!moved)
-            {
-                return false;
-            }
 
             if (transitionToPlaced)
+                CaptureGroupStates(source);
+
+            if (!DragMoveResolverInstance.TryCommitGroupMove(
+                    BoardSnapshot,
+                    pieceJointGraph,
+                    source,
+                    targetAnchor,
+                    transitionToPlaced,
+                    out result))
             {
-                for (int index = 0; index < jointGroupModels.Count; index++)
-                    TryTransitionPieceState(jointGroupModels[index], PieceState.Placed);
+                preReleaseStates.Clear();
+                return false;
             }
 
-            BoardOccupancyChanged?.Invoke();
+            NotifyGroupPlacedAndOccupancyChanged(
+                notifyPlacedTransitions: transitionToPlaced,
+                evaluateOutcome: transitionToPlaced && jointGroupModels.Count > 1);
             return true;
         }
 
-        private bool TryAdvanceJointGroupTraversal(GridCoordinate delta)
+        private void CaptureGroupStates(PieceModel source)
         {
+            preReleaseStates.Clear();
+            if (!TryCollectJointGroupModels(source.Id, jointGroupModels))
+                return;
+
             for (int index = 0; index < jointGroupModels.Count; index++)
+                preReleaseStates.Add(jointGroupModels[index].State);
+        }
+
+        private void NotifyGroupPlacedAndOccupancyChanged(bool notifyPlacedTransitions, bool evaluateOutcome)
+        {
+            if (notifyPlacedTransitions)
             {
-                GridCoordinate nextAnchor = jointGroupTargetAnchors[index].Offset(delta);
-                PieceModel member = jointGroupModels[index];
-                if (!CanMovePiece(member, nextAnchor))
-                    return false;
+                for (int index = 0; index < jointGroupModels.Count; index++)
+                {
+                    PieceModel member = jointGroupModels[index];
+                    if (index < preReleaseStates.Count && preReleaseStates[index] != member.State)
+                        PieceStateChanged?.Invoke(member.Id, preReleaseStates[index], member.State);
+                }
             }
 
-            for (int index = 0; index < jointGroupTargetAnchors.Count; index++)
-                jointGroupTargetAnchors[index] = jointGroupTargetAnchors[index].Offset(delta);
-
-            GridPlacementResult result = BoardSnapshot.Grid.CheckGroupPlacementIgnoringMembers(
-                jointGroupModels,
-                jointGroupTargetAnchors);
-            if (!result.IsSuccess)
-            {
-                // A rejected candidate must not become the basis for the
-                // orthogonal slide fallback. Keep traversal state equal to the
-                // last confirmed anchor for every group member.
-                for (int index = 0; index < jointGroupTargetAnchors.Count; index++)
-                    jointGroupTargetAnchors[index] = jointGroupTargetAnchors[index].Offset(
-                        new GridCoordinate(-delta.X, -delta.Y));
-                return false;
-            }
-
-            return true;
+            preReleaseStates.Clear();
+            BoardOccupancyChanged?.Invoke();
+            if (evaluateOutcome)
+                EvaluateBoardOutcomeAfterStateChange();
         }
 
         private bool TryCollectJointGroupModels(int sourceId, List<PieceModel> results)
@@ -2995,6 +2903,7 @@ namespace GravityPuzzle
             }
 
             JointSpringPresenter?.PlayLevelEntrance(entranceDelayByPieceId, tweenConfig);
+            SoundFeedbackRuntime.LevelEntrance();
             entrancePiecesBuffer.Clear();
             entranceSortKeyByPieceId.Clear();
             entranceDelayByPieceId.Clear();
@@ -3119,6 +3028,18 @@ namespace GravityPuzzle
             if (!IsLevelRunning || destroyedPiece == null)
                 return;
 
+            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
+            if (destroyedPiece.IsMapExitCountersCommitted)
+            {
+                AdvanceIceCountersForDestruction(destroyedPiece, pieces);
+                keyLockCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
+                ropeScissorCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
+                idleHintCoordinator.NotifyBoardStateChanged(this);
+                if (wakeGravity)
+                    PuzzleDragController.WakeUpGravity();
+                return;
+            }
+
             // A bomb's contract is stricter than ordinary piece removal: it
             // must enter a shredder or be explicitly defused by a hammer.
             // Defusal preserves the piece's grid footprint. Falling off the
@@ -3127,7 +3048,16 @@ namespace GravityPuzzle
             if (destroyedPiece.IsBomb && !destroyedPiece.IsBombDefused && !destroyedPiece.IsBeingShredded)
             {
                 Debug.Log($"[BombBlock] '{destroyedPiece.name}' was removed without entering a shredder.", destroyedPiece);
-                FailLevel();
+                BoardOutcome hazardOutcome = BoardOutcomeResolver.Evaluate(
+                    BoardSnapshot,
+                    revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent,
+                    undefusedBombRemoved: true,
+                    bombExpired: false,
+                    hasTimeLimit: false,
+                    timeRemaining: TimeRemaining,
+                    areVisualBodiesSettled: true);
+                if (hazardOutcome.ShouldFailLevel)
+                    FailLevel();
             }
 
             bool isOffBoardShredderFeed = destroyedPiece.IsBeingShredded &&
@@ -3146,28 +3076,29 @@ namespace GravityPuzzle
                 TryClearPieceFromGrid(destroyedPiece, PieceState.Shredding);
             if (destroyedPiece.IsBeingShredded)
                 BlockShredded?.Invoke(destroyedPiece.SourcePieceId);
-            DestroyedPieceCount++;
             // The wakeup below (when requested) also covers a thawed section.
             frozenShredderCoordinator.NotifyPieceDestroyed(wakeGravityOnThaw: false);
-            bool anyThawed = false;
-            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
-            for (int i = 0; i < pieces.Count; i++)
-            {
-                PuzzlePiece piece = pieces[i];
-                if (piece != null && piece != destroyedPiece)
-                {
-                    bool wasFrozen = piece.IsFrozen;
-                    piece.RefreshFreezeState(DestroyedPieceCount);
-                    if (wasFrozen && !piece.IsFrozen)
-                        anyThawed = true;
-                }
-            }
+            AdvanceIceCountersForDestruction(destroyedPiece, pieces);
 
             keyLockCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
             ropeScissorCoordinator.NotifyPieceDestroyed(destroyedPiece, pieces);
             idleHintCoordinator.NotifyBoardStateChanged(this);
+            EvaluateBoardOutcomeAfterStateChange();
             if (wakeGravity)
                 PuzzleDragController.WakeUpGravity();
+        }
+
+        private void AdvanceIceCountersForDestruction(
+            PuzzlePiece destroyedPiece,
+            IReadOnlyList<PuzzlePiece> pieces)
+        {
+            DestroyedPieceCount++;
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PuzzlePiece piece = pieces[i];
+                if (piece != null && piece != destroyedPiece)
+                    piece.RefreshFreezeState(DestroyedPieceCount);
+            }
         }
 
         /// <summary>
@@ -3238,13 +3169,14 @@ namespace GravityPuzzle
         /// </summary>
         public bool TryResumeAfterTimerExpiry(float seconds)
         {
-            if (seconds <= 0f ||
-                TimeLimit <= 0f ||
-                !boardFailed ||
-                boardCleared ||
-                GameState != GameState.Result ||
-                !WasTimerExpiryFailure ||
-                TimeRemaining > 0f)
+            if (!BoardOutcomeResolver.CanResumeAfterTimerExpiry(
+                    TimeLimit,
+                    boardFailed,
+                    boardCleared,
+                    GameState,
+                    WasTimerExpiryFailure,
+                    TimeRemaining,
+                    seconds))
             {
                 Debug.LogWarning("[Timer] Continue was rejected because the board is not awaiting a timer-expiry recovery.", this);
                 return false;
@@ -3253,6 +3185,7 @@ namespace GravityPuzzle
             boardFailed = false;
             WasTimerExpiryFailure = false;
             finalShredderOutcomeLocked = false;
+            logicalWinLocked = false;
             timerPauseOwners.Clear();
             TimeLimit = Mathf.Max(TimeLimit, seconds);
             TimeRemaining = seconds;
@@ -3385,80 +3318,108 @@ namespace GravityPuzzle
 
             if (!boardCleared && !boardFailed)
             {
-                LevelProgressManager progress = LevelProgressManager.Instance;
-                bool revealReady = revealAreaCoordinator == null ||
-                                   !revealAreaCoordinator.HasPendingRevealContent;
-                if (!HasRemainingBoardPieces() && revealReady)
+                EvaluateBoardOutcome(pieces, allowTimerExpiryCheck: true);
+            }
+        }
+
+        private void EvaluateBoardOutcomeAfterStateChange()
+        {
+            if (!IsLevelRunning || boardCleared || boardFailed)
+                return;
+
+            EvaluateBoardOutcome(PuzzlePiece.ActivePieces, allowTimerExpiryCheck: false);
+        }
+
+        private void EvaluateBoardOutcome(IReadOnlyList<PuzzlePiece> pieces, bool allowTimerExpiryCheck)
+        {
+            bool revealPending = revealAreaCoordinator != null &&
+                                 revealAreaCoordinator.HasPendingRevealContent;
+            bool checkTimerExpiry = allowTimerExpiryCheck && TimeLimit > 0f && TimeRemaining <= 0f;
+            bool allSettled = checkTimerExpiry && ArePhysicsBodiesSettled(pieces);
+
+            BoardOutcome outcome = BoardOutcomeResolver.Evaluate(
+                BoardSnapshot,
+                revealPending,
+                undefusedBombRemoved: false,
+                bombExpired: false,
+                hasTimeLimit: checkTimerExpiry,
+                timeRemaining: TimeRemaining,
+                areVisualBodiesSettled: allSettled,
+                outcomeLockedForShredder: finalShredderOutcomeLocked || logicalWinLocked);
+
+            if (outcome.IsLogicallyWon && !logicalWinLocked)
+                logicalWinLocked = true;
+
+            if (outcome.ShouldCompleteLevel)
+            {
+                CompleteLevel();
+                return;
+            }
+
+            if (outcome.ShouldFailLevel && outcome.FailureReason == BoardFailureReason.TimeExpired)
+            {
+                FailLevel(wasTimerExpiry: true);
+            }
+        }
+
+        private static bool ArePhysicsBodiesSettled(IReadOnlyList<PuzzlePiece> pieces)
+        {
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                PuzzlePiece piece = pieces[i];
+                if (piece == null)
+                    continue;
+
+                if (piece.Body != null &&
+                    (piece.Body.velocity.sqrMagnitude > 0.01f || Mathf.Abs(piece.Body.angularVelocity) > 1f))
                 {
-                    // Completion starts only after the final shredder feed has
-                    // fully released its pooled piece. Shredding is an active
-                    // lifecycle state: its feed still owns renderer clipping,
-                    // progress scheduling, audio and the Despawn transition.
-                    // The progress bar's flights and fill are presentation only;
-                    // they finish alongside the win panel instead of gating it.
-                    progress?.CompleteForBoardClear();
-                    boardCleared = true;
-                    idleHintCoordinator.ClearAndDisarm();
-                    StopAllBombUrgencyPresentations();
-                    AwardLevelCoinReward();
-                    TryTransitionGameState(GameState.LevelComplete);
-                    winPanelRevealPending = true;
-                    winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);
-                    TryRevealPendingWinPanel();
-
-                    OnLevelCleared?.Invoke();
-                    LevelCleared?.Invoke();
-                    BoosterEconomyRuntime.Current.ProcessFirstTimeLevelCompletion(GravityLevelRuntime.CurrentLevelNumber);
-                    GravityLevelRuntime.SaveCompletedLevelProgression();
-                    HapticFeedbackRuntime.LevelCompleted();
-
-                    if (winPanel != null)
-                    {
-                        // The panel owns the player's next-level decision.
-                    }
-                    else if (!string.IsNullOrEmpty(winSceneName))
-                    {
-                        StartCoroutine(LoadWinScene(winSceneName));
-                    }
-                    else if (sequentialLevelsEnabled && GravityLevelRuntime.HasNextLevel)
-                    {
-                        StartCoroutine(LoadNextLevel());
-                    }
-                    else
-                    {
-                        StartCoroutine(EnterResultAfterDelay());
-                    }
+                    return false;
                 }
-                else if (TimeLimit > 0f && TimeRemaining <= 0f)
-                {
-                    // The final piece entered a shredder during the configured
-                    // final-seconds window. It has earned its completion even
-                    // if its physical feed and flying progress voxels continue
-                    // after the display reaches 00:00.
-                    if (finalShredderOutcomeLocked)
-                    {
-                        return;
-                    }
+            }
 
-                    bool allSettled = true;
-                    for (int i = 0; i < pieces.Count; i++)
-                    {
-                        PuzzlePiece piece = pieces[i];
-                        if (piece == null)
-                            continue;
+            return true;
+        }
 
-                        if (piece.Body != null && (piece.Body.velocity.sqrMagnitude > 0.01f || Mathf.Abs(piece.Body.angularVelocity) > 1f))
-                        {
-                            allSettled = false;
-                            break;
-                        }
-                    }
+        private void CompleteLevel()
+        {
+            LevelProgressManager progress = LevelProgressManager.Instance;
+            // Completion starts only after the final shredder feed has
+            // fully released its pooled piece. Shredding is an active
+            // lifecycle state: its feed still owns renderer clipping,
+            // progress scheduling, audio and the Despawn transition.
+            // The progress bar's flights and fill are presentation only;
+            // they finish alongside the win panel instead of gating it.
+            progress?.CompleteForBoardClear();
+            boardCleared = true;
+            idleHintCoordinator.ClearAndDisarm();
+            StopAllBombUrgencyPresentations();
+            AwardLevelCoinReward();
+            TryTransitionGameState(GameState.LevelComplete);
+            winPanelRevealPending = true;
+            winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);
+            TryRevealPendingWinPanel();
 
-                    if (allSettled)
-                    {
-                        FailLevel(true);
-                    }
-                }
+            OnLevelCleared?.Invoke();
+            LevelCleared?.Invoke();
+            BoosterEconomyRuntime.Current.ProcessFirstTimeLevelCompletion(GravityLevelRuntime.CurrentLevelNumber);
+            GravityLevelRuntime.SaveCompletedLevelProgression();
+            HapticFeedbackRuntime.LevelCompleted();
+
+            if (winPanel != null)
+            {
+                // The panel owns the player's next-level decision.
+            }
+            else if (!string.IsNullOrEmpty(winSceneName))
+            {
+                StartCoroutine(LoadWinScene(winSceneName));
+            }
+            else if (sequentialLevelsEnabled && GravityLevelRuntime.HasNextLevel)
+            {
+                StartCoroutine(LoadNextLevel());
+            }
+            else
+            {
+                StartCoroutine(EnterResultAfterDelay());
             }
         }
 
@@ -3472,37 +3433,13 @@ namespace GravityPuzzle
             if (BoardSnapshot == null || !TryGetPieceModel(piece, out PieceModel pieceModel))
                 return false;
 
-            if (revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent)
-                return false;
-
-            IReadOnlyList<PieceModel> models = BoardSnapshot.Pieces;
-            for (int index = 0; index < models.Count; index++)
-            {
-                PieceModel model = models[index];
-                if (model != null && model != pieceModel && model.State != PieceState.Despawned)
-                    return false;
-            }
-
-            return true;
+            bool revealPending = revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent;
+            return BoardOutcomeResolver.IsFinalRemainingPiece(BoardSnapshot, pieceModel.Id, revealPending);
         }
 
         private bool HasRemainingBoardPieces()
         {
-            if (BoardSnapshot == null)
-                return true;
-
-            IReadOnlyList<PieceModel> models = BoardSnapshot.Pieces;
-            for (int index = 0; index < models.Count; index++)
-            {
-                PieceModel model = models[index];
-                if (model == null)
-                    continue;
-
-                if (model.State != PieceState.Despawned)
-                    return true;
-            }
-
-            return false;
+            return BoardOutcomeResolver.HasRemainingDespawnablePieces(BoardSnapshot);
         }
 
         private bool IsPieceInBoxOrElevator(PuzzlePiece piece)
@@ -3539,7 +3476,16 @@ namespace GravityPuzzle
                     continue;
 
                 Debug.Log($"[BombBlock] '{piece.name}' was not shredded before its timer expired.", piece);
-                FailLevel(resultRevealDelay: PlayBombExplosion(piece));
+                BoardOutcome bombOutcome = BoardOutcomeResolver.Evaluate(
+                    BoardSnapshot,
+                    revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent,
+                    undefusedBombRemoved: false,
+                    bombExpired: true,
+                    hasTimeLimit: false,
+                    timeRemaining: TimeRemaining,
+                    areVisualBodiesSettled: true);
+                if (bombOutcome.ShouldFailLevel)
+                    FailLevel(resultRevealDelay: PlayBombExplosion(piece));
                 return true;
             }
 

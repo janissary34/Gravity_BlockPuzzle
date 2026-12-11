@@ -25,6 +25,8 @@ namespace GravityPuzzle.Presentation.Views
         private int arrivalFrame = -1;
         private float cancelledSpeed;
         private int cancelledFrame = -1;
+        private bool hasVisualFloor;
+        private float visualFloorCenterY;
 
         private DOGetter<float> elapsedGetter;
         private DOSetter<float> elapsedSetter;
@@ -74,6 +76,8 @@ namespace GravityPuzzle.Presentation.Views
             float speed = Mathf.Max(ArrivalSpeedThisFrame, CancelledSpeedThisFrame);
             arrivalFrame = -1;
             cancelledFrame = -1;
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
             return speed;
         }
 
@@ -89,6 +93,8 @@ namespace GravityPuzzle.Presentation.Views
             Cancel();
             arrivalFrame = -1;
             cancelledFrame = -1;
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
         }
 
         /// <param name="startSpeedCap">
@@ -137,6 +143,24 @@ namespace GravityPuzzle.Presentation.Views
             return Mathf.Min(Mathf.Max(configuredSpeed, floor), cap);
         }
 
+        public void SetVisualFloorCenterY(float minCenterY)
+        {
+            hasVisualFloor = true;
+            visualFloorCenterY = minCenterY;
+            if (IsAnimating && transform.position.y < minCenterY)
+            {
+                Vector3 position = transform.position;
+                position.y = minCenterY;
+                transform.position = position;
+            }
+        }
+
+        public void ClearVisualFloor()
+        {
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
+        }
+
         /// <summary>
         /// Ends the active fall at its target this frame and runs its
         /// completion, as if it had arrived. Presentation only: the landing
@@ -147,6 +171,7 @@ namespace GravityPuzzle.Presentation.Views
             if (!IsAnimating)
                 return;
 
+            ClearVisualFloor();
             activeFallTween.Kill();
             CompleteFall();
         }
@@ -181,6 +206,8 @@ namespace GravityPuzzle.Presentation.Views
             pendingOnComplete = onComplete;
             arrivalFrame = -1;
             cancelledFrame = -1;
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
 
             float duration = tweenConfig.GetGridFallDuration(fallDistance, startSpeed);
             activeFallTween = DOTween.To(elapsedGetter, elapsedSetter, duration, duration)
@@ -200,16 +227,24 @@ namespace GravityPuzzle.Presentation.Views
             float travelled = Mathf.Min(
                 fallDistance,
                 tweenConfig.GetGridFallDistance(elapsed, fallStartSpeed));
-            transform.position = fallStart + fallDirection * travelled;
+            Vector3 next = fallStart + fallDirection * travelled;
+            if (hasVisualFloor && next.y < visualFloorCenterY)
+                next.y = visualFloorCenterY;
+            transform.position = next;
         }
 
         private void CompleteFall()
         {
             arrivalSpeed = tweenConfig.GetGridFallSpeed(fallElapsed, fallStartSpeed) * Mathf.Max(0f, -fallDirection.y);
             arrivalFrame = Time.frameCount;
-            lastFallDrop = Mathf.Max(0f, fallRunOrigin.y - fallTarget.y);
+            Vector3 finalPosition = hasVisualFloor && fallTarget.y < visualFloorCenterY
+                ? new Vector3(fallTarget.x, visualFloorCenterY, fallTarget.z)
+                : fallTarget;
+            lastFallDrop = Mathf.Max(0f, fallRunOrigin.y - finalPosition.y);
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
             activeFallTween = null;
-            transform.position = fallTarget;
+            transform.position = finalPosition;
             Action onComplete = pendingOnComplete;
             pendingOnComplete = null;
             onComplete?.Invoke();
@@ -231,6 +266,8 @@ namespace GravityPuzzle.Presentation.Views
                 cancelledFrame = -1;
             }
 
+            hasVisualFloor = false;
+            visualFloorCenterY = 0f;
             activeFallTween?.Kill();
             activeFallTween = null;
             pendingOnComplete = null;

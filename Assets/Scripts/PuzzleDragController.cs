@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.StateMachine;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Gameplay.Gravity;
@@ -39,8 +40,23 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> gridFallingPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> finishedGridFalls = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> selectedJointGroupPieces = new List<PuzzlePiece>();
-        // Moves committed by the last gravity resolve, played in commit order.
+        private struct HeldOffBoardVisualEntry
+        {
+            public PuzzlePiece Piece;
+            public Vector2 TargetPosition;
+            public float HoldStartTime;
+        }
+
+        // Moves committed by the last simulation resolve, played in commit order.
         private readonly List<GridGravityMove> resolvedGravityMoves = new List<GridGravityMove>();
+        private readonly List<MapExitEvent> resolvedMapExits = new List<MapExitEvent>();
+        private readonly List<GridGravityMove> coalescedGravityMoves = new List<GridGravityMove>();
+        private readonly Dictionary<int, int> coalescedMoveIndexByPieceId = new Dictionary<int, int>(32);
+        private readonly Dictionary<PuzzlePiece, MapExitEvent> pendingVisualMapExits = new Dictionary<PuzzlePiece, MapExitEvent>(16);
+        private readonly List<PuzzlePiece> directMapExitPieces = new List<PuzzlePiece>(16);
+        private readonly List<PuzzlePiece> fallingVisualSortBuffer = new List<PuzzlePiece>(16);
+        private readonly List<HeldOffBoardVisualEntry> pendingOffBoardSettlingHolds = new List<HeldOffBoardVisualEntry>(8);
+        private const float MaxOffBoardVisualWaitSeconds = 2.5f;
         // Release-snap members whose gravity landing differs from their snap
         // target; they fall on from the snap target once the snap ends.
         private readonly List<PuzzlePiece> releaseFollowUpFalls = new List<PuzzlePiece>();
@@ -52,11 +68,7 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> gravityGroupPieces = new List<PuzzlePiece>();
         private readonly List<PuzzlePiece> pendingSettleAssertions = new List<PuzzlePiece>();
         private readonly HashSet<int> settleCheckBlockedColumns = new HashSet<int>();
-        private GridCoordinate selectedPieceStartAnchor;
-        private bool hasSelectedPieceStartAnchor;
-        private GridCoordinate lastCanonicalDragAnchor;
-        private bool hasLastCanonicalDragAnchor;
-        private readonly List<GridCoordinate> snapCandidateBuffer = new List<GridCoordinate>(36);
+        private DragSessionState dragSession;
         // Released pieces left off the canonical lattice because every snap
         // candidate was blocked at release time. Each gravity tick retries the
         // snap until the transient blocker clears.
@@ -80,18 +92,16 @@ namespace GravityPuzzle
         private Vector2 lastResolvedDragPosition;
         private bool hasLastResolvedDragPosition;
         private int activeFingerId = -1;
-        private const float FineCellDragThreshold = 1f;
-        private const float SubCellAxisDeadzone = .02f;
-        private const float DragStepEpsilon = 1e-5f;
         private const float FallSweepWorldEpsilon = .001f;
         private const float FallSweepRowEpsilon = .01f;
-        private const int MaxDragSubSteps = 256;
         public static PuzzleDragController Instance { get; private set; }
         public bool IsInteractingOrSettling =>
-            selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null;
+            selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null ||
+            pendingOffBoardSettlingHolds.Count > 0;
         public bool IsDraggingMovablePieceOrFalling =>
             (selectedPiece != null && selectedPieceIsMovable) ||
             gridFallingPieces.Count > 0 ||
+            pendingOffBoardSettlingHolds.Count > 0 ||
             (gridReleasePresentationPiece != null && releaseFromMovableInteraction);
         public bool IsHoldingImmovablePiece =>
             (selectedPiece != null && !selectedPieceIsMovable) ||
@@ -132,6 +142,8 @@ namespace GravityPuzzle
                 return;
 
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
+            Instance.pendingVisualMapExits.Remove(piece);
+            Instance.RemovePendingOffBoardSettlingHold(piece);
             Instance.pendingSettleAssertions.Remove(piece);
             Instance.CancelGridReleasePresentationIfContains(piece);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
@@ -172,6 +184,8 @@ namespace GravityPuzzle
                 return;
 
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
+            Instance.pendingVisualMapExits.Remove(piece);
+            Instance.RemovePendingOffBoardSettlingHold(piece);
             Instance.pendingSettleAssertions.Remove(piece);
             Instance.CancelGridReleasePresentationIfContains(piece);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
@@ -288,8 +302,6 @@ namespace GravityPuzzle
                 return;
             }
 
-            CapturePiecesAtShredderBoundary();
-
             if (Input.touchCount > 0)
                 ProcessTouchInput();
             else
@@ -379,6 +391,13 @@ namespace GravityPuzzle
             HammerBooster.CancelActiveSelection();
             RocketBooster.CancelActiveSelection();
             resolvedGravityMoves.Clear();
+            resolvedMapExits.Clear();
+            coalescedGravityMoves.Clear();
+            coalescedMoveIndexByPieceId.Clear();
+            pendingVisualMapExits.Clear();
+            directMapExitPieces.Clear();
+            fallingVisualSortBuffer.Clear();
+            pendingOffBoardSettlingHolds.Clear();
             releaseFollowUpFalls.Clear();
 
             for (int index = 0; index < gridFallingPieces.Count; index++)
@@ -417,48 +436,290 @@ namespace GravityPuzzle
             selectedPiece = null;
             selectedPieceIsMovable = false;
             hasLastResolvedDragPosition = false;
-            hasSelectedPieceStartAnchor = false;
-            hasLastCanonicalDragAnchor = false;
+            dragSession.Reset();
             pendingDragIntent = Vector2.zero;
             fineDragRemainder = Vector2.zero;
         }
 
-        private void CapturePiecesAtShredderBoundary()
+        private void SyncFineDragRemainderFromSession()
         {
+            fineDragRemainder = new Vector2(
+                dragSession.RemainderTicksX / (float)DragSessionState.FixedScale,
+                dragSession.RemainderTicksY / (float)DragSessionState.FixedScale);
+        }
+
+        private void BeginCommittedOffBoardFreefall(
+            PuzzlePiece piece,
+            MapExitEvent exitEvent,
+            float handoffSpeed)
+        {
+            if (piece == null)
+                return;
+
             BlockShredder shredder = BlockShredder.Instance;
             IReadOnlyList<ShredderCatchZone> zones = ShredderCatchZone.ActiveZones;
             if (shredder == null || zones.Count == 0)
                 return;
 
-            captureSelectedGroupBuffer.Clear();
-            if (selectedPiece != null)
-                PrototypeBoard.Active?.CollectJointGroupPieces(selectedPiece, captureSelectedGroupBuffer);
-
-            IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
-            for (int pieceIndex = 0; pieceIndex < pieces.Count; pieceIndex++)
+            PrototypeBoard board = PrototypeBoard.Active;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            ShredderCatchZone targetZone = null;
+            if (board != null && board.BoardSnapshot != null && level != null &&
+                board.BoardSnapshot.TryGetPiece(exitEvent.PieceId, out PieceModel model) &&
+                model.LocalCells.Count > 0)
             {
-                PuzzlePiece piece = pieces[pieceIndex];
-                if (piece == null || piece == selectedPiece || piece.IsSelected ||
-                    piece.IsShredderInteractionLocked || piece.IsMovementLocked ||
-                    ContainsPieceReference(captureSelectedGroupBuffer, piece))
-                    continue;
-
+                Vector2 sampleWorld = GravityLevelGridCoordinates.FineCellToWorld(
+                    level,
+                    exitEvent.ExitAnchor.Offset(model.LocalCells[0]));
                 for (int zoneIndex = 0; zoneIndex < zones.Count; zoneIndex++)
                 {
-                    ShredderCatchZone zone = zones[zoneIndex];
-                    if (zone == null)
-                        continue;
-                    if (!zone.ContainsMapExitFootprint(piece))
-                        continue;
-
-                    if (shredder.TryCapturePiece(piece, zone) && selectedPiece == piece)
+                    ShredderCatchZone candidate = zones[zoneIndex];
+                    if (candidate != null && sampleWorld.x >= candidate.LeftX && sampleWorld.x <= candidate.RightX)
                     {
-                        selectedPiece = null;
-                        activeFingerId = -1;
+                        targetZone = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (targetZone == null)
+            {
+                for (int zoneIndex = 0; zoneIndex < zones.Count; zoneIndex++)
+                {
+                    if (zones[zoneIndex] != null)
+                    {
+                        targetZone = zones[zoneIndex];
+                        break;
+                    }
+                }
+            }
+
+            if (targetZone == null)
+                return;
+
+            if (shredder.BeginCommittedOpenFreefall(piece, targetZone, handoffSpeed) && selectedPiece == piece)
+            {
+                selectedPiece = null;
+                activeFingerId = -1;
+            }
+        }
+
+        private void UpdateFallingVisualFloors()
+        {
+            if (gridFallingPieces.Count == 0)
+                return;
+
+            PrototypeBoard board = PrototypeBoard.Active;
+            LevelBoardSnapshot snapshot = board != null ? board.BoardSnapshot : null;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (snapshot == null || level == null)
+                return;
+
+            fallingVisualSortBuffer.Clear();
+            for (int index = 0; index < gridFallingPieces.Count; index++)
+            {
+                PuzzlePiece falling = gridFallingPieces[index];
+                if (falling != null && falling.GridFallView != null && falling.GridFallView.IsAnimating)
+                    fallingVisualSortBuffer.Add(falling);
+            }
+
+            if (fallingVisualSortBuffer.Count == 0)
+                return;
+
+            // Process lowest visual pieces first so upper falls stack on lower ones.
+            for (int i = 1; i < fallingVisualSortBuffer.Count; i++)
+            {
+                PuzzlePiece key = fallingVisualSortBuffer[i];
+                float keyMinY = key.TryGetActiveCellVerticalExtents(out float minY, out _) ? minY : key.transform.position.y;
+                int j = i - 1;
+                while (j >= 0)
+                {
+                    PuzzlePiece prev = fallingVisualSortBuffer[j];
+                    float prevMinY = prev.TryGetActiveCellVerticalExtents(out float pMinY, out _) ? pMinY : prev.transform.position.y;
+                    if (prevMinY <= keyMinY)
+                        break;
+                    fallingVisualSortBuffer[j + 1] = prev;
+                    j--;
+                }
+                fallingVisualSortBuffer[j + 1] = key;
+            }
+
+            BlockShredder shredder = BlockShredder.Instance;
+            for (int i = 0; i < fallingVisualSortBuffer.Count; i++)
+            {
+                PuzzlePiece piece = fallingVisualSortBuffer[i];
+                if (!snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model) ||
+                    !piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
+                {
+                    continue;
+                }
+
+                float floorBottomY = float.NegativeInfinity;
+                if (shredder != null &&
+                    shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY))
+                {
+                    floorBottomY = offBoardTopY;
+                }
+
+                for (int lowerIndex = 0; lowerIndex < i; lowerIndex++)
+                {
+                    PuzzlePiece lower = fallingVisualSortBuffer[lowerIndex];
+                    if (lower == null ||
+                        !snapshot.TryGetPiece(lower.SourcePieceId, out PieceModel lowerModel) ||
+                        !DoModelsShareAnyColumn(lowerModel, model) ||
+                        !lower.TryGetActiveCellVerticalExtents(out float lowerMinY, out float lowerMaxY))
+                    {
+                        continue;
                     }
 
-                    break;
+                    if (lowerMinY < pieceMinY - 0.01f)
+                        floorBottomY = Mathf.Max(floorBottomY, lowerMaxY);
                 }
+
+                Vector2 targetPos = AnchorToWorld(level, model, model.Anchor);
+                float pivotAboveBottom = piece.transform.position.y - pieceMinY;
+                float minCenterY = floorBottomY + pivotAboveBottom;
+                if (floorBottomY > float.NegativeInfinity && minCenterY > targetPos.y + 0.001f)
+                    piece.GridFallView.SetVisualFloorCenterY(minCenterY);
+                else
+                    piece.GridFallView.ClearVisualFloor();
+            }
+
+            fallingVisualSortBuffer.Clear();
+        }
+
+        private static bool DoModelsShareAnyColumn(PieceModel a, PieceModel b)
+        {
+            if (a == null || b == null)
+                return false;
+
+            for (int i = 0; i < a.LocalCells.Count; i++)
+            {
+                int colA = a.GetWorldCell(i).X;
+                for (int j = 0; j < b.LocalCells.Count; j++)
+                {
+                    if (colA == b.GetWorldCell(j).X)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool ShouldHoldSettledPieceAboveOffBoard(
+            PrototypeBoard board,
+            PuzzlePiece piece,
+            out Vector2 targetPosition)
+        {
+            targetPosition = default;
+            BlockShredder shredder = BlockShredder.Instance;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (board == null || board.BoardSnapshot == null || piece == null ||
+                shredder == null || !shredder.HasActiveOffBoardPieces || level == null ||
+                !board.TryGetPieceModel(piece, out PieceModel model))
+            {
+                return false;
+            }
+
+            targetPosition = AnchorToWorld(level, model, model.Anchor);
+            if (!shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY) ||
+                !piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
+            {
+                return false;
+            }
+
+            float pivotAboveBottom = piece.transform.position.y - pieceMinY;
+            float minCenterY = offBoardTopY + pivotAboveBottom;
+            return piece.transform.position.y > targetPosition.y + 0.001f &&
+                   minCenterY > targetPosition.y + 0.001f;
+        }
+
+        private void AddOrRefreshOffBoardSettlingHold(PuzzlePiece piece, Vector2 targetPosition)
+        {
+            if (piece == null)
+                return;
+
+            for (int index = 0; index < pendingOffBoardSettlingHolds.Count; index++)
+            {
+                if (pendingOffBoardSettlingHolds[index].Piece != piece)
+                    continue;
+
+                HeldOffBoardVisualEntry updated = pendingOffBoardSettlingHolds[index];
+                updated.TargetPosition = targetPosition;
+                pendingOffBoardSettlingHolds[index] = updated;
+                return;
+            }
+
+            pendingOffBoardSettlingHolds.Add(new HeldOffBoardVisualEntry
+            {
+                Piece = piece,
+                TargetPosition = targetPosition,
+                HoldStartTime = Time.time,
+            });
+        }
+
+        private bool RemovePendingOffBoardSettlingHold(PuzzlePiece piece)
+        {
+            if (piece == null || pendingOffBoardSettlingHolds.Count == 0)
+                return false;
+
+            for (int index = pendingOffBoardSettlingHolds.Count - 1; index >= 0; index--)
+            {
+                if (pendingOffBoardSettlingHolds[index].Piece != piece)
+                    continue;
+
+                pendingOffBoardSettlingHolds.RemoveAt(index);
+                return true;
+            }
+
+            return false;
+        }
+
+        private void AdvancePendingOffBoardSettlingHolds()
+        {
+            if (pendingOffBoardSettlingHolds.Count == 0)
+                return;
+
+            PrototypeBoard board = PrototypeBoard.Active;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            BlockShredder shredder = BlockShredder.Instance;
+            float now = Time.time;
+
+            for (int index = pendingOffBoardSettlingHolds.Count - 1; index >= 0; index--)
+            {
+                HeldOffBoardVisualEntry entry = pendingOffBoardSettlingHolds[index];
+                PuzzlePiece piece = entry.Piece;
+                if (piece == null || piece.IsShredderInteractionLocked || piece.IsSelected)
+                {
+                    pendingOffBoardSettlingHolds.RemoveAt(index);
+                    continue;
+                }
+
+                bool timedOut = now - entry.HoldStartTime >= MaxOffBoardVisualWaitSeconds;
+                float minCenterY = entry.TargetPosition.y;
+                if (!timedOut &&
+                    shredder != null &&
+                    shredder.HasActiveOffBoardPieces &&
+                    board != null &&
+                    board.BoardSnapshot != null &&
+                    level != null &&
+                    board.TryGetPieceModel(piece, out PieceModel model) &&
+                    shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY) &&
+                    piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
+                {
+                    float pivotAboveBottom = piece.transform.position.y - pieceMinY;
+                    minCenterY = Mathf.Max(entry.TargetPosition.y, offBoardTopY + pivotAboveBottom);
+                }
+
+                if (!timedOut && minCenterY > entry.TargetPosition.y + 0.001f)
+                {
+                    Vector2 nextPos = new Vector2(entry.TargetPosition.x, Mathf.Min(piece.transform.position.y, minCenterY));
+                    piece.SetGridPresentationPosition(nextPos);
+                    continue;
+                }
+
+                pendingOffBoardSettlingHolds.RemoveAt(index);
+                piece.SetGridPresentationPosition(entry.TargetPosition);
             }
         }
 
@@ -487,15 +748,8 @@ namespace GravityPuzzle
             if (inputLockedByGameState)
                 return;
 
-            CapturePiecesAtShredderBoundary();
-
-            // Gravity resolves on events, not every step. One exception until
-            // map exit moves into the simulation core: a board landing that
-            // would overlap an off-board freefall body is refused, and that
-            // body clears the space without an event.
-            BlockShredder shredder = BlockShredder.Instance;
-            if (shredder != null && shredder.HasActiveOffBoardPieces)
-                hasPendingGravityWakeup = true;
+            UpdateFallingVisualFloors();
+            AdvancePendingOffBoardSettlingHolds();
 
             if (hasPendingGravityWakeup)
                 FlushPendingGravityWakeup();
@@ -543,7 +797,8 @@ namespace GravityPuzzle
                 TryResettlePendingCanonicalPieces(activeBoard);
 
                 resolvedGravityMoves.Clear();
-                activeBoard.TryResolveGravity(resolvedGravityMoves);
+                resolvedMapExits.Clear();
+                activeBoard.TryResolveSimulation(resolvedGravityMoves, resolvedMapExits);
                 bool startedAny = PlayResolvedGravityMoves(snapshot);
                 if (startedAny && selectedPiece != null)
                     ClampSelectedDragPresentationToLegalCells();
@@ -593,24 +848,41 @@ namespace GravityPuzzle
                 targetColumns.Add(model.GetWorldCell(cellIndex).X);
         }
 
-        // Plays the moves of the last resolve in commit order. The grid already
-        // holds every landing, so a skipped move only skips its animation.
+        // Plays the moves and map exits of the last resolve in commit order.
+        // The grid already holds every landing/exit, so a skipped move only
+        // skips its animation.
         private bool PlayResolvedGravityMoves(LevelBoardSnapshot snapshot)
         {
-            if (resolvedGravityMoves.Count == 0)
+            if (resolvedGravityMoves.Count == 0 && resolvedMapExits.Count == 0)
                 return false;
 
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            bool playedAny = false;
-            for (int index = 0; index < resolvedGravityMoves.Count; index++)
+            directMapExitPieces.Clear();
+            for (int index = 0; index < resolvedMapExits.Count; index++)
             {
-                GridGravityMove move = resolvedGravityMoves[index];
+                MapExitEvent exitEvent = resolvedMapExits[index];
+                PuzzlePiece exitingPiece = FindActivePiece(exitEvent.PieceId);
+                if (exitingPiece == null)
+                    continue;
+
+                pendingVisualMapExits[exitingPiece] = exitEvent;
+                directMapExitPieces.Add(exitingPiece);
+            }
+
+            CoalesceResolvedGravityMoves();
+            bool playedAny = false;
+            for (int index = 0; index < coalescedGravityMoves.Count; index++)
+            {
+                GridGravityMove move = coalescedGravityMoves[index];
                 PuzzlePiece piece = FindActivePiece(move.PieceId);
-                if (level == null || piece == null || piece.IsShredderInteractionLocked ||
+                if (level == null || piece == null ||
+                    (piece.IsShredderInteractionLocked && !pendingVisualMapExits.ContainsKey(piece)) ||
                     !snapshot.TryGetPiece(move.PieceId, out PieceModel model))
                 {
                     continue;
                 }
+
+                directMapExitPieces.Remove(piece);
 
                 // A release snap still playing ends at its snap target first;
                 // its completion plays the fall from there.
@@ -623,6 +895,12 @@ namespace GravityPuzzle
                 {
                     piece.PrepareGridPresentationProfile();
                     piece.SetGridPresentationPosition(targetPosition);
+                    if (pendingVisualMapExits.TryGetValue(piece, out MapExitEvent noViewExit))
+                    {
+                        pendingVisualMapExits.Remove(piece);
+                        BeginCommittedOffBoardFreefall(piece, noViewExit, handoffSpeed: 0f);
+                        playedAny = true;
+                    }
                     continue;
                 }
 
@@ -636,13 +914,89 @@ namespace GravityPuzzle
                     continue;
                 }
 
-                piece.PrepareGridPresentationProfile();
-                piece.SetGridPresentationPosition(AnchorToWorld(level, model, move.FromAnchor));
+                bool wasSettlingHold = RemovePendingOffBoardSettlingHold(piece);
+                if (!wasSettlingHold)
+                {
+                    piece.PrepareGridPresentationProfile();
+                    piece.SetGridPresentationPosition(AnchorToWorld(level, model, move.FromAnchor));
+                }
+                else if (piece.transform.position.y <= targetPosition.y + 0.001f)
+                {
+                    piece.PrepareGridPresentationProfile();
+                    piece.SetGridPresentationPosition(targetPosition);
+                    if (pendingVisualMapExits.TryGetValue(piece, out MapExitEvent directExit))
+                    {
+                        pendingVisualMapExits.Remove(piece);
+                        BeginCommittedOffBoardFreefall(piece, directExit, handoffSpeed: 0f);
+                        playedAny = true;
+                    }
+                    continue;
+                }
+
                 playedAny |= StartGridFall(piece, snapshot, model, targetPosition);
             }
 
+            for (int index = 0; index < directMapExitPieces.Count; index++)
+            {
+                PuzzlePiece directPiece = directMapExitPieces[index];
+                if (directPiece == null || gridReleasePresentationPieces.Contains(directPiece))
+                    continue;
+
+                if (gridFallingPieces.Contains(directPiece) &&
+                    directPiece.GridFallView != null &&
+                    directPiece.GridFallView.IsAnimating)
+                {
+                    continue;
+                }
+
+                if (pendingVisualMapExits.TryGetValue(directPiece, out MapExitEvent exitEvent))
+                {
+                    pendingVisualMapExits.Remove(directPiece);
+                    if (level != null && snapshot.TryGetPiece(exitEvent.PieceId, out PieceModel exitModel))
+                    {
+                        Vector2 exitWorld = AnchorToWorld(level, exitModel, exitEvent.ExitAnchor);
+                        if (!RemovePendingOffBoardSettlingHold(directPiece) &&
+                            (Vector2)directPiece.transform.position != exitWorld)
+                        {
+                            directPiece.SetGridPresentationPosition(exitWorld);
+                        }
+                    }
+
+                    BeginCommittedOffBoardFreefall(directPiece, exitEvent, handoffSpeed: 0f);
+                    playedAny = true;
+                }
+            }
+
+            directMapExitPieces.Clear();
             resolvedGravityMoves.Clear();
+            resolvedMapExits.Clear();
+            coalescedGravityMoves.Clear();
+            coalescedMoveIndexByPieceId.Clear();
+            UpdateFallingVisualFloors();
             return playedAny;
+        }
+
+        private void CoalesceResolvedGravityMoves()
+        {
+            coalescedGravityMoves.Clear();
+            coalescedMoveIndexByPieceId.Clear();
+            for (int index = 0; index < resolvedGravityMoves.Count; index++)
+            {
+                GridGravityMove move = resolvedGravityMoves[index];
+                if (coalescedMoveIndexByPieceId.TryGetValue(move.PieceId, out int existingIndex))
+                {
+                    GridGravityMove previous = coalescedGravityMoves[existingIndex];
+                    coalescedGravityMoves[existingIndex] = new GridGravityMove(
+                        move.PieceId,
+                        previous.FromAnchor,
+                        move.ToAnchor);
+                }
+                else
+                {
+                    coalescedMoveIndexByPieceId[move.PieceId] = coalescedGravityMoves.Count;
+                    coalescedGravityMoves.Add(move);
+                }
+            }
         }
 
         private bool StartGridFall(
@@ -705,7 +1059,11 @@ namespace GravityPuzzle
                 }
 
                 float otherSpeed = other.GridFallView.CurrentFallSpeed;
-                if (HasCellAboveInSharedColumn(otherModel, model))
+                bool otherIsAbove = piece.TryGetActiveCellVerticalExtents(out float thisMinY, out _) &&
+                                    other.TryGetActiveCellVerticalExtents(out float otherMinY, out _)
+                    ? otherMinY > thisMinY + 0.001f
+                    : HasCellAboveInSharedColumn(otherModel, model);
+                if (otherIsAbove)
                     startSpeedFloor = Mathf.Max(startSpeedFloor, otherSpeed);
                 else
                     startSpeedCap = Mathf.Min(startSpeedCap, otherSpeed);
@@ -746,7 +1104,8 @@ namespace GravityPuzzle
             LevelBoardSnapshot snapshot,
             GravityLevelDefinition level)
         {
-            if (gridFallingPieces.Count == 0 || snapshot == null || level == null)
+            if ((gridFallingPieces.Count == 0 && pendingOffBoardSettlingHolds.Count == 0) ||
+                snapshot == null || level == null)
                 return;
 
             int subdivisions = Mathf.Max(1, level.subdivisions);
@@ -767,6 +1126,27 @@ namespace GravityPuzzle
                     : 0;
                 if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, fallingModel, extraRows))
                     fallingPiece.GridFallView.FinishNow();
+            }
+
+            for (int index = pendingOffBoardSettlingHolds.Count - 1; index >= 0; index--)
+            {
+                HeldOffBoardVisualEntry held = pendingOffBoardSettlingHolds[index];
+                if (held.Piece == null ||
+                    !snapshot.TryGetPiece(held.Piece.SourcePieceId, out PieceModel heldModel))
+                {
+                    pendingOffBoardSettlingHolds.RemoveAt(index);
+                    continue;
+                }
+
+                float worldAboveTarget = Mathf.Max(0f, held.Piece.transform.position.y - held.TargetPosition.y);
+                int extraRows = worldAboveTarget > FallSweepWorldEpsilon
+                    ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
+                    : 0;
+                if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, heldModel, extraRows))
+                {
+                    pendingOffBoardSettlingHolds.RemoveAt(index);
+                    held.Piece.SetGridPresentationPosition(held.TargetPosition);
+                }
             }
         }
 
@@ -832,13 +1212,44 @@ namespace GravityPuzzle
             if (piece == null || !gridFallingPieces.Remove(piece))
                 return;
 
-            SnapPieceToCommittedGridPosition(piece);
+            float handoffSpeed = piece.GridFallView != null
+                ? piece.GridFallView.ConsumeHandoffSpeedThisFrame()
+                : 0f;
             PrototypeBoard board = PrototypeBoard.Active;
+
+            if (pendingVisualMapExits.TryGetValue(piece, out MapExitEvent exitEvent))
+            {
+                pendingVisualMapExits.Remove(piece);
+                pendingSettleAssertions.Remove(piece);
+
+                GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+                if (board != null && level != null &&
+                    board.BoardSnapshot != null &&
+                    board.BoardSnapshot.TryGetPiece(piece.SourcePieceId, out PieceModel exitModel))
+                {
+                    Vector2 targetPos = AnchorToWorld(level, exitModel, exitEvent.ExitAnchor);
+                    if (piece.transform.position.y <= targetPos.y + 0.01f)
+                        piece.SetGridPresentationPosition(targetPos);
+                }
+
+                BeginCommittedOffBoardFreefall(piece, exitEvent, handoffSpeed);
+                AdvanceGridGravityPresentation();
+                return;
+            }
+
+            if (ShouldHoldSettledPieceAboveOffBoard(board, piece, out Vector2 committedTarget))
+            {
+                AddOrRefreshOffBoardSettlingHold(piece, committedTarget);
+                QueueCanonicalSettleAssertion(piece);
+                PlayLandingFeedback(piece);
+                return;
+            }
+
+            SnapPieceToCommittedGridPosition(piece);
             QueueCanonicalSettleAssertion(piece);
 
             // When a combined block lands together, wait until every sibling in the
-            // same fall batch finishes its tween before capturing into the shredder or
-            // breaking its joints, preventing mid-callback partner state splits.
+            // same fall batch finishes its tween before waking follow-up presentation.
             if (HasFallingJointPartner(board, piece))
             {
                 hasPendingGravityWakeup = true;
@@ -846,13 +1257,7 @@ namespace GravityPuzzle
                 return;
             }
 
-            // Immediately check if this piece reached the shredder mouth so it
-            // transitions into freefall without a multi-frame dead stop.
-            CapturePiecesAtShredderBoundary();
             PlayLandingFeedback(piece);
-
-            // A capture changes occupancy; resolve now so pieces above it
-            // start falling in the same frame.
             AdvanceGridGravityPresentation();
         }
 
@@ -1043,7 +1448,7 @@ namespace GravityPuzzle
             out bool committedGridStep)
         {
             committedGridStep = false;
-            if (piece == null || piece.Body == null || !hasSelectedPieceStartAnchor ||
+            if (piece == null || piece.Body == null || !dragSession.HasStartAnchor ||
                 !TryGetSnapshotPiece(piece, out LevelBoardSnapshot snapshot, out PieceModel model))
             {
                 return false;
@@ -1057,197 +1462,30 @@ namespace GravityPuzzle
             int alignmentStride = AlignmentStride(level);
             board.CollectJointGroupPieces(piece, selectedJointGroupPieces);
             bool isCombined = selectedJointGroupPieces.Count > 1;
-            Vector2 offset = fineDragRemainder;
-            Vector2 delta = dragIntent * level.subdivisions;
+            long deltaTicksX = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.x * level.subdivisions);
+            long deltaTicksY = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.y * level.subdivisions);
 
-            int subStep = 0;
-            while ((Mathf.Abs(delta.x) > DragStepEpsilon || Mathf.Abs(delta.y) > DragStepEpsilon) &&
-                   subStep++ < MaxDragSubSteps)
+            if (!board.TryApplyDragDeltaFixed(
+                    piece,
+                    alignmentStride,
+                    deltaTicksX,
+                    deltaTicksY,
+                    ref dragSession,
+                    out committedGridStep))
             {
-                if (Mathf.Abs(delta.x) <= DragStepEpsilon)
-                    delta.x = 0f;
-                if (Mathf.Abs(delta.y) <= DragStepEpsilon)
-                    delta.y = 0f;
-
-                int sideX = Mathf.Abs(offset.x) > DragStepEpsilon
-                    ? (offset.x > 0f ? 1 : -1)
-                    : (delta.x != 0f ? (delta.x > 0f ? 1 : -1) : 0);
-                int sideY = Mathf.Abs(offset.y) > DragStepEpsilon
-                    ? (offset.y > 0f ? 1 : -1)
-                    : (delta.y != 0f ? (delta.y > 0f ? 1 : -1) : 0);
-
-                bool xLegal = sideX == 0 ||
-                    CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, new GridCoordinate(sideX, 0));
-                bool yLegal = sideY == 0 ||
-                    CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, new GridCoordinate(0, sideY));
-
-                if (!xLegal)
-                {
-                    if (TryResolveBlockedAxis(
-                            board,
-                            snapshot,
-                            level,
-                            piece,
-                            model,
-                            isCombined,
-                            alignmentStride,
-                            blockedIsHorizontal: true,
-                            sideBlocked: sideX,
-                            sideFree: sideY,
-                            ref offset.x,
-                            ref offset.y,
-                            ref delta.x,
-                            ref delta.y,
-                            ref committedGridStep))
-                    {
-                        continue;
-                    }
-                }
-
-                if (!yLegal)
-                {
-                    if (TryResolveBlockedAxis(
-                            board,
-                            snapshot,
-                            level,
-                            piece,
-                            model,
-                            isCombined,
-                            alignmentStride,
-                            blockedIsHorizontal: false,
-                            sideBlocked: sideY,
-                            sideFree: sideX,
-                            ref offset.y,
-                            ref offset.x,
-                            ref delta.y,
-                            ref delta.x,
-                            ref committedGridStep))
-                    {
-                        continue;
-                    }
-                }
-
-                if (delta.x == 0f && delta.y == 0f)
-                    break;
-
-                sideX = Mathf.Abs(offset.x) > DragStepEpsilon
-                    ? (offset.x > 0f ? 1 : -1)
-                    : (delta.x != 0f ? (delta.x > 0f ? 1 : -1) : 0);
-                sideY = Mathf.Abs(offset.y) > DragStepEpsilon
-                    ? (offset.y > 0f ? 1 : -1)
-                    : (delta.y != 0f ? (delta.y > 0f ? 1 : -1) : 0);
-
-                bool diagBlocked = sideX != 0 && sideY != 0 &&
-                    !CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, new GridCoordinate(sideX, sideY));
-                if (diagBlocked)
-                {
-                    bool xActive = Mathf.Abs(offset.x) > DragStepEpsilon;
-                    bool yActive = Mathf.Abs(offset.y) > DragStepEpsilon;
-                    if (xActive && !yActive)
-                    {
-                        ResolveOverhangingCornerStep(sideX, sideY, ref offset.x, ref delta.x, ref delta.y);
-                        if (Mathf.Abs(delta.x) > DragStepEpsilon || Mathf.Abs(delta.y) > DragStepEpsilon)
-                            continue;
-                        break;
-                    }
-
-                    if (yActive && !xActive)
-                    {
-                        ResolveOverhangingCornerStep(sideY, sideX, ref offset.y, ref delta.y, ref delta.x);
-                        if (Mathf.Abs(delta.x) > DragStepEpsilon || Mathf.Abs(delta.y) > DragStepEpsilon)
-                            continue;
-                        break;
-                    }
-
-                    if (xActive && yActive)
-                    {
-                        float budget = Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y));
-                        if (Mathf.Abs(offset.x) <= Mathf.Abs(offset.y))
-                        {
-                            float shrink = Mathf.Min(Mathf.Abs(offset.x), budget);
-                            offset.x = shrink >= Mathf.Abs(offset.x) - DragStepEpsilon ? 0f : offset.x - sideX * shrink;
-                        }
-                        else
-                        {
-                            float shrink = Mathf.Min(Mathf.Abs(offset.y), budget);
-                            offset.y = shrink >= Mathf.Abs(offset.y) - DragStepEpsilon ? 0f : offset.y - sideY * shrink;
-                        }
-                        delta = Vector2.zero;
-                        break;
-                    }
-
-                    offset = Vector2.zero;
-                    if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y))
-                        delta.y = 0f;
-                    else
-                        delta.x = 0f;
-                }
-
-                float tx = ComputeAxisBoundaryFraction(offset.x, delta.x);
-                float ty = ComputeAxisBoundaryFraction(offset.y, delta.y);
-                float t = Mathf.Min(tx, ty);
-                if (t > DragStepEpsilon)
-                {
-                    offset.x += delta.x * t;
-                    offset.y += delta.y * t;
-                    if (t >= 1f - DragStepEpsilon)
-                    {
-                        delta = Vector2.zero;
-                    }
-                    else
-                    {
-                        delta.x *= 1f - t;
-                        delta.y *= 1f - t;
-                    }
-                }
-                else
-                {
-                    delta = Vector2.zero;
-                }
-
-                if (Mathf.Abs(offset.x) <= DragStepEpsilon)
-                    offset.x = 0f;
-                if (Mathf.Abs(offset.y) <= DragStepEpsilon)
-                    offset.y = 0f;
-
-                bool steppedX = TryCommitFineAxisStep(
-                    board,
-                    snapshot,
-                    level,
-                    piece,
-                    model,
-                    isCombined,
-                    alignmentStride,
-                    horizontalAxis: true,
-                    ref offset);
-                bool steppedY = TryCommitFineAxisStep(
-                    board,
-                    snapshot,
-                    level,
-                    piece,
-                    model,
-                    isCombined,
-                    alignmentStride,
-                    horizontalAxis: false,
-                    ref offset);
-                committedGridStep |= steppedX || steppedY;
-
-                if (!steppedX && Mathf.Abs(offset.x) >= FineCellDragThreshold - DragStepEpsilon)
-                {
-                    offset.x = (offset.x > 0f ? 1f : -1f) * (FineCellDragThreshold - DragStepEpsilon * 4f);
-                    delta.x = 0f;
-                }
-                if (!steppedY && Mathf.Abs(offset.y) >= FineCellDragThreshold - DragStepEpsilon)
-                {
-                    offset.y = (offset.y > 0f ? 1f : -1f) * (FineCellDragThreshold - DragStepEpsilon * 4f);
-                    delta.y = 0f;
-                }
+                return false;
             }
 
-            fineDragRemainder = offset;
-            ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, offset);
             if (committedGridStep)
+            {
+                selectedPieceIsMovable = true;
+                board.StartTimer();
+                board.NotifyPlayerActivity();
                 FinishFallsCrossingSelection(snapshot, level);
+            }
+
+            SyncFineDragRemainderFromSession();
+            ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, fineDragRemainder);
             return true;
         }
 
@@ -1293,11 +1531,10 @@ namespace GravityPuzzle
 
         private void ClampSelectedDragPresentationToLegalCells()
         {
-            if (selectedPiece == null || selectedPiece.Body == null || !hasSelectedPieceStartAnchor)
+            if (selectedPiece == null || selectedPiece.Body == null || !dragSession.HasStartAnchor)
                 return;
 
-            if (Mathf.Abs(fineDragRemainder.x) <= DragStepEpsilon &&
-                Mathf.Abs(fineDragRemainder.y) <= DragStepEpsilon)
+            if (dragSession.RemainderTicksX == 0 && dragSession.RemainderTicksY == 0)
                 return;
 
             if (!TryGetSnapshotPiece(selectedPiece, out LevelBoardSnapshot snapshot, out PieceModel model))
@@ -1308,44 +1545,18 @@ namespace GravityPuzzle
             if (level == null || board == null)
                 return;
 
+            if (!board.ClampDragRemainderToLegalCells(selectedPiece, ref dragSession))
+                return;
+
             board.CollectJointGroupPieces(selectedPiece, selectedJointGroupPieces);
-            bool isCombined = selectedJointGroupPieces.Count > 1;
-            bool changed = false;
-
-            int sideX = Mathf.Abs(fineDragRemainder.x) > DragStepEpsilon
-                ? (fineDragRemainder.x > 0f ? 1 : -1)
-                : 0;
-            if (sideX != 0 &&
-                !CanMoveSelectionBy(board, snapshot, level, selectedPiece, model, isCombined, new GridCoordinate(sideX, 0)))
-            {
-                fineDragRemainder.x = 0f;
-                sideX = 0;
-                changed = true;
-            }
-
-            int sideY = Mathf.Abs(fineDragRemainder.y) > DragStepEpsilon
-                ? (fineDragRemainder.y > 0f ? 1 : -1)
-                : 0;
-            if (sideY != 0 &&
-                !CanMoveSelectionBy(board, snapshot, level, selectedPiece, model, isCombined, new GridCoordinate(0, sideY)))
-            {
-                fineDragRemainder.y = 0f;
-                sideY = 0;
-                changed = true;
-            }
-
-            if (sideX != 0 && sideY != 0 &&
-                !CanMoveSelectionBy(board, snapshot, level, selectedPiece, model, isCombined, new GridCoordinate(sideX, sideY)))
-            {
-                if (Mathf.Abs(fineDragRemainder.x) <= Mathf.Abs(fineDragRemainder.y))
-                    fineDragRemainder.x = 0f;
-                else
-                    fineDragRemainder.y = 0f;
-                changed = true;
-            }
-
-            if (changed)
-                ApplySelectedPiecePresentationOffset(level, snapshot, selectedPiece, model, isCombined, fineDragRemainder);
+            SyncFineDragRemainderFromSession();
+            ApplySelectedPiecePresentationOffset(
+                level,
+                snapshot,
+                selectedPiece,
+                model,
+                selectedJointGroupPieces.Count > 1,
+                fineDragRemainder);
         }
 
         // Retained for deterministic controller tests and release handling;
@@ -1353,244 +1564,6 @@ namespace GravityPuzzle
         private bool TryMoveSelectedPieceOnGrid(PuzzlePiece piece)
         {
             return TryMoveSelectedPieceOnGrid(piece, ConsumeDragIntent());
-        }
-
-        private bool TryResolveBlockedAxis(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PuzzlePiece piece,
-            PieceModel model,
-            bool isCombined,
-            int alignmentStride,
-            bool blockedIsHorizontal,
-            int sideBlocked,
-            int sideFree,
-            ref float blockedOffset,
-            ref float freeOffset,
-            ref float blockedDelta,
-            ref float freeDelta,
-            ref bool committedGridStep)
-        {
-            // Returning toward Anchor along a blocked axis clears any remaining sub-cell overlap safely.
-            if (Mathf.Abs(blockedOffset) > DragStepEpsilon)
-            {
-                if (blockedDelta * sideBlocked < -DragStepEpsilon)
-                {
-                    float retreat = Mathf.Min(Mathf.Abs(blockedOffset), Mathf.Abs(blockedDelta));
-                    blockedOffset -= sideBlocked * retreat;
-                    if (Mathf.Abs(blockedOffset) <= DragStepEpsilon)
-                        blockedOffset = 0f;
-                    blockedDelta += sideBlocked * retreat;
-                    return true;
-                }
-
-                blockedOffset = 0f;
-                blockedDelta = 0f;
-                return true;
-            }
-
-            float inwardBlocked = blockedDelta * sideBlocked;
-            if (inwardBlocked <= DragStepEpsilon)
-            {
-                blockedDelta = 0f;
-                return false;
-            }
-
-            // Funnel 1:1 into an adjacent 1-fine-cell opening when already leaned >0.02 fine cells toward it.
-            if (Mathf.Abs(freeOffset) > SubCellAxisDeadzone && sideFree != 0)
-            {
-                GridCoordinate freeStep = blockedIsHorizontal
-                    ? new GridCoordinate(0, sideFree)
-                    : new GridCoordinate(sideFree, 0);
-                GridCoordinate funnelStep = blockedIsHorizontal
-                    ? new GridCoordinate(sideBlocked, sideFree)
-                    : new GridCoordinate(sideFree, sideBlocked);
-
-                if (CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, freeStep) &&
-                    CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, funnelStep))
-                {
-                    float freeInward = freeDelta * sideFree;
-                    float distToBoundary = Mathf.Max(0f, FineCellDragThreshold - Mathf.Abs(freeOffset));
-                    if (freeInward >= 0f)
-                    {
-                        float drive = Mathf.Max(freeInward, inwardBlocked);
-                        float stepMag = Mathf.Min(distToBoundary, drive);
-                        float freeUsed = Mathf.Min(freeInward, stepMag);
-                        float blockedUsed = Mathf.Min(inwardBlocked, Mathf.Max(0f, stepMag - freeUsed));
-                        freeOffset += sideFree * stepMag;
-                        freeDelta -= sideFree * freeUsed;
-                        blockedDelta -= sideBlocked * blockedUsed;
-                    }
-                    else
-                    {
-                        float away = -freeInward;
-                        float bevel = inwardBlocked - away;
-                        if (bevel > DragStepEpsilon)
-                        {
-                            float stepMag = Mathf.Min(distToBoundary, bevel);
-                            float ratio = Mathf.Clamp01(stepMag / bevel);
-                            freeOffset += sideFree * stepMag;
-                            freeDelta *= 1f - ratio;
-                            blockedDelta -= sideBlocked * (ratio * inwardBlocked);
-                        }
-                        else
-                        {
-                            blockedDelta = 0f;
-                            return false;
-                        }
-                    }
-
-                    Vector2 offsetCopy = blockedIsHorizontal
-                        ? new Vector2(blockedOffset, freeOffset)
-                        : new Vector2(freeOffset, blockedOffset);
-                    if (TryCommitFineAxisStep(
-                            board,
-                            snapshot,
-                            level,
-                            piece,
-                            model,
-                            isCombined,
-                            alignmentStride,
-                            !blockedIsHorizontal,
-                            ref offsetCopy))
-                    {
-                        committedGridStep = true;
-                        blockedOffset = blockedIsHorizontal ? offsetCopy.x : offsetCopy.y;
-                        freeOffset = blockedIsHorizontal ? offsetCopy.y : offsetCopy.x;
-                    }
-                    else if (Mathf.Abs(freeOffset) >= FineCellDragThreshold - DragStepEpsilon)
-                    {
-                        freeOffset = sideFree * (FineCellDragThreshold - DragStepEpsilon * 4f);
-                        freeDelta = 0f;
-                        blockedDelta = 0f;
-                    }
-
-                    return true;
-                }
-            }
-
-            blockedDelta = 0f;
-            return false;
-        }
-
-        private static void ResolveOverhangingCornerStep(
-            int sideActive,
-            int sideBlocked,
-            ref float activeOffset,
-            ref float activeDelta,
-            ref float blockedDelta)
-        {
-            if (activeDelta * sideActive < -DragStepEpsilon)
-            {
-                float retreat = Mathf.Min(Mathf.Abs(activeOffset), Mathf.Abs(activeDelta));
-                activeOffset -= sideActive * retreat;
-                if (Mathf.Abs(activeOffset) <= DragStepEpsilon)
-                    activeOffset = 0f;
-                activeDelta += sideActive * retreat;
-                return;
-            }
-
-            float outward = Mathf.Max(0f, activeDelta * sideActive);
-            float inwardBlocked = Mathf.Max(0f, blockedDelta * sideBlocked);
-            if (inwardBlocked <= outward + DragStepEpsilon)
-            {
-                blockedDelta = 0f;
-                return;
-            }
-
-            float bevel = inwardBlocked - outward;
-            float distToZero = Mathf.Abs(activeOffset);
-            if (distToZero <= bevel + DragStepEpsilon)
-            {
-                activeOffset = 0f;
-                activeDelta = 0f;
-                blockedDelta -= sideBlocked * (outward + distToZero);
-            }
-            else
-            {
-                activeOffset -= sideActive * bevel;
-                activeDelta = 0f;
-                blockedDelta = 0f;
-            }
-        }
-
-        private static float ComputeAxisBoundaryFraction(float currentOffset, float axisDelta)
-        {
-            if (Mathf.Abs(axisDelta) <= DragStepEpsilon)
-                return 1f;
-
-            float targetOffset = currentOffset + axisDelta;
-            if ((currentOffset > DragStepEpsilon && targetOffset < -DragStepEpsilon) ||
-                (currentOffset < -DragStepEpsilon && targetOffset > DragStepEpsilon))
-            {
-                return Mathf.Clamp01(-currentOffset / axisDelta);
-            }
-
-            float threshold = axisDelta > 0f ? FineCellDragThreshold : -FineCellDragThreshold;
-            if (Mathf.Abs(targetOffset) >= FineCellDragThreshold - DragStepEpsilon)
-                return Mathf.Clamp01((threshold - currentOffset) / axisDelta);
-
-            return 1f;
-        }
-
-        private bool TryCommitFineAxisStep(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PuzzlePiece piece,
-            PieceModel model,
-            bool isCombined,
-            int alignmentStride,
-            bool horizontalAxis,
-            ref Vector2 offset)
-        {
-            float axisOffset = horizontalAxis ? offset.x : offset.y;
-            if (Mathf.Abs(axisOffset) < FineCellDragThreshold - DragStepEpsilon)
-                return false;
-
-            int stepDir = axisOffset > 0f ? 1 : -1;
-            GridCoordinate step = horizontalAxis
-                ? new GridCoordinate(stepDir, 0)
-                : new GridCoordinate(0, stepDir);
-
-            float perpOffset = horizontalAxis ? offset.y : offset.x;
-            if (Mathf.Abs(perpOffset) > DragStepEpsilon)
-            {
-                int perpDir = perpOffset > 0f ? 1 : -1;
-                GridCoordinate combinedDelta = horizontalAxis
-                    ? new GridCoordinate(stepDir, perpDir)
-                    : new GridCoordinate(perpDir, stepDir);
-                if (!CanMoveSelectionBy(board, snapshot, level, piece, model, isCombined, combinedDelta))
-                    return false;
-            }
-
-            if (!board.TryMoveDraggingPieceOnGrid(piece, model.Anchor.Offset(step), out _))
-                return false;
-
-            selectedPieceIsMovable = true;
-            board.NotifyPlayerActivity();
-            TryRecordCanonicalDragAnchor(board, piece, model.Anchor, alignmentStride);
-            if (horizontalAxis)
-                offset.x = 0f;
-            else
-                offset.y = 0f;
-            return true;
-        }
-
-        private bool CanMoveSelectionBy(
-            PrototypeBoard board,
-            LevelBoardSnapshot snapshot,
-            GravityLevelDefinition level,
-            PuzzlePiece piece,
-            PieceModel model,
-            bool isCombined,
-            GridCoordinate delta)
-        {
-            bool gridLegal = isCombined
-                ? board.CanMovePieceGroupBy(piece, delta)
-                : CanMoveSingleModelTo(board, snapshot.Grid, model, model.Anchor.Offset(delta));
-            return gridLegal;
         }
 
         private static bool DoesMovedModelOverlapVerticalSweep(
@@ -1619,16 +1592,6 @@ namespace GravityPuzzle
             }
 
             return false;
-        }
-
-        private static bool CanMoveSingleModelTo(
-            PrototypeBoard board,
-            GravityBoardGrid grid,
-            PieceModel model,
-            GridCoordinate targetAnchor)
-        {
-            return board.CanMovePiece(model, targetAnchor) &&
-                   grid.CheckPlacementIgnoringPiece(model, targetAnchor, model.Id).IsSuccess;
         }
 
         private static bool TryGetSnapshotPiece(
@@ -1767,31 +1730,33 @@ namespace GravityPuzzle
                 return;
             }
 
-            activeBoard.StartTimer();
-
             // The grid removes the held piece while it is being dragged. Retain
             // its last committed anchor so an invalid release can return to a
             // known legal board position without asking physics to decide.
-            PieceModel selectedModel;
-            hasSelectedPieceStartAnchor =
-                TryGetSnapshotPiece(piece, out _, out selectedModel) &&
+            bool hasStartAnchor =
+                TryGetSnapshotPiece(piece, out _, out PieceModel selectedModel) &&
                 selectedModel.IsOnBoard;
-            if (hasSelectedPieceStartAnchor)
-                selectedPieceStartAnchor = selectedModel.Anchor;
+            GridCoordinate startAnchor = hasStartAnchor ? selectedModel.Anchor : default;
+
+            // Evaluate movability while the piece is still Placed; TryBeginPieceDrag
+            // transitions it to Dragging, which HasValidIdleHintMove treats as ineligible.
+            bool pieceHasValidMove = activeBoard.HasValidIdleHintMove(piece);
 
             // A grid-owned selection is only valid after its transition to
             // Dragging succeeds. Keep the piece logically on the board and occupied.
             if (PrototypeBoard.Active == null || !PrototypeBoard.Active.TryBeginPieceDrag(piece))
-            {
-                hasSelectedPieceStartAnchor = false;
                 return;
-            }
+
+            dragSession.Begin(selectedModel != null ? selectedModel.Id : 0, startAnchor, hasStartAnchor);
 
             Rigidbody2D body = piece.Body;
             selectedPiece = piece;
-            selectedPieceIsMovable = activeBoard.HasValidIdleHintMove(piece);
+            selectedPieceIsMovable = pieceHasValidMove;
             if (selectedPieceIsMovable)
+            {
+                activeBoard.StartTimer();
                 activeBoard.NotifyPlayerActivity();
+            }
             // One pulse per pick-up. Pulsing from the per-frame drag path ran a
             // native vibrator call every frame on Android and stalled the drag.
             HapticFeedbackRuntime.PieceSelected();
@@ -1809,11 +1774,10 @@ namespace GravityPuzzle
                 if (TryGetCommittedGridPresentationPosition(groupPiece, out Vector2 committedPosition))
                     groupPiece.SetGridPresentationPosition(committedPosition, synchronizeTransforms: false);
             }
-            if (selectedJointGroupPieces.Count > 1)
-            {
+            if (selectedJointGroupPieces.Count > 0)
                 Physics2D.SyncTransforms();
+            if (selectedJointGroupPieces.Count > 1)
                 AssignGroupLiftPivot(selectedJointGroupPieces);
-            }
             for (int groupIndex = 0; groupIndex < selectedJointGroupPieces.Count; groupIndex++)
             {
                 PuzzlePiece groupPiece = selectedJointGroupPieces[groupIndex];
@@ -1823,13 +1787,15 @@ namespace GravityPuzzle
 
             dragTarget = body.position;
             pendingDragIntent = Vector2.zero;
-            fineDragRemainder = Vector2.zero;
-            hasLastCanonicalDragAnchor = false;
-            TryRecordCanonicalDragAnchor(
-                PrototypeBoard.Active,
-                piece,
-                selectedPieceStartAnchor,
-                AlignmentStride(GravityLevelRuntime.FindLevelToPlay()));
+            SyncFineDragRemainderFromSession();
+            if (hasStartAnchor)
+            {
+                PrototypeBoard.Active.TryRecordCanonicalDragAnchor(
+                    piece,
+                    dragSession.StartAnchor,
+                    AlignmentStride(GravityLevelRuntime.FindLevelToPlay()),
+                    ref dragSession);
+            }
             lastResolvedDragPosition = body.position;
             hasLastResolvedDragPosition = true;
 
@@ -1952,21 +1918,41 @@ namespace GravityPuzzle
             lockedUnlockTargetsBuffer.Clear();
         }
 
-        private static void CollectMatchingKeyPieces(
+        /// <summary>
+        /// Only visible board unlock sources (not frozen under Ice, inside a Box or
+        /// Elevator, or already leaving to the shredder) may pulse when tapping a
+        /// locked Lock or Rope piece.
+        /// </summary>
+        public static bool IsVisibleUnlockSourceCandidate(
+            PrototypeBoard board,
+            PuzzlePiece lockedPiece,
+            PuzzlePiece candidate)
+        {
+            if (candidate == null || candidate == lockedPiece ||
+                !candidate.gameObject.activeInHierarchy ||
+                candidate.IsFrozen ||
+                candidate.IsShredderInteractionLocked)
+            {
+                return false;
+            }
+
+            return board == null || !board.IsPieceInBoxOrElevatorForHint(candidate);
+        }
+
+        public static void CollectMatchingKeyPieces(
             PrototypeBoard board,
             PuzzlePiece lockPiece,
             HashSet<PuzzlePiece> results)
         {
+            if (lockPiece == null || results == null || string.IsNullOrEmpty(lockPiece.KeyLinkId))
+                return;
+
             IReadOnlyList<PuzzlePiece> activePieces = PuzzlePiece.ActivePieces;
             for (int index = 0; index < activePieces.Count; index++)
             {
                 PuzzlePiece candidate = activePieces[index];
-                if (candidate == null || candidate == lockPiece || !candidate.IsKey ||
-                    !candidate.gameObject.activeInHierarchy ||
-                    board.IsPieceInBoxOrElevatorForHint(candidate))
-                {
+                if (!IsVisibleUnlockSourceCandidate(board, lockPiece, candidate) || !candidate.IsKey)
                     continue;
-                }
 
                 if (string.Equals(candidate.KeyLinkId, lockPiece.KeyLinkId, StringComparison.Ordinal))
                     results.Add(candidate);
@@ -1978,25 +1964,33 @@ namespace GravityPuzzle
             PuzzlePiece ropePiece,
             HashSet<PuzzlePiece> results)
         {
-            lockedRopeIdsBuffer.Clear();
-            ropePiece.CopyActiveRopeIds(lockedRopeIdsBuffer);
-            if (lockedRopeIdsBuffer.Count == 0)
+            CollectMatchingScissorPieces(board, ropePiece, lockedRopeIdsBuffer, results);
+        }
+
+        public static void CollectMatchingScissorPieces(
+            PrototypeBoard board,
+            PuzzlePiece ropePiece,
+            List<string> ropeIdBuffer,
+            HashSet<PuzzlePiece> results)
+        {
+            if (ropePiece == null || ropeIdBuffer == null || results == null)
+                return;
+
+            ropeIdBuffer.Clear();
+            ropePiece.CopyActiveRopeIds(ropeIdBuffer);
+            if (ropeIdBuffer.Count == 0)
                 return;
 
             IReadOnlyList<PuzzlePiece> activePieces = PuzzlePiece.ActivePieces;
             for (int index = 0; index < activePieces.Count; index++)
             {
                 PuzzlePiece candidate = activePieces[index];
-                if (candidate == null || candidate == ropePiece || !candidate.IsScissor ||
-                    !candidate.gameObject.activeInHierarchy ||
-                    board.IsPieceInBoxOrElevatorForHint(candidate))
-                {
+                if (!IsVisibleUnlockSourceCandidate(board, ropePiece, candidate) || !candidate.IsScissor)
                     continue;
-                }
 
-                for (int idIndex = 0; idIndex < lockedRopeIdsBuffer.Count; idIndex++)
+                for (int idIndex = 0; idIndex < ropeIdBuffer.Count; idIndex++)
                 {
-                    if (string.Equals(candidate.ScissorLinkId, lockedRopeIdsBuffer[idIndex], StringComparison.Ordinal))
+                    if (string.Equals(candidate.ScissorLinkId, ropeIdBuffer[idIndex], StringComparison.Ordinal))
                     {
                         results.Add(candidate);
                         break;
@@ -2004,7 +1998,7 @@ namespace GravityPuzzle
                 }
             }
 
-            lockedRopeIdsBuffer.Clear();
+            ropeIdBuffer.Clear();
         }
 
         private void ShowFrozenGroupFeedbackIfNeeded(PrototypeBoard board, PuzzlePiece piece)
@@ -2039,6 +2033,7 @@ namespace GravityPuzzle
 
             piece.GridFallView?.Cancel();
             bool removedFall = gridFallingPieces.Remove(piece);
+            RemovePendingOffBoardSettlingHold(piece);
             pendingSettleAssertions.Remove(piece);
             CancelGridReleasePresentationIfContains(piece);
             if (removedFall && pendingSettleAssertions.Count > 0)
@@ -2140,7 +2135,7 @@ namespace GravityPuzzle
         /// </summary>
         private bool TryPlayBlockedDragFeedback(PieceModel releasedModel)
         {
-            if (!hasSelectedPieceStartAnchor || !releasedModel.Anchor.Equals(selectedPieceStartAnchor))
+            if (!dragSession.HasStartAnchor || !releasedModel.Anchor.Equals(dragSession.StartAnchor))
                 return false;
 
             float attemptedDistance = (dragTarget - dragStartTarget).magnitude;
@@ -2222,7 +2217,6 @@ namespace GravityPuzzle
             if (!inputLockedByGameState)
             {
                 hasPendingGravityWakeup = true;
-                CapturePiecesAtShredderBoundary();
                 AdvanceGridGravityPresentation();
             }
         }
@@ -2233,6 +2227,7 @@ namespace GravityPuzzle
         private void FinishGridReleasePresentation()
         {
             releaseFollowUpFalls.Clear();
+            directMapExitPieces.Clear();
             for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
             {
                 PuzzlePiece member = gridReleasePresentationPieces[index];
@@ -2246,11 +2241,27 @@ namespace GravityPuzzle
                 {
                     releaseFollowUpFalls.Add(member);
                 }
+                else if (pendingVisualMapExits.ContainsKey(member))
+                {
+                    directMapExitPieces.Add(member);
+                }
             }
 
             Physics2D.SyncTransforms();
             ClearGridReleasePresentationState();
             PlayReleaseFollowUpFalls();
+
+            for (int index = 0; index < directMapExitPieces.Count; index++)
+            {
+                PuzzlePiece directMember = directMapExitPieces[index];
+                if (directMember != null && pendingVisualMapExits.TryGetValue(directMember, out MapExitEvent exitEvent))
+                {
+                    pendingVisualMapExits.Remove(directMember);
+                    BeginCommittedOffBoardFreefall(directMember, exitEvent, handoffSpeed: 0f);
+                }
+            }
+
+            directMapExitPieces.Clear();
         }
 
         private void PlayReleaseFollowUpFalls()
@@ -2261,7 +2272,8 @@ namespace GravityPuzzle
             for (int index = 0; index < releaseFollowUpFalls.Count; index++)
             {
                 PuzzlePiece member = releaseFollowUpFalls[index];
-                if (snapshot == null || member.IsShredderInteractionLocked ||
+                if (snapshot == null ||
+                    (member.IsShredderInteractionLocked && !pendingVisualMapExits.ContainsKey(member)) ||
                     !snapshot.TryGetPiece(member.SourcePieceId, out PieceModel model) ||
                     !TryGetCommittedGridPresentationPosition(member, out Vector2 landing))
                 {
@@ -2275,6 +2287,7 @@ namespace GravityPuzzle
             }
 
             releaseFollowUpFalls.Clear();
+            UpdateFallingVisualFloors();
         }
 
         private bool IsGridReleasePresentationAnimating()
@@ -2351,46 +2364,22 @@ namespace GravityPuzzle
                 : piece.Body.position;
             GridCoordinate visualAnchor = WorldToNearestFineCell(level, currentPosition).Offset(model.PivotOffset);
 
-            GridReleaseSnapPlanner.CollectCanonicalCandidates(
-                visualAnchor,
-                model.Anchor,
-                hasLastCanonicalDragAnchor,
-                lastCanonicalDragAnchor,
-                hasSelectedPieceStartAnchor,
-                selectedPieceStartAnchor,
-                alignmentStride,
-                snapCandidateBuffer);
-
-            if (TryCommitFirstTraversableCandidate(
+            if (!board.TryCommitCanonicalSnapRelease(
                     piece,
-                    board,
-                    model,
-                    level,
                     alignmentStride,
-                    requireAllMembersCanonical: isCombined,
-                    out releasePosition))
+                    visualAnchor,
+                    dragSession,
+                    out GridCoordinate committedAnchor))
             {
-                lastResolvedDragPosition = releasePosition;
-                return true;
+                return false;
             }
 
-            // If an unrelated group member started off-grid, still align the primary
-            // member to a canonical coordinate rather than stranding at a half-block.
-            if (isCombined &&
-                TryCommitFirstTraversableCandidate(
-                    piece,
-                    board,
-                    model,
-                    level,
-                    alignmentStride,
-                    requireAllMembersCanonical: false,
-                    out releasePosition))
-            {
-                lastResolvedDragPosition = releasePosition;
-                return true;
-            }
-
-            return false;
+            GridCoordinate snappedPivot = new GridCoordinate(
+                committedAnchor.X - model.PivotOffset.X,
+                committedAnchor.Y - model.PivotOffset.Y);
+            releasePosition = GravityLevelGridCoordinates.FineCellToWorld(level, snappedPivot);
+            lastResolvedDragPosition = releasePosition;
+            return true;
         }
 
         private void QueueCanonicalResettleIfOffLattice(PrototypeBoard board, PuzzlePiece piece)
@@ -2442,37 +2431,25 @@ namespace GravityPuzzle
 
                 if (gridReleasePresentationPiece != null ||
                     !CanResettlePieceGroupNow(board, piece) ||
-                    board.IsLandingSupportedByShredderReservation(model, model.Anchor))
+                    !board.TryResettlePendingCanonical(piece, alignmentStride, out GridCoordinate resettledAnchor))
                 {
                     continue;
                 }
 
-                GridReleaseSnapPlanner.CollectCanonicalCandidates(
-                    model.Anchor,
-                    model.Anchor,
-                    false,
-                    default,
-                    false,
-                    default,
-                    alignmentStride,
-                    snapCandidateBuffer);
-
-                bool isCombined = resettleGroupBuffer.Count > 1;
-                bool committed = TryCommitFirstTraversableCandidate(
-                                     piece, board, model, level, alignmentStride,
-                                     requireAllMembersCanonical: isCombined, out Vector2 releasePosition) ||
-                                 (isCombined && TryCommitFirstTraversableCandidate(
-                                     piece, board, model, level, alignmentStride,
-                                     requireAllMembersCanonical: false, out releasePosition));
-                if (!committed)
-                    continue;
-
                 pendingCanonicalResettlePieces.RemoveAt(index);
                 releaseFromMovableInteraction = false;
-                if (isCombined)
+                if (resettleGroupBuffer.Count > 1)
+                {
                     StartGridReleasePresentation(piece, resettleGroupBuffer);
+                }
                 else
+                {
+                    GridCoordinate snappedPivot = new GridCoordinate(
+                        resettledAnchor.X - model.PivotOffset.X,
+                        resettledAnchor.Y - model.PivotOffset.Y);
+                    Vector2 releasePosition = GravityLevelGridCoordinates.FineCellToWorld(level, snappedPivot);
                     StartGridReleasePresentation(piece, releasePosition);
+                }
 
                 AssertCanonicalRestingGroupInvariant(piece, resettleGroupBuffer, "canonical resettle");
             }
@@ -2501,44 +2478,6 @@ namespace GravityPuzzle
             return resettleGroupBuffer.Count > 0;
         }
 
-        private bool TryCommitFirstTraversableCandidate(
-            PuzzlePiece piece,
-            PrototypeBoard board,
-            PieceModel model,
-            GravityLevelDefinition level,
-            int alignmentStride,
-            bool requireAllMembersCanonical,
-            out Vector2 releasePosition)
-        {
-            releasePosition = default;
-            for (int index = 0; index < snapCandidateBuffer.Count; index++)
-            {
-                GridCoordinate candidateAnchor = snapCandidateBuffer[index];
-                if (requireAllMembersCanonical &&
-                    !board.WouldJointGroupRemainCanonical(piece, candidateAnchor, alignmentStride))
-                {
-                    continue;
-                }
-
-                // Snapping is only presentation alignment after the player has
-                // traversed a valid path. It may not complete a blocked path or
-                // move through a corner that the active drag could not cross.
-                if (!board.CanTraversePieceGroupTo(piece, candidateAnchor))
-                    continue;
-
-                if (!board.TryMovePieceOnGrid(piece, candidateAnchor, out _))
-                    continue;
-
-                GridCoordinate snappedPivot = new GridCoordinate(
-                    candidateAnchor.X - model.PivotOffset.X,
-                    candidateAnchor.Y - model.PivotOffset.Y);
-                releasePosition = GravityLevelGridCoordinates.FineCellToWorld(level, snappedPivot);
-                return true;
-            }
-
-            return false;
-        }
-
         private bool TryRestoreDragEndFallback(
             PuzzlePiece piece,
             IReadOnlyList<PuzzlePiece> groupPieces,
@@ -2551,36 +2490,21 @@ namespace GravityPuzzle
                 return false;
 
             int alignmentStride = AlignmentStride(level);
-            bool committed = false;
-            if (hasLastCanonicalDragAnchor &&
-                GridReleaseSnapPlanner.IsCanonicalAnchor(lastCanonicalDragAnchor, alignmentStride) &&
-                board.CanTraversePieceGroupTo(piece, lastCanonicalDragAnchor) &&
-                TryRestoreGridRelease(piece, lastCanonicalDragAnchor, out _))
-            {
-                committed = true;
-            }
-            else if (hasSelectedPieceStartAnchor &&
-                     GridReleaseSnapPlanner.IsCanonicalAnchor(selectedPieceStartAnchor, alignmentStride) &&
-                     board.CanTraversePieceGroupTo(piece, selectedPieceStartAnchor) &&
-                     TryRestoreGridRelease(piece, selectedPieceStartAnchor, out _))
-            {
-                committed = true;
-            }
-            else if (TryRestoreGridRelease(piece, currentAnchor, out _))
-            {
-                committed = true;
-                if (alignmentStride > 1 &&
-                    !GridReleaseSnapPlanner.IsCanonicalAnchor(currentAnchor, alignmentStride))
-                {
-                    Debug.LogWarning(
-                        $"[GridAlignment] All canonical snap candidates failed for '{piece.name}'; " +
-                        $"holding ({currentAnchor.X},{currentAnchor.Y}) until a snap retry succeeds (subdivisions={alignmentStride}).",
-                        piece);
-                }
-            }
-
-            if (!committed)
+            ReleaseFallbackOutcome outcome = board.TryRestoreDragEndFallback(
+                piece,
+                alignmentStride,
+                dragSession,
+                out _);
+            if (outcome == ReleaseFallbackOutcome.Failed)
                 return false;
+
+            if (outcome == ReleaseFallbackOutcome.HeldOffCanonical)
+            {
+                Debug.LogWarning(
+                    $"[GridAlignment] All canonical snap candidates failed for '{piece.name}'; " +
+                    $"holding ({currentAnchor.X},{currentAnchor.Y}) until a snap retry succeeds (subdivisions={alignmentStride}).",
+                    piece);
+            }
 
             if (isCombined)
             {
@@ -2598,23 +2522,6 @@ namespace GravityPuzzle
             }
 
             return true;
-        }
-
-        private void TryRecordCanonicalDragAnchor(
-            PrototypeBoard board,
-            PuzzlePiece piece,
-            GridCoordinate candidateAnchor,
-            int alignmentStride)
-        {
-            if (board == null || piece == null)
-                return;
-
-            if (GridReleaseSnapPlanner.IsCanonicalAnchor(candidateAnchor, alignmentStride) &&
-                board.AreAllJointGroupMembersCanonical(piece, alignmentStride))
-            {
-                lastCanonicalDragAnchor = candidateAnchor;
-                hasLastCanonicalDragAnchor = true;
-            }
         }
 
         private static int AlignmentStride(GravityLevelDefinition level)
@@ -2755,31 +2662,6 @@ namespace GravityPuzzle
                 $"at ({model.Anchor.X},{model.Anchor.Y}) after {phase} (subdivisions={stride}).",
                 piece);
 #endif
-        }
-
-        private static bool TryRestoreGridRelease(
-            PuzzlePiece piece,
-            GridCoordinate restoreAnchor,
-            out Vector2 restorePosition)
-        {
-            restorePosition = default;
-            LevelBoardSnapshot snapshot;
-            PieceModel model;
-            if (!TryGetSnapshotPiece(piece, out snapshot, out model) ||
-                PrototypeBoard.Active == null)
-                return false;
-
-            GravityLevelDefinition activeLevel = GravityLevelRuntime.FindLevelToPlay();
-            GridPlacementResult placementResult;
-            if (activeLevel == null ||
-                !PrototypeBoard.Active.TryMovePieceOnGrid(piece, restoreAnchor, out placementResult))
-                return false;
-
-            GridCoordinate restorePivot = new GridCoordinate(
-                restoreAnchor.X - model.PivotOffset.X,
-                restoreAnchor.Y - model.PivotOffset.Y);
-            restorePosition = GravityLevelGridCoordinates.FineCellToWorld(activeLevel, restorePivot);
-            return true;
         }
 
         private static GridCoordinate WorldToNearestFineCell(

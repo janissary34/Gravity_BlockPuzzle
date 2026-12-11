@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Editor;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Pieces;
+using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Presentation.Views;
 using NUnit.Framework;
 using UnityEditor;
@@ -224,6 +227,129 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(LevelBoardSnapshotRuntimeValidator.ValidateRopeScissorLinks(level, null), Is.Zero);
         }
 
+        [Test]
+        public void EditorSelector_HidesAndBlocksScissorsAlreadyLinkedToAnotherRope()
+        {
+            GravityLevelDefinition level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+            cleanup.Add(level);
+            PieceDefinition ropeA = Piece("rA", PieceSpecialBlockType.Rope);
+            ropeA.ropeScissorPieceIds = new List<string> { "s1" };
+            PieceDefinition ropeB = Piece("rB", PieceSpecialBlockType.Rope);
+            PieceDefinition s1 = Piece("s1", PieceSpecialBlockType.Scissor);
+            PieceDefinition s2 = Piece("s2", PieceSpecialBlockType.Scissor);
+            level.pieces = new List<PieceDefinition> { ropeA, ropeB, s1, s2 };
+
+            Assert.That(GravityLevelEditorWindow.IsScissorLinkedToAnotherRope(level, ropeB, "s1", out string ownerName), Is.True);
+            Assert.That(ownerName, Is.EqualTo("rA"));
+            Assert.That(GravityLevelEditorWindow.CanShowScissorInRopeMenu(level, ropeB, s1), Is.False);
+            Assert.That(GravityLevelEditorWindow.CanAddRopeScissor(level, ropeB, s1), Is.False);
+
+            Assert.That(GravityLevelEditorWindow.CanShowScissorInRopeMenu(level, ropeB, s2), Is.True);
+            Assert.That(GravityLevelEditorWindow.CanAddRopeScissor(level, ropeB, s2), Is.True);
+
+            // Own rope keeps the entry (shown disabled as "(linked)") while still preventing duplicates.
+            Assert.That(GravityLevelEditorWindow.CanShowScissorInRopeMenu(level, ropeA, s1), Is.True);
+            Assert.That(GravityLevelEditorWindow.CanAddRopeScissor(level, ropeA, s1), Is.False);
+
+            ropeA.ropeScissorPieceIds.Clear();
+            Assert.That(GravityLevelEditorWindow.CanShowScissorInRopeMenu(level, ropeB, s1), Is.True);
+            Assert.That(GravityLevelEditorWindow.CanAddRopeScissor(level, ropeB, s1), Is.True);
+        }
+
+        [Test]
+        public void LockedTapUnlockSources_ExcludeFrozenAndRevealContainedScissorsAndKeys()
+        {
+            GameObject boardGo = Track(new GameObject("UnlockSourceFilterBoard"));
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+
+            GravityLevelDefinition level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+            cleanup.Add(level);
+            level.boardColumns = 4;
+            level.boardRows = 4;
+            level.subdivisions = 1;
+            level.boxes.Add(new BoxRevealDefinition
+            {
+                areaId = "box-1",
+                bounds = new RevealAreaBounds { origin = new Vector2Int(2, 0), size = new Vector2Int(2, 2) },
+                targetShredCount = 1
+            });
+
+            GravityBoardGrid grid = new GravityBoardGrid(4, 4);
+            var cell = new List<GridCoordinate> { new GridCoordinate(0, 0) };
+            PieceModel ropeModel = new PieceModel(1, new GridCoordinate(0, 0), default, cell);
+            PieceModel frozenScissorModel = new PieceModel(2, new GridCoordinate(0, 1), default, cell);
+            PieceModel boxedScissorModel = new PieceModel(3, new GridCoordinate(2, 0), default, cell);
+            PieceModel visibleScissorModel = new PieceModel(4, new GridCoordinate(0, 2), default, cell);
+            PieceModel lockModel = new PieceModel(5, new GridCoordinate(1, 0), default, cell);
+            PieceModel frozenKeyModel = new PieceModel(6, new GridCoordinate(1, 1), default, cell);
+            PieceModel boxedKeyModel = new PieceModel(7, new GridCoordinate(3, 0), default, cell);
+            PieceModel visibleKeyModel = new PieceModel(8, new GridCoordinate(1, 2), default, cell);
+
+            PieceModel[] allModels =
+            {
+                ropeModel, frozenScissorModel, boxedScissorModel, visibleScissorModel,
+                lockModel, frozenKeyModel, boxedKeyModel, visibleKeyModel
+            };
+            for (int i = 0; i < allModels.Length; i++)
+                grid.TryPlace(allModels[i]);
+
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel>(allModels),
+                new List<LevelBoardSnapshotIssue>());
+            board.InitializeBoardSnapshot(snapshot);
+            RevealAreaCoordinator revealCoordinator = new RevealAreaCoordinator();
+            board.ConfigureRevealAreas(revealCoordinator);
+            board.InitializeRevealAreas(level);
+
+            PuzzlePiece ropePiece = CreateConfiguredPiece("Rope", 1, PieceSpecialBlockType.Rope,
+                ropeScissorIds: new[] { "s-frozen", "s-boxed", "s-visible" });
+            PuzzlePiece frozenScissor = CreateConfiguredPiece("FrozenScissor", 2, PieceSpecialBlockType.Scissor,
+                frozenMoveCount: 1, scissorLinkId: "s-frozen");
+            PuzzlePiece boxedScissor = CreateConfiguredPiece("BoxedScissor", 3, PieceSpecialBlockType.Scissor,
+                scissorLinkId: "s-boxed");
+            PuzzlePiece visibleScissor = CreateConfiguredPiece("VisibleScissor", 4, PieceSpecialBlockType.Scissor,
+                scissorLinkId: "s-visible");
+
+            PuzzlePiece lockPiece = CreateConfiguredPiece("Lock", 5, PieceSpecialBlockType.Lock,
+                keyLinkId: "k-shared");
+            PuzzlePiece frozenKey = CreateConfiguredPiece("FrozenKey", 6, PieceSpecialBlockType.Key,
+                frozenMoveCount: 1, keyLinkId: "k-shared");
+            PuzzlePiece boxedKey = CreateConfiguredPiece("BoxedKey", 7, PieceSpecialBlockType.Key,
+                keyLinkId: "k-shared");
+            PuzzlePiece visibleKey = CreateConfiguredPiece("VisibleKey", 8, PieceSpecialBlockType.Key,
+                keyLinkId: "k-shared");
+
+            List<string> ropeIdBuffer = new List<string>(4);
+            HashSet<PuzzlePiece> results = new HashSet<PuzzlePiece>();
+
+            PuzzleDragController.CollectMatchingScissorPieces(board, ropePiece, ropeIdBuffer, results);
+            Assert.That(results, Is.EquivalentTo(new[] { visibleScissor }));
+
+            // Direct pulse call on a frozen Scissor must stay suppressed.
+            frozenScissor.PlayUnlockSourcePulse();
+            Assert.That(GetPrivateBool(frozenScissor, "isUnlockPulseActive"), Is.False);
+
+            results.Clear();
+            PuzzleDragController.CollectMatchingKeyPieces(board, lockPiece, results);
+            Assert.That(results, Is.EquivalentTo(new[] { visibleKey }));
+
+            frozenKey.PlayUnlockSourcePulse();
+            Assert.That(GetPrivateBool(frozenKey, "isUnlockPulseActive"), Is.False);
+
+            // Once Ice thaws, those sources become visible for locked-tap feedback.
+            frozenScissor.RefreshFreezeState(1);
+            frozenKey.RefreshFreezeState(1);
+
+            results.Clear();
+            PuzzleDragController.CollectMatchingScissorPieces(board, ropePiece, ropeIdBuffer, results);
+            Assert.That(results, Is.EquivalentTo(new[] { frozenScissor, visibleScissor }));
+
+            results.Clear();
+            PuzzleDragController.CollectMatchingKeyPieces(board, lockPiece, results);
+            Assert.That(results, Is.EquivalentTo(new[] { frozenKey, visibleKey }));
+        }
+
         // ------------------------------------------------------------ Presentation
 
         [Test]
@@ -320,6 +446,79 @@ namespace GravityPuzzle.Tests.Editor
         {
             cleanup.Add(obj);
             return obj;
+        }
+
+        private PuzzlePiece CreateConfiguredPiece(
+            string name,
+            int sourceId,
+            PieceSpecialBlockType type,
+            int frozenMoveCount = 0,
+            string keyLinkId = null,
+            string scissorLinkId = null,
+            IReadOnlyList<string> ropeScissorIds = null)
+        {
+            GameObject go = Track(new GameObject(name));
+            PuzzlePiece piece = go.AddComponent<PuzzlePiece>();
+            RopeScissorRuntimeSetup ropeSetup = new RopeScissorRuntimeSetup(
+                scissorLinkId,
+                Color.white,
+                ropeScissorIds,
+                null,
+                null,
+                1f,
+                null,
+                .1f,
+                .1f,
+                1f,
+                null);
+            piece.Configure(new PieceRuntimeSetup(
+                sourceId,
+                1,
+                Color.white,
+                null,
+                new List<BoxCollider2D>(),
+                new List<SpriteRenderer>(),
+                null,
+                Color.white,
+                Color.white,
+                null,
+                1f,
+                null,
+                4,
+                frozenMoveCount,
+                null,
+                1f,
+                Color.black,
+                Color.white,
+                .2f,
+                Vector2.zero,
+                50,
+                type,
+                10f,
+                null,
+                1f,
+                Color.red,
+                Color.white,
+                .2f,
+                Vector2.zero,
+                50,
+                keyLinkId,
+                null,
+                null,
+                1f,
+                null,
+                Color.white,
+                ropeSetup));
+            return piece;
+        }
+
+        private static bool GetPrivateBool(object instance, string fieldName)
+        {
+            var field = instance.GetType().GetField(
+                fieldName,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Expected field '{fieldName}'.");
+            return (bool)field.GetValue(instance);
         }
 
         private static PieceDefinition Piece(string id, PieceSpecialBlockType type)

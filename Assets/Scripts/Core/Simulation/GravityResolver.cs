@@ -15,6 +15,8 @@ namespace GravityPuzzle.Core.Simulation
     /// </summary>
     public sealed class GravityResolver
     {
+        private static readonly GridCoordinate Down = new GridCoordinate(0, -1);
+
         private readonly IBoardRuleQueries rules;
         private readonly Func<PieceModel, GridCoordinate, bool> canMovePiece;
         private readonly List<int> groupMemberIds = new List<int>();
@@ -26,6 +28,7 @@ namespace GravityPuzzle.Core.Simulation
         private readonly List<GridCoordinate> selectedTargets = new List<GridCoordinate>();
         // A list, not a set: lookups stay deterministic and the count is small.
         private readonly List<int> rejectedPieceIds = new List<int>();
+        private readonly HashSet<int> coupledMemberIds = new HashSet<int>();
 
         public GravityResolver(IBoardRuleQueries rules)
         {
@@ -88,10 +91,23 @@ namespace GravityPuzzle.Core.Simulation
 
         // Picks the group with the lowest landing row; the smallest piece id
         // breaks ties. Lower landings commit first so they open space above.
+        // When no single joint group can fall on its own, a second pass couples
+        // mutually supporting eligible pieces (for example a 1x1 piece resting
+        // inside a C-shaped joint group) so the whole stack drops together.
         private bool TrySelectLowestLandingGroup(
             LevelBoardSnapshot snapshot,
             PieceJointGraph joints,
             int alignmentStride)
+        {
+            return TrySelectLowestGroup(snapshot, joints, alignmentStride, coupleSupportedBlockers: false) ||
+                   TrySelectLowestGroup(snapshot, joints, alignmentStride, coupleSupportedBlockers: true);
+        }
+
+        private bool TrySelectLowestGroup(
+            LevelBoardSnapshot snapshot,
+            PieceJointGraph joints,
+            int alignmentStride,
+            bool coupleSupportedBlockers)
         {
             ClearSelection();
             int selectedLandingY = int.MaxValue;
@@ -100,12 +116,11 @@ namespace GravityPuzzle.Core.Simulation
             for (int index = 0; index < pieces.Count; index++)
             {
                 PieceModel piece = pieces[index];
-                if (!IsEligible(piece) ||
-                    !TryCollectEligibleGroup(snapshot, joints, piece) ||
-                    !TryPlanGroupFall(snapshot.Grid, alignmentStride))
-                {
+                bool collected = coupleSupportedBlockers
+                    ? TryCollectCoupledFallGroup(snapshot, joints, piece)
+                    : IsEligible(piece) && TryCollectEligibleGroup(snapshot, joints, piece);
+                if (!collected || !TryPlanGroupFall(snapshot.Grid, alignmentStride))
                     continue;
-                }
 
                 int landingY = int.MaxValue;
                 int pieceId = int.MaxValue;
@@ -171,6 +186,101 @@ namespace GravityPuzzle.Core.Simulation
                     return false;
                 }
 
+                groupModels.Add(member);
+            }
+
+            return true;
+        }
+
+        private bool TryCollectCoupledFallGroup(
+            LevelBoardSnapshot snapshot,
+            PieceJointGraph joints,
+            PieceModel seedPiece)
+        {
+            if (!IsEligible(seedPiece) || !TryCollectEligibleGroup(snapshot, joints, seedPiece))
+                return false;
+
+            coupledMemberIds.Clear();
+            for (int index = 0; index < groupModels.Count; index++)
+                coupledMemberIds.Add(groupModels[index].Id);
+
+            GravityBoardGrid grid = snapshot.Grid;
+            for (int modelIndex = 0; modelIndex < groupModels.Count; modelIndex++)
+            {
+                PieceModel member = groupModels[modelIndex];
+                GridCoordinate downAnchor = member.Anchor.Offset(Down);
+                if (!canMovePiece(member, downAnchor))
+                {
+                    groupModels.Clear();
+                    return false;
+                }
+
+                IReadOnlyList<GridCoordinate> localCells = member.LocalCells;
+                for (int cellIndex = 0; cellIndex < localCells.Count; cellIndex++)
+                {
+                    GridCoordinate targetCell = new GridCoordinate(
+                        downAnchor.X + localCells[cellIndex].X,
+                        downAnchor.Y + localCells[cellIndex].Y);
+                    if (!grid.IsInside(targetCell))
+                    {
+                        groupModels.Clear();
+                        return false;
+                    }
+
+                    GridCellState state = grid.GetCellState(targetCell);
+                    if (state == GridCellState.Empty)
+                        continue;
+
+                    if (state != GridCellState.Occupied ||
+                        !grid.TryGetOccupantId(targetCell, out int occupantId))
+                    {
+                        groupModels.Clear();
+                        return false;
+                    }
+
+                    if (coupledMemberIds.Contains(occupantId))
+                        continue;
+
+                    if (!snapshot.TryGetPiece(occupantId, out PieceModel blocker) ||
+                        !IsEligible(blocker) ||
+                        !TryAppendEligibleJointGroup(snapshot, joints, blocker))
+                    {
+                        groupModels.Clear();
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private bool TryAppendEligibleJointGroup(
+            LevelBoardSnapshot snapshot,
+            PieceJointGraph joints,
+            PieceModel piece)
+        {
+            if (joints != null)
+                joints.CollectGroupMembers(piece.Id, groupMemberIds);
+            else
+                groupMemberIds.Clear();
+
+            if (groupMemberIds.Count == 0)
+            {
+                if (coupledMemberIds.Add(piece.Id))
+                    groupModels.Add(piece);
+                return true;
+            }
+
+            for (int index = 0; index < groupMemberIds.Count; index++)
+            {
+                int memberId = groupMemberIds[index];
+                if (coupledMemberIds.Contains(memberId))
+                    continue;
+
+                if (!snapshot.TryGetPiece(memberId, out PieceModel member) || !IsEligible(member))
+                    return false;
+
+                coupledMemberIds.Add(memberId);
                 groupModels.Add(member);
             }
 
