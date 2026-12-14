@@ -110,8 +110,8 @@ queue, drag, or targeting logic owns it after that release.
 
 Grid drag, gravity presentation, and release snap are transform-owned by
 `PieceGridFallView`; they do not tween the non-simulated grid Rigidbody2D. Active dragging tracks sub-cell offset within `(-1, 1)` fine cells in pure
-integer fixed-point `1/1024` ticks via `Core/Simulation/DragMoveResolver` +
-`DragSessionState` so a piece steps onto a fine cell at `±1024` ticks without
+integer fixed-point `1/65536` ticks via `Core/Simulation/DragMoveResolver` +
+`DragSessionState` so a piece steps onto a fine cell at `±65536` ticks without
 visual snaps or float drift, applies bounded `1:1` corner beveling around
 blocked diagonals and adjacent `±1` fine-cell corridor openings (so 1-block pieces
 glide smoothly into exact 1-block gaps without snapping or catching), and shows a

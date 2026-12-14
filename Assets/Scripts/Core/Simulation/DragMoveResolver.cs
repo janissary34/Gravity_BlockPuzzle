@@ -8,7 +8,7 @@ namespace GravityPuzzle.Core.Simulation
     /// <summary>
     /// Pure C# drag-stepping, 1:1 corner-beveling, legal sub-cell clamping, and
     /// orthogonal group-traversal resolver. All sub-cell remainders are integer
-    /// 1/1024 fine-cell ticks so move scripts stay independent of frame splits.
+    /// 1/65536 fine-cell ticks so move scripts stay independent of frame splits.
     /// </summary>
     public sealed class DragMoveResolver
     {

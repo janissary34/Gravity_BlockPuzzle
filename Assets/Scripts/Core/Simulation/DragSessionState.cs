@@ -5,15 +5,15 @@ namespace GravityPuzzle.Core.Simulation
 {
     /// <summary>
     /// Deterministic drag state for one held piece or combined group.
-    /// Sub-cell progress uses exact 1/1024 fine-cell integer ticks so multi-frame
+    /// Sub-cell progress uses exact 1/65536 fine-cell integer ticks so multi-frame
     /// pointer deltas produce identical grid outcomes across frame rates and CPUs.
     /// </summary>
     public struct DragSessionState
     {
-        public const int FixedScale = 1024;
+        public const int FixedScale = 65536;
         public const int FineCellThresholdTicks = FixedScale;
         public const int ClampedMaxRemainderTicks = FixedScale - 1;
-        public const int AxisDeadzoneTicks = 20;
+        public const int AxisDeadzoneTicks = 1310;
         public const int MaxSubSteps = 256;
 
         public bool HasSession;

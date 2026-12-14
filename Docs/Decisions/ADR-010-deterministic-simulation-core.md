@@ -73,11 +73,11 @@ different board.
     reveal content remains, keeping `WinPanel`/voxel presentations unobstructed.
 * `DragMoveResolver`, `DragSessionState`, and `ReleaseSnapResolver`
   (`Core/Simulation`) own fine-grid drag stepping, `1:1` blocked-axis corner
-  beveling (`AxisDeadzoneTicks = 20`), overhanging corner handling, legal
+  beveling (`AxisDeadzoneTicks = 1310`), overhanging corner handling, legal
   remainder clamping, orthogonal group traversal (`CanTraverseGroupTo`),
   canonical release snapping, fallback restoration, and pending canonical
-  resettle rules using exact `1/1024` fine-cell integer fixed-point ticks
-  (`DragSessionState.FixedScale = 1024`) with zero floating-point accumulation
+  resettle rules using exact `1/65536` fine-cell integer fixed-point ticks
+  (`DragSessionState.FixedScale = 65536`) with zero floating-point accumulation
   drift across frame splits. `PuzzleDragController` adapts Unity pointer deltas
   into fixed ticks and renders sub-cell offsets purely as presentation.
 * Determinism is guaranteed at the move-script level: the same fine-cell or

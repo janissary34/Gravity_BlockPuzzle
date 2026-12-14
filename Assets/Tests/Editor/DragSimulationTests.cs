@@ -11,12 +11,12 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void DragDelta_SingleLargeStepVsManySmallSteps_ProduceIdenticalFinalState()
         {
-            RunDeltaScript(new[] { (3000L, 1700L) }, out GridCoordinate singleStepAnchor, out DragSessionState singleStepState);
+            RunDeltaScript(new[] { (150000L, 85000L) }, out GridCoordinate singleStepAnchor, out DragSessionState singleStepState);
             RunDeltaScript(
                 new[]
                 {
-                    (300L, 170L), (300L, 170L), (300L, 170L), (300L, 170L), (300L, 170L),
-                    (300L, 170L), (300L, 170L), (300L, 170L), (300L, 170L), (300L, 170L),
+                    (15000L, 8500L), (15000L, 8500L), (15000L, 8500L), (15000L, 8500L), (15000L, 8500L),
+                    (15000L, 8500L), (15000L, 8500L), (15000L, 8500L), (15000L, 8500L), (15000L, 8500L),
                 },
                 out GridCoordinate multiStepAnchor,
                 out DragSessionState multiStepState);
@@ -25,21 +25,21 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(singleStepAnchor, Is.EqualTo(new GridCoordinate(2, 1)));
             Assert.That(multiStepState.RemainderTicksX, Is.EqualTo(singleStepState.RemainderTicksX));
             Assert.That(multiStepState.RemainderTicksY, Is.EqualTo(singleStepState.RemainderTicksY));
-            Assert.That(singleStepState.RemainderTicksX, Is.EqualTo(952L));
-            Assert.That(singleStepState.RemainderTicksY, Is.EqualTo(676L));
+            Assert.That(singleStepState.RemainderTicksX, Is.EqualTo(150000L - 2L * DragSessionState.FixedScale));
+            Assert.That(singleStepState.RemainderTicksY, Is.EqualTo(85000L - 1L * DragSessionState.FixedScale));
         }
 
         [Test]
         public void DragDelta_BlockedAxisBevel_FunnelsPastDeadzoneAndIgnoresWithinDeadzone()
         {
-            // Blocker sits to the right at X=4..7, Y=0..3, leaving an opening above at Y=4..7.
+            // Blocker sits at X=4..7, Y=0..3 while the 4x4 piece starts at (0, 3), leaving a 1-fine-cell corner lip to Y=4.
             SetupBlockerCorridor(out GravityBoardGrid grid, out LevelBoardSnapshot snapshot, out PieceModel piece);
             Assert.That(piece.TrySetState(PieceState.Dragging), Is.True);
 
             FakeDragRules rules = new FakeDragRules();
             DragMoveResolver resolver = new DragMoveResolver(rules);
 
-            // At Y lean = 20 ticks (<= AxisDeadzoneTicks), pushing right into the blocker must not funnel upward.
+            // At Y lean = AxisDeadzoneTicks (1310), pushing right into the blocker must not funnel upward.
             DragSessionState deadzoneSession = default;
             deadzoneSession.Begin(piece.Id, piece.Anchor, hasStartAnchor: true);
             Assert.That(
@@ -59,16 +59,16 @@ namespace GravityPuzzle.Tests.Editor
                     null,
                     alignmentStride: 4,
                     piece,
-                    deltaTicksX: 500,
+                    deltaTicksX: DragSessionState.FixedScale / 2,
                     deltaTicksY: 0,
                     ref deadzoneSession,
                     out bool steppedInDeadzone),
                 Is.True);
             Assert.That(steppedInDeadzone, Is.False);
-            Assert.That(piece.Anchor, Is.EqualTo(new GridCoordinate(0, 0)));
+            Assert.That(piece.Anchor, Is.EqualTo(new GridCoordinate(0, 3)));
             Assert.That(deadzoneSession.RemainderTicksY, Is.EqualTo(DragSessionState.AxisDeadzoneTicks));
 
-            // Leaning past deadzone (> 20 ticks) and pushing right funnels 1:1 upward and clears the corner.
+            // Leaning past deadzone (> AxisDeadzoneTicks) and pushing right funnels 1:1 upward and clears the corner.
             DragSessionState funnelSession = default;
             funnelSession.Begin(piece.Id, piece.Anchor, hasStartAnchor: true);
             Assert.That(
@@ -88,7 +88,7 @@ namespace GravityPuzzle.Tests.Editor
                     null,
                     alignmentStride: 4,
                     piece,
-                    deltaTicksX: 1024 * 4,
+                    deltaTicksX: DragSessionState.FixedScale * 4,
                     deltaTicksY: 0,
                     ref funnelSession,
                     out bool steppedPastDeadzone),
@@ -121,10 +121,10 @@ namespace GravityPuzzle.Tests.Editor
 
             // Lean partially along +X (still legal), then push diagonal into corner (+X, +Y).
             Assert.That(
-                resolver.TryApplyDragDeltaFixed(snapshot, null, 4, piece, 512, 0, ref session, out _),
+                resolver.TryApplyDragDeltaFixed(snapshot, null, 4, piece, DragSessionState.FixedScale / 2, 0, ref session, out _),
                 Is.True);
             Assert.That(
-                resolver.TryApplyDragDeltaFixed(snapshot, null, 4, piece, 1024, 1024, ref session, out _),
+                resolver.TryApplyDragDeltaFixed(snapshot, null, 4, piece, DragSessionState.FixedScale, DragSessionState.FixedScale, ref session, out _),
                 Is.True);
 
             // Piece must never overlap the diagonal blocked cell at (8, 8).
@@ -213,21 +213,22 @@ namespace GravityPuzzle.Tests.Editor
         {
             GravityBoardGrid grid = new GravityBoardGrid(12, 8);
             PieceModel held = new PieceModel(1, new GridCoordinate(2, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
-            PieceModel leftBlocker = new PieceModel(2, new GridCoordinate(0, 4), new GridCoordinate(0, 0), CreateBoxCells(2, 4));
             PieceModel rightBlocker = new PieceModel(3, new GridCoordinate(6, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
 
-            // Block canonical X=0,Y=0 and X=4,Y=0 by placing pieces / walls in both directions.
+            // Block left wall (X=0..1, Y=0..3) and full ceiling (Y=4..7) so canonical X=0 and upward rows are unreachable.
             for (int y = 0; y < 4; y++)
             for (int x = 0; x < 2; x++)
                 grid.SetBlocked(new GridCoordinate(x, y));
+            for (int y = 4; y < 8; y++)
+            for (int x = 0; x < 12; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
             Assert.That(grid.TryPlace(held), Is.True);
-            Assert.That(grid.TryPlace(leftBlocker), Is.True);
             Assert.That(grid.TryPlace(rightBlocker), Is.True);
             Assert.That(held.TrySetState(PieceState.Dragging), Is.True);
 
             LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
                 grid,
-                new List<PieceModel> { held, leftBlocker, rightBlocker },
+                new List<PieceModel> { held, rightBlocker },
                 new List<LevelBoardSnapshotIssue>());
             FakeDragRules rules = new FakeDragRules();
             DragMoveResolver dragResolver = new DragMoveResolver(rules);
@@ -297,14 +298,14 @@ namespace GravityPuzzle.Tests.Editor
             session.Begin(left.Id, left.Anchor, hasStartAnchor: true);
             dragResolver.TryRecordCanonicalAnchor(snapshot, joints, 4, left, left.Anchor, ref session);
 
-            // Drag right by 3 fine cells + 512 ticks (= 3.5 fine cells).
+            // Drag right by 3.5 fine cells.
             Assert.That(
                 dragResolver.TryApplyDragDeltaFixed(
                     snapshot,
                     joints,
                     alignmentStride: 4,
                     left,
-                    deltaTicksX: 3 * 1024 + 512,
+                    deltaTicksX: 3L * DragSessionState.FixedScale + DragSessionState.FixedScale / 2,
                     deltaTicksY: 0,
                     ref session,
                     out bool moved),
@@ -378,7 +379,7 @@ namespace GravityPuzzle.Tests.Editor
             for (int x = 4; x < 8; x++)
                 grid.SetBlocked(new GridCoordinate(x, y));
 
-            piece = new PieceModel(1, new GridCoordinate(0, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            piece = new PieceModel(1, new GridCoordinate(0, 3), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
             Assert.That(grid.TryPlace(piece), Is.True);
             snapshot = new LevelBoardSnapshot(
                 grid,
