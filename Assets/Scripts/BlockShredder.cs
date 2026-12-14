@@ -1338,7 +1338,9 @@ namespace GravityPuzzle
                 for (int rendererIndex = 0; rendererIndex < pieceRenderers.Length; rendererIndex++)
                 {
                     SpriteRenderer r = pieceRenderers[rendererIndex];
-                    if (r == null || !r.enabled || r.gameObject.name.StartsWith("Selected Fill") || r.gameObject.name.StartsWith("White Selection"))
+                    if (r == null || !r.enabled ||
+                        r.gameObject.name.StartsWith("Selected Fill", StringComparison.Ordinal) ||
+                        r.gameObject.name.StartsWith("White Selection", StringComparison.Ordinal))
                         continue;
 
                     // Voxel shards are handled by the dedicated pooled-shard

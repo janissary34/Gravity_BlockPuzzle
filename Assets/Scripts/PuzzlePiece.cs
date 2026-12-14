@@ -314,10 +314,11 @@ namespace GravityPuzzle
         // so every board piece remains readable above the world dimmer.
         private bool isBoosterTargetingForeground;
         private int boosterTargetingForegroundSortingOrder;
-        private SpriteRenderer[] targetingForegroundRenderers;
-        private int[] targetingForegroundOriginalSortingOrders;
-        private TextMeshPro[] targetingForegroundTexts;
-        private int[] targetingForegroundTextOriginalSortingOrders;
+        private readonly List<SpriteRenderer> targetingForegroundRenderers = new List<SpriteRenderer>(16);
+        private readonly List<int> targetingForegroundOriginalSortingOrders = new List<int>(16);
+        private readonly List<TextMeshPro> targetingForegroundTexts = new List<TextMeshPro>(4);
+        private readonly List<int> targetingForegroundTextOriginalSortingOrders = new List<int>(4);
+        private bool hasTargetingForegroundApplied;
         private bool destructionReported;
         private bool mapExitCountersCommitted;
         private bool iceReleaseAnimating;
@@ -2190,86 +2191,70 @@ namespace GravityPuzzle
 
         private void ApplyTargetingForegroundSorting(int sortingOrder)
         {
-            if (targetingForegroundRenderers == null)
+            if (!hasTargetingForegroundApplied)
             {
-                SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>(true);
-                if (renderers != null && renderers.Length > 0)
+                GetComponentsInChildren(true, targetingForegroundRenderers);
+                targetingForegroundOriginalSortingOrders.Clear();
+                for (int i = 0; i < targetingForegroundRenderers.Count; i++)
                 {
-                    targetingForegroundRenderers = renderers;
-                    targetingForegroundOriginalSortingOrders = new int[renderers.Length];
-                    for (int i = 0; i < renderers.Length; i++)
-                    {
-                        SpriteRenderer renderer = renderers[i];
-                        if (renderer != null)
-                            targetingForegroundOriginalSortingOrders[i] = renderer.sortingOrder;
-                    }
+                    SpriteRenderer renderer = targetingForegroundRenderers[i];
+                    targetingForegroundOriginalSortingOrders.Add(renderer != null ? renderer.sortingOrder : 0);
                 }
 
-                TextMeshPro[] texts = GetComponentsInChildren<TextMeshPro>(true);
-                if (texts != null && texts.Length > 0)
+                GetComponentsInChildren(true, targetingForegroundTexts);
+                targetingForegroundTextOriginalSortingOrders.Clear();
+                for (int i = 0; i < targetingForegroundTexts.Count; i++)
                 {
-                    targetingForegroundTexts = texts;
-                    targetingForegroundTextOriginalSortingOrders = new int[texts.Length];
-                    for (int i = 0; i < texts.Length; i++)
-                    {
-                        TextMeshPro text = texts[i];
-                        if (text != null && text.renderer != null)
-                            targetingForegroundTextOriginalSortingOrders[i] = text.renderer.sortingOrder;
-                    }
+                    TextMeshPro text = targetingForegroundTexts[i];
+                    targetingForegroundTextOriginalSortingOrders.Add(
+                        text != null && text.renderer != null ? text.renderer.sortingOrder : 0);
                 }
+
+                hasTargetingForegroundApplied = true;
             }
 
             int targetOrder = Mathf.Max(0, sortingOrder - 1);
-            if (targetingForegroundRenderers != null)
+            for (int i = 0; i < targetingForegroundRenderers.Count; i++)
             {
-                for (int i = 0; i < targetingForegroundRenderers.Length; i++)
-                {
-                    SpriteRenderer renderer = targetingForegroundRenderers[i];
-                    if (renderer != null && renderer.transform.IsChildOf(transform))
-                        renderer.sortingOrder = targetOrder;
-                }
+                SpriteRenderer renderer = targetingForegroundRenderers[i];
+                if (renderer != null && renderer.transform.IsChildOf(transform))
+                    renderer.sortingOrder = targetOrder;
             }
 
-            if (targetingForegroundTexts != null)
+            for (int i = 0; i < targetingForegroundTexts.Count; i++)
             {
-                for (int i = 0; i < targetingForegroundTexts.Length; i++)
-                {
-                    TextMeshPro text = targetingForegroundTexts[i];
-                    if (text != null && text.renderer != null && text.transform.IsChildOf(transform))
-                        text.renderer.sortingOrder = targetOrder;
-                }
+                TextMeshPro text = targetingForegroundTexts[i];
+                if (text != null && text.renderer != null && text.transform.IsChildOf(transform))
+                    text.renderer.sortingOrder = targetOrder;
             }
         }
 
         private void RestoreTargetingForegroundSorting()
         {
-            if (targetingForegroundRenderers != null && targetingForegroundOriginalSortingOrders != null)
+            if (!hasTargetingForegroundApplied)
+                return;
+
+            for (int i = 0; i < targetingForegroundRenderers.Count; i++)
             {
-                for (int i = 0; i < targetingForegroundRenderers.Length; i++)
+                SpriteRenderer renderer = targetingForegroundRenderers[i];
+                if (renderer != null && renderer.transform.IsChildOf(transform) &&
+                    i < targetingForegroundOriginalSortingOrders.Count)
                 {
-                    SpriteRenderer renderer = targetingForegroundRenderers[i];
-                    if (renderer != null && renderer.transform.IsChildOf(transform))
-                    {
-                        renderer.sortingOrder = targetingForegroundOriginalSortingOrders[i];
-                    }
+                    renderer.sortingOrder = targetingForegroundOriginalSortingOrders[i];
                 }
-                targetingForegroundRenderers = null;
-                targetingForegroundOriginalSortingOrders = null;
             }
 
-            if (targetingForegroundTexts != null && targetingForegroundTextOriginalSortingOrders != null)
+            for (int i = 0; i < targetingForegroundTexts.Count; i++)
             {
-                for (int i = 0; i < targetingForegroundTexts.Length; i++)
+                TextMeshPro text = targetingForegroundTexts[i];
+                if (text != null && text.renderer != null && text.transform.IsChildOf(transform) &&
+                    i < targetingForegroundTextOriginalSortingOrders.Count)
                 {
-                    TextMeshPro text = targetingForegroundTexts[i];
-                    if (text != null && text.renderer != null && text.transform.IsChildOf(transform))
-                    {
-                        text.renderer.sortingOrder = targetingForegroundTextOriginalSortingOrders[i];
-                    }
+                    text.renderer.sortingOrder = targetingForegroundTextOriginalSortingOrders[i];
                 }
-                targetingForegroundTexts = null;
-                targetingForegroundTextOriginalSortingOrders = null;
             }
+
+            hasTargetingForegroundApplied = false;
         }
 
         /// <summary>
