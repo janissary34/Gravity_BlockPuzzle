@@ -9,9 +9,6 @@ namespace GravityPuzzle
     [DisallowMultipleComponent]
     public sealed class SettingsPanelButton : MonoBehaviour
     {
-        private const string SoundPreferenceKey = "GravityPuzzle.SoundEnabled";
-        private const string MusicPreferenceKey = "GravityPuzzle.MusicEnabled";
-
         [Header("Authored UI References")]
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private Button settingsButton;
@@ -30,8 +27,8 @@ namespace GravityPuzzle
 
         private void Awake()
         {
-            soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
-            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) == 1;
+            soundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+            musicEnabled = SoundFeedbackRuntime.IsMusicEnabled;
 
             if (settingsButton == null)
                 settingsButton = GetComponent<Button>();
@@ -124,16 +121,14 @@ namespace GravityPuzzle
         public void ToggleSound()
         {
             soundEnabled = !soundEnabled;
-            PlayerPrefs.SetInt(SoundPreferenceKey, soundEnabled ? 1 : 0);
-            PlayerPrefs.Save();
+            SoundFeedbackRuntime.SetSoundPreference(soundEnabled);
             ApplyAudioState();
         }
 
         public void ToggleMusic()
         {
             musicEnabled = !musicEnabled;
-            PlayerPrefs.SetInt(MusicPreferenceKey, musicEnabled ? 1 : 0);
-            PlayerPrefs.Save();
+            SoundFeedbackRuntime.SetMusicPreference(musicEnabled);
             ApplyAudioState();
         }
 

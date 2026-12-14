@@ -13,8 +13,6 @@ namespace GravityPuzzle.Presentation.Views
     [DisallowMultipleComponent]
     public sealed class SettingsPopupView : MonoBehaviour
     {
-        private const string VibrationPreferenceKey = "GravityPuzzle.VibrationEnabled";
-
         [SerializeField] private Button closeButton;
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button quitButton;
@@ -47,9 +45,9 @@ namespace GravityPuzzle.Presentation.Views
 
         private void Awake()
         {
-            soundEnabled = PlayerPrefs.GetInt(SoundFeedbackRuntime.SoundPreferenceKey, 1) == 1;
-            musicEnabled = PlayerPrefs.GetInt(SoundFeedbackRuntime.MusicPreferenceKey, 1) == 1;
-            vibrationEnabled = PlayerPrefs.GetInt(VibrationPreferenceKey, 1) == 1;
+            soundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+            musicEnabled = SoundFeedbackRuntime.IsMusicEnabled;
+            vibrationEnabled = HapticFeedbackRuntime.IsVibrationEnabled;
 
             if (closeButton != null)
                 closeButton.onClick.AddListener(Close);
@@ -123,9 +121,7 @@ namespace GravityPuzzle.Presentation.Views
         private void ToggleSoundVisual()
         {
             soundEnabled = !soundEnabled;
-            PlayerPrefs.SetInt(SoundFeedbackRuntime.SoundPreferenceKey, soundEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-            SoundFeedbackRuntime.NotifyPreferenceChanged(soundEnabled);
+            SoundFeedbackRuntime.SetSoundPreference(soundEnabled);
             RefreshToggleVisuals();
             SoundChanged?.Invoke(soundEnabled);
         }
@@ -133,9 +129,7 @@ namespace GravityPuzzle.Presentation.Views
         private void ToggleMusic()
         {
             musicEnabled = !musicEnabled;
-            PlayerPrefs.SetInt(SoundFeedbackRuntime.MusicPreferenceKey, musicEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-            SoundFeedbackRuntime.NotifyMusicPreferenceChanged(musicEnabled);
+            SoundFeedbackRuntime.SetMusicPreference(musicEnabled);
             RefreshToggleVisuals();
             MusicChanged?.Invoke(musicEnabled);
         }
@@ -143,9 +137,7 @@ namespace GravityPuzzle.Presentation.Views
         private void ToggleVibration()
         {
             vibrationEnabled = !vibrationEnabled;
-            PlayerPrefs.SetInt(VibrationPreferenceKey, vibrationEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-            HapticFeedbackRuntime.NotifyPreferenceChanged(vibrationEnabled);
+            HapticFeedbackRuntime.SetPreference(vibrationEnabled);
             VibrationChanged?.Invoke(vibrationEnabled);
             RefreshToggleVisuals();
         }

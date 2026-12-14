@@ -12,7 +12,8 @@ namespace GravityPuzzle.Infrastructure.Services
     /// </summary>
     public static class HapticFeedbackRuntime
     {
-        private const string PreferenceKey = "GravityPuzzle.VibrationEnabled";
+        public const string PreferenceKey = "GravityPuzzle.VibrationEnabled";
+        public static bool IsVibrationEnabled => PlayerPrefs.GetInt(PreferenceKey, 1) != 0;
         private static readonly HashSet<int> activeShredderFeeds = new HashSet<int>();
         private static HapticFeedbackConfig config;
         private static float lastHapticTime = float.NegativeInfinity;
@@ -35,6 +36,13 @@ namespace GravityPuzzle.Infrastructure.Services
         {
             if (paused)
                 StopAll();
+        }
+
+        public static void SetPreference(bool enabled)
+        {
+            PlayerPrefs.SetInt(PreferenceKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            NotifyPreferenceChanged(enabled);
         }
 
         public static void NotifyPreferenceChanged(bool enabled)
@@ -82,7 +90,7 @@ namespace GravityPuzzle.Infrastructure.Services
             MOST_HapticFeedback.Stop();
         }
 
-        private static bool IsEnabled() => config != null && PlayerPrefs.GetInt(PreferenceKey, 1) == 1 && !Application.isEditor;
+        private static bool IsEnabled() => config != null && IsVibrationEnabled && !Application.isEditor;
 
         private static void TryPlay(HapticFeedbackConfig.Cue cue, int priority, int cooldownMilliseconds, ref float lastCueTime)
         {

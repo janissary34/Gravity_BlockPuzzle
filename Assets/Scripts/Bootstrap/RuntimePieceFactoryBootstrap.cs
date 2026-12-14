@@ -351,6 +351,7 @@ namespace GravityPuzzle.Bootstrap
         {
             GravityLevelRuntime.PlayerCoinAmountChanged -= HandlePlayerCoinAmountChanged;
             HapticFeedbackRuntime.StopAll();
+            HammerTargetCellOutlineView.ReleaseDefaultOutlineMaterial();
             SoundFeedbackRuntime.Release(
                 soundFeedbackAudioSource,
                 clockTickingAudioSource,

@@ -281,9 +281,9 @@ namespace GravityPuzzle.Infrastructure.Services
                     bombFuseBurningSource.Stop();
             }
 
-            soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
+            soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) != 0;
             preferenceLoaded = true;
-            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) == 1;
+            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) != 0;
             musicPreferenceLoaded = true;
             ApplySoundState(soundEnabled);
             ApplyMusicState(musicEnabled);
@@ -294,6 +294,22 @@ namespace GravityPuzzle.Infrastructure.Services
                 Debug.LogWarning("[Sound] No AudioSource is assigned on the bootstrap; sound cues are disabled.");
             else if (!soundEnabled)
                 Debug.Log("[Sound] Audio started muted because GravityPuzzle.SoundEnabled = 0 in PlayerPrefs. Open Settings (or Gravity Puzzle/Audio/Unmute All Audio) to re-enable sound.");
+        }
+
+        /// <summary>Persists and applies a sound preference toggle.</summary>
+        public static void SetSoundPreference(bool enabled)
+        {
+            PlayerPrefs.SetInt(SoundPreferenceKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            NotifyPreferenceChanged(enabled);
+        }
+
+        /// <summary>Persists and applies a music preference toggle.</summary>
+        public static void SetMusicPreference(bool enabled)
+        {
+            PlayerPrefs.SetInt(MusicPreferenceKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            NotifyMusicPreferenceChanged(enabled);
         }
 
         /// <summary>Applies a sound preference toggle immediately to all active SFX playback.</summary>
@@ -943,7 +959,7 @@ namespace GravityPuzzle.Infrastructure.Services
             if (preferenceLoaded)
                 return;
 
-            soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) == 1;
+            soundEnabled = PlayerPrefs.GetInt(SoundPreferenceKey, 1) != 0;
             preferenceLoaded = true;
             AudioListener.volume = 1f;
         }
@@ -953,7 +969,7 @@ namespace GravityPuzzle.Infrastructure.Services
             if (musicPreferenceLoaded)
                 return;
 
-            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) == 1;
+            musicEnabled = PlayerPrefs.GetInt(MusicPreferenceKey, 1) != 0;
             musicPreferenceLoaded = true;
         }
 

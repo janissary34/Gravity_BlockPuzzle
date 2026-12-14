@@ -334,7 +334,8 @@ namespace GravityPuzzle
             if (amount <= 0)
                 return;
 
-            int nextEarned = Mathf.Max(0, PlayerPrefs.GetInt(EarnedCoinPrefsKey, 0)) + amount;
+            long sum = (long)Mathf.Max(0, PlayerPrefs.GetInt(EarnedCoinPrefsKey, 0)) + amount;
+            int nextEarned = (int)Mathf.Min(int.MaxValue, sum);
             PlayerPrefs.SetInt(EarnedCoinPrefsKey, nextEarned);
             PlayerPrefs.Save();
             PlayerCoinAmountChanged?.Invoke(CurrentPlayerCoinAmount);
@@ -352,7 +353,8 @@ namespace GravityPuzzle
             if (CurrentPlayerCoinAmount < amount)
                 return false;
 
-            int nextSpent = Mathf.Max(0, PlayerPrefs.GetInt(SpentCoinPrefsKey, 0)) + amount;
+            long sum = (long)Mathf.Max(0, PlayerPrefs.GetInt(SpentCoinPrefsKey, 0)) + amount;
+            int nextSpent = (int)Mathf.Min(int.MaxValue, sum);
             PlayerPrefs.SetInt(SpentCoinPrefsKey, nextSpent);
             PlayerPrefs.Save();
             PlayerCoinAmountChanged?.Invoke(CurrentPlayerCoinAmount);

@@ -43,7 +43,7 @@ namespace GravityPuzzle.Infrastructure.Services
             // A level-editor quantity is balance/test data, not an unlock.
             // Otherwise a level that merely supplies a preview count would
             // reveal every booster in the player-facing HUD.
-            return PlayerPrefs.GetInt(GetUnlockedKey(boosterType), 0) == 1;
+            return PlayerPrefs.GetInt(GetUnlockedKey(boosterType), 0) != 0;
         }
 
         public void Grant(BoosterRewardType boosterType, int amount)
@@ -51,7 +51,8 @@ namespace GravityPuzzle.Infrastructure.Services
             if (amount <= 0)
                 return;
 
-            int nextCount = Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0)) + amount;
+            long sum = (long)Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0)) + amount;
+            int nextCount = (int)Mathf.Min(int.MaxValue, sum);
             PlayerPrefs.SetInt(GetCountKey(boosterType), nextCount);
             PlayerPrefs.SetInt(GetUnlockedKey(boosterType), 1);
             PlayerPrefs.Save();

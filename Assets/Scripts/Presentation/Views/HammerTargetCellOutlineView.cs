@@ -42,6 +42,34 @@ namespace GravityPuzzle.Presentation.Views
         public Vector2 CellSize => cellSize;
 
         private static Material defaultOutlineMaterial;
+        private static Material createdDefaultOutlineMaterial;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticOutlineMaterial()
+        {
+            defaultOutlineMaterial = null;
+            createdDefaultOutlineMaterial = null;
+        }
+
+        public static void ReleaseDefaultOutlineMaterial()
+        {
+            if (createdDefaultOutlineMaterial != null)
+            {
+                if (Application.isPlaying)
+                    Destroy(createdDefaultOutlineMaterial);
+                else
+                    DestroyImmediate(createdDefaultOutlineMaterial);
+
+                if (defaultOutlineMaterial == createdDefaultOutlineMaterial)
+                    defaultOutlineMaterial = null;
+                createdDefaultOutlineMaterial = null;
+            }
+            else
+            {
+                defaultOutlineMaterial = null;
+            }
+        }
+
         public static Material GetDefaultOutlineMaterial()
         {
             if (defaultOutlineMaterial != null)
@@ -49,7 +77,10 @@ namespace GravityPuzzle.Presentation.Views
 
             Shader shader = Shader.Find("Sprites/Default");
             if (shader != null)
-                defaultOutlineMaterial = new Material(shader) { name = "Hammer Outline Material" };
+            {
+                createdDefaultOutlineMaterial = new Material(shader) { name = "Hammer Outline Material" };
+                defaultOutlineMaterial = createdDefaultOutlineMaterial;
+            }
 
             return defaultOutlineMaterial;
         }
