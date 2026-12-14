@@ -1,0 +1,102 @@
+﻿Level No,Difficulty,Yan Mekanik Kombinasyonu,Joints,Ice,Bomb,Box,Elevator,Key & Lock,Rope,Rol,Durum,Asset,Timer,Object Amount (Pieces),Color Amount,Board Size,FTUE / Onboarding,Intro Element,Feature Summary,Obstacle,Custom Map Shape,Boosters (F/H/R),Eski Level No,Not / Yapılacak,Ölçülen Oynama (sn),Tahmini Oynama (sn),Eski Asset Adı,Oyun No
+1,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Core,Mevcut,Level1,,2,2,4x4,Core Input,"Drag, Gravity & Shredder",Obstacle(2),TRUE,FALSE,0/0/0,1,parça azalt,,,L1,1
+2,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Core,Mevcut,Level2,,3,3,4x5,,,Obstacle(4),TRUE,FALSE,0/0/0,2,,,,L2,2
+3,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Core,Mevcut,Level3,,4,4,6x5,,,Obstacle(4),TRUE,FALSE,0/0/0,3,,,,L3,3
+4,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Booster,Mevcut,Level4,,2,2,7x5,Booster Intro,Freeze Timer (Unlock +2),Obstacle(11),TRUE,FALSE,2/0/0,4,,,,L4,4
+5,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Core,Mevcut,Level5,,5,5,5x7,,,Obstacle(6),TRUE,FALSE,3/3/0,7,,,,L7,5
+6,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Booster,Mevcut,Level6,,6,6,7x8,Forced/Booster Intro,"Hammer (Unlock +2, Forced Tutorial)",Obstacle(5),TRUE,FALSE,3/1/0,6,,,,L6,6
+7,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Core,Mevcut,Level7,,6,6,6x11,,,Obstacle(26),TRUE,FALSE,3/3/3,26,Etiket Medium → Easy,,,L20,7
+8,Easy,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Intro,Mevcut,Level8,,6,5,6x6,Mechanic Intro,Joints,"Joints(2), Obstacle(3)",TRUE,FALSE,3/0/0,5,,,,L5,8
+9,Easy,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme (saf),Mevcut,Level9,,8,6,7x7,,,"Joints(2), Obstacle(1)",TRUE,FALSE,3/3/3,27,,,,L21,9
+10,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Booster,Mevcut,Level10,,9,7,6x9,Forced/Booster Intro,"Rocket (Unlock +2, Forced Tutorial)",Obstacle(6),TRUE,FALSE,3/3/3,10,,,,Level10,10
+11,Easy,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme (saf),Mevcut,Level11,,9,6,6x7,,,"Joints(1), Obstacle(2)",TRUE,FALSE,3/3/3,29,,,,L23,11
+12,Medium,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level12,,9,6,7x7,,,"Joints(2), Obstacle(3)",TRUE,FALSE,3/3/3,39,,,,L30,12
+13,Medium,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level13,,13,6,9x9,,,"Joints(2), Obstacle(9)",TRUE,FALSE,3/3/3,31,,,,L25,13
+14,Super Hard,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Zirve: Joints,Mevcut,Level14,,29,7,9x9,,,"Joints(8), Obstacle(4)",TRUE,FALSE,3/3/3,56,Joint sayısı artırıldı; ilk zirve (sadece Joints),,,L42,14
+15,Easy,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama (Joints),Mevcut,Level15,,13,3,6x9,,,"Joints(4), Obstacle(4)",TRUE,FALSE,3/3/3,YENİ,Zirve sonrası rahatlatıcı level,,,combined_intro2,15
+16,Easy,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Intro,Mevcut,Level16,,6,6,6x7,Mechanic Intro,Ice,"Ice(4), Obstacle(6)",TRUE,FALSE,3/3/3,8,,,,L8,16
+17,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme (saf),Mevcut,Level17,,4,4,6x7,,,"Ice(2), Obstacle(6)",TRUE,FALSE,3/3/0,9,Etiket Easy → Medium,,,L9,17
+18,Medium,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level18,,13,7,7x7,,,"Joints(2), Ice(1), Obstacle(11)",TRUE,FALSE,3/3/3,64,,,,L50,18
+19,Medium,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Eşleşme: Ice + Joints,Mevcut,Level19,,17,7,9x9,,,"Joints(1), Ice(5), Obstacle(7)",TRUE,FALSE,3/3/3,46,,,,L54,19
+20,Super Hard,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level20,,12,7,6x9,,,"Joints(2), Ice(2), Obstacle(6)",TRUE,FALSE,3/3/3,14,Joints + Ice Super Hard; hemen ardından joint_ice_superhard (Super Hard) geliyor,,,L13,20
+21,Super Hard,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level21,,44,7,9x12,,,"Joints(10), Ice(20), Obstacle(3)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (joint_ice_superhard),,,joint_ice_superhard,21
+22,Easy,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama (satisfy),Mevcut,Level22,,16,7,6x8,Mechanic Intro,Ice,Ice(4),FALSE,FALSE,3/3/3,YENİ,Super Hard sonrası rahatlatıcı level,,,ice_satisfy,22
+23,Easy,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Intro,Mevcut,Level23,,10,7,5x5,Mechanic Intro,Bomb,"Bomb(1), Obstacle(5)",TRUE,FALSE,3/3/3,16,,,,L16,23
+24,Easy,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme (saf),Mevcut,Level24,,6,6,4x11,,,"Bomb(1), Obstacle(5)",TRUE,FALSE,3/3/3,28,,,,L22,24
+25,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme (saf),Mevcut,Level25,,7,6,7x9,,,"Bomb(1), Obstacle(8)",TRUE,FALSE,3/3/3,22,Etiket Easy → Medium,,,L19,25
+26,Medium,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Eşleşme: Bomb + Ice,Mevcut,Level26,,12,7,9x9,,,"Ice(6), Bomb(3), Obstacle(12)",TRUE,FALSE,3/3/3,42,,,,L53,26
+27,Hard,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level27,,12,7,8x8,,,"Ice(2), Bomb(1), Obstacle(16)",TRUE,FALSE,3/3/3,41,,,,L32,27
+28,Easy,Joints + Ice + Bomb,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Eşleşme: Bomb + Joints,Mevcut,Level28,,26,7,6x13,,,"Joints(1), Ice(1), Bomb(3), Obstacle(16)",TRUE,FALSE,3/3/3,51,Etiket Medium → Easy,,,L40,28
+29,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level29,,12,7,9x11,,,"Bomb(1), Obstacle(20)",TRUE,FALSE,3/3/3,37,,,,L28,29
+30,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level30,,8,8,8x9,,,"Bomb(1), Obstacle(6)",TRUE,FALSE,3/3/3,18,,,,L15,30
+31,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level31,,13,7,5x9,,,"Bomb(1), Obstacle(9)",TRUE,FALSE,3/3/3,17,,,,Level17,31
+32,Super Hard,Joints + Ice + Bomb,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level32,,38,7,7x11,,,"Joints(6), Ice(9), Bomb(3), Obstacle(5)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı,,,combine_ice_joint_bomb,32
+33,Easy,Box,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,Intro,Mevcut,Level33,,16,5,5x7,Mechanic Intro,Box,"Box(1), Obstacle(5)",TRUE,FALSE,3/3/3,23,,,,Level23,33
+34,Medium,Joints + Ice + Box,TRUE,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,Pekiştirme / mix (Box),Mevcut,Level34,,48,7,9x12,,,"Joints(13), Ice(15), Box(4), Obstacle(14)",TRUE,FALSE,3/3/3,YENİ,Box + diğer mekanikler pekiştirme; Super Hard'a hazırlık,,,box_ice_joint,34
+35,Medium,Joints + Ice + Bomb + Box,TRUE,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,Eşleşme: Box + Joints + Ice + Bomb,Mevcut,Level35,,27,7,7x9,,,"Joints(4), Ice(1), Bomb(1), Box(1), Obstacle(9)",TRUE,FALSE,3/3/3,24,,,,Level24,35
+36,Hard,Joints + Ice + Bomb + Box,TRUE,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level36,,64,7,9x12,,,"Joints(12), Ice(13), Bomb(6), Box(4)",FALSE,FALSE,3/3/3,YENİ,Tasarlandı (idea9),,,idea9,36
+37,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level37,,8,7,6x6,,,Obstacle(10),TRUE,FALSE,3/3/3,12,Etiket Medium → Easy,,,L11,37
+38,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level38,,15,7,8x8,,,"Bomb(2), Obstacle(16)",TRUE,FALSE,3/3/3,49,,,,L38,38
+39,Hard,Joints + Ice + Bomb + Box,TRUE,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,L25_new,,16,7,9x9,,,"Joints(2), Ice(4), Bomb(2), Box(1), Obstacle(10)",TRUE,FALSE,3/3/3,YENİ,L25_new yerleşti (Box + Bomb + Ice + Joints),,,L25_new,39
+40,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level39,,6,6,6x9,,,"Ice(2), Obstacle(9)",TRUE,FALSE,3/3/3,11,Etiket Hard → Medium,,,L10,40
+41,Medium,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level40,,6,6,8x6,,,Obstacle(14),TRUE,FALSE,3/3/3,13,Etiket Hard → Medium,,,L12,41
+42,Super Hard,Ice + Box,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level41,,28,7,9x12,,,"Ice(3), Box(1), Obstacle(19)",TRUE,FALSE,3/3/3,25,Etiket Hard → Super Hard,,,Level25,42
+43,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level42,,7,7,6x9,,,Obstacle(16),TRUE,FALSE,3/3/3,21,,,,L18,43
+44,Easy,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level43,,7,6,6x7,,,"Bomb(1), Obstacle(8)",TRUE,FALSE,3/3/3,20,Etiket Medium → Easy,,,L17,44
+45,Medium,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level44,,17,7,9x12,,,"Joints(4), Obstacle(17)",TRUE,FALSE,3/3/3,36,,,,L27,45
+46,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level45,,17,7,9x12,,,"Bomb(1), Obstacle(21)",TRUE,FALSE,3/3/3,47,Etiket Hard → Medium,,,L36,46
+47,Hard,Ice + Box,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level46,,22,7,7x10,,,"Ice(1), Box(1), Obstacle(5)",TRUE,FALSE,3/1/0,73,,,,L74,47
+48,Easy,Elevator,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,Intro,Mevcut,Level47,,15,7,7x9,Mechanic Intro,Elevator,"Elevator(2), Obstacle(6)",TRUE,FALSE,3/3/3,32,,,,Level32,48
+49,Medium,Elevator,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,FALSE,Pekiştirme (saf),YENİ – TASARLANACAK,NEW_48,,19,7,,,,,TRUE,FALSE,3/3/3,YENİ,"YENİ: Saf Elevator pekiştirme: farklı dizilim, intro'dan biraz zor",,,,—
+50,Medium,Box + Elevator,FALSE,FALSE,FALSE,TRUE,TRUE,FALSE,FALSE,Eşleşme: Elevator + Box,Mevcut,Level48,,49,7,6x9,,,"Box(1), Elevator(1), Obstacle(8)",TRUE,FALSE,3/3/3,33,parça azalt,,,Level33,49
+51,Super Hard,Joints + Ice + Bomb + Elevator,TRUE,TRUE,TRUE,FALSE,TRUE,FALSE,FALSE,Zirve: Elevator + Joints,Mevcut,Level49,,43,7,10x11,,,"Joints(1), Ice(6), Bomb(7), Elevator(4), Obstacle(18)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (Level50_elevatorlı); NEW_50 yerine kondu. İlk Joints+Elevator eşleşmesi (Ice+Bomb da içerir),,,Level50_elevatorlı,50
+52,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level50,,14,7,10x11,,,Obstacle(32),TRUE,FALSE,3/3/3,43,Etiket Medium → Easy,,,L33,51
+53,Medium,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level51,,20,7,7x8,,,"Joints(2), Ice(16)",FALSE,FALSE,3/3/3,38,,,,L29,52
+54,Super Hard,Ice + Bomb + Elevator,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,FALSE,Zirve: Elevator kombinasyonu,Mevcut,Level52,,29,7,9x10,,,"Ice(7), Bomb(1), Elevator(1), Obstacle(12)",TRUE,FALSE,3/3/3,67,,,,Level68,53
+55,Easy,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level53,,14,7,10x9,,,"Ice(3), Obstacle(2)",TRUE,FALSE,3/3/3,57,,,,L43,54
+56,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level54,,19,7,7x11,,,"Ice(2), Obstacle(12)",TRUE,FALSE,3/3/3,45,,,,L35,55
+57,Hard,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Ara zirve (tek mekanik),Mevcut,Level55,,12,7,8x8,,,"Ice(1), Obstacle(21)",TRUE,FALSE,3/3/3,30,Oyunda Very Hard etiketli; orta bölüme Hard olarak alındı,,,L24,56
+58,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level56,,19,7,9x12,,,"Ice(2), Obstacle(16)",TRUE,FALSE,3/3/3,48,,,,L37,57
+59,Hard,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level57,,33,7,8x15,,,"Ice(6), Bomb(1), Obstacle(20)",TRUE,FALSE,3/3/3,65,,,,L51,58
+60,Easy,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level58,,15,5,8x9,,,"Ice(5), Obstacle(6)",TRUE,FALSE,3/3/3,44,,,,L34,59
+61,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level59,,20,7,9x12,,,"Ice(2), Obstacle(56)",TRUE,FALSE,3/3/3,59,Etiket Hard → Medium,,,L45,60
+62,Super Hard,Ice + Bomb + Elevator,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,FALSE,Zirve: Elevator kombinasyonu,Mevcut,Level60,,67,7,9x12,,,"Ice(45), Bomb(8), Elevator(3)",FALSE,FALSE,3/3/3,YENİ,Elevator + Ice + Bomb very hard; 51 ile aynı üçlü,,,L14 new,61
+63,Easy,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level61,,19,3,9x9,,,"Bomb(2), Obstacle(5)",TRUE,FALSE,3/3/3,19,,,,L52,62
+64,Medium,Bomb,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level62,,19,7,6x8,,,"Bomb(1), Obstacle(10)",TRUE,FALSE,3/3/3,74,Etiket Hard → Medium,,,L75,63
+65,Super Hard,Ice + Elevator,FALSE,TRUE,FALSE,FALSE,TRUE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level63,,41,7,9x12,,,"Ice(6), Elevator(2), Obstacle(15)",TRUE,FALSE,3/3/3,34,Etiket Hard → Super Hard; parça azalt,,,Level34,64
+66,Easy,Key&Lock,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE,Intro,Mevcut,Level64,,8,7,6x9,Mechanic Intro,Key&Lock,"Key&Lock(2), Obstacle(4)",TRUE,FALSE,3/3/3,52,,,,Level53,65
+67,Easy,Ice + Key&Lock,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level65,,19,7,7x12,,,"Ice(7), Key&Lock(18), Obstacle(21)",TRUE,FALSE,3/3/3,71,Etiket Medium → Easy,,,Level72,66
+68,Medium,Bomb + Key&Lock,FALSE,FALSE,TRUE,FALSE,FALSE,TRUE,FALSE,Eşleşme: KeyLock + Bomb,Mevcut,Level66,,37,7,7x13,,,"Bomb(1), Key&Lock(5), Obstacle(17)",TRUE,FALSE,3/3/3,YENİ,Key&Lock + Bomb ikilisi; ardından idea16 (Bomb + Box + Key&Lock),,,L34,67
+69,Easy,Bomb + Box + Key&Lock,FALSE,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,Pekiştirme / mix (Key&Lock),Mevcut,Level67,,25,7,9x12,,,"Bomb(1), Box(2), Key&Lock(4), Obstacle(12)",TRUE,FALSE,3/3/3,YENİ,Kolay: Key&Lock'un Bomb ve Box ile pekişmesi,,,idea16,68
+70,Medium,Ice + Box + Key&Lock,FALSE,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,Eşleşme: KeyLock + Ice + Box,Mevcut,Level68,,24,7,7x12,,,"Ice(1), Box(1), Key&Lock(6), Obstacle(8)",TRUE,FALSE,3/3/3,69,,,,Level70,69
+71,Medium,Joints + Bomb + Elevator + Key&Lock,TRUE,FALSE,TRUE,FALSE,TRUE,TRUE,FALSE,Eşleşme: KeyLock + Joints + Bomb + Elevator,Mevcut,Level69,,20,7,6x10,,,"Joints(1), Bomb(1), Elevator(1), Key&Lock(2), Obstacle(7)",TRUE,FALSE,0/0/0,72,,,,Level73,70
+72,Super Hard,Ice + Bomb + Box + Elevator + Key&Lock + Rope,FALSE,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,Zirve: kombinasyon,Mevcut,rope_ice_box_elevator_lock_bomb_superhard,,44,7,9x13,,,"Ice(2), Bomb(4), Box(4), Elevator(1), Key&Lock(2/2), Rope(15)/Scissor(4), Obstacle(12)",TRUE,FALSE,3/3/3,YENİ,NEW_71 yerine yerleşti. Asset difficulty=VeryHard (Super Hard); Rope içeriyor (Rope intro 81'de).,,,rope_ice_box_elevator_lock_bomb_superhard,71
+73,Easy,—,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level70,,7,7,8x10,,,Obstacle(26),TRUE,FALSE,3/3/3,15,,,,L14,72
+74,Medium,Ice + Bomb + Key&Lock,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level71,,22,7,6x9,,,"Ice(6), Bomb(4), Key&Lock(4), Obstacle(6)",TRUE,FALSE,3/3/3,79,,,,Level80,73
+75,Medium,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level72,,23,7,6x12,,,"Ice(2), Bomb(1), Obstacle(11)",TRUE,FALSE,3/3/3,62,,,,L48,74
+76,Medium,Ice + Key&Lock,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level73,,25,7,9x12,,,"Ice(7), Key&Lock(4), Obstacle(29)",TRUE,FALSE,3/3/3,54,,,,Level55,75
+77,Super Hard,Ice + Bomb + Elevator + Key&Lock,FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,FALSE,Zirve: kombinasyon,Mevcut,Level74,,57,7,6x10,,,"Ice(8), Bomb(1), Elevator(2), Key&Lock(4), Obstacle(30)",TRUE,FALSE,3/3/3,70,parça azalt,,,Level71,76
+78,Easy,Ice + Bomb + Key&Lock,FALSE,TRUE,TRUE,FALSE,FALSE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level75,,12,7,6x12,,,"Ice(1), Bomb(1), Key&Lock(2), Obstacle(19)",TRUE,FALSE,3/3/3,75,Etiket Medium → Easy,,,L76,77
+79,Medium,Ice + Bomb + Elevator + Key&Lock,FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level76,,26,7,8x9,,,"Ice(2), Bomb(1), Elevator(1), Key&Lock(2), Obstacle(4)",TRUE,FALSE,3/3/3,76,,,,L77,78
+80,Medium,Ice + Key&Lock,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE,Pekiştirme / mix,Mevcut,Level77,,46,7,9x12,,,"Ice(4), Key&Lock(4), Obstacle(34)",TRUE,FALSE,3/3/3,53,parça azalt,,,Level54,79
+81,Hard,Ice + Bomb + Elevator + Key&Lock,FALSE,TRUE,TRUE,FALSE,TRUE,TRUE,FALSE,Zirve: kombinasyon,Mevcut,Level78,,34,7,8x12,,,"Ice(8), Bomb(1), Elevator(3), Key&Lock(2), Obstacle(18)",TRUE,FALSE,3/3/3,78,Etiket Super Hard → Hard; parça azalt,,,Level79,80
+82,Easy,Rope,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,Intro,Mevcut,Level79,,9,7,6x9,Mechanic Intro,Rope,"Rope(1)/Scissor(3), Obstacle(6)",TRUE,FALSE,3/3/3,YENİ,"Tasarlandı (eski Level93): saf Rope (1 Rope, 3 Scissor, 9 parça) — Rope Intro",,,Level93,81
+83,Medium,Rope,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,Pekiştirme (saf),Mevcut,Level80,,13,7,9x11,,,"Rope(3)/Scissor(8), Obstacle(20)",TRUE,FALSE,3/3/3,YENİ,"Tasarlandı (eski Level94): saf Rope pekiştirme (3 Rope, 8 Scissor, 13 parça)",,,Level94,82
+84,Medium,Ice + Rope,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,TRUE,Eşleşme: Rope + Ice,Mevcut,Level81,,27,7,5x8,,,"Ice(1), Rope(1)/Scissor(6), Obstacle(8)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (idea17 / eski Level79); ilk Rope + Ice eşleşmesi,,,idea17,83
+85,Medium,Joints + Ice + Bomb + Rope,TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,Eşleşme: Rope + Joints + Bomb,Mevcut,Level82,,14,7,7x7,,,"Joints(2), Ice(1), Bomb(1), Rope(1)/Scissor(5), Obstacle(11)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (eski Level95): ilk Rope + Joints ve Rope + Bomb eşleşmesi,,,Level95,84
+86,Medium,Ice + Bomb + Elevator + Rope,FALSE,TRUE,TRUE,FALSE,TRUE,FALSE,TRUE,Eşleşme: Rope + Elevator,Mevcut,Level83,,33,7,9x12,,,"Ice(6), Bomb(2), Elevator(1), Rope(1)/Scissor(6), Obstacle(43)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (eski Level92): ilk Rope + Elevator eşleşmesi (Ice + Bomb + Elevator + Rope),,,Level92,85
+87,Super Hard,Ice + Bomb + Box + Elevator + Key&Lock + Rope,FALSE,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE,Zirve: Rope kombinasyonu,Mevcut,Level84,,47,7,9x12,,,"Ice(2), Bomb(1), Box(1), Elevator(1), Key&Lock(4), Rope(1)/Scissor(7), Obstacle(20)",TRUE,FALSE,3/3/3,YENİ,Tasarlandı (eski Level96): tüm mekaniklerle Super Hard Rope zirvesi (ilk Rope + Box),,,Level96,86
+88,Easy,Ice + Key&Lock + Rope,FALSE,TRUE,FALSE,FALSE,FALSE,TRUE,TRUE,Rahatlama (86 SH sonrası),Mevcut,Level85,,31,7,7x10,,,"Ice(19), Key&Lock(11), Rope(3)/Scissor(14)",FALSE,FALSE,3/3/3,YENİ,Tasarlandı (eski Assets/Level31): 86 SH sonrası Rope rahatlama (31 parça),,,Level31,87
+89,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level86,,21,7,9x11,,,"Ice(3), Obstacle(15)",TRUE,FALSE,3/3/3,50,Etiket Hard → Medium,,,L39,88
+90,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level87,,29,7,7x11,,,"Ice(4), Obstacle(5)",TRUE,FALSE,3/3/3,61,,,,L47,89
+91,Medium,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level88,,20,7,6x8,,,"Ice(18), Bomb(1), Obstacle(15)",TRUE,FALSE,3/3/3,YENİ,"Tasarlandı (idea19); 18 Ice + 1 Bomb (6x8), L31 öncesi hazırlık",,,idea19,90
+92,Hard,Ice + Bomb,FALSE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,Zirve: kombinasyon,Mevcut,Level89,,29,7,8x12,,,"Ice(3), Bomb(1), Obstacle(14)",TRUE,FALSE,3/3/3,40,,,,L31,91
+93,Medium,Joints + Bomb,TRUE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level90,,30,7,10x11,,,"Joints(1), Bomb(1), Obstacle(20)",TRUE,FALSE,3/3/3,55,,,,L41,92
+94,Medium,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level91,,46,9,9x10,,,"Joints(26), Obstacle(6)",TRUE,FALSE,3/3/3,68,parça azalt,,,Level69,93
+95,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level92,,54,7,12x10,,,"Ice(5), Obstacle(33)",TRUE,FALSE,3/3/3,60,parça azalt,,,L46,94
+96,Super Hard,Bomb + Elevator + Key&Lock,FALSE,FALSE,TRUE,FALSE,TRUE,TRUE,FALSE,Zirve: kombinasyon,Mevcut,Level93,,87,7,9x12,,,"Bomb(4), Elevator(4), Key&Lock(14), Obstacle(20)",TRUE,FALSE,3/3/3,77,parça azalt,,,Level78,95
+97,Easy,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Rahatlama,Mevcut,Level94,,20,7,7x13,,,"Ice(2), Obstacle(5)",TRUE,FALSE,3/3/3,63,,,,L49,96
+98,Medium,Joints + Bomb + Elevator,TRUE,FALSE,TRUE,FALSE,TRUE,FALSE,FALSE,Pekiştirme / mix (matruşka),Mevcut,matruska,,82,7,9x12,,,"Joints(6), Bomb(14), Elevator(5), Obstacle(5)",TRUE,FALSE,3/3/3,YENİ,"matruska yerleşti (5 iç içe Elevator, 82 parça); Medium (asset difficulty=Normal).",,,matruska,97
+99,Medium,Ice,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level95,,36,7,9x12,,,"Ice(10), Obstacle(14)",TRUE,FALSE,3/3/3,66,,,,L55,98
+100,Medium,Joints + Ice,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,Pekiştirme / mix,Mevcut,Level96,,34,7,6x13,,,"Joints(1), Ice(4), Obstacle(4)",TRUE,FALSE,3/3/3,58,,,,L44,99
+101,Super Hard,Joints,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,Final zirve (tek mekanik),Mevcut,Level97,,15,7,10x11,,,"Joints(4), Obstacle(18)",TRUE,FALSE,3/3/3,35,Zirve kombinasyon olmalı: bilinen 1 mekanik ekle,,,L26,100

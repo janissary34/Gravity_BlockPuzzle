@@ -1691,13 +1691,43 @@ namespace GravityPuzzle
             PieceModel authoredModel = LevelBoardSnapshotBuilder.CreatePieceModel(pieceId, definition);
             piece = RuntimePieceFactory.Create(level, definition, pieceId);
             if (piece == null)
+            {
+                Debug.LogWarning(
+                    $"[Reveal] Hidden piece '{definition.name}' failed: RuntimePieceFactory.Create returned null (pieceId={pieceId}).",
+                    this);
                 return false;
+            }
 
             Physics2D.SyncTransforms();
-            if (piece.TryCreateGridModel(level, pieceId, out model) &&
-                HasMatchingGeometry(authoredModel, model) &&
-                BoardSnapshot.Grid.TryPlace(model) &&
-                BoardSnapshot.TryRegisterPlacedPiece(model))
+            GridPlacementResult placementResult = default;
+            if (!piece.TryCreateGridModel(level, pieceId, out model))
+            {
+                Debug.LogWarning(
+                    $"[Reveal] Hidden piece '{definition.name}' failed: TryCreateGridModel returned false (pieceId={pieceId}).",
+                    this);
+            }
+            else if (!HasMatchingGeometry(authoredModel, model))
+            {
+                Debug.LogWarning(
+                    $"[Reveal] Hidden piece '{definition.name}' failed: geometry mismatch " +
+                    $"(authoredAnchor={authoredModel.Anchor}, runtimeAnchor={model.Anchor}, " +
+                    $"authoredCells={authoredModel.LocalCells.Count}, runtimeCells={model.LocalCells.Count}).",
+                    this);
+            }
+            else if (!BoardSnapshot.Grid.TryPlace(model, out placementResult))
+            {
+                Debug.LogWarning(
+                    $"[Reveal] Hidden piece '{definition.name}' failed: Grid.TryPlace returned {placementResult.Reason} " +
+                    $"at cell {placementResult.Coordinate} (state={placementResult.CellState}, occupantId={placementResult.OccupantId}).",
+                    this);
+            }
+            else if (!BoardSnapshot.TryRegisterPlacedPiece(model))
+            {
+                Debug.LogWarning(
+                    $"[Reveal] Hidden piece '{definition.name}' failed: TryRegisterPlacedPiece returned false (pieceId={pieceId}, nextPieceId={BoardSnapshot.NextPieceId}).",
+                    this);
+            }
+            else
             {
                 return true;
             }

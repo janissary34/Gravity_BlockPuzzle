@@ -91,38 +91,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 5, y: 5}
       type: 0
-    - localCell: {x: 6, y: 2}
-      type: 0
-    - localCell: {x: 7, y: 2}
-      type: 0
-    - localCell: {x: 8, y: 2}
-      type: 0
-    - localCell: {x: 9, y: 2}
-      type: 0
-    - localCell: {x: 6, y: 3}
-      type: 0
-    - localCell: {x: 7, y: 3}
-      type: 0
-    - localCell: {x: 8, y: 3}
-      type: 0
-    - localCell: {x: 9, y: 3}
-      type: 0
-    - localCell: {x: 6, y: 4}
-      type: 0
-    - localCell: {x: 7, y: 4}
-      type: 0
-    - localCell: {x: 8, y: 4}
-      type: 0
-    - localCell: {x: 9, y: 4}
-      type: 0
-    - localCell: {x: 6, y: 5}
-      type: 0
-    - localCell: {x: 7, y: 5}
-      type: 0
-    - localCell: {x: 8, y: 5}
-      type: 0
-    - localCell: {x: 9, y: 5}
-      type: 0
   - pieceId: piece-5138be799e96242f787b52971b2a245e-0001-00
     name: Piece 2
     tutorialTargetId: 
@@ -494,38 +462,6 @@ MonoBehaviour:
     lockKeyPieceId: 
     ropeScissorPieceIds: []
     cells:
-    - localCell: {x: -8, y: 8}
-      type: 0
-    - localCell: {x: -7, y: 8}
-      type: 0
-    - localCell: {x: -6, y: 8}
-      type: 0
-    - localCell: {x: -5, y: 8}
-      type: 0
-    - localCell: {x: -8, y: 9}
-      type: 0
-    - localCell: {x: -7, y: 9}
-      type: 0
-    - localCell: {x: -6, y: 9}
-      type: 0
-    - localCell: {x: -5, y: 9}
-      type: 0
-    - localCell: {x: -8, y: 10}
-      type: 0
-    - localCell: {x: -7, y: 10}
-      type: 0
-    - localCell: {x: -6, y: 10}
-      type: 0
-    - localCell: {x: -5, y: 10}
-      type: 0
-    - localCell: {x: -8, y: 11}
-      type: 0
-    - localCell: {x: -7, y: 11}
-      type: 0
-    - localCell: {x: -6, y: 11}
-      type: 0
-    - localCell: {x: -5, y: 11}
-      type: 0
     - localCell: {x: -4, y: 8}
       type: 0
     - localCell: {x: -3, y: 8}
@@ -1144,38 +1080,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 15, y: 11}
       type: 0
-    - localCell: {x: 12, y: 12}
-      type: 0
-    - localCell: {x: 13, y: 12}
-      type: 0
-    - localCell: {x: 14, y: 12}
-      type: 0
-    - localCell: {x: 15, y: 12}
-      type: 0
-    - localCell: {x: 12, y: 13}
-      type: 0
-    - localCell: {x: 13, y: 13}
-      type: 0
-    - localCell: {x: 14, y: 13}
-      type: 0
-    - localCell: {x: 15, y: 13}
-      type: 0
-    - localCell: {x: 12, y: 14}
-      type: 0
-    - localCell: {x: 13, y: 14}
-      type: 0
-    - localCell: {x: 14, y: 14}
-      type: 0
-    - localCell: {x: 15, y: 14}
-      type: 0
-    - localCell: {x: 12, y: 15}
-      type: 0
-    - localCell: {x: 13, y: 15}
-      type: 0
-    - localCell: {x: 14, y: 15}
-      type: 0
-    - localCell: {x: 15, y: 15}
-      type: 0
   - pieceId: piece-5138be799e96242f787b52971b2a245e-000c-00
     name: Piece 13
     tutorialTargetId: 
@@ -1199,38 +1103,6 @@ MonoBehaviour:
     lockKeyPieceId: 
     ropeScissorPieceIds: []
     cells:
-    - localCell: {x: 16, y: 12}
-      type: 0
-    - localCell: {x: 17, y: 12}
-      type: 0
-    - localCell: {x: 18, y: 12}
-      type: 0
-    - localCell: {x: 19, y: 12}
-      type: 0
-    - localCell: {x: 16, y: 13}
-      type: 0
-    - localCell: {x: 17, y: 13}
-      type: 0
-    - localCell: {x: 18, y: 13}
-      type: 0
-    - localCell: {x: 19, y: 13}
-      type: 0
-    - localCell: {x: 16, y: 14}
-      type: 0
-    - localCell: {x: 17, y: 14}
-      type: 0
-    - localCell: {x: 18, y: 14}
-      type: 0
-    - localCell: {x: 19, y: 14}
-      type: 0
-    - localCell: {x: 16, y: 15}
-      type: 0
-    - localCell: {x: 17, y: 15}
-      type: 0
-    - localCell: {x: 18, y: 15}
-      type: 0
-    - localCell: {x: 19, y: 15}
-      type: 0
     - localCell: {x: 16, y: 8}
       type: 0
     - localCell: {x: 17, y: 8}

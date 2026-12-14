@@ -20,7 +20,7 @@ namespace GravityPuzzle.Tests.Editor
         [TestCase(33, "Box", false)]
         [TestCase(47, "Elevator", false)]
         [TestCase(64, "KeyLock", false)]
-        [TestCase(79, "RopeBlock", false)]
+        [TestCase(81, "RopeBlock", false)]
         public void GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(
             int levelNumber,
             string expectedTargetName,
@@ -106,13 +106,13 @@ namespace GravityPuzzle.Tests.Editor
                 Is.True,
                 "Level 64 must contain both Key and Lock blocks.");
 
-            GravityLevelDefinition ropeLevel = sequence.levels[78];
-            Assert.That(ropeLevel, Is.Not.Null, "Level 79 (RopeBlock milestone) must be assigned.");
+            GravityLevelDefinition ropeLevel = sequence.levels[80];
+            Assert.That(ropeLevel, Is.Not.Null, "Level 81 (RopeBlock milestone) must be assigned.");
             Assert.That(
                 HasSpecialBlockType(ropeLevel, PieceSpecialBlockType.Rope) &&
                 HasSpecialBlockType(ropeLevel, PieceSpecialBlockType.Scissor),
                 Is.True,
-                "Level 79 must contain both Rope and Scissor blocks.");
+                "Level 81 must contain both Rope and Scissor blocks.");
         }
 
         [Test]

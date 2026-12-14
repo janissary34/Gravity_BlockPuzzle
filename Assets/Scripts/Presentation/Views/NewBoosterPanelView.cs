@@ -80,7 +80,7 @@ namespace GravityPuzzle.Presentation.Views
                 33 => "Box",
                 47 => "Elevator",
                 64 => "KeyLock",
-                79 => "RopeBlock",
+                81 => "RopeBlock",
                 _ => null
             };
         }
@@ -308,6 +308,14 @@ namespace GravityPuzzle.Presentation.Views
         public bool ShowMilestoneFeatureForLevel(int levelNumber, PrototypeBoard board = null)
         {
             string targetFeature = GetFeatureTargetNameForLevel(levelNumber);
+            if (TryGetConfiguredPresentationLevel(BoosterRewardType.RopeBlock, out int ropePresentationLevel))
+            {
+                if (targetFeature == "RopeBlock" && levelNumber != ropePresentationLevel)
+                    targetFeature = null;
+                else if (string.IsNullOrEmpty(targetFeature) && levelNumber == ropePresentationLevel)
+                    targetFeature = "RopeBlock";
+            }
+
             Transform contentRoot = ResolveBoosterContentRoot();
 
             if (string.IsNullOrEmpty(targetFeature) || contentRoot == null)
@@ -529,6 +537,26 @@ namespace GravityPuzzle.Presentation.Views
                 if (content != null)
                     content.SetVisible(false);
             }
+        }
+
+        private bool TryGetConfiguredPresentationLevel(BoosterRewardType boosterType, out int presentationLevel)
+        {
+            presentationLevel = 0;
+            if (rewardContents == null)
+                return false;
+
+            for (int index = 0; index < rewardContents.Length; index++)
+            {
+                BoosterRewardContentView content = rewardContents[index];
+                if (content != null && content.RewardConfig != null &&
+                    content.RewardConfig.BoosterType == boosterType)
+                {
+                    presentationLevel = content.RewardConfig.PresentationLevel;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void ResumeTimer()
