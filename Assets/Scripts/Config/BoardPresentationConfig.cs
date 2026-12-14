@@ -100,6 +100,8 @@ namespace GravityPuzzle.Config
         [SerializeField, Min(0f)] private float shredderToBoosterGapInGridCells = 1.5f;
         [Tooltip("When enabled, fits and vertically centers the complete board + shredder block inside the safe band between the top HUD and bottom Booster bar.")]
         [SerializeField] private bool centerBoardAndShredderVertically = true;
+        [Tooltip("When enabled, camera framing reserves Screen.safeArea top/bottom/horizontal cutouts globally even when per-level useRuntimeSafeAreaForCameraFit is off.")]
+        [SerializeField] private bool respectRuntimeSafeArea = true;
 
         [Header("Scene Tuna Frame Atlas")]
         [SerializeField] private Sprite topEdge;
@@ -177,6 +179,7 @@ namespace GravityPuzzle.Config
         public float TopHudGapInGridCells => Mathf.Max(0f, topHudGapInGridCells);
         public float ShredderToBoosterGapInGridCells => Mathf.Max(0f, shredderToBoosterGapInGridCells);
         public bool CenterBoardAndShredderVertically => centerBoardAndShredderVertically;
+        public bool RespectRuntimeSafeArea => respectRuntimeSafeArea;
         public Material EnvironmentBackdropMaterial => environmentBackdropMaterial;
         public Material ExteriorEdgeDarkeningMaterial => exteriorEdgeDarkeningMaterial;
         public float ExteriorEdgeDarkeningWidth => Mathf.Max(.1f, exteriorEdgeDarkeningWidth);

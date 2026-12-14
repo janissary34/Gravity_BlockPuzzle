@@ -662,10 +662,11 @@ namespace GravityPuzzle
             if (!level.useAutomaticCameraFit)
                 return level.fixedCameraSize * presentationMargin;
 
-            float safeWidthFraction = level.useRuntimeSafeAreaForCameraFit
+            bool useRuntimeSafeArea = ShouldUseRuntimeSafeAreaForCameraFit(level);
+            float safeWidthFraction = useRuntimeSafeArea
                 ? SafeAreaWidthFraction()
                 : 1f;
-            float safeHeightFraction = level.useRuntimeSafeAreaForCameraFit
+            float safeHeightFraction = useRuntimeSafeArea
                 ? SafeAreaHeightFraction()
                 : 1f;
 
@@ -682,11 +683,11 @@ namespace GravityPuzzle
                     framedTop - framedBottom,
                     CameraAspect(),
                     safeWidthFraction,
-                    safeHeightFraction,
+                    1f,
                     level.cameraViewportWidth,
                     presentationMargin,
                     ResolveEffectiveTopViewportInset(level),
-                    configuredBoardPresentationConfig.BoardBottomViewportInset,
+                    ResolveEffectiveBottomViewportInset(level),
                     configuredBoardPresentationConfig.FrameSideAllowance);
             }
 
@@ -701,13 +702,38 @@ namespace GravityPuzzle
             return levelCameraSize * presentationMargin;
         }
 
+        private static bool ShouldUseRuntimeSafeAreaForCameraFit(GravityLevelDefinition level)
+        {
+            return (level != null && level.useRuntimeSafeAreaForCameraFit) ||
+                   (configuredBoardPresentationConfig != null &&
+                    configuredBoardPresentationConfig.RespectRuntimeSafeArea);
+        }
+
         private static float ResolveEffectiveTopViewportInset(GravityLevelDefinition level)
         {
-            if (configuredBoardPresentationConfig == null)
-                return .23f;
+            float baseInset = .23f;
+            if (configuredBoardPresentationConfig != null)
+            {
+                bool showsTag = level != null && level.difficulty.ShowsDifficultyTag();
+                baseInset = configuredBoardPresentationConfig.ResolveTopViewportInset(showsTag);
+            }
 
-            bool showsTag = level != null && level.difficulty.ShowsDifficultyTag();
-            return configuredBoardPresentationConfig.ResolveTopViewportInset(showsTag);
+            if (ShouldUseRuntimeSafeAreaForCameraFit(level))
+                baseInset = Mathf.Min(.45f, baseInset + SafeAreaTopViewportInset());
+
+            return baseInset;
+        }
+
+        private static float ResolveEffectiveBottomViewportInset(GravityLevelDefinition level)
+        {
+            float baseInset = configuredBoardPresentationConfig != null
+                ? configuredBoardPresentationConfig.BoardBottomViewportInset
+                : .21f;
+
+            if (ShouldUseRuntimeSafeAreaForCameraFit(level))
+                baseInset = Mathf.Min(.45f, baseInset + SafeAreaBottomViewportInset());
+
+            return baseInset;
         }
 
         private static float ResolveCameraVerticalPosition(
@@ -728,7 +754,7 @@ namespace GravityPuzzle
                     framedBottom,
                     cameraSize,
                     topInset,
-                    configuredBoardPresentationConfig.BoardBottomViewportInset);
+                    ResolveEffectiveBottomViewportInset(level));
             }
 
             float boardTop = level.boardRows * .5f;
@@ -2942,6 +2968,20 @@ namespace GravityPuzzle
         private static float SafeAreaHeightFraction()
         {
             return Screen.height > 0 ? Screen.safeArea.height / Screen.height : 1f;
+        }
+
+        private static float SafeAreaTopViewportInset()
+        {
+            return Screen.height > 0
+                ? Mathf.Clamp((Screen.height - Screen.safeArea.yMax) / Screen.height, 0f, .2f)
+                : 0f;
+        }
+
+        private static float SafeAreaBottomViewportInset()
+        {
+            return Screen.height > 0
+                ? Mathf.Clamp(Screen.safeArea.yMin / Screen.height, 0f, .2f)
+                : 0f;
         }
     }
 
