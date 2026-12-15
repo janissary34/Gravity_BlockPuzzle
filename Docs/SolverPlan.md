@@ -1,7 +1,7 @@
 # Aşama 5–9 Planı: Saf C# Çözücü (Solver) ve Toplu Seviye Doğrulama
 
 > [!NOTE]
-> Bu doküman yalnızca **tasarım ve uygulama planıdır**. Kod değişikliği içermez; aşağıdaki açık tasarım kararları onaylandıktan sonra Aşama 5'ten başlanacaktır.
+> Bu doküman Aşama 5–9 **tasarım ve uygulama planıdır**. Aşağıdaki 6 tasarım kararı kullanıcı tarafından onaylanmıştır; uygulamaya başlama onayıyla Aşama 5'e geçilir.
 
 ---
 
@@ -144,11 +144,10 @@ Yalnızca kopyalanacak en küçük veri tutulur:
 
 ## 5. Arama Yöntemi, Durum Uzayı Tahmini, Bellek ve Süre Bütçesi
 
-### Arama Stratejisi
-* **Temel Yöntem:** İki katmanlı yapı:
-  1. **Kesin En Kısa Yol Modu (BFS / Tekdüze Maliyet):** Her kanonik bırakma maliyet `1`. Küçük ve orta seviyelerde kesin minimum hamle sayısını ve alternatif çözüm sayısını / tuzak oranını bulur.
-  2. **Heuristik Öncelikli Arama (A\* / Greedy Best-First Fallback):** Büyük tahtalarda BFS bütçeye yaklaşırsa veya büyük levellerde `f(s) = g(s) + w * h(s)` ile devam eder (`h(s)`: kalan parça sayısı + kapalı kutu/asansör alt sınırı + kalan donmuş/kilitli engel ağırlığı).
-  *(Not: Birden fazla parça tek yerçekimi/çıkış zincirinde aynı hamlede yok olabildiği için `h(s) = ceil(kalan parça / maxTekHamleZinciri)` değilse sıkı A\* "en kısa" garantisi vermez; kesin en kısa yol ancak `h = 0` yani **BFS** veya güvenli alt sınırla garantilenir — bkz. Açık Karar #4.)*
+### Arama Stratejisi (Hibrit BFS → A\*)
+* **Onaylanan Yöntem (`4A — Hibrit`):**
+  1. **Birincil Arama (BFS / Tekdüze Maliyet):** Her kanonik bırakma maliyet `1`. Küçük ve orta seviyelerde kesin **minimum hamle sayısını** ve alternatif/çıkmaz oranlarını verir; raporda `OptimalBfs` olarak işaretlenir.
+  2. **Otomatik Fallback (A\* / Heuristik Arama):** BFS bütçeye (`MaxVisitedStates = 150_000`) takılırsa aynı bütçe ile deterministik `A*` (`f(s) = g(s) + w * h(s)`, `h(s)`: kalan parça + kapalı reveal + kilit ağırlığı) çalışır ve raporda `HeuristicAStar` (yaklaşık en kısa) olarak belirtilir.
 
 ### Durum Uzayı Tahmini (`GravityLevelDefinition` verilerine göre)
 * Kampanya tahtaları tipik `3–8` sütun × `3–10` satır (yaklaşık `15–60` kanonik hücre), `6–25` parça.
@@ -169,38 +168,32 @@ Yalnızca kopyalanacak en küçük veri tutulur:
 | Mekanik | Solver Durumunda Temsili ve Kuralı |
 | :--- | :--- |
 | **Ice (`frozenMoveCount` > 0)** | Parçanın başlangıç eşiği `HeadlessLevelData`'da statik tutulur. `DestroyedPieceCount < frozenMoveCount` iken parça kilitlidir (`IsMovementLocked`). Her `MapExit` olayında `DestroyedPieceCount` 1 artar. *(Box/Elevator içinden sonradan doğan buzlu parçalar da `HeadlessLevelData` gereği mevcut `DestroyedPieceCount`'u miras alır — eşik dolmuşsa çözülmüş doğar.)* |
-| **Frozen Shredder** | Her `FrozenShredderSectionDefinition` için `FrozenShredderRemaining[i]` sayacı. İlgili `StartColumn..EndColumnExclusive` sütunlarında `Remaining > 0` ise `IsShredderFineColumnFrozen == true` ve çıkış engellenir. Her `MapExit` tüm bölümlerin sayacını 1 düşürür. |
+| **Frozen Shredder** | Yeni levellerde kullanılması şimdilik planlanmasa da mevcut kampanya/kod uyumu korunur: her `FrozenShredderSectionDefinition` için `FrozenShredderRemaining[i]` sayacı tutulur (`frozenShredderSections` boşsa maliyet sıfırdır). İlgili sütunlarda `Remaining > 0` ise `IsShredderFineColumnFrozen == true` olur; her `MapExit` sayacı 1 düşürür. |
 | **Box (`RevealAreaKind.Box`)** | Her kutu için `BoxRemaining[i]` ve her içerik parçası için `BoxContentStatus` (`Hidden`, `ActivatedInsideBox`, `ExitedBox`). `CanMovePiece` kapalı/kısmen açık kutu alanına dışarıdan girişi reddeder ve `HasLeftBox` olan parçayı geri sokmaz. `ADR-003` satır açılma eşiği `1 - BoxRemaining / Target` üzerinden `subdivisions` katlarına kuantize edilerek içerik parçalar (veya birleşik grubun tamamı açılmışsa tüm grup) `Placed` duruma eklenir. Altında `Blocked` olmayan kutu içi parça sürüklenemez (`CanBeginInteraction == false`), yalnızca `GravityResolver` ile düşer. |
 | **Elevator (`RevealAreaKind.Elevator`)** | Her asansör için `IsUnlocked` biti. `bounds` içinde hiçbir aktif parça kalmadığında ve kesişen açılmamış bir Box kalmadığında kalıcı açılır ve içindeki parçalar `Placed` olarak yerleştirilir (o ana kadar dışarıdan alana girilemez). |
-| **Key / Lock (`Key`, `Lock`)** | `ConsumedKeyMask` bitmask'i. `Key` parçası `MapExit` yaptığında ilgili key bit'i hemen işaretlenir. Sahadaki veya sonradan kutudan çıkan bağlı `Lock` parçaları bu bit set ise kilitsiz olur (böylece `GravityResolver` sonraki kaskad adımında hemen düşürebilir — bkz. Açık Karar #3). |
-| **Scissor / Rope (`Scissor`, `Rope`)** | `ConsumedScissorMask` bitmask'i (Rope başına en fazla `MaxRopeScissorCount = 10` id). İlgili `Scissor` parçası `MapExit` yaptığında bit set olur; Rope'un tüm makas bitleri set olduğunda ip kilidi kalkar. |
+| **Key / Lock (`Key`, `Lock`)** | `ConsumedKeyMask` bitmask'i. **Kaskad sonu açılma (Karar #3):** `Key` `MapExit` yaptığında bit işaretlenir (kutu içinden yeni çıkacak `Lock` açık doğar), ancak sahadaki mevcut `Lock` parçaları ilk yerçekimi/çıkış kaskadı boyunca kilitli kalır. İlk kaskad durduğunda "uçuş animasyonu bitti" fazı çalışır, `Lock` açılır ve ikinci bir `BoardSimulationResolver.ResolveToRest` kaskadı başlar. |
+| **Scissor / Rope (`Scissor`, `Rope`)** | `ConsumedScissorMask` bitmask'i (Rope başına en fazla `MaxRopeScissorCount = 10` id). `Key/Lock` ile aynı kaskad-sonu uçuş tamamlama kuralını izler: ilk kaskad durduktan sonra ilgili ip kesilir, Rope'un tüm makas bitleri tamamlandıysa serbest kalıp ikinci kaskadda düşer/çıkar. |
 | **Combined Blocks (`Joints`)** | `ActiveJointMask` ile bağlı bileşenler. Bileşenin herhangi bir üyesi kilitli (`Ice`/`Lock`/`Rope`) veya kutuda sürükleme dışıysa tüm grup hareket edemez/düşemez. `ADR-008` gereği gruptan bir üye shredder çıkış koşulunu sağlarsa `BoardSimulationResolver` onun bağlarını koparıp çıkarır (`ActiveJointMask` güncellenir), kalan parçalar tahtada devam eder. |
-| **Bomb (`bombTimerSeconds`)** | Saniye bazlı geri sayım arama determinizmine sokulmaz (`UnityEngine`/gerçek saat yok). Ancak `BoardOutcomeResolver`'daki kural geçerlidir: bomba **yalnızca** shredder (`MapExit`) ile güvenli çıkabilir; başka yolla yok edilmesi yasaktır. Çözüm bulunduktan sonra bombanın çıkış hamle sırası + `bombTimerSeconds` bilgisi tasarımcıya "risk/sıkışıklık uyarısı" olarak raporlanır (bkz. Açık Karar #2). |
-| **Level Süresi & Revive** | `TimeLimit` ve `TryResumeAfterTimerExpiry` (revive) arama uzayına girmez. Çözüm sonrası minimum hamle sayısı ve `TimeLimit` üzerinden tahminî süre yeterlilik uyarısı raporlanır. |
+| **Bomb (`bombTimerSeconds`)** | Saniye bazlı geri sayım arama determinizmine sokulmaz (`UnityEngine`/gerçek saat yok). `BoardOutcomeResolver`'daki kural geçerlidir: bomba **yalnızca** shredder (`MapExit`) ile güvenli çıkabilir; başka yolla yok edilmesi yasaktır. Çözüm bulunduktan sonra bombanın çıkış hamle sırası + `bombTimerSeconds` bilgisi raporda *"en kısa çözüm N hamle / süre riski yüksek"* uyarısı olarak raporlanır (Karar #2). |
+| **Level Süresi & Revive** | `TimeLimit` ve `TryResumeAfterTimerExpiry` (revive) arama uzayına girmez. Çözüm sonrası minimum hamle sayısı ve `TimeLimit` üzerinden raporda süre riski uyarısı verilir. |
 
 ---
 
-## 7. Riskler ve Açık Tasarım Kararları
+## 7. Riskler ve Kesinleşen Tasarım Kararları
 
 ### Başlıca Teknik Riskler
 1. **Parite Sapması (`RevealAreaCoordinator` & `PrototypeBoard`):** Kutu içi kısmi açılma (`ADR-003`), birleşik blok parçalanması ve asansör sırası saf C# çekirdeğe birebir taşınmazsa solver'ın "çözülebilir" dediği level oyunda farklı davranabilir. **Önlem:** Aşama 5 sonunda seçili tüm karmaşık campaign levellerinde `HeadlessBoardRuleQueries` ile `PrototypeBoard` başlangıç ve adım parite testleri.
-2. **Durum Patlaması (`State Explosion`):** Çok serbest alanı ve çok parçası olan (`15+` parça) bölümlerde BFS düğüm bütçesini aşabilir. **Önlem:** `Visited` kanonik hash, yerçekimi/çıkış sonrası durumu hiç değiştirmeyen hamlelerin budanması, aynı parçanın art arda boşta gezdirilmesini önleyen budama ve büyük leveller için A\* / öncelikli kuyruk modu.
+2. **Durum Patlaması (`State Explosion`):** Çok serbest alanı ve çok parçası olan (`15+` parça) bölümlerde BFS düğüm bütçesini aşabilir. **Önlem:** `Visited` kanonik hash, yerçekimi/çıkış sonrası durumu hiç değiştirmeyen hamlelerin budanması, aynı parçanın art arda boşta gezdirilmesini önleyen budama ve hibrit **A\*** fallback'i.
 3. **Sürükleme Yolu vs Fine-BFS Farkı:** Fine-grid BFS ile bulunan bir hedefe giden çok kıvrımlı bir S-yolu, oyuncunun parmakla tek seferde kolayca sürükleyemeyeceği kadar karmaşık veya `MaxDragSubSteps = 256` sınırına takılacak kadar uzun olabilir. **Önlem:** Adım üreticisi ya bulunan yola göre makul köşe dönüşlü alt-yol uygular ya da her hamleyi `DragMoveResolver` üzerinden parça parça doğrulayarak replay güvenliğini garanti eder.
 4. **Hafıza Baskısı:** `150.000+` `GravityBoardGrid` kopyası GC'yi kilitleyebilir. **Önlem:** Ziyaret edilen durumlarda tam `SolverState` değil yalnızca kompakt kanonik anahtar/hash + minimal frontier düğümü tutmak.
 
 ---
 
-### Karar Gerektiren Sorular (Onayını Bekliyorum)
+### Kesinleşen Tasarım Kararları
 
-1. **Booster kapsamı:**
-   Solver kampanya doğrulamasında **booster olmadan (`Hammer = 0, Rocket = 0, Timer = 0`)** çözülebilirliği mi zorunlu tutsun; yoksa yalnızca normal çözümsüz çıkan leveller için opsiyonel boosterlı ikinci bir tarama modu da olsun mu?
-2. **Bomba ve level süresi kuralı:**
-   Aramada `bombTimerSeconds` ve `timeLimit` mantıksal olarak serbest bırakılıp sadece rapor aşamasında *"en kısa çözüm N hamle sürüyor, bomba süresi X sn (yüksek risk uyarısı)"* şeklinde tahmin mi gösterilsin; yoksa hamle başına sabit tahmini saniye atanarak hard-fail sınırı da konsun mu?
-3. **Key/Lock ve Scissor/Rope açılma anı (`MapExit` vs Görsel Varış):**
-   `Key` / `Scissor` haritadan çıktığı anda (`MapExitResolver`) saf C# çekirdek kilit/ipi hemen açılmış sayılsın mı? *(Mevcut simülasyon çekirdeğinde zaten `OnPieceCommittedMapExit` tüketimi yapıyor; solver için zaman-bağımsız tek temiz seçenek budur, sadece görsel uçuş animasyonu sunumda kalır.)*
-4. **Arama yöntemi tercihi (Kesin En Kısa vs Hızlı Çözüm):**
-   Her levelda kesin **en az hamleli** çözümü garanti eden **BFS** (düğüm bütçesine çarparsa `BudgetExceeded` veya A\*'a geçiş) mi istersin, yoksa büyük leveller için hız adına doğrudan **A\* / heuristik öncelikli arama** mı tercih edersin?
-5. **`ExitWidth` ve alt shredder şeridi:**
-   Mevcut oyunda `MapExitResolver` alt kenarda `exitWidth`'e değil tüm aktif tahta genişliğine (`0..FineColumns-1`) bakıyor (`LEVEL_DESIGN_SPEC.md` §2.3). Solver'da da mevcut oyun kuralıyla birebir aynı olacak şekilde tüm aktif sütunlar shredder kabul etsin mi?
-6. **Bütçe ve Editor deneyimi:**
-   Varsayılan düğüm limiti (~`150.000` durum) ve 99 level toplu analiz için Unity Editor'de arka plan thread'i + progress bar yaklaşımı uygun mu?
+1. **Booster kapsamı:** Booster olmadan (`Hammer = 0, Rocket = 0, Timer = 0`) çözülebilirlik zorunludur; booster hamleleri aramaya dahil edilmez.
+2. **Bomba ve level süresi kuralı:** Arama sırasında süre/bomba saniyeleri hard-fail üretmez; çözüm sonunda raporda *"en kısa çözüm N hamle / süre riski yüksek"* uyarısı gösterilir. Revive solver kapsamı dışındadır.
+3. **Key/Lock ve Scissor/Rope açılma anı (`3A`):** Mevcut oyundaki uçuş animasyonu sırasını hızdan bağımsız modellemek için ilk yerçekimi/çıkış kaskadı tamamlandıktan sonra "animasyon bitti" fazı ile kilit/ip açılır ve ardından ikinci yerçekimi kaskadı çalışır.
+4. **Arama stratejisi (`Hibrit BFS → A*`):** Önce kesin en kısa çözümü garantileyen **BFS** çalışır; düğüm bütçesine takılan büyük levellerde otomatik olarak **A\*** fallback'ine geçer ve raporda hangi modla çözüldüğü belirtilir.
+5. **`ExitWidth` ve alt shredder şeridi:** `MapExitResolver` alt kenarda tüm aktif tahta sütunlarını (`0..FineColumns-1`) shredder şeridi sayar; `Obstacle` / pasif hücre (`Blocked`) bulunan sütunlar zaten çıkışa kapalı kalır (`exitWidth` yalnız görsel/fizik çerçeve içindir).
+6. **Bütçe ve Editor deneyimi:** Varsayılan ~`150.000` durum limiti ve Unity Editor'de 99 level toplu doğrulama için arka plan thread'i + progress bar (`CancellationToken`) kullanılır.
