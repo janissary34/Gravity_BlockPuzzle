@@ -384,7 +384,7 @@ MonoBehaviour:
     origin: {x: 12, y: 16}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 1
+    frozenMoveCount: 9
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -580,8 +580,8 @@ MonoBehaviour:
     color: {r: 0.3, g: 0.91600007, b: 1, a: 1}
     origin: {x: 8, y: 8}
     quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
+    specialBlockType: 1
+    frozenMoveCount: 8
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}

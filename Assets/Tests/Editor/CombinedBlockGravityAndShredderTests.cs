@@ -509,5 +509,91 @@ namespace GravityPuzzle.Tests.Editor
                 Is.False,
                 "Freefall ignores obstacles, so an obstacle anywhere under a hanging arm must keep the piece on the grid.");
         }
+
+        [Test]
+        public void QueuedPieceUnderObstacle_Level25Scenario_StaysOnGridAndNeverPenetratesObstacleAbove()
+        {
+            // Level 25 topology: 7x9 board, subdivisions=4, obstacle bar across coarse X=3..6 at row 4 (fine Y=16..19).
+            GravityLevelDefinition level = Track(CreateLevel(7, 9, 4));
+            ConfigureRuntimeLevel(level);
+
+            ShredderConfig config = Track(ScriptableObject.CreateInstance<ShredderConfig>());
+            SetNonPublicField(config, "physicsFreefallEntrySpeed", 12.5f);
+            SetNonPublicField(config, "physicsFreefallMaxSpeed", 25f);
+            SetNonPublicField(config, "feedSpeed", 2f);
+            SetNonPublicField(config, "enablePhysicsIsland", false);
+
+            GameObject shredderGo = Track(new GameObject("BlockShredder"));
+            BlockShredder shredder = shredderGo.AddComponent<BlockShredder>();
+            SetNonPublicField(shredder, "shredderConfig", config);
+            InvokeNonPublicMethod(shredder, "Awake");
+
+            GameObject zoneGo = Track(new GameObject("CatchZone"));
+            zoneGo.AddComponent<BoxCollider2D>();
+            ShredderCatchZone zone = zoneGo.AddComponent<ShredderCatchZone>();
+            InvokeNonPublicMethod(zone, "Awake");
+            InvokeNonPublicMethod(zone, "OnEnable");
+            float boardBottomY = -level.boardRows * 0.5f;
+            float shredY = boardBottomY - 1.0f;
+            zone.Configure(new Vector2(0f, shredY - 5f), new Vector2(7f, 10f), shredY, 0.7f, 0.5f);
+
+            GameObject boardGo = Track(new GameObject("Board"));
+            PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeNonPublicMethod(board, "OnEnable");
+
+            GravityBoardGrid grid = new GravityBoardGrid(28, 36);
+            // Right obstacle bar at coarse X=3..6, Y=4 -> fine X=12..27, Y=16..19.
+            for (int y = 16; y < 20; y++)
+            for (int x = 12; x < 28; x++)
+                grid.SetBlocked(new GridCoordinate(x, y));
+
+            // Queued off-board stack (Pink L + Green Z in Level 25) protruding into fine Y=0..9 in columns 20..27.
+            PieceModel queuedModel = CreatePieceModel(1, 20, 0, 8, 10);
+            Assert.That(queuedModel.TrySetState(PieceState.HandoffToPhysics), Is.True);
+            Assert.That(queuedModel.TrySetState(PieceState.OpenFreefall), Is.True);
+            queuedModel.MarkOffBoard();
+            PuzzlePiece queuedPiece = CreateRuntimePieceStub(1, 20, 0, 2f, 2.5f, level);
+            InvokeNonPublicMethod(queuedPiece, "OnEnable");
+
+            // Yellow 2x2 block sits below the row-4 obstacle at coarse X=5..6, Y=2..3 (fine X=20..27, Y=8..15 -> or Y=10..17 if pushed up!).
+            // Start at canonical row 2 (fine Y=8..15) or row 2.5; place at fine Y=8..15 right below obstacle (Y=16..19).
+            PieceModel yellowModel = CreatePieceModel(2, 20, 8, 8, 8);
+            Assert.That(grid.TryPlace(yellowModel), Is.True);
+            PuzzlePiece yellowPiece = CreateRuntimePieceStub(2, 20, 8, 2f, 2f, level);
+            InvokeNonPublicMethod(yellowPiece, "OnEnable");
+
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { queuedModel, yellowModel },
+                new List<LevelBoardSnapshotIssue>()));
+
+            Assert.That(shredder.BeginCommittedOpenFreefall(queuedPiece, zone, 12.5f), Is.True);
+
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+            board.TryResolveSimulation(moves, exits);
+
+            for (int i = 0; i < exits.Count; i++)
+            {
+                if (exits[i].PieceId == yellowModel.Id)
+                {
+                    Vector2 exitWorld = GravityLevelGridCoordinates.FineCellToWorld(level, exits[i].ExitAnchor);
+                    yellowPiece.SetGridPresentationPosition(exitWorld);
+                    shredder.BeginCommittedOpenFreefall(yellowPiece, zone, 0f);
+                }
+            }
+
+            float fineCellSize = 1f / level.subdivisions;
+            float obstacleBottomY = GravityLevelGridCoordinates.FineCellToWorld(level, new GridCoordinate(20, 16)).y - fineCellSize * 0.5f;
+            Assert.That(yellowPiece.TryGetActiveCellVerticalExtents(out _, out float yellowTopY), Is.True);
+            Assert.That(
+                yellowTopY,
+                Is.LessThanOrEqualTo(obstacleBottomY + 0.01f),
+                "A block above an active shredder queue must never be pushed upward into an obstacle above it.");
+            Assert.That(
+                yellowModel.State,
+                Is.EqualTo(PieceState.Placed),
+                "While the shredder queue below still occupies board cells, the waiting block must remain Placed on the grid.");
+        }
     }
 }
