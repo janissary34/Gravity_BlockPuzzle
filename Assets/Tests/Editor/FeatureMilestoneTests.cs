@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using GravityPuzzle.Bootstrap;
 using GravityPuzzle.Config;
+using GravityPuzzle.Core.Grid;
+using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
@@ -407,6 +410,8 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(config.BoxCounterStepClips[0], Is.Not.Null);
             Assert.That(config.BoxBreakClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.BoxBreakClips[0], Is.Not.Null);
+            Assert.That(config.IceBlockHitClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.IceBlockHitClips[0], Is.Not.Null);
             Assert.That(config.LevelEntranceClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.LevelEntranceClips[0], Is.Not.Null);
         }
@@ -544,6 +549,156 @@ namespace GravityPuzzle.Tests.Editor
                 Object.DestroyImmediate(ropeBreak);
                 Object.DestroyImmediate(iceStep);
             }
+        }
+
+        [Test]
+        public void SoundFeedbackRuntime_TryPlayIceBlockHit_RespectsDistanceThresholdRateLimitAndEmptyFallback()
+        {
+            var audioGo = new GameObject("IceBlockHitSoundTest");
+            var sfxSource = audioGo.AddComponent<AudioSource>();
+            var landingSource = audioGo.AddComponent<AudioSource>();
+            var config = ScriptableObject.CreateInstance<SoundFeedbackConfig>();
+            AudioClip iceHitClip = AudioClip.Create("IceBlockHit", 4410, 1, 4410, false);
+            bool previousSoundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+
+            try
+            {
+                System.Reflection.BindingFlags flags =
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(SoundFeedbackConfig).GetField("iceBlockHitMinFallDistance", flags)
+                    .SetValue(config, 0.45f);
+                typeof(SoundFeedbackConfig).GetField("iceBlockHitMinInterval", flags)
+                    .SetValue(config, 0.25f);
+                typeof(SoundFeedbackConfig).GetField("iceBlockHitVolume", flags)
+                    .SetValue(config, 0.85f);
+
+                // Unassigned ice-hit clips fall back (returns false so PieceLanded can handle long falls).
+                SoundFeedbackRuntime.Configure(config, sfxSource, pieceLandingAudioSource: landingSource);
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+                Assert.That(SoundFeedbackRuntime.TryPlayIceBlockHit(2, 1.0f), Is.False);
+
+                typeof(SoundFeedbackConfig).GetField("iceBlockHitClips", flags)
+                    .SetValue(config, new[] { iceHitClip });
+                SoundFeedbackRuntime.Configure(config, sfxSource, pieceLandingAudioSource: landingSource);
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+
+                // Micro-settles below threshold do not trigger ice hit.
+                Assert.That(SoundFeedbackRuntime.TryPlayIceBlockHit(1, 0.2f), Is.False);
+
+                // A 1-cell (1.0 world unit) fall onto ice triggers the cue and applies size pitch on landingSource.
+                landingSource.pitch = 1f;
+                Assert.That(SoundFeedbackRuntime.TryPlayIceBlockHit(4, 1.0f), Is.True);
+                Assert.That(landingSource.pitch, Is.InRange(0.85f, 0.91f));
+
+                // Immediate follow-up within min-interval remains claimed as an ice hit so wood thud never leaks.
+                Assert.That(SoundFeedbackRuntime.TryPlayIceBlockHit(1, 2.0f), Is.True);
+            }
+            finally
+            {
+                SoundFeedbackRuntime.NotifyPreferenceChanged(previousSoundEnabled);
+                SoundFeedbackRuntime.Release(sfxSource, pieceLandingAudioSource: landingSource);
+                Object.DestroyImmediate(audioGo);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(iceHitClip);
+            }
+        }
+
+        [Test]
+        public void DoesLandingRestOnFrozenIceBlock_DetectsFrozenSupportForSingleAndCombinedPieces()
+        {
+            var boardGo = new GameObject("IceLandingTestBoard");
+            var iceGo = new GameObject("IcePiece");
+            var topGo = new GameObject("TopPiece");
+            var upperGroupGo = new GameObject("UpperGroupMember");
+            GravityLevelDefinition level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+            level.boardColumns = 4;
+            level.boardRows = 5;
+            level.subdivisions = 4;
+
+            System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+
+            PrototypeBoard board = null;
+            PuzzlePiece icePiece = null;
+            PuzzlePiece topPiece = null;
+            PuzzlePiece upperGroupMember = null;
+
+            try
+            {
+                board = boardGo.AddComponent<PrototypeBoard>();
+                typeof(PrototypeBoard).GetMethod("Awake", flags)?.Invoke(board, null);
+                typeof(PrototypeBoard).GetMethod("OnEnable", flags)?.Invoke(board, null);
+
+                icePiece = CreateMinimalRegisteredPiece(iceGo, sourceId: 1, flags);
+                topPiece = CreateMinimalRegisteredPiece(topGo, sourceId: 2, flags);
+                upperGroupMember = CreateMinimalRegisteredPiece(upperGroupGo, sourceId: 3, flags);
+
+                var singleCells = new List<GridCoordinate>
+                {
+                    new GridCoordinate(0, 0),
+                    new GridCoordinate(1, 0),
+                    new GridCoordinate(0, 1),
+                    new GridCoordinate(1, 1),
+                };
+
+                var grid = new GravityBoardGrid(16, 20);
+                var iceModel = new PieceModel(1, new GridCoordinate(4, 0), default, singleCells);
+                var topModel = new PieceModel(2, new GridCoordinate(4, 2), default, singleCells);
+                var upperGroupModel = new PieceModel(3, new GridCoordinate(4, 4), default, singleCells);
+                Assert.That(grid.TryPlace(iceModel), Is.True);
+                Assert.That(grid.TryPlace(topModel), Is.True);
+                Assert.That(grid.TryPlace(upperGroupModel), Is.True);
+
+                board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                    grid,
+                    new List<PieceModel> { iceModel, topModel, upperGroupModel },
+                    new List<LevelBoardSnapshotIssue>()));
+
+                // Thawed / normal support below does not count as frozen ice.
+                typeof(PuzzlePiece).GetField("<IsFrozen>k__BackingField", flags)?.SetValue(icePiece, false);
+                Assert.That(PuzzleDragController.DoesLandingRestOnFrozenIceBlock(board, topPiece), Is.False);
+
+                // Frozen ice support directly beneath triggers true for single piece and combined group.
+                typeof(PuzzlePiece).GetField("<IsFrozen>k__BackingField", flags)?.SetValue(icePiece, true);
+                Assert.That(PuzzleDragController.DoesLandingRestOnFrozenIceBlock(board, topPiece), Is.True);
+                Assert.That(PuzzleDragController.DoesLandingRestOnFrozenIceBlock(board, upperGroupMember), Is.False);
+
+                var group = new List<PuzzlePiece> { upperGroupMember, topPiece };
+                Assert.That(PuzzleDragController.DoesLandingRestOnFrozenIceBlock(board, upperGroupMember, group), Is.True);
+            }
+            finally
+            {
+                if (upperGroupMember != null)
+                    typeof(PuzzlePiece).GetMethod("OnDisable", flags)?.Invoke(upperGroupMember, null);
+                if (topPiece != null)
+                    typeof(PuzzlePiece).GetMethod("OnDisable", flags)?.Invoke(topPiece, null);
+                if (icePiece != null)
+                    typeof(PuzzlePiece).GetMethod("OnDisable", flags)?.Invoke(icePiece, null);
+                if (board != null)
+                    typeof(PrototypeBoard).GetMethod("OnDisable", flags)?.Invoke(board, null);
+
+                Object.DestroyImmediate(upperGroupGo);
+                Object.DestroyImmediate(topGo);
+                Object.DestroyImmediate(iceGo);
+                Object.DestroyImmediate(boardGo);
+                Object.DestroyImmediate(level);
+            }
+        }
+
+        private static PuzzlePiece CreateMinimalRegisteredPiece(
+            GameObject go,
+            int sourceId,
+            System.Reflection.BindingFlags flags)
+        {
+            go.SetActive(false);
+            var visualRoot = new GameObject("Visual Root");
+            visualRoot.transform.SetParent(go.transform, false);
+            PuzzlePiece piece = go.AddComponent<PuzzlePiece>();
+            typeof(PuzzlePiece).GetMethod("Awake", flags)?.Invoke(piece, null);
+            piece.ConfigureSourcePieceId(sourceId);
+            go.SetActive(true);
+            typeof(PuzzlePiece).GetMethod("OnEnable", flags)?.Invoke(piece, null);
+            return piece;
         }
 
         [TestCase("Assets/MainPrefabs/UI_Booster/Time_Booster_Button.prefab", "Level 4")]

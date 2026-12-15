@@ -1262,30 +1262,70 @@ namespace GravityPuzzle
         }
 
         // Presentation only: dust and landing cue for a piece that came to rest
-        // after a long fall. A piece the shredder just captured keeps falling, so none.
+        // after a gravity fall. Landing on a frozen Ice block plays IceBlockHit
+        // instead of the normal landing thud. A piece the shredder just captured
+        // keeps falling, so none.
         private void PlayLandingFeedback(PuzzlePiece piece)
         {
-            if (piece == null || piece.IsShredderInteractionLocked ||
+            if (piece == null || piece.IsShredderInteractionLocked || piece.IsSelected ||
                 piece.GridFallView == null || piece.GridFallView.IsAnimating)
             {
                 return;
             }
 
-            // A combined block's members would puff from their inner edges too.
+            float fallDrop = piece.GridFallView.LastFallDrop;
+            int groupCellCount = Mathf.Max(1, piece.CollisionCellCount);
+            bool isCombined = false;
+            bool hasFallingPartner = false;
+            bool landedOnFrozenIce = false;
+
             PrototypeBoard board = PrototypeBoard.Active;
             if (board != null)
             {
                 board.CollectJointGroupPieces(piece, completionJointGroupBuffer);
-                bool isCombined = completionJointGroupBuffer.Count > 1;
-                completionJointGroupBuffer.Clear();
+                isCombined = completionJointGroupBuffer.Count > 1;
                 if (isCombined)
-                    return;
+                {
+                    groupCellCount = 0;
+                    for (int index = 0; index < completionJointGroupBuffer.Count; index++)
+                    {
+                        PuzzlePiece member = completionJointGroupBuffer[index];
+                        if (member == null)
+                            continue;
+
+                        groupCellCount += Mathf.Max(1, member.CollisionCellCount);
+                        if (member.GridFallView != null)
+                            fallDrop = Mathf.Max(fallDrop, member.GridFallView.LastFallDrop);
+                        if (member != piece && gridFallingPieces.Contains(member))
+                            hasFallingPartner = true;
+                    }
+                }
+
+                if (!hasFallingPartner)
+                {
+                    landedOnFrozenIce = isCombined
+                        ? DoesLandingRestOnFrozenIceBlock(board, piece, completionJointGroupBuffer)
+                        : DoesLandingRestOnFrozenIceBlock(board, piece);
+                }
+
+                completionJointGroupBuffer.Clear();
             }
 
-            if (!piece.CanEmitLandingDust(piece.GridFallView.LastFallDrop))
+            if (hasFallingPartner)
                 return;
 
-            SoundFeedbackRuntime.PieceLanded(piece.CollisionCellCount);
+            bool playedIceHit = landedOnFrozenIce &&
+                                SoundFeedbackRuntime.TryPlayIceBlockHit(groupCellCount, fallDrop);
+
+            // A combined block's members would puff from their inner edges too.
+            if (isCombined)
+                return;
+
+            if (!piece.CanEmitLandingDust(fallDrop))
+                return;
+
+            if (!playedIceHit)
+                SoundFeedbackRuntime.PieceLanded(piece.CollisionCellCount);
 
             if (landingDust == null)
                 return;
@@ -1298,8 +1338,77 @@ namespace GravityPuzzle
                 return;
             }
 
-            if (piece.TryGetLandingEdge(piece.GridFallView.LastFallDrop, out Vector2 bottomLeft, out Vector2 bottomRight))
+            if (piece.TryGetLandingEdge(fallDrop, out Vector2 bottomLeft, out Vector2 bottomRight))
                 landingDust.EmitLanding(bottomLeft, bottomRight);
+        }
+
+        /// <summary>
+        /// True when at least one supporting grid cell directly beneath the settled
+        /// piece (or settled combined group) belongs to a visible frozen Ice block.
+        /// </summary>
+        public static bool DoesLandingRestOnFrozenIceBlock(
+            PrototypeBoard board,
+            PuzzlePiece singlePiece,
+            IReadOnlyList<PuzzlePiece> groupPieces = null)
+        {
+            if (board == null || board.BoardSnapshot == null || board.BoardSnapshot.Grid == null)
+                return false;
+
+            bool useGroup = groupPieces != null && groupPieces.Count > 0;
+            int memberCount = useGroup ? groupPieces.Count : (singlePiece != null ? 1 : 0);
+            if (memberCount == 0)
+                return false;
+
+            GravityBoardGrid grid = board.BoardSnapshot.Grid;
+            GridCoordinate down = new GridCoordinate(0, -1);
+            int lastCheckedOccupantId = int.MinValue;
+
+            for (int memberIndex = 0; memberIndex < memberCount; memberIndex++)
+            {
+                PuzzlePiece member = useGroup ? groupPieces[memberIndex] : singlePiece;
+                if (member == null || !board.TryGetPieceModel(member, out PieceModel model) ||
+                    !model.IsOnBoard || model.LocalCells == null)
+                {
+                    continue;
+                }
+
+                for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
+                {
+                    GridCoordinate below = model.GetWorldCell(cellIndex).Offset(down);
+                    if (!grid.TryGetOccupantId(below, out int belowOccupantId) ||
+                        belowOccupantId == model.Id ||
+                        belowOccupantId == lastCheckedOccupantId)
+                    {
+                        continue;
+                    }
+
+                    if (useGroup && ContainsGroupMemberId(groupPieces, belowOccupantId))
+                        continue;
+
+                    lastCheckedOccupantId = belowOccupantId;
+                    PuzzlePiece belowPiece = FindActivePiece(belowOccupantId);
+                    if (belowPiece != null &&
+                        belowPiece.IsFrozen &&
+                        !board.IsPieceInBoxOrElevatorForHint(belowPiece))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsGroupMemberId(IReadOnlyList<PuzzlePiece> groupPieces, int sourcePieceId)
+        {
+            for (int index = 0; index < groupPieces.Count; index++)
+            {
+                PuzzlePiece member = groupPieces[index];
+                if (member != null && member.SourcePieceId == sourcePieceId)
+                    return true;
+            }
+
+            return false;
         }
 
         private bool TryCollectGridLandingEdges(

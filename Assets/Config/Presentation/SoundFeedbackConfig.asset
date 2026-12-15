@@ -86,6 +86,11 @@ MonoBehaviour:
   boxBreakClips:
   - {fileID: 8300000, guid: cd16a221171174f01be1892f9f02cf97, type: 3}
   boxBreakVolume: 1
+  iceBlockHitClips:
+  - {fileID: 8300000, guid: 75c2bf52c45b24cb6958d476832b4bf1, type: 3}
+  iceBlockHitVolume: 0.85
+  iceBlockHitMinInterval: 0.12
+  iceBlockHitMinFallDistance: 0.45
   iceCounterStepClips:
   - {fileID: 8300000, guid: d95fbeb2fde4c4a8a82a9be8ddfcf1db, type: 3}
   iceCounterStepVolume: 0.45

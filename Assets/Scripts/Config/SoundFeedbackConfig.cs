@@ -97,6 +97,13 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float boxBreakVolume = 1f;
 
         [Header("Ice")]
+        [Tooltip("Played when a falling block or combined group lands on a frozen Ice block instead of the normal landing thud.")]
+        [SerializeField] private AudioClip[] iceBlockHitClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float iceBlockHitVolume = .85f;
+        [Tooltip("Minimum real-time interval between ice-block landing hits so cascading falls stay clean.")]
+        [Min(0f)] [SerializeField] private float iceBlockHitMinInterval = .12f;
+        [Tooltip("Minimum downward grid-fall distance (1 = one board cell) required to trigger the ice-block hit cue.")]
+        [Min(0f)] [SerializeField] private float iceBlockHitMinFallDistance = .45f;
         [Tooltip("Played once per frame when ice counters go down by one. Keep it quiet: it fires on every piece destruction while ice is on the board.")]
         [SerializeField] private AudioClip[] iceCounterStepClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float iceCounterStepVolume = .45f;
@@ -228,6 +235,10 @@ namespace GravityPuzzle.Config
         public float BoxCounterStepVolume => boxCounterStepVolume;
         public AudioClip[] BoxBreakClips => boxBreakClips;
         public float BoxBreakVolume => boxBreakVolume;
+        public AudioClip[] IceBlockHitClips => iceBlockHitClips;
+        public float IceBlockHitVolume => iceBlockHitVolume;
+        public float IceBlockHitMinInterval => iceBlockHitMinInterval;
+        public float IceBlockHitMinFallDistance => iceBlockHitMinFallDistance;
         public AudioClip[] IceCounterStepClips => iceCounterStepClips;
         public float IceCounterStepVolume => iceCounterStepVolume;
         public float HammerIceCounterStepVolume => hammerIceCounterStepVolume;

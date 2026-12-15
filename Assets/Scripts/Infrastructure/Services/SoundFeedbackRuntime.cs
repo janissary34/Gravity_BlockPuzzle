@@ -82,6 +82,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence barFills = new ShuffledClipSequence();
         private static float nextBarFillSoundTime;
+        private static readonly ShuffledClipSequence iceBlockHits = new ShuffledClipSequence();
+        private static float nextIceBlockHitSoundTime;
         private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence iceBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
@@ -116,6 +118,10 @@ namespace GravityPuzzle.Infrastructure.Services
             bombFuseBurningPaused = false;
             bombFuseBurningStartedPlayback = false;
             urgentBurningBombUrgencies.Clear();
+            nextPieceLandingSoundTime = 0f;
+            nextIceBlockHitSoundTime = 0f;
+            nextLockedPieceTapSoundTime = 0f;
+            nextBarFillSoundTime = 0f;
         }
 
         public static bool HasBackgroundMusicSource => backgroundMusicSource != null;
@@ -248,6 +254,8 @@ namespace GravityPuzzle.Infrastructure.Services
             shredderPieceCompletions.Reset(config != null ? config.ShredderPieceCompletedClips : null);
             barFills.Reset(config != null ? config.BarFillClips : null);
             nextBarFillSoundTime = 0f;
+            iceBlockHits.Reset(config != null ? config.IceBlockHitClips : null);
+            nextIceBlockHitSoundTime = 0f;
             iceCounterSteps.Reset(config != null ? config.IceCounterStepClips : null);
             iceBreaks.Reset(config != null ? config.IceBreakClips : null);
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
@@ -420,17 +428,64 @@ namespace GravityPuzzle.Infrastructure.Services
                 return;
 
             nextPieceLandingSoundTime = now + config.PieceLandingMinInterval;
+            PlayLandingClip(clip, config.PieceLandingVolume, cellCount);
+        }
+
+        /// <summary>
+        /// Played when a falling piece or combined group lands on a frozen Ice block,
+        /// rate-limited and pitched by size when a dedicated landing source is assigned.
+        /// Returns true when an ice-hit cue is configured and the fall met
+        /// <see cref="SoundFeedbackConfig.IceBlockHitMinFallDistance"/>, so callers
+        /// suppress the normal <see cref="PieceLanded"/> thud even while rate-limited or muted.
+        /// </summary>
+        public static bool TryPlayIceBlockHit(int cellCount, float fallDistance)
+        {
+            if (config == null || fallDistance < config.IceBlockHitMinFallDistance)
+                return false;
+
+            if (!HasAssignedClip(config.IceBlockHitClips))
+                return false;
+
+            float now = Time.unscaledTime;
+            if (now < nextIceBlockHitSoundTime)
+                return true;
+
+            AudioClip clip = iceBlockHits.Next();
+            if (clip == null)
+                return false;
+
+            nextIceBlockHitSoundTime = now + config.IceBlockHitMinInterval;
+            PlayLandingClip(clip, config.IceBlockHitVolume, cellCount);
+            return true;
+        }
+
+        private static void PlayLandingClip(AudioClip clip, float volume, int cellCount)
+        {
             if (pieceLandingSource != null)
             {
                 int maxCells = Mathf.Max(2, config.PieceLandingLargeCellCount);
                 float t = Mathf.Clamp01((Mathf.Max(1, cellCount) - 1f) / (maxCells - 1f));
                 float pitch = Mathf.Lerp(config.PieceLandingSmallPitch, config.PieceLandingLargePitch, t);
                 pieceLandingSource.pitch = Mathf.Clamp(pitch + UnityEngine.Random.Range(-.02f, .02f), .5f, 1.5f);
-                Play(pieceLandingSource, clip, config.PieceLandingVolume);
+                Play(pieceLandingSource, clip, volume);
                 return;
             }
 
-            Play(clip, config.PieceLandingVolume);
+            Play(clip, volume);
+        }
+
+        private static bool HasAssignedClip(AudioClip[] clips)
+        {
+            if (clips == null)
+                return false;
+
+            for (int index = 0; index < clips.Length; index++)
+            {
+                if (clips[index] != null)
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Played when the player taps a piece locked by Ice, Key/Lock, or Rope.</summary>
