@@ -1594,7 +1594,7 @@ MonoBehaviour:
     visualId: 
     paletteId: Orange
     color: {r: 1, g: 0.46799985, b: 0.3, a: 1}
-    origin: {x: 18, y: 16}
+    origin: {x: 18, y: 12}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 0
