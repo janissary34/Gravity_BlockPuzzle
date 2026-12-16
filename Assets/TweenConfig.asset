@@ -75,7 +75,7 @@ MonoBehaviour:
   bombDefuseFadeEase: 5
   rocketEntranceDuration: 0.6
   rocketEntranceEase: 9
-  rocketTargetPauseDuration: 0.45
+  rocketTargetPauseDuration: 0.55
   rocketLaunchDuration: 0.45
   rocketLaunchEase: 5
   buttonPressDuration: 0.1
