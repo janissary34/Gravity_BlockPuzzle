@@ -43,7 +43,7 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | F1 | Haptic ve optimizasyon ayarları | yapıldı · kullanıcı doğrulaması bekliyor (cihaz) | Commit'ler doğrulandı: `6744f2f8`, `0934f648` (vSync 0, 6 kalite profili), `bd6e5b89`; `targetFrameRate = 60`, Android/iOS IL2CPP. |
 | F2 | Mobil FPS ölçüm altyapısı | yapıldı · cihazda ölçüm kullanıcıda | `FrameRateMonitor` (kayan pencere: ortalama FPS + en yavaş kare) + `FpsOverlayView` (yalnız Editor/development build; release'te kendini kapatır). Overlay'i HUD'daki bir TMP yazısına Editor'de eklemek gerekiyor. Profil noktaları: `Gravity.DragController.Update/FixedUpdate`, `Gravity.Shredder.FixedUpdate`, `Gravity.Board.Update`. |
 | F3 | Level 87 ← 63 dikeyi | kullanıcı yapacak | |
-| F4 | Yeni level fikirleri | açık | Taslak + veri formatı özeti. |
+| F4 | Yeni level fikirleri | taslak yazıldı · uygulama solver sonrası | `Docs/LevelIdeasDraft.md`: veri formatı özeti + Matruşka Elevator, sadece Box, sadece Elevator, Box/Elevator pekiştirme. Matruşka için iç içe alan verisi yok; üst üste binen Elevator'larla yaklaşılabilir (doğrulanmadı). |
 | F5 | Combo x2/x3 rozeti | açık · Polish promptu (Faz 6) | Rozet yok. Combo yalnız ses perdesi, kontak parlaması, debris, çark hızı ve bitiş flaşı boyutunu artırıyor (`BlockShredder`, `ShredderContactGlowView`). |
 | F6 | Sol üstteki iki beyaz ok | araştırıldı · karar kullanıcıda | `InGameUI.prefab` içindeki `Debug_Next_Level_Button` ve `Debug_Previous_Level_Button` (`DebugLevelStepButton`, `ArrowLeftIcon` sprite'ı): ödül vermeden level atlatan test butonları. Prefab'da aktif ve kodda build koruması yok: release build'de de görünür ve çalışır. |
 
