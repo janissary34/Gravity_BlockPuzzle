@@ -56,6 +56,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastLevelWinFrame = -1;
         private static int lastFeatureUnlockFrame = -1;
         private static int lastLevelEntranceFrame = -1;
+        // Float error must not add a cue that would start as the last piece lands.
+        private const float LevelEntranceCueCountTolerance = .0001f;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
         private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
@@ -802,22 +804,39 @@ namespace GravityPuzzle.Infrastructure.Services
             Play(featureUnlocks.Next(), config.FeatureUnlockVolume);
         }
 
-        /// <summary>Plays once when a level opens and the board pieces animate onto screen.</summary>
-        public static void LevelEntrance()
+        /// <summary>
+        /// Plays one level-entrance cue while the board pieces animate onto
+        /// screen. Returns the played clip length (0 when nothing played) so
+        /// the caller can repeat the cue until placement ends.
+        /// </summary>
+        public static float LevelEntrance()
         {
             if (config == null || !IsSoundEnabled)
-                return;
+                return 0f;
 
             int frame = Time.frameCount;
             if (frame == lastLevelEntranceFrame)
-                return;
+                return 0f;
 
             AudioClip clip = levelEntrances.Next();
             if (clip == null)
-                return;
+                return 0f;
 
             lastLevelEntranceFrame = frame;
             Play(clip, config.LevelEntranceVolume);
+            return clip.length;
+        }
+
+        /// <summary>
+        /// How many back-to-back entrance cues cover a placement of the given
+        /// length, so the entrance sound lasts until the last piece lands.
+        /// </summary>
+        public static int GetLevelEntranceCueCount(float placementDuration, float clipLength)
+        {
+            if (clipLength <= 0f || placementDuration <= clipLength)
+                return 1;
+
+            return Mathf.CeilToInt(placementDuration / clipLength - LevelEntranceCueCountTolerance);
         }
 
         /// <summary>

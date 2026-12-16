@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.StateMachine;
@@ -720,6 +721,8 @@ namespace GravityPuzzle
         private readonly Dictionary<int, GridCoordinate> entranceSortKeyByPieceId = new Dictionary<int, GridCoordinate>(64);
         private readonly Dictionary<int, float> entranceDelayByPieceId = new Dictionary<int, float>(64);
         private System.Comparison<PuzzlePiece> cachedEntranceSortComparison;
+        private Sequence levelEntranceSoundSequence;
+        private TweenCallback cachedLevelEntranceCue;
         private TweenConfig cachedEntranceTweenConfig;
 
         public static event System.Action OnLevelCleared;
@@ -2933,7 +2936,7 @@ namespace GravityPuzzle
             }
 
             JointSpringPresenter?.PlayLevelEntrance(entranceDelayByPieceId, tweenConfig);
-            SoundFeedbackRuntime.LevelEntrance();
+            PlayLevelEntranceSound(totalDuration);
             entrancePiecesBuffer.Clear();
             entranceSortKeyByPieceId.Clear();
             entranceDelayByPieceId.Clear();
@@ -3036,6 +3039,33 @@ namespace GravityPuzzle
 
             Vector3 pos = piece.transform.position;
             return new GridCoordinate(Mathf.RoundToInt(pos.x * 100f), Mathf.RoundToInt(pos.y * 100f));
+        }
+
+        /// <summary>
+        /// Repeats the entrance cue back to back until the last piece lands.
+        /// One linked sequence per level start; presentation only.
+        /// </summary>
+        private void PlayLevelEntranceSound(float placementDuration)
+        {
+            levelEntranceSoundSequence?.Kill();
+            levelEntranceSoundSequence = null;
+
+            float clipLength = SoundFeedbackRuntime.LevelEntrance();
+            int cueCount = SoundFeedbackRuntime.GetLevelEntranceCueCount(placementDuration, clipLength);
+            if (cueCount <= 1)
+                return;
+
+            cachedLevelEntranceCue ??= PlayRepeatedLevelEntranceCue;
+            levelEntranceSoundSequence = DOTween.Sequence()
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+            for (int cue = 1; cue < cueCount; cue++)
+                levelEntranceSoundSequence.InsertCallback(cue * clipLength, cachedLevelEntranceCue);
+        }
+
+        private static void PlayRepeatedLevelEntranceCue()
+        {
+            SoundFeedbackRuntime.LevelEntrance();
         }
 
         private int CompareEntrancePiecesBottomToTop(PuzzlePiece a, PuzzlePiece b)
