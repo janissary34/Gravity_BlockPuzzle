@@ -45,7 +45,7 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | F3 | Level 87 ← 63 dikeyi | kullanıcı yapacak | |
 | F4 | Yeni level fikirleri | taslak yazıldı · uygulama solver sonrası | `Docs/LevelIdeasDraft.md`: veri formatı özeti + Matruşka Elevator, sadece Box, sadece Elevator, Box/Elevator pekiştirme. Matruşka için iç içe alan verisi yok; üst üste binen Elevator'larla yaklaşılabilir (doğrulanmadı). |
 | F5 | Combo x2/x3 rozeti | açık · Polish promptu (Faz 6) | Rozet yok. Combo yalnız ses perdesi, kontak parlaması, debris, çark hızı ve bitiş flaşı boyutunu artırıyor (`BlockShredder`, `ShredderContactGlowView`). |
-| F6 | Sol üstteki iki beyaz ok | araştırıldı · karar kullanıcıda | `InGameUI.prefab` içindeki `Debug_Next_Level_Button` ve `Debug_Previous_Level_Button` (`DebugLevelStepButton`, `ArrowLeftIcon` sprite'ı): ödül vermeden level atlatan test butonları. Prefab'da aktif ve kodda build koruması yok: release build'de de görünür ve çalışır. |
+| F6 | Sol üstteki iki beyaz ok | araştırıldı · kullanıcı kararı: kalsın | `InGameUI.prefab` içindeki `Debug_Next_Level_Button` ve `Debug_Previous_Level_Button` (`DebugLevelStepButton`, `ArrowLeftIcon` sprite'ı): ödül vermeden level atlatan test butonları. Prefab'da aktif ve kodda build koruması yok: release build'de de görünür ve çalışır. |
 
 ## Raporlanan veri sorunları
 
