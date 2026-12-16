@@ -94,6 +94,7 @@ namespace GravityPuzzle
         private int activeFingerId = -1;
         private const float FallSweepWorldEpsilon = .001f;
         private const float FallSweepRowEpsilon = .01f;
+        private const float FallSpeedMatchEpsilon = .001f;
         public static PuzzleDragController Instance { get; private set; }
         public bool IsInteractingOrSettling =>
             selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null ||
@@ -572,8 +573,21 @@ namespace GravityPuzzle
                         continue;
                     }
 
-                    if (lowerMinY < pieceMinY - 0.01f)
-                        floorBottomY = Mathf.Max(floorBottomY, lowerMaxY);
+                    if (lowerMinY >= pieceMinY - 0.01f)
+                        continue;
+
+                    // Grid falls share one acceleration curve, so an unclamped lower fall
+                    // at least as fast as this one can never be caught. Its top is sampled
+                    // here at the fixed step while tweens advance every frame; using it as
+                    // a floor would hold this piece one step behind and open a mid-air gap.
+                    if (!lower.GridFallView.HasVisualFloor &&
+                        lower.GridFallView.CurrentFallSpeed >=
+                        piece.GridFallView.CurrentFallSpeed - FallSpeedMatchEpsilon)
+                    {
+                        continue;
+                    }
+
+                    floorBottomY = Mathf.Max(floorBottomY, lowerMaxY);
                 }
 
                 Vector2 targetPos = AnchorToWorld(level, model, model.Anchor);

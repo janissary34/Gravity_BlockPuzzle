@@ -423,6 +423,71 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CombinedBlock_FallingFromAbove_MembersStayRigidUntilLowerReachesExitRow()
+        {
+            var sim = CreateMinimalSimulation(4, 6, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 24);
+
+            // Level 8 shape: a wide lower member (coarse cols 0..1, row 2) hangs over
+            // two empty rows, joined to an upper member offset one column right.
+            // The group falls two rows; the lower member then leaves alone at row 0
+            // and the upper one keeps falling. ADR-009: the pair must not separate
+            // before the lower member reaches the exit row.
+            var lowerMember = CreateSimulatedBlock(40, 0, 8, 8, 4, sim.level, sim.tweenConfig);
+            var upperMember = CreateSimulatedBlock(41, 4, 12, 4, 4, sim.level, sim.tweenConfig);
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { lowerMember.model }), Is.True);
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { upperMember.model }), Is.True);
+
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            modelList.Add(lowerMember.model);
+            modelList.Add(upperMember.model);
+            IList issueList = (IList)Activator.CreateInstance(
+                typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
+            Array joints = Array.CreateInstance(JointStructType, 1);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 40, 41, Coord(4, 4), Coord(0, 0)), 0);
+            JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { new[] { 40, 41 }, joints });
+
+            Component lowerTransform = (Component)lowerMember.piece;
+            Component upperTransform = (Component)upperMember.piece;
+            float initialOffset = upperTransform.transform.position.y - lowerTransform.transform.position.y;
+            float exitPoseY = (float)((Vector2)CoordsType.GetMethod("FineCellToWorld")
+                .Invoke(null, new[] { sim.level, Coord(0, 0) })).y;
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+
+            bool lowerReachedExitRow = false;
+            float elapsed = 0f;
+            Queue<string> trace = new Queue<string>(12);
+            while (elapsed < 1.5f && !lowerReachedExitRow)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+
+                float lowerY = lowerTransform.transform.position.y;
+                float upperY = upperTransform.transform.position.y;
+                lowerReachedExitRow = lowerY <= exitPoseY + 0.01f;
+                RecordTrace(trace, $"t={elapsed:F2} lowerY={lowerY:F3} upperY={upperY:F3} offset={upperY - lowerY:F3} " +
+                                   $"lower[{GetProp(lowerMember.model, "State")},ay={(int)CoordinateType.GetField("Y").GetValue(GetProp(lowerMember.model, "Anchor"))},anim={(bool)FallViewType.GetProperty("IsAnimating").GetValue(GetProp(lowerMember.piece, "GridFallView"))},free={(bool)GetProp(lowerMember.piece, "IsInOpenFreefall")}] " +
+                                   $"upper[{GetProp(upperMember.model, "State")},ay={(int)CoordinateType.GetField("Y").GetValue(GetProp(upperMember.model, "Anchor"))},anim={(bool)FallViewType.GetProperty("IsAnimating").GetValue(GetProp(upperMember.piece, "GridFallView"))},free={(bool)GetProp(upperMember.piece, "IsInOpenFreefall")}]");
+                if (lowerReachedExitRow)
+                    break;
+
+                Assert.That(
+                    upperY - lowerY,
+                    Is.EqualTo(initialOffset).Within(0.02f),
+                    () => $"Combined members separated mid-air before the lower member reached row 0. Trace:\n{string.Join("\n", trace)}");
+            }
+
+            Assert.That(lowerReachedExitRow, Is.True, "The lower member never reached the exit row.");
+        }
+
+        [UnityTest]
         public IEnumerator CombinedBlock_MemberAtExitLeavesAlone_BreaksJoint_PartnerStays()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);

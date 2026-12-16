@@ -61,6 +61,9 @@ namespace GravityPuzzle.Presentation.Views
             ? tweenConfig.GetGridFallSpeed(fallElapsed, fallStartSpeed)
             : 0f;
 
+        /// <summary>True while a visual floor holds this fall above a lower visual.</summary>
+        public bool HasVisualFloor => hasVisualFloor;
+
         /// <summary>
         /// Downward speed carried when an active fall was cancelled this frame
         /// (for example by boundary shredder capture before OnComplete fired).
