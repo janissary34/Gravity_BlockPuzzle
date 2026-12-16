@@ -1617,7 +1617,7 @@ MonoBehaviour:
         type: 0
       - localCell: {x: 7, y: 3}
         type: 0
-    targetShredCount: 5
+    targetShredCount: 2
   elevators: []
   pins: []
   obstacles:

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Level45
   m_EditorClassIdentifier: 
   levelName: New Level
-  timeLimit: 180
+  timeLimit: 270
   boardColumns: 9
   boardRows: 12
   subdivisions: 4

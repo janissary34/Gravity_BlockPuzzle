@@ -45,7 +45,7 @@ MonoBehaviour:
     origin: {x: 14, y: 22}
     quarterTurns: 0
     specialBlockType: 0
-    frozenMoveCount: 4
+    frozenMoveCount: 2
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
