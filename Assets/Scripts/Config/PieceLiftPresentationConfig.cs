@@ -19,6 +19,10 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float dropDuration = .08f;
         [SerializeField] private Ease dropEase = Ease.OutQuad;
 
+        [Header("Sorting")]
+        [Tooltip("Added to a held piece's sprite sorting orders while lifted. Resting pieces use 5..12 and the shredder mouth shade starts at 24, so the grown piece and its shadow draw over neighbours and under the shredder.")]
+        [Min(0)] [SerializeField] private int liftedSortingOrderOffset = 10;
+
         [Header("Shadow")]
         [Tooltip("World-space offset of the drop shadow from the piece.")]
         [SerializeField] private Vector2 shadowOffset = new Vector2(.06f, -.1f);
@@ -49,6 +53,7 @@ namespace GravityPuzzle.Config
         public Ease LiftEase => liftEase;
         public float DropDuration => dropDuration;
         public Ease DropEase => dropEase;
+        public int LiftedSortingOrderOffset => liftedSortingOrderOffset;
         public Vector2 ShadowOffset => shadowOffset;
         public Color ShadowColor => shadowColor;
         public float RejectShakeAmplitude => rejectShakeAmplitude;

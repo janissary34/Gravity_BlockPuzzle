@@ -21,6 +21,8 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private SpriteRenderer[] shadowRenderers = new SpriteRenderer[0];
 
         private SpriteRenderer[] shadowSources = new SpriteRenderer[0];
+        private int[] restingSortingOrders = new int[0];
+        private bool hasRaisedSorting;
         private DOGetter<float> scaleGetter;
         private DOSetter<float> scaleSetter;
         private DOGetter<float> shakeGetter;
@@ -70,6 +72,7 @@ namespace GravityPuzzle.Presentation.Views
             StopShake();
             StopFlash();
             ApplyScale(currentScale);
+            RaiseSorting();
             ShowShadows();
             AnimateScale(config.LiftedScale, config.LiftDuration, config.LiftEase);
         }
@@ -81,6 +84,7 @@ namespace GravityPuzzle.Presentation.Views
 
             isLifted = false;
             HideShadows();
+            RestoreSorting();
             AnimateScale(1f, config.DropDuration, config.DropEase);
         }
 
@@ -196,6 +200,7 @@ namespace GravityPuzzle.Presentation.Views
             isLifted = false;
             idleHintScale = 1f;
             HideShadows();
+            RestoreSorting();
             currentScale = 1f;
             if (visualRoot != null)
             {
@@ -439,6 +444,42 @@ namespace GravityPuzzle.Presentation.Views
 
             shadowSources = new SpriteRenderer[count];
             System.Array.Copy(renderers, shadowSources, count);
+            restingSortingOrders = new int[count];
+        }
+
+        // Neighbouring pieces share the resting sorting orders, so without this the
+        // grown held piece is drawn under them. The orders are captured at lift and
+        // restored on drop or reset; nothing else rewrites them while a piece is held.
+        private void RaiseSorting()
+        {
+            if (hasRaisedSorting || config.LiftedSortingOrderOffset == 0)
+                return;
+
+            for (int index = 0; index < shadowSources.Length; index++)
+            {
+                SpriteRenderer source = shadowSources[index];
+                if (source == null)
+                    continue;
+
+                restingSortingOrders[index] = source.sortingOrder;
+                source.sortingOrder += config.LiftedSortingOrderOffset;
+            }
+
+            hasRaisedSorting = true;
+        }
+
+        private void RestoreSorting()
+        {
+            if (!hasRaisedSorting)
+                return;
+
+            for (int index = 0; index < shadowSources.Length; index++)
+            {
+                if (shadowSources[index] != null)
+                    shadowSources[index].sortingOrder = restingSortingOrders[index];
+            }
+
+            hasRaisedSorting = false;
         }
 
         private bool IsShadowRenderer(SpriteRenderer renderer)

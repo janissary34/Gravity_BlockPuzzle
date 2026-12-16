@@ -75,7 +75,11 @@ after re-authoring the prefab hierarchy.
 `PieceLiftView` gives a selected piece its "held in hand" feedback: `Visual Root`
 grows about the piece centre (a combined group uses the group's shared centre) and
 pooled `Lift Shadow` renderers copy the visible sprites one sorting order beneath
-them. Deselection drops it back; spawn, despawn and fragment reset restore it
+them. While lifted, the piece's sprites are raised by
+`PieceLiftPresentationConfig.LiftedSortingOrderOffset` (captured and restored on
+drop or reset), so the grown piece and its shadow draw over resting neighbours
+(5..12) and stay under the shredder mouth shade (24); every combined-group member
+is lifted, and springs already render at 20. Deselection drops it back; spawn, despawn and fragment reset restore it
 immediately. A rejected drop (the release could not commit and the piece is
 restored) plays a short side-to-side shake on `Visual Root` for every group member,
 composed with the lift; it fades to zero so the piece always ends at rest. The same
@@ -317,7 +321,8 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 * **Occlusion & Masking**: Pieces entering the shredder are visually clipped using a pooled `ShredderFeedMask` whose top edge is inset into the shredder mouth (`FeedMaskMouthInset`).
 * **Progress Grain Budget**: `ShredderConfig.ProgressVoxelMultiplier` is the direct number of Canvas grains per authored board block. It must not be combined with an implicit per-block multiplier. `TweenConfig.ProgressVoxelUiBurstCount` is only the renderer's per-burst safety cap; it does not define the shredder reward value.
 * **Visual Layering**:
-  * Puzzle Pieces: sorting orders 5..9
+  * Puzzle Pieces: sorting orders 5..12 (held piece: +`LiftedSortingOrderOffset`, default 15..22; its lift shadow one below)
+  * Joint springs and selected outline: sorting order 20
   * Mouth Shade: sorting order 24
   * Shredder Wheels (disc, teeth, hub): sorting orders 25..27
   * Contact Debris Particles: sorting order 28
