@@ -10,8 +10,8 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 
 | ID | Madde | Durum | Commit / not |
 |----|-------|-------|--------------|
-| A1 | Level 25: kuyruğa giren blok engel içinden geçiyor | onay bekliyor | RED test `QueuedPieceUnderObstacle_Level25Scenario…` (`c510bac9`). HANDOFF planı ADR-010 ile çelişiyor; seçenekler raporda, onay sonrası kodlanacak. |
-| A2 | Kuyruktaki bloğun içinden blok sürüklenebiliyor | onay bekliyor | A1 kararına bağlı. |
+| A1 | Level 25: kuyruğa giren blok engel içinden geçiyor | yapıldı · kullanıcı doğrulaması bekliyor | `e48854c5` — onaylanan (a) sunum çözümü: kuyruk gövdesinin üstündeki blok ilk dolu tahta hücresinin ötesine itilmez, çakışma kalırsa yerinde bekler. Çekirdek/solver değişmedi; ADR-010'a kural eklendi. |
+| A2 | Kuyruktaki bloğun içinden blok sürüklenebiliyor | kapsam dışı · karar (a) | Kuyruk tahta durumu değil (ADR-010). Sürükleme izinli kalır; bırakılan blok engele girmez, gövdenin üstünde bekler (A1). Engellemek çekirdek rezervasyonu gerektirir, şimdilik reddedildi. |
 | A3 | Elevator üstteki parçanın shred'ini bekliyor | yapıldı · kullanıcı doğrulaması bekliyor | `c9281d36` — `RefreshElevatorOccupancy` artık `IsOnBoard` şartı arıyor. |
 | A4 | Level 8: spiral bloklar havada ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `15d679f7` — kök neden sunumda: `UpdateFallingVisualFloors` alt düşüşü FixedUpdate'te örnekleyip üstü bir adım geride tutuyordu. Çekirdek değişmedi (ADR-009 korunur). |
 | A5 | HUD 51 (`Level50.asset`): açılışta spiral parça ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `a9e2b5fc` — `Piece 6` bir satır yukarı (origin y −6→−2), joint ucu aynı satıra. |
