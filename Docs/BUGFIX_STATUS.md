@@ -1,0 +1,54 @@
+# Bugfix Takip Tablosu
+
+Dal: `bugfix-work` (main'e dokunulmaz). HUD level numarası `LevelN.asset` ile 49'dan
+sonra kayar (`Assets/Resources/LevelSequence.asset`, 49. sırada `elevator_intro2`).
+Testler: `env -u USERPROFILE ./Tools/run_unity_tests.sh [EditMode|PlayMode] [filtre]`;
+"yeşil" = `Tools/known_failures.txt` dışında kırık yok.
+
+Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulaması bekliyor` ·
+`kullanıcı yapacak` · `iptal`.
+
+| ID | Madde | Durum | Commit / not |
+|----|-------|-------|--------------|
+| A1 | Level 25: kuyruğa giren blok engel içinden geçiyor | onay bekliyor | RED test `QueuedPieceUnderObstacle_Level25Scenario…` (`c510bac9`). HANDOFF planı ADR-010 ile çelişiyor; seçenekler raporda, onay sonrası kodlanacak. |
+| A2 | Kuyruktaki bloğun içinden blok sürüklenebiliyor | onay bekliyor | A1 kararına bağlı. |
+| A3 | Elevator üstteki parçanın shred'ini bekliyor | yapıldı · kullanıcı doğrulaması bekliyor | `c9281d36` — `RefreshElevatorOccupancy` artık `IsOnBoard` şartı arıyor. |
+| A4 | Level 8: spiral bloklar havada ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `15d679f7` — kök neden sunumda: `UpdateFallingVisualFloors` alt düşüşü FixedUpdate'te örnekleyip üstü bir adım geride tutuyordu. Çekirdek değişmedi (ADR-009 korunur). |
+| A5 | HUD 51 (`Level50.asset`): açılışta spiral parça ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `a9e2b5fc` — `Piece 6` bir satır yukarı (origin y −6→−2), joint ucu aynı satıra. |
+| A6 | Level 14: açılışta blok düşüyor, U-spiral sürüklenemiyor | yapıldı · kullanıcı doğrulaması bekliyor | `d45fd0d4` — (6,2) ve (7,2) gizli engelleri silindi. Kampanya taraması: başka yerleşim çakışması yok. |
+| A7 | Level 20: seçili bloğun sorting çakışması | yapıldı · kullanıcı doğrulaması bekliyor | `a35010dd` — lift sırasında sprite'lar `LiftedSortingOrderOffset` (10) kadar yükselir, drop/reset'te geri yüklenir; `Docs/Presentation.md` tablosu güncellendi. |
+| A8 | Engeller kesik kesik duruyor | açık · kök neden bulundu, kullanıcı doğrulaması bekliyor | Kod/atlas: kampanyada 66 engel bileşeni (44 şekil; en sık yatay 5x1 ve dikey 1x3) `BoardPresentation_Navy` atlasında karşılık bulamıyor; `GravityLevelRuntime.CreateSlicedObstacleRuns` 1x1 sprite'tan 9-slice dikdörtgenler + iç "join" yamaları çiziyor. Çözüm sanat tarafı (eksik şekiller için atlas sprite'ı). Sorting değil. |
+| A9 | Bomba patlayınca tüm bloklar patlasın | iptal, mevcut davranış kalacak | Kullanıcı kararı (Q2). |
+| A10 | Level 11 / 24 L blok görseli | yapıldı (kayıt) · görsel düzeltme sanatta | `3296fe93` — `Docs/KnownIssues.md` kaydı + `BrickAtlasDiagnosticsTests` (rect ölçeği ve grid yerleşimi sağlam). PNG'ye dokunulmadı. |
+| B1 | Boosterlar dağıtılmıyor (teşhis) | açık | A grubu sonrası, "devam" bekleniyor. |
+| B2 | Hammer FTUE (Level 6) kullanılamıyor | açık | A grubu sonrası. |
+| C1 | Level 18 buz sayacı | kullanıcı yapacak | `c510bac9` içinde kullanıcı değiştirdi. |
+| C2 | Level 26 bomba sayacı | kullanıcı yapacak | |
+| C3 | Level 27 bomba sayacı | kullanıcı yapacak | |
+| C4 | Level 28 bomba sayacı | kullanıcı yapacak | |
+| C5 | Level 40 çok zor | açık | Parametre analizi/öneri. |
+| C6 | Level 45-47 çok zor | açık | Parametre analizi/öneri. |
+| C7 | HUD 59 (`Level58.asset`) çok zor | açık | Parametre analizi/öneri. |
+| D1 | Buza düşünce farklı ses | açık | Koddan doğrulanacak. |
+| D2 | Buza/ipe tıklayınca reddetme sesi | açık | Çalışma dizininde commit'lenmemiş kullanıcı değişikliği var (`IcePieceTapped`/`RopePieceTapped`). |
+| D3 | Bomba blok shred sesi | açık | Çalışma dizininde commit'lenmemiş kullanıcı değişikliği var (`TryPlayBombShred`). |
+| D4 | Level açılış sesi yerleşim bitene kadar | açık | |
+| D5 | New feature paneli önce, sonra yerleşme sesi | açık | |
+| D6 | Roket sabitleme süresi + senkron ses | açık | |
+| D7 | Buz sayaç / spiral kırılma ses seviyesi | açık | |
+| D8 | FreezeTimer sesleri | açık | |
+| E1 | Buz çözülürken görüntü bozuluyor | açık | |
+| E2 | Buz çözülünce bloklar büyüyüp küçülüyor | açık | |
+| E3 | Hint görseli kötü | açık | Seçenekler sunulacak, onay alınacak. |
+| F1 | Haptic ve optimizasyon ayarları | yapıldı · kullanıcı doğrulaması bekliyor (cihaz) | Commit'ler doğrulandı: `6744f2f8`, `0934f648` (vSync 0, 6 kalite profili), `bd6e5b89`; `targetFrameRate = 60`, Android/iOS IL2CPP. |
+| F2 | Mobil FPS ölçüm altyapısı | açık | |
+| F3 | Level 87 ← 63 dikeyi | kullanıcı yapacak | |
+| F4 | Yeni level fikirleri | açık | Taslak + veri formatı özeti. |
+| F5 | Combo x2/x3 rozeti | açık | Kontrol edilecek. |
+| F6 | Sol üstteki iki beyaz ok | açık | Araştırılacak. |
+
+## Raporlanan veri sorunları
+
+* `LevelSequence.asset`: HUD 89 (`2875ae192fd2c4ab2814d71d56c0a574`) ve HUD 99
+  (`fe03ea92ed24640f5837500aeda67f52`) silinmiş asset GUID'lerine işaret ediyor
+  (yükleme `null`).
