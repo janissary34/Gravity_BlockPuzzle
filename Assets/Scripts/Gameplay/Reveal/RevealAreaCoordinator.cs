@@ -1038,12 +1038,14 @@ namespace GravityPuzzle.Gameplay.Reveal
             RevealAreaBounds bounds = elevator.Definition.bounds;
             elevator.NextOccupantIds.Clear();
             // Only live board pieces are top-layer occupants. Fixed interior
-            // pieces are deliberately not instantiated before the unlock.
+            // pieces are deliberately not instantiated before the unlock. A
+            // map-exited piece is off the grid at commit, so its shred
+            // presentation never holds the elevator closed.
             IReadOnlyList<PieceModel> models = board.BoardSnapshot.Pieces;
             for (int index = 0; index < models.Count; index++)
             {
                 PieceModel model = models[index];
-                if (model != null && model.State != PieceState.Despawned &&
+                if (model != null && model.IsOnBoard && model.State != PieceState.Despawned &&
                     IntersectsArea(model, model.Anchor, bounds))
                     elevator.NextOccupantIds.Add(model.Id);
             }

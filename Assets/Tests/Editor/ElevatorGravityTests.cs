@@ -160,6 +160,60 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void MapExitedOccupant_OpensElevatorWithoutWaitingForShredToFinish()
+        {
+            const string elevatorId = "elev-exit";
+            GravityLevelDefinition level = CreateLevelWithElevator(elevatorId, 0, 1, 4, 4);
+            GameObject boardGo = new GameObject("ElevatorMapExitTestBoard");
+            try
+            {
+                PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+                GravityBoardGrid grid = new GravityBoardGrid(4, 10);
+                // Vertical 1x3 piece on the exit row whose upper cells cover the elevator.
+                PieceModel occupant = new PieceModel(
+                    1,
+                    new GridCoordinate(1, 0),
+                    new GridCoordinate(0, 0),
+                    new List<GridCoordinate>
+                    {
+                        new GridCoordinate(0, 0),
+                        new GridCoordinate(0, 1),
+                        new GridCoordinate(0, 2)
+                    });
+                Assert.That(grid.TryPlace(occupant), Is.True);
+                board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                    grid,
+                    new List<PieceModel> { occupant },
+                    new List<LevelBoardSnapshotIssue>()));
+
+                RevealAreaCoordinator coordinator = new RevealAreaCoordinator();
+                coordinator.RegisterPresentation(elevatorId, new DeferredPresentation());
+                int unlockStarts = 0;
+                coordinator.AreaUnlockStarted += _ => unlockStarts++;
+                board.ConfigureRevealAreas(coordinator);
+                coordinator.Initialize(board, level);
+                Assert.That(unlockStarts, Is.EqualTo(0), "An occupied elevator stays closed.");
+
+                // Map exit commit: grid cleared, piece leaves the board but is
+                // still OpenFreefall/Shredding until its shred presentation ends.
+                grid.ClearPiece(occupant);
+                Assert.That(occupant.TrySetState(PieceState.HandoffToPhysics), Is.True);
+                Assert.That(occupant.TrySetState(PieceState.OpenFreefall), Is.True);
+                coordinator.NotifyBoardChanged();
+
+                Assert.That(
+                    unlockStarts,
+                    Is.EqualTo(1),
+                    "A piece that left the board must not keep the elevator closed until it is Despawned.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(boardGo);
+                UnityEngine.Object.DestroyImmediate(level);
+            }
+        }
+
+        [Test]
         public void SetRevealAreaOrigin_ShiftsHiddenPiecesBySameDeltaAndKeepsThemInsideBounds()
         {
             ElevatorRevealDefinition elevator = new ElevatorRevealDefinition
