@@ -5988,13 +5988,16 @@ namespace GravityPuzzle
                 return;
 
             releaseRenderer.transform.SetParent(PresentationRoot, false);
-            releaseRenderer.transform.localPosition = wholePieceRenderer.transform.localPosition;
-            releaseRenderer.transform.localRotation = wholePieceRenderer.transform.localRotation;
-            releaseRenderer.transform.localScale = wholePieceRenderer.transform.localScale;
             releaseRenderer.sprite = wholePieceRenderer.sprite;
             releaseRenderer.drawMode = wholePieceRenderer.drawMode;
             if (wholePieceRenderer.drawMode != SpriteDrawMode.Simple)
                 releaseRenderer.size = wholePieceRenderer.size;
+            // The copied pose goes on after the sprite and draw mode: set
+            // before them, a thawing bar's sliced ice was drawn at twice the
+            // bar's length while it faded.
+            releaseRenderer.transform.localPosition = wholePieceRenderer.transform.localPosition;
+            releaseRenderer.transform.localRotation = wholePieceRenderer.transform.localRotation;
+            releaseRenderer.transform.localScale = wholePieceRenderer.transform.localScale;
             releaseRenderer.color = wholePieceRenderer.color;
             releaseRenderer.sharedMaterial = wholePieceRenderer.sharedMaterial;
             releaseRenderer.flipX = wholePieceRenderer.flipX;
