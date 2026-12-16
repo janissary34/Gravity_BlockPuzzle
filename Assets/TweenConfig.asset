@@ -124,3 +124,5 @@ MonoBehaviour:
   earlyLevelIdleDelay: 6
   standardLevelIdleDelay: 12
   idleHintDelaySeconds: 8.5
+  idleHintTintStrength: 0.25
+  idleHintScaleMultiplier: 1.06
