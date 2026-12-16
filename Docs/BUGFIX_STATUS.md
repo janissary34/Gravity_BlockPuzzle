@@ -26,9 +26,9 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | C2 | Level 26 bomba sayacı | kullanıcı yapacak | |
 | C3 | Level 27 bomba sayacı | kullanıcı yapacak | |
 | C4 | Level 28 bomba sayacı | kullanıcı yapacak | |
-| C5 | Level 40 çok zor | açık | Parametre analizi/öneri. |
-| C6 | Level 45-47 çok zor | açık | Parametre analizi/öneri. |
-| C7 | HUD 59 (`Level58.asset`) çok zor | açık | Parametre analizi/öneri. |
+| C5 | Level 40 çok zor | analiz tamam · öneri onay bekliyor | 6 parça, 2x2 kilit parça buz 4 (buz sayacı yok edilen parça sayısıyla iner), D buz 1: oyuncu neredeyse tüm diğer parçaları sırayla çıkarmak zorunda, tek hata kilitliyor. 39-40-41 üst üste VeryHard, arada rahatlama yok. Öneri: A buz 4→2 ve/veya 40'ı Hard'a indirip 41'den önce kolay bir level. Değişiklik yapılmadı. |
+| C6 | Level 45-47 çok zor | analiz tamam · öneri onay bekliyor | 45: 50 blok/180 sn (3,6 sn/blok; 33-63 medyanı ~6,4), 3 birleşik grup, difficulty alanı yok (=Normal). 46: 46 blok/180 sn, 60 sn bomba sağ üstte, tüm çıkış sol altta (uzun rota). 47: Level 6 tahtasının kopyası + orta koridoru kapatan kutu (5 shred ister); L parçalar 1 genişlikli yan koridorlardan geçemiyor, D/F yan koridorları tıkıyor; booster'sız kilitlenme olası (çözücü yok, elle doğrulanmalı). Öneri: 45/46 süre 180→270/240; 46 bomba 60→90; 47 kutu hedefi 5→2 veya (1,2)/(5,2) engelini kaldır. |
+| C7 | HUD 59 (`Level58.asset`) çok zor | analiz tamam · öneri onay bekliyor | 21 gerçek parça (+12 boş artık parça kaydı), tek çıkış koridoru sol altta (x0-2). Buz P=14 tam çıkış ağzında (2,1), buz d=15 üst kümeyi taşıyor: ikisi de 14-15 parça yok edilene kadar çözülmüyor. Öneri: P 14→6, d 15→8 veya (3,0) engelini açıp çıkışı genişlet; boş parça kayıtlarını temizle. |
 | D1 | Buza düşünce farklı ses | açık | Koddan doğrulanacak. |
 | D2 | Buza/ipe tıklayınca reddetme sesi | açık | Çalışma dizininde commit'lenmemiş kullanıcı değişikliği var (`IcePieceTapped`/`RopePieceTapped`). |
 | D3 | Bomba blok shred sesi | açık | Çalışma dizininde commit'lenmemiş kullanıcı değişikliği var (`TryPlayBombShred`). |
