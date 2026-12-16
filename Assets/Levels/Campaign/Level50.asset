@@ -637,7 +637,7 @@ MonoBehaviour:
     visualId: 
     paletteId: Pink
     color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
-    origin: {x: 12, y: -6}
+    origin: {x: 12, y: -2}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 0
@@ -2315,7 +2315,7 @@ MonoBehaviour:
   - jointId: ff9a12e3dd87465888215927ee6b5813
     endpointA:
       pieceId: piece-ea4be596cdbf2461ebc64ae445d1c5c2-0005-00
-      localBlockOrigin: {x: 4, y: 10}
+      localBlockOrigin: {x: 4, y: 6}
     endpointB:
       pieceId: 1748e75b805040749d70aa02e2fa2ddf
       localBlockOrigin: {x: 0, y: 0}
