@@ -41,11 +41,11 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | E2 | Buz çözülünce bloklar büyüyüp küçülüyor | yapıldı · cihazda görsel doğrulama bekliyor | E1 ile aynı kök neden ve düzeltme. |
 | E3 | Hint görseli kötü | yapıldı · cihazda görsel doğrulama bekliyor | Kullanıcı kararı: el/hayalet yok (başlangıç parçası her levelda kesiciye gidemiyor), titreşim belirginleşsin. `TweenConfig`: ölçek 1,02→1,06, parlama 0,10→0,25. Zamanlama aynı: yalnız ilk hamleden önce, L1–5'te 6 sn, sonra 12 sn hareketsizlikte. |
 | F1 | Haptic ve optimizasyon ayarları | yapıldı · kullanıcı doğrulaması bekliyor (cihaz) | Commit'ler doğrulandı: `6744f2f8`, `0934f648` (vSync 0, 6 kalite profili), `bd6e5b89`; `targetFrameRate = 60`, Android/iOS IL2CPP. |
-| F2 | Mobil FPS ölçüm altyapısı | açık | |
+| F2 | Mobil FPS ölçüm altyapısı | yapıldı · cihazda ölçüm kullanıcıda | `FrameRateMonitor` (kayan pencere: ortalama FPS + en yavaş kare) + `FpsOverlayView` (yalnız Editor/development build; release'te kendini kapatır). Overlay'i HUD'daki bir TMP yazısına Editor'de eklemek gerekiyor. Profil noktaları: `Gravity.DragController.Update/FixedUpdate`, `Gravity.Shredder.FixedUpdate`, `Gravity.Board.Update`. |
 | F3 | Level 87 ← 63 dikeyi | kullanıcı yapacak | |
 | F4 | Yeni level fikirleri | açık | Taslak + veri formatı özeti. |
-| F5 | Combo x2/x3 rozeti | açık | Kontrol edilecek. |
-| F6 | Sol üstteki iki beyaz ok | açık | Araştırılacak. |
+| F5 | Combo x2/x3 rozeti | açık · Polish promptu (Faz 6) | Rozet yok. Combo yalnız ses perdesi, kontak parlaması, debris, çark hızı ve bitiş flaşı boyutunu artırıyor (`BlockShredder`, `ShredderContactGlowView`). |
+| F6 | Sol üstteki iki beyaz ok | araştırıldı · karar kullanıcıda | `InGameUI.prefab` içindeki `Debug_Next_Level_Button` ve `Debug_Previous_Level_Button` (`DebugLevelStepButton`, `ArrowLeftIcon` sprite'ı): ödül vermeden level atlatan test butonları. Prefab'da aktif ve kodda build koruması yok: release build'de de görünür ve çalışır. |
 
 ## Raporlanan veri sorunları
 

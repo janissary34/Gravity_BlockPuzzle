@@ -10,6 +10,7 @@ using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace GravityPuzzle
@@ -242,7 +243,22 @@ namespace GravityPuzzle
                 Instance = null;
         }
 
+        private static readonly ProfilerMarker UpdateMarker = new ProfilerMarker("Gravity.DragController.Update");
+        private static readonly ProfilerMarker FixedUpdateMarker = new ProfilerMarker("Gravity.DragController.FixedUpdate");
+
         private void Update()
+        {
+            using (UpdateMarker.Auto())
+                TickUpdate();
+        }
+
+        private void FixedUpdate()
+        {
+            using (FixedUpdateMarker.Auto())
+                TickFixedUpdate();
+        }
+
+        private void TickUpdate()
         {
             BindBoardEvents(PrototypeBoard.Active);
 
@@ -757,7 +773,7 @@ namespace GravityPuzzle
             AdvanceGridGravityPresentation();
         }
 
-        private void FixedUpdate()
+        private void TickFixedUpdate()
         {
             if (inputLockedByGameState)
                 return;

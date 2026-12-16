@@ -15,6 +15,7 @@ using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.Views;
 using GravityPuzzle.Presentation.VFX;
 using TMPro;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -3348,7 +3349,15 @@ namespace GravityPuzzle
             sequentialLevelsEnabled = true;
         }
 
+        private static readonly ProfilerMarker UpdateMarker = new ProfilerMarker("Gravity.Board.Update");
+
         private void Update()
+        {
+            using (UpdateMarker.Auto())
+                TickUpdate();
+        }
+
+        private void TickUpdate()
         {
             // LevelComplete is already committed here, so this runs before
             // the IsLevelRunning guard below.

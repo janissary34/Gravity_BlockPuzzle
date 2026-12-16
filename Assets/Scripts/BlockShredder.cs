@@ -7,6 +7,7 @@ using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace GravityPuzzle
@@ -253,10 +254,15 @@ namespace GravityPuzzle
             feedScratchPool.Push(scratch);
         }
 
+        private static readonly ProfilerMarker FixedUpdateMarker = new ProfilerMarker("Gravity.Shredder.FixedUpdate");
+
         private void FixedUpdate()
         {
-            TickActiveFeeds();
-            TickFreefallPieces();
+            using (FixedUpdateMarker.Auto())
+            {
+                TickActiveFeeds();
+                TickFreefallPieces();
+            }
         }
 
         private void EnsureActiveFeedEntry(PuzzlePiece piece, float clippingSeamY, float feedSpeed)
