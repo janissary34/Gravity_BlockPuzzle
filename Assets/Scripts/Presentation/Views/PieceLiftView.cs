@@ -155,19 +155,32 @@ namespace GravityPuzzle.Presentation.Views
             if (visualRoot == null)
                 return;
 
+            HoldLevelEntranceStartPose(localPivot, startScale);
+            scaleTween = DOTween.To(scaleGetter, scaleSetter, 1f, Mathf.Max(.01f, duration))
+                .SetDelay(Mathf.Max(0f, delay))
+                .SetEase(ease)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Shows the entrance start pose without animating, for an entrance that
+        /// waits (for example behind a level-start feature panel).
+        /// </summary>
+        public void HoldLevelEntranceStartPose(Vector2 localPivot, float startScale)
+        {
+            if (visualRoot == null)
+                return;
+
             StopFlash();
             StopShake();
             isLifted = false;
             idleHintScale = 1f;
             HideShadows();
             pivot = localPivot;
-            ApplyScale(Mathf.Clamp01(startScale));
             scaleTween?.Kill();
-            scaleTween = DOTween.To(scaleGetter, scaleSetter, 1f, Mathf.Max(.01f, duration))
-                .SetDelay(Mathf.Max(0f, delay))
-                .SetEase(ease)
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
-                .SetAutoKill(true);
+            scaleTween = null;
+            ApplyScale(Mathf.Clamp01(startScale));
         }
 
         public bool CanEmitLandingDust(float fallDistance)

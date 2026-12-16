@@ -125,6 +125,41 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return RunLevel6Lesson();
         }
 
+        [UnityTest]
+        public IEnumerator Level6_PiecesEnterOnlyAfterTheFeaturePanelCloses()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+
+            object board = null;
+            Component panel = null;
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while ((board == null || panel == null) && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                board = BoardType.GetProperty("Active", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+                UnityEngine.Object[] panels = UnityEngine.Object.FindObjectsByType(
+                    PanelType, FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                if (panels.Length > 0)
+                    panel = (Component)panels[0];
+            }
+
+            Assert.That(board, Is.Not.Null, "Scene1 did not build a board.");
+            Assert.That(panel, Is.Not.Null, "The Hammer intro panel did not open on Level 6.");
+
+            // The player reads the panel longer than any placement animation.
+            float reading = Time.realtimeSinceStartup + 2f;
+            while (Time.realtimeSinceStartup < reading)
+                yield return null;
+
+            PanelType.GetMethod("Continue").Invoke(panel, null);
+            yield return null;
+
+            Assert.That((bool)BoardType.GetProperty("IsEntranceInputLocked").GetValue(board), Is.True,
+                "Pieces did not start entering when the feature panel closed.");
+        }
+
         private IEnumerator RunLevel6Lesson()
         {
             Assert.That(BoardType, Is.Not.Null);

@@ -597,14 +597,15 @@ namespace GravityPuzzle
                     break;
                 }
             }
-            boardState.BeginLevelEntrance(entranceConfig);
-
             // Progress UI is authored in the scene; runtime never creates a fallback.
             LevelProgressManager progressManager = LevelProgressManager.EnsureInstance();
             if (progressManager != null)
                 progressManager.InitializeLevelProgress(level);
 
+            // A level-start feature panel opens first; the board then holds the
+            // piece entrance until that panel closes.
             boardState.ShowQueuedBoosterReward();
+            boardState.BeginLevelEntrance(entranceConfig);
         }
 
         private static ShredderConfig ResolveShredderConfig()

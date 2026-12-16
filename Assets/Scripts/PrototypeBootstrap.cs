@@ -722,6 +722,8 @@ namespace GravityPuzzle
         private readonly Dictionary<int, float> entranceDelayByPieceId = new Dictionary<int, float>(64);
         private System.Comparison<PuzzlePiece> cachedEntranceSortComparison;
         private Sequence levelEntranceSoundSequence;
+        private TweenConfig deferredEntranceTweenConfig;
+        private bool tutorialResumeAfterEntrance;
         private TweenCallback cachedLevelEntranceCue;
         private TweenConfig cachedEntranceTweenConfig;
 
@@ -1073,6 +1075,10 @@ namespace GravityPuzzle
             idleHintPauseOwners.Clear();
             entranceInputLockActive = false;
             entranceUnlockTime = 0f;
+            deferredEntranceTweenConfig = null;
+            tutorialResumeAfterEntrance = false;
+            levelEntranceSoundSequence?.Kill();
+            levelEntranceSoundSequence = null;
             if (Active == this)
                 Active = null;
         }
@@ -1105,6 +1111,8 @@ namespace GravityPuzzle
             awaitingBoosterRewardDismissal = false;
             entranceInputLockActive = false;
             entranceUnlockTime = 0f;
+            deferredEntranceTweenConfig = null;
+            tutorialResumeAfterEntrance = false;
             timerPauseOwners.Clear();
             finalShredderOutcomeLocked = false;
             logicalWinLocked = false;
@@ -2875,6 +2883,7 @@ namespace GravityPuzzle
         public void BeginLevelEntrance(TweenConfig tweenConfig)
         {
             cachedEntranceTweenConfig = tweenConfig;
+            deferredEntranceTweenConfig = null;
             idleHintCoordinator.ClearAndDisarm();
             entrancePiecesBuffer.Clear();
             entranceSortKeyByPieceId.Clear();
@@ -2914,6 +2923,12 @@ namespace GravityPuzzle
                 }
                 if (IsLevelRunning)
                     idleHintCoordinator.ArmAndReset();
+                return;
+            }
+
+            if (awaitingBoosterRewardDismissal)
+            {
+                HoldLevelEntranceUntilPanelCloses(tweenConfig);
                 return;
             }
 
@@ -3039,6 +3054,21 @@ namespace GravityPuzzle
 
             Vector3 pos = piece.transform.position;
             return new GridCoordinate(Mathf.RoundToInt(pos.x * 100f), Mathf.RoundToInt(pos.y * 100f));
+        }
+
+        /// <summary>
+        /// A level-start feature panel is open: pieces wait in their entrance
+        /// start pose, and the entrance (animation, cue, input lock) starts when
+        /// the panel closes.
+        /// </summary>
+        private void HoldLevelEntranceUntilPanelCloses(TweenConfig tweenConfig)
+        {
+            deferredEntranceTweenConfig = tweenConfig;
+            for (int index = 0; index < entrancePiecesBuffer.Count; index++)
+                entrancePiecesBuffer[index].HoldLevelEntranceStartPose(tweenConfig);
+
+            entrancePiecesBuffer.Clear();
+            entranceSortKeyByPieceId.Clear();
         }
 
         /// <summary>
@@ -3337,6 +3367,11 @@ namespace GravityPuzzle
                 EntranceInputLockChanged?.Invoke(false);
                 if (GameState == GameState.Ready && !IsTimerStarted)
                     idleHintCoordinator.ArmAndReset();
+                if (tutorialResumeAfterEntrance)
+                {
+                    tutorialResumeAfterEntrance = false;
+                    boosterFirstUseTutorial?.ResumePending(boosterRewardConfigs);
+                }
             }
 
             idleHintCoordinator.Tick(this, cachedEntranceTweenConfig, Time.deltaTime);
@@ -3837,12 +3872,24 @@ namespace GravityPuzzle
             awaitingBoosterRewardDismissal = false;
             if (GameState == GameState.Ready && !IsTimerStarted)
                 idleHintCoordinator.ArmAndReset();
+
+            // Boosters reject taps during the entrance lock; the first-use
+            // lesson starts once the pieces have landed.
+            if (IsEntranceInputLocked)
+            {
+                tutorialResumeAfterEntrance = true;
+                return;
+            }
+
             boosterFirstUseTutorial?.ResumePending(boosterRewardConfigs);
         }
 
         private void HandleNewBoosterPanelDismissed()
         {
             awaitingBoosterRewardDismissal = false;
+            TweenConfig deferredConfig = deferredEntranceTweenConfig;
+            if (deferredConfig != null)
+                BeginLevelEntrance(deferredConfig);
         }
 
         private int ResolveCurrentLevelNumber()

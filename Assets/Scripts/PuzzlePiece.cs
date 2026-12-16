@@ -1735,6 +1735,19 @@ namespace GravityPuzzle
         /// Presentation-only scale-in when the level opens. Gameplay timing and input
         /// locks are computed by the board and never depend on this tween finishing.
         /// </summary>
+        public void HoldLevelEntranceStartPose(TweenConfig tweenConfig)
+        {
+            if (tweenConfig == null || liftView == null || boxRevealPresentationCaptured)
+                return;
+
+            SetIdleHintHighlighted(false);
+            Vector2 localPivot = Vector2.zero;
+            if (collisionCellVisuals != null)
+                GetModularPresentationBounds(out localPivot, out _);
+
+            liftView.HoldLevelEntranceStartPose(localPivot, tweenConfig.LevelEntranceStartScale);
+        }
+
         public void PlayLevelEntrance(float delay, TweenConfig tweenConfig)
         {
             if (tweenConfig == null || liftView == null || boxRevealPresentationCaptured)
