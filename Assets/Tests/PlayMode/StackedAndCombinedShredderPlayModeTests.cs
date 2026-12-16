@@ -488,6 +488,73 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BlockDroppedIntoShredderQueueUnderObstacle_NeverRisesIntoObstacle()
+        {
+            var sim = CreateMinimalSimulation(4, 6, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 24);
+
+            // Level 25 shape: an obstacle bar at row 3 (fine Y 12..15) roofs a
+            // three-row corridor above the exit row. A two-row piece leaves into a
+            // slow shredder; while its body is still inside the board, the player
+            // drops a three-row piece that fills the corridor into its exit row. That piece
+            // must queue behind the body without being pushed up into the bar.
+            MethodInfo setBlocked = GridType.GetMethod("SetBlocked", new[] { CoordinateType });
+            for (int y = 12; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+                setBlocked.Invoke(grid, new[] { Coord(x, y) });
+
+            var queued = CreateSimulatedBlock(50, 4, 0, 8, 8, sim.level, sim.tweenConfig);
+            var dropped = CreateSimulatedBlock(51, 4, 0, 8, 12, sim.level, sim.tweenConfig);
+            ((Component)dropped.piece).transform.position = new Vector3(20f, 20f, 0f);
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { queued.model }), Is.True);
+            PieceModelType.GetMethod("MarkOffBoard").Invoke(dropped.model, null);
+
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            modelList.Add(queued.model);
+            modelList.Add(dropped.model);
+            IList issueList = (IList)Activator.CreateInstance(
+                typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            Vector2 exitPose = (Vector2)CoordsType.GetMethod("FineCellToWorld").Invoke(null, new[] { sim.level, Coord(4, 0) });
+            float obstacleBottomY = (float)((Vector2)CoordsType.GetMethod("FineCellToWorld")
+                .Invoke(null, new[] { sim.level, Coord(4, 12) })).y - .125f;
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+            yield return new WaitForFixedUpdate();
+            Assert.That((bool)GetProp(queued.piece, "IsInOpenFreefall"), Is.True);
+
+            // Committed drop at the exit row: the queued body still overlaps it.
+            PieceModelType.GetMethod("SetAnchor").Invoke(dropped.model, new[] { Coord(4, 0) });
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { dropped.model }), Is.True);
+            PuzzlePieceType.GetMethod("SetGridPresentationPosition").Invoke(dropped.piece, new object[] { exitPose, true });
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+
+            float elapsed = 0f;
+            Queue<string> trace = new Queue<string>(12);
+            while (elapsed < 2.5f)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+                if (dropped.piece == null || !((Component)dropped.piece).gameObject.activeInHierarchy)
+                    break;
+
+                Physics2D.SyncTransforms();
+                if (!TryGetCellExtents(dropped.piece, out float droppedMinY, out float droppedMaxY))
+                    continue;
+
+                RecordTrace(trace, $"t={elapsed:F2} dropped[min={droppedMinY:F3},max={droppedMaxY:F3},free={(bool)GetProp(dropped.piece, "IsInOpenFreefall")}]");
+                Assert.That(
+                    droppedMaxY,
+                    Is.LessThanOrEqualTo(obstacleBottomY + .01f),
+                    () => $"Dropped block rose into the obstacle above it. Trace:\n{string.Join("\n", trace)}");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CombinedBlock_MemberAtExitLeavesAlone_BreaksJoint_PartnerStays()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);

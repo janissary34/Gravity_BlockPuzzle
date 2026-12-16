@@ -511,7 +511,7 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void QueuedPieceUnderObstacle_Level25Scenario_StaysOnGridAndNeverPenetratesObstacleAbove()
+        public void QueuedPieceUnderObstacle_Level25Scenario_ExitsWithoutBeingLiftedIntoObstacleAbove()
         {
             // Level 25 topology: 7x9 board, subdivisions=4, obstacle bar across coarse X=3..6 at row 4 (fine Y=16..19).
             GravityLevelDefinition level = Track(CreateLevel(7, 9, 4));
@@ -583,17 +583,18 @@ namespace GravityPuzzle.Tests.Editor
                 }
             }
 
+            // ADR-010: the core does not see the off-board queue, so the block
+            // exits at once. Presentation must keep it out of the obstacle.
+            Assert.That(yellowModel.State, Is.EqualTo(PieceState.OpenFreefall));
+
             float fineCellSize = 1f / level.subdivisions;
             float obstacleBottomY = GravityLevelGridCoordinates.FineCellToWorld(level, new GridCoordinate(20, 16)).y - fineCellSize * 0.5f;
+            Physics2D.SyncTransforms();
             Assert.That(yellowPiece.TryGetActiveCellVerticalExtents(out _, out float yellowTopY), Is.True);
             Assert.That(
                 yellowTopY,
                 Is.LessThanOrEqualTo(obstacleBottomY + 0.01f),
                 "A block above an active shredder queue must never be pushed upward into an obstacle above it.");
-            Assert.That(
-                yellowModel.State,
-                Is.EqualTo(PieceState.Placed),
-                "While the shredder queue below still occupies board cells, the waiting block must remain Placed on the grid.");
         }
     }
 }

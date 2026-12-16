@@ -51,6 +51,10 @@ different board.
     visual (`UpdateFallingVisualFloors`) and non-exiting settling holds wait
     with a timeout (`MaxOffBoardVisualWaitSeconds`) so visual queues never
     overlap or deadlock;
+  * an off-board freefall body that overlaps a lower off-board body is lifted
+    only up to the first non-empty board cell above it; whatever overlap
+    remains waits in place until the lower body moves away, so a block dropped
+    into a shredder queue under an obstacle never enters the obstacle;
   * drag priority wins at all times: dragging across a falling or held piece
     clears the visual floor clamp and finishes it at its committed landing;
   * a piece grabbed mid-fall or mid-snap shows its committed cells at once;
@@ -93,5 +97,10 @@ different board.
 * Grabbing an animating piece makes it jump to its landing.
 * Off-board `OpenFreefall`/`Shredding` bodies and `PieceGridFallView` affect
   visual clamping/queueing only.
+* The shredder queue is not board state (decided 2026-12-16, Level 25). Cells
+  an exiting piece's body still covers visually are free to the rules, so a
+  player may drag or drop a block there; it briefly overlaps the queue body and
+  waits above it. Blocking those cells would need a deterministic core
+  reservation (and solver state for it), which was rejected for now.
 * Box content moved by gravity is released through
   `RevealAreaCoordinator.NotifyPieceMovedByGravity` instead of a `Falling` check.

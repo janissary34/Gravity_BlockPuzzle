@@ -39,6 +39,7 @@ namespace GravityPuzzle
         }
 
         private readonly List<ActiveFeedEntry> activeFeedPieces = new List<ActiveFeedEntry>();
+        private const float BoardCellEdgeEpsilon = .01f;
         private readonly List<Bounds> ceilingFreefallCells = new List<Bounds>();
         private readonly List<Bounds> ceilingFeedCells = new List<Bounds>();
         private readonly List<Bounds> sortCellBoundsBuffer = new List<Bounds>();
@@ -661,13 +662,29 @@ namespace GravityPuzzle
             float desiredSpeed = targetFreefallSpeed;
             if (!float.IsPositiveInfinity(minGap))
             {
-                // Instantly resolve penetration so pieces never stay inside one another
+                // Resolve penetration by lifting the body, but never into a board cell
+                // above it (Level 25: a block dropped under an obstacle bar onto a
+                // queued body). What cannot be lifted waits in place until the lower
+                // body has moved away.
                 if (minGap < 0f)
                 {
-                    Vector2 newPos = new Vector2(body.position.x, body.position.y - minGap);
-                    body.position = newPos;
-                    piece.transform.position = new Vector3(newPos.x, newPos.y, piece.transform.position.z);
-                    lowestCellY -= minGap;
+                    float lift = Mathf.Min(-minGap, GetMaxLiftBelowBoardCeiling(ceilingFreefallCells));
+                    if (lift > 0f)
+                    {
+                        Vector2 newPos = new Vector2(body.position.x, body.position.y + lift);
+                        body.position = newPos;
+                        piece.transform.position = new Vector3(newPos.x, newPos.y, piece.transform.position.z);
+                        lowestCellY += lift;
+                        minGap += lift;
+                    }
+
+                    if (minGap < 0f)
+                    {
+                        body.velocity = Vector2.zero;
+                        body.angularVelocity = 0f;
+                        return;
+                    }
+
                     minGap = 0f;
                 }
 
@@ -688,6 +705,54 @@ namespace GravityPuzzle
 
             body.velocity = new Vector2(0f, -desiredSpeed);
             body.angularVelocity = 0f;
+        }
+
+        /// <summary>
+        /// Presentation-only: how far an off-board body with these cell bounds may
+        /// rise before its top meets a non-empty committed board cell in its columns.
+        /// </summary>
+        private static float GetMaxLiftBelowBoardCeiling(IReadOnlyList<Bounds> cells)
+        {
+            GravityBoardGrid grid = PrototypeBoard.Active != null && PrototypeBoard.Active.BoardSnapshot != null
+                ? PrototypeBoard.Active.BoardSnapshot.Grid
+                : null;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (grid == null || level == null || cells.Count == 0)
+                return float.PositiveInfinity;
+
+            float topY = float.NegativeInfinity;
+            float minX = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity;
+            for (int index = 0; index < cells.Count; index++)
+            {
+                Bounds cell = cells[index];
+                topY = Mathf.Max(topY, cell.max.y);
+                minX = Mathf.Min(minX, cell.min.x);
+                maxX = Mathf.Max(maxX, cell.max.x);
+            }
+
+            int subdivisions = Mathf.Max(1, level.subdivisions);
+            float boardLeft = -level.boardColumns * .5f;
+            float boardBottom = -level.boardRows * .5f;
+            float fineCellSize = 1f / subdivisions;
+            int firstColumn = Mathf.Max(0, Mathf.FloorToInt((minX - boardLeft) * subdivisions + BoardCellEdgeEpsilon));
+            int lastColumn = Mathf.Min(grid.Columns - 1, Mathf.CeilToInt((maxX - boardLeft) * subdivisions - BoardCellEdgeEpsilon) - 1);
+            int firstRow = Mathf.Max(0, Mathf.CeilToInt((topY - boardBottom) * subdivisions - BoardCellEdgeEpsilon));
+
+            float maxLift = float.PositiveInfinity;
+            for (int column = firstColumn; column <= lastColumn; column++)
+            {
+                for (int row = firstRow; row < grid.Rows; row++)
+                {
+                    if (grid.GetCellState(new GridCoordinate(column, row)) == GridCellState.Empty)
+                        continue;
+
+                    maxLift = Mathf.Min(maxLift, boardBottom + row * fineCellSize - topY);
+                    break;
+                }
+            }
+
+            return Mathf.Max(0f, maxLift);
         }
 
         /// <summary>
