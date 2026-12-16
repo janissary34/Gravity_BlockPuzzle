@@ -22,7 +22,7 @@ namespace GravityPuzzle.Tests.Editor
             int authoredJoints = board.Joints.JointCount;
             Assert.That(authoredJoints, Is.GreaterThan(0));
 
-            List<MapExitEvent> exits = board.ResolveToRest();
+            List<MapExitEvent> exits = board.ResolveToRest(new List<GridGravityMove>());
 
             for (int index = 0; index < exits.Count; index++)
             {
@@ -33,6 +33,24 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             Assert.That(board.Joints.JointCount, Is.EqualTo(authoredJoints));
+        }
+
+        [Test]
+        public void HudLevel14_Level14Asset_PlacesEveryPieceAndStartsAtRest()
+        {
+            CampaignBoard board = CampaignBoard.Load("Assets/Levels/Campaign/Level14.asset");
+            for (int index = 0; index < board.Snapshot.Issues.Count; index++)
+            {
+                LevelBoardSnapshotIssue issue = board.Snapshot.Issues[index];
+                TestContext.WriteLine($"Issue: {issue.PieceName} {issue.PlacementResult}");
+            }
+
+            Assert.That(board.Snapshot.Issues.Count, Is.EqualTo(0), "Hidden obstacles under authored pieces reject their placement.");
+
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = board.ResolveToRest(moves);
+            Assert.That(moves.Count, Is.EqualTo(0), "No piece may fall when Level 14 opens.");
+            Assert.That(exits.Count, Is.EqualTo(0), "No piece may leave when Level 14 opens.");
         }
 
         /// <summary>
@@ -90,7 +108,7 @@ namespace GravityPuzzle.Tests.Editor
                 return board;
             }
 
-            public List<MapExitEvent> ResolveToRest()
+            public List<MapExitEvent> ResolveToRest(List<GridGravityMove> moves)
             {
                 List<MapExitEvent> exits = new List<MapExitEvent>();
                 BoardSimulationResolver resolver = new BoardSimulationResolver(new SolverAssumptionRules(Level, Snapshot.Grid.Columns));
@@ -98,7 +116,7 @@ namespace GravityPuzzle.Tests.Editor
                     Snapshot,
                     Joints,
                     Level.subdivisions,
-                    new List<GridGravityMove>(),
+                    moves,
                     exits,
                     out bool hitLimit);
                 Assert.That(hitLimit, Is.False);
