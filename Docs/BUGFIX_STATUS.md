@@ -20,8 +20,8 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | A8 | Engeller kesik kesik duruyor | açık · kök neden bulundu, kullanıcı doğrulaması bekliyor | Kod/atlas: kampanyada 66 engel bileşeni (44 şekil; en sık yatay 5x1 ve dikey 1x3) `BoardPresentation_Navy` atlasında karşılık bulamıyor; `GravityLevelRuntime.CreateSlicedObstacleRuns` 1x1 sprite'tan 9-slice dikdörtgenler + iç "join" yamaları çiziyor. Çözüm sanat tarafı (eksik şekiller için atlas sprite'ı). Sorting değil. |
 | A9 | Bomba patlayınca tüm bloklar patlasın | iptal, mevcut davranış kalacak | Kullanıcı kararı (Q2). |
 | A10 | Level 11 / 24 L blok görseli | yapıldı (kayıt) · görsel düzeltme sanatta | `3296fe93` — `Docs/KnownIssues.md` kaydı + `BrickAtlasDiagnosticsTests` (rect ölçeği ve grid yerleşimi sağlam). PNG'ye dokunulmadı. |
-| B1 | Boosterlar dağıtılmıyor (teşhis) | açık | A grubu sonrası, "devam" bekleniyor. |
-| B2 | Hammer FTUE (Level 6) kullanılamıyor | açık | A grubu sonrası. |
+| B1 | Booster dağıtımı (tanı) | tanı tamam · kod hatası yok | Ödüller HUD numarasıyla (`CurrentLevelNumber`) ve PlayerPrefs ile tek seferlik veriliyor; kilit açılışları 4/6/10 (+2'şer). Periyodik bantlar yalnız HUD 14–68: 1–13 ve 69–100 arası periyodik ödül yok. Değer kararı kullanıcıda (Q3), değiştirilmedi. Not: `GravityLevelRuntime` level index'ini `CampaignProgressRuntime` ile PlayerPrefs'e yazıyor (CLAUDE.md'deki "yazılmaz" notu eski). |
+| B2 | Level 6 Hammer FTUE: buton soluk, "1", basılamıyor | yeniden üretilemedi · kullanıcıdan adım bekleniyor | `HammerFirstUsePlayModeTests`: gerçek Scene1'de Level 6, üç kayıt durumu (ilk ziyaret, ders bitmiş + hammer 0, ders yarıda + restart). Üçünde de buton opak ve etkileşimli, gerçek UI ışını Hammer'a düşüyor, Freeze kapalı, dokunuş hedeflemeyi açıyor. Kod değiştirilmedi. |
 | C1 | Level 18 buz sayacı | kullanıcı yapacak | `c510bac9` içinde kullanıcı değiştirdi. |
 | C2 | Level 26 bomba sayacı | kullanıcı yapacak | |
 | C3 | Level 27 bomba sayacı | kullanıcı yapacak | |
