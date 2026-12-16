@@ -33,3 +33,15 @@ Starting a drag moves every joint-group member to `Dragging`
 `Placed` models) and `PrototypeBoard.CanAdmitToMapExit` skip `Dragging` / `IsSelected`
 pieces and their held partners, and the legacy `ShredderCatchZone` map-exit gate has
 been removed, so held groups cannot be torn mid-drag.
+
+## L-block atlas art misalignment (Level 11, Level 24)
+
+The L blocks look wrong because of painted pixels, not geometry. `BB_3x2_L_D`
+(`Assets/Art/BrickBlocks.png`, rect x=1198 y=1382, 465x310) draws its upper
+vertical arm about 4 px right of the 310 px module boundary and 145 px wide
+instead of 150-151 px, so its studs miss the lower module and leave a wide inner
+gap. `BB_2x2_C` (rect x=54 y=1369, 310x310) has an 8 px inner-arm gap against
+2-3 px on the outer edge. The `_ShineMask` atlas `BrickBlocks_Dark.png` shares the
+rects. Grid footprints and the 155 px-per-module rect scale are correct
+(`Tests/Editor/BrickAtlasDiagnosticsTests`); the fix is a repaint of those two
+sprites in both atlases, not code.
