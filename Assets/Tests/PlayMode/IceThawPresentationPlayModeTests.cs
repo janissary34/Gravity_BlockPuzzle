@@ -38,6 +38,12 @@ namespace GravityPuzzle.Tests.PlayMode
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
         }
 
+        [UnityTearDown]
+        public IEnumerator UnloadScene1()
+        {
+            yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
+        }
+
         [TearDown]
         public void TearDown()
         {

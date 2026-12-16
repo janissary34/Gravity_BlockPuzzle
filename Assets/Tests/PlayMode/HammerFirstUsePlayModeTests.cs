@@ -81,6 +81,12 @@ namespace GravityPuzzle.Tests.PlayMode
                 .Invoke(null, null);
         }
 
+        [UnityTearDown]
+        public IEnumerator UnloadScene1()
+        {
+            yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
+        }
+
         [TearDown]
         public void TearDown()
         {
