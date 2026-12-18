@@ -111,6 +111,12 @@ namespace GravityPuzzle.Infrastructure.Services
         public static event Action<bool> SoundEnabledChanged;
         public static event Action<bool> MusicEnabledChanged;
 
+        /// <summary>
+        /// Raised once per counted shredder completion with its combo step
+        /// (0 = first of a chain). Presentation-only observers (combo counter).
+        /// </summary>
+        public static event Action<int> ShredderComboAdvanced;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticAudioState()
         {
@@ -943,6 +949,9 @@ namespace GravityPuzzle.Infrastructure.Services
         /// once the combo window has passed). Read-only; lets feed visuals
         /// intensify with the same chain the sound follows.
         /// </summary>
+        /// <summary>Seconds a combo chain survives without a new completion (0 before the config is installed).</summary>
+        public static float ShredderComboResetSeconds => config != null ? config.ShredderComboResetSeconds : 0f;
+
         public static int NextShredderComboStep
         {
             get
@@ -972,6 +981,7 @@ namespace GravityPuzzle.Infrastructure.Services
                 ? 0
                 : Mathf.Min(shredderComboStep + 1, config.ShredderComboMaxSteps);
             lastShredderCompletionTime = now;
+            ShredderComboAdvanced?.Invoke(shredderComboStep);
 
             AudioClip clip = shredderPieceCompletions.Next();
             if (shredderComboSource == null)

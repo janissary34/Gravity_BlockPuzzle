@@ -108,6 +108,26 @@ namespace GravityPuzzle.Config
         [Tooltip("Per combo step, the wheels spin this much faster while shredding.")]
         [Min(0f)] [SerializeField] private float comboWheelSpeedPerStep = .1f;
 
+        [Header("Combo Counter")]
+        [Tooltip("Lowest combo step that shows the on-screen counter (1 = the second piece of a chain, shown as x2).")]
+        [Min(1)] [SerializeField] private int comboCounterMinStep = 1;
+        [Tooltip("Combo step at which the counter reaches full colour and scale emphasis.")]
+        [Min(1)] [SerializeField] private int comboCounterFullIntensityStep = 6;
+        [Tooltip("Counter tint at the lowest shown step.")]
+        [SerializeField] private Color comboCounterLowColor = Color.white;
+        [Tooltip("Counter tint at the full-intensity step.")]
+        [SerializeField] private Color comboCounterHighColor = new Color(1f, .55f, .1f, 1f);
+        [Tooltip("Resting counter scale at the lowest shown step.")]
+        [Min(.1f)] [SerializeField] private float comboCounterBaseScale = 1f;
+        [Tooltip("Extra resting scale reached at the full-intensity step.")]
+        [Min(0f)] [SerializeField] private float comboCounterScaleBonus = .35f;
+        [Tooltip("Scale multiplier the counter pops from when it appears or updates (e.g. 1.5 = starts 50% bigger and settles).")]
+        [Min(1f)] [SerializeField] private float comboCounterPunchScale = 1.45f;
+        [Min(.01f)] [SerializeField] private float comboCounterPunchDuration = .22f;
+        [SerializeField] private DG.Tweening.Ease comboCounterPunchEase = DG.Tweening.Ease.OutBack;
+        [Tooltip("Fade-out length once the combo window has passed. The hold before it comes from SoundFeedbackConfig.ShredderComboResetSeconds.")]
+        [Min(.01f)] [SerializeField] private float comboCounterFadeOutDuration = .35f;
+
         [Header("Temporary Physics Island")]
         [Tooltip("World-space clearance below the map bottom before an exiting piece leaves the grid reservation and enters freefall physics.")]
         [Min(0f)] [SerializeField] private float physicsHandoffDistanceBelowMap = 1.5f;
@@ -261,6 +281,16 @@ namespace GravityPuzzle.Config
         public float ComboGlowIntensityPerStep => comboGlowIntensityPerStep;
         public float ComboDebrisPerStep => comboDebrisPerStep;
         public float ComboWheelSpeedPerStep => comboWheelSpeedPerStep;
+        public int ComboCounterMinStep => comboCounterMinStep;
+        public int ComboCounterFullIntensityStep => comboCounterFullIntensityStep;
+        public Color ComboCounterLowColor => comboCounterLowColor;
+        public Color ComboCounterHighColor => comboCounterHighColor;
+        public float ComboCounterBaseScale => comboCounterBaseScale;
+        public float ComboCounterScaleBonus => comboCounterScaleBonus;
+        public float ComboCounterPunchScale => comboCounterPunchScale;
+        public float ComboCounterPunchDuration => comboCounterPunchDuration;
+        public DG.Tweening.Ease ComboCounterPunchEase => comboCounterPunchEase;
+        public float ComboCounterFadeOutDuration => comboCounterFadeOutDuration;
         public float PieceFinishFlashDuration => pieceFinishFlashDuration;
         public DG.Tweening.Ease PieceFinishFlashEase => pieceFinishFlashEase;
         public float PieceFinishFlashWidthScale => pieceFinishFlashWidthScale;
