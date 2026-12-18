@@ -2248,6 +2248,9 @@ namespace GravityPuzzle
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
             int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
             boardSimulationResolver ??= new BoardSimulationResolver(this);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            long diagStart = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             boardSimulationResolver.ResolveToRest(
                 BoardSnapshot,
                 pieceJointGraph,
@@ -2255,6 +2258,20 @@ namespace GravityPuzzle
                 committedMoves,
                 committedExits,
                 out bool hitIterationLimit);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            // Temporary: measures ResolveSim cost drivers; remove after tuning.
+            GravityResolver diag = boardSimulationResolver.GravityDiagnostics;
+            double diagMs = (System.Diagnostics.Stopwatch.GetTimestamp() - diagStart) * 1000.0 /
+                            System.Diagnostics.Stopwatch.Frequency;
+            if (diagMs >= 5.0)
+            {
+                Debug.Log(
+                    $"[SimDiag] {diagMs:F1} ms pieces={BoardSnapshot.Pieces.Count} " +
+                    $"outer={boardSimulationResolver.DiagOuterIterations} commits={diag.DiagCommits} " +
+                    $"selectPasses={diag.DiagSelectPasses} evals={diag.DiagPieceEvaluations} " +
+                    $"fallPlans={diag.DiagFallPlans}");
+            }
+#endif
             if (hitIterationLimit)
             {
                 int moveCount = committedMoves != null ? committedMoves.Count - firstMoveIndex : 0;

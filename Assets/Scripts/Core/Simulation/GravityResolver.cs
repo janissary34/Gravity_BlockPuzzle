@@ -31,6 +31,20 @@ namespace GravityPuzzle.Core.Simulation
         private readonly HashSet<int> coupledMemberIds = new HashSet<int>();
         private readonly HashSet<int> evaluatedPieceIds = new HashSet<int>();
 
+        // Temporary diagnostics: plain counters, no engine or clock access.
+        public int DiagSelectPasses { get; private set; }
+        public int DiagPieceEvaluations { get; private set; }
+        public int DiagFallPlans { get; private set; }
+        public int DiagCommits { get; private set; }
+
+        public void ResetDiagnostics()
+        {
+            DiagSelectPasses = 0;
+            DiagPieceEvaluations = 0;
+            DiagFallPlans = 0;
+            DiagCommits = 0;
+        }
+
         public GravityResolver(IBoardRuleQueries rules)
         {
             this.rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -76,6 +90,7 @@ namespace GravityPuzzle.Core.Simulation
                 }
 
                 commitCount++;
+                DiagCommits++;
                 for (int index = 0; index < selectedModels.Count; index++)
                 {
                     committedMoves.Add(new GridGravityMove(
@@ -112,6 +127,7 @@ namespace GravityPuzzle.Core.Simulation
         {
             ClearSelection();
             evaluatedPieceIds.Clear();
+            DiagSelectPasses++;
             int selectedLandingY = int.MaxValue;
             int selectedPieceId = int.MaxValue;
             IReadOnlyList<PieceModel> pieces = snapshot.Pieces;
@@ -127,6 +143,7 @@ namespace GravityPuzzle.Core.Simulation
                 if (coupleSupportedBlockers && !HasImmediateOccupiedSupportBelow(snapshot.Grid, piece))
                     continue;
 
+                DiagPieceEvaluations++;
                 bool collected = coupleSupportedBlockers
                     ? TryCollectCoupledFallGroup(snapshot, joints, piece)
                     : IsEligible(piece) && TryCollectEligibleGroup(snapshot, joints, piece);
@@ -139,6 +156,7 @@ namespace GravityPuzzle.Core.Simulation
                         evaluatedPieceIds.Add(groupModels[member].Id);
                 }
 
+                DiagFallPlans++;
                 if (!TryPlanGroupFall(snapshot.Grid, alignmentStride))
                     continue;
 

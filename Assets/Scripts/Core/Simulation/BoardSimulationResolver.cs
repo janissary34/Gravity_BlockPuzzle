@@ -27,6 +27,9 @@ namespace GravityPuzzle.Core.Simulation
             mapExitResolver = new MapExitResolver(rules);
         }
 
+        public GravityResolver GravityDiagnostics => gravityResolver;
+        public int DiagOuterIterations { get; private set; }
+
         public bool ResolveToRest(
             LevelBoardSnapshot snapshot,
             PieceJointGraph joints,
@@ -39,6 +42,8 @@ namespace GravityPuzzle.Core.Simulation
             if (snapshot == null || snapshot.Grid == null)
                 return false;
 
+            gravityResolver.ResetDiagnostics();
+            DiagOuterIterations = 0;
             int initialMoveCount = committedMoves != null ? committedMoves.Count : 0;
             int initialExitCount = committedExits != null ? committedExits.Count : 0;
             List<GridGravityMove> targetMoves = committedMoves ?? scratchMoves;
@@ -49,6 +54,7 @@ namespace GravityPuzzle.Core.Simulation
                 if (committedMoves == null)
                     scratchMoves.Clear();
 
+                DiagOuterIterations++;
                 bool movedGravity = gravityResolver.ResolveToRest(
                     snapshot,
                     joints,
