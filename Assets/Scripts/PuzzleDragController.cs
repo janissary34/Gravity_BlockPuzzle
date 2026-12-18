@@ -965,6 +965,7 @@ namespace GravityPuzzle
 
             CoalesceResolvedGravityMoves();
             bool playedAny = false;
+            bool needsTransformSync = false;
             for (int index = 0; index < coalescedGravityMoves.Count; index++)
             {
                 GridGravityMove move = coalescedGravityMoves[index];
@@ -1012,7 +1013,11 @@ namespace GravityPuzzle
                 if (!wasSettlingHold)
                 {
                     piece.PrepareGridPresentationProfile();
-                    piece.SetGridPresentationPosition(AnchorToWorld(level, model, move.FromAnchor));
+                    // One Physics2D sync for the whole batch instead of one per piece.
+                    piece.SetGridPresentationPosition(
+                        AnchorToWorld(level, model, move.FromAnchor),
+                        synchronizeTransforms: false);
+                    needsTransformSync = true;
                 }
                 else if (piece.transform.position.y <= targetPosition.y + 0.001f)
                 {
@@ -1066,6 +1071,8 @@ namespace GravityPuzzle
             resolvedMapExits.Clear();
             coalescedGravityMoves.Clear();
             coalescedMoveIndexByPieceId.Clear();
+            if (needsTransformSync)
+                Physics2D.SyncTransforms();
             UpdateFallingVisualFloors();
             return playedAny;
         }
