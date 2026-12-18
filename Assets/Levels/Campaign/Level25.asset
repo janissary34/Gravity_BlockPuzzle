@@ -36,7 +36,7 @@ MonoBehaviour:
   shredderRadius: 0.42
   shredderRotationSpeed: 220
   pieces:
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0000-00
     name: Piece 9
     tutorialTargetId: 
     visualId: 
@@ -57,6 +57,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: -18, y: -4}
       type: 0
@@ -186,7 +187,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: -15, y: -5}
       type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0001-00
     name: Piece 10
     tutorialTargetId: 
     visualId: 
@@ -207,6 +208,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: -14, y: 8}
       type: 0
@@ -272,71 +274,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: -11, y: 7}
       type: 0
-    - localCell: {x: -18, y: 4}
-      type: 0
-    - localCell: {x: -17, y: 4}
-      type: 0
-    - localCell: {x: -16, y: 4}
-      type: 0
-    - localCell: {x: -15, y: 4}
-      type: 0
-    - localCell: {x: -18, y: 5}
-      type: 0
-    - localCell: {x: -17, y: 5}
-      type: 0
-    - localCell: {x: -16, y: 5}
-      type: 0
-    - localCell: {x: -15, y: 5}
-      type: 0
-    - localCell: {x: -18, y: 6}
-      type: 0
-    - localCell: {x: -17, y: 6}
-      type: 0
-    - localCell: {x: -16, y: 6}
-      type: 0
-    - localCell: {x: -15, y: 6}
-      type: 0
-    - localCell: {x: -18, y: 7}
-      type: 0
-    - localCell: {x: -17, y: 7}
-      type: 0
-    - localCell: {x: -16, y: 7}
-      type: 0
-    - localCell: {x: -15, y: 7}
-      type: 0
-    - localCell: {x: -18, y: 0}
-      type: 0
-    - localCell: {x: -17, y: 0}
-      type: 0
-    - localCell: {x: -16, y: 0}
-      type: 0
-    - localCell: {x: -15, y: 0}
-      type: 0
-    - localCell: {x: -18, y: 1}
-      type: 0
-    - localCell: {x: -17, y: 1}
-      type: 0
-    - localCell: {x: -16, y: 1}
-      type: 0
-    - localCell: {x: -15, y: 1}
-      type: 0
-    - localCell: {x: -18, y: 2}
-      type: 0
-    - localCell: {x: -17, y: 2}
-      type: 0
-    - localCell: {x: -16, y: 2}
-      type: 0
-    - localCell: {x: -15, y: 2}
-      type: 0
-    - localCell: {x: -18, y: 3}
-      type: 0
-    - localCell: {x: -17, y: 3}
-      type: 0
-    - localCell: {x: -16, y: 3}
-      type: 0
-    - localCell: {x: -15, y: 3}
-      type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0002-00
     name: Piece 11
     tutorialTargetId: 
     visualId: 
@@ -357,6 +295,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: -10, y: 4}
       type: 0
@@ -486,7 +425,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: -7, y: -1}
       type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0003-00
     name: Piece 12
     tutorialTargetId: 
     visualId: 
@@ -507,6 +446,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: -18, y: 12}
       type: 0
@@ -540,7 +480,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: -15, y: 15}
       type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0004-00
     name: Piece 5
     tutorialTargetId: 
     visualId: 
@@ -561,6 +501,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 2, y: 12}
       type: 0
@@ -690,7 +631,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 5, y: 11}
       type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0005-00
     name: Piece 6
     tutorialTargetId: 
     visualId: 
@@ -711,6 +652,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 6, y: 12}
       type: 0
@@ -840,7 +782,7 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 13, y: 11}
       type: 0
-  - pieceId: 
+  - pieceId: piece-17f9da7dcdc18498084bb78155958d74-0006-00
     name: Piece 7
     tutorialTargetId: 
     visualId: 
@@ -861,6 +803,7 @@ MonoBehaviour:
     bombCounterOutlineWidth: 0.18
     bombCounterOffset: {x: 0, y: 0}
     lockKeyPieceId: 
+    ropeScissorPieceIds: []
     cells:
     - localCell: {x: 2, y: 20}
       type: 0
@@ -926,71 +869,195 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 9, y: 23}
       type: 0
-    - localCell: {x: 6, y: 16}
+  - pieceId: 6a75e113f91148e1bfdd6a5ec7df9758
+    name: Double Vertical 8
+    tutorialTargetId: 
+    visualId: 
+    paletteId: GreenLight
+    color: {r: 0.31400007, g: 1, b: 0.3, a: 1}
+    origin: {x: 0, y: 12}
+    quarterTurns: 0
+    specialBlockType: 0
+    frozenMoveCount: 0
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
       type: 0
-    - localCell: {x: 7, y: 16}
+    - localCell: {x: 1, y: 0}
       type: 0
-    - localCell: {x: 8, y: 16}
+    - localCell: {x: 2, y: 0}
       type: 0
-    - localCell: {x: 9, y: 16}
+    - localCell: {x: 3, y: 0}
       type: 0
-    - localCell: {x: 6, y: 17}
+    - localCell: {x: 0, y: 1}
       type: 0
-    - localCell: {x: 7, y: 17}
+    - localCell: {x: 1, y: 1}
       type: 0
-    - localCell: {x: 8, y: 17}
+    - localCell: {x: 2, y: 1}
       type: 0
-    - localCell: {x: 9, y: 17}
+    - localCell: {x: 3, y: 1}
       type: 0
-    - localCell: {x: 6, y: 18}
+    - localCell: {x: 0, y: 2}
       type: 0
-    - localCell: {x: 7, y: 18}
+    - localCell: {x: 1, y: 2}
       type: 0
-    - localCell: {x: 8, y: 18}
+    - localCell: {x: 2, y: 2}
       type: 0
-    - localCell: {x: 9, y: 18}
+    - localCell: {x: 3, y: 2}
       type: 0
-    - localCell: {x: 6, y: 19}
+    - localCell: {x: 0, y: 3}
       type: 0
-    - localCell: {x: 7, y: 19}
+    - localCell: {x: 1, y: 3}
       type: 0
-    - localCell: {x: 8, y: 19}
+    - localCell: {x: 2, y: 3}
       type: 0
-    - localCell: {x: 9, y: 19}
+    - localCell: {x: 3, y: 3}
       type: 0
-    - localCell: {x: 10, y: 16}
+    - localCell: {x: 0, y: 4}
       type: 0
-    - localCell: {x: 11, y: 16}
+    - localCell: {x: 1, y: 4}
       type: 0
-    - localCell: {x: 12, y: 16}
+    - localCell: {x: 2, y: 4}
       type: 0
-    - localCell: {x: 13, y: 16}
+    - localCell: {x: 3, y: 4}
       type: 0
-    - localCell: {x: 10, y: 17}
+    - localCell: {x: 0, y: 5}
       type: 0
-    - localCell: {x: 11, y: 17}
+    - localCell: {x: 1, y: 5}
       type: 0
-    - localCell: {x: 12, y: 17}
+    - localCell: {x: 2, y: 5}
       type: 0
-    - localCell: {x: 13, y: 17}
+    - localCell: {x: 3, y: 5}
       type: 0
-    - localCell: {x: 10, y: 18}
+    - localCell: {x: 0, y: 6}
       type: 0
-    - localCell: {x: 11, y: 18}
+    - localCell: {x: 1, y: 6}
       type: 0
-    - localCell: {x: 12, y: 18}
+    - localCell: {x: 2, y: 6}
       type: 0
-    - localCell: {x: 13, y: 18}
+    - localCell: {x: 3, y: 6}
       type: 0
-    - localCell: {x: 10, y: 19}
+    - localCell: {x: 0, y: 7}
       type: 0
-    - localCell: {x: 11, y: 19}
+    - localCell: {x: 1, y: 7}
       type: 0
-    - localCell: {x: 12, y: 19}
+    - localCell: {x: 2, y: 7}
       type: 0
-    - localCell: {x: 13, y: 19}
+    - localCell: {x: 3, y: 7}
       type: 0
-  joints: []
+  - pieceId: 9d059d7e57d24c13af9d0d02fbdd89d3
+    name: Double 9
+    tutorialTargetId: 
+    visualId: 
+    paletteId: BlueLight
+    color: {r: 0.3, g: 0.91600007, b: 1, a: 1}
+    origin: {x: 16, y: 28}
+    quarterTurns: 0
+    specialBlockType: 0
+    frozenMoveCount: 0
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
+    - localCell: {x: 4, y: 0}
+      type: 0
+    - localCell: {x: 5, y: 0}
+      type: 0
+    - localCell: {x: 6, y: 0}
+      type: 0
+    - localCell: {x: 7, y: 0}
+      type: 0
+    - localCell: {x: 4, y: 1}
+      type: 0
+    - localCell: {x: 5, y: 1}
+      type: 0
+    - localCell: {x: 6, y: 1}
+      type: 0
+    - localCell: {x: 7, y: 1}
+      type: 0
+    - localCell: {x: 4, y: 2}
+      type: 0
+    - localCell: {x: 5, y: 2}
+      type: 0
+    - localCell: {x: 6, y: 2}
+      type: 0
+    - localCell: {x: 7, y: 2}
+      type: 0
+    - localCell: {x: 4, y: 3}
+      type: 0
+    - localCell: {x: 5, y: 3}
+      type: 0
+    - localCell: {x: 6, y: 3}
+      type: 0
+    - localCell: {x: 7, y: 3}
+      type: 0
+  joints:
+  - jointId: 3cc8dde716ed4d24bf73707db962349b
+    endpointA:
+      pieceId: piece-17f9da7dcdc18498084bb78155958d74-0001-00
+      localBlockOrigin: {x: -14, y: 4}
+    endpointB:
+      pieceId: 6a75e113f91148e1bfdd6a5ec7df9758
+      localBlockOrigin: {x: 0, y: 4}
+  - jointId: a08b4af57f084c5998df60870edf65b4
+    endpointA:
+      pieceId: piece-17f9da7dcdc18498084bb78155958d74-0006-00
+      localBlockOrigin: {x: 6, y: 20}
+    endpointB:
+      pieceId: 9d059d7e57d24c13af9d0d02fbdd89d3
+      localBlockOrigin: {x: 0, y: 0}
   boxes: []
   elevators: []
   pins: []
@@ -1060,5 +1127,6 @@ MonoBehaviour:
     quarterTurns: 0
     color: {r: 0.38, g: 0.42, b: 0.55, a: 1}
   shredders: []
+  frozenShredderSections: []
   inactiveBoardCells: []
   inactiveFineCells: []
