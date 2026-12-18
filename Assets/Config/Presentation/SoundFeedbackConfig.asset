@@ -142,7 +142,9 @@ MonoBehaviour:
   shredderComboMaxSteps: 7
   shredderComboResetSeconds: 1.2
   shredderLoopComboPitchScale: 0.45
-  backgroundMusicClip: {fileID: 8300000, guid: a8768646622a84c66abf81811ea7a6a2, type: 3}
+  backgroundMusicPlaylist:
+  - {fileID: 8300000, guid: 3359efb12ab9e4e8399487aaf04aea48, type: 3}
+  - {fileID: 8300000, guid: 4c922433b164443c7ba64dd23f1ac929, type: 3}
   backgroundMusicVolume: 0.35
   backgroundMusicSourcePrefab: {fileID: 820000002, guid: b8e4c2d1a3f54e6790123456789abcde, type: 3}
   musicJingleDuckMultiplier: 0.2

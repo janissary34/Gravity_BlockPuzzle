@@ -61,6 +61,12 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastBombShredFrame = -1;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
+        private static int backgroundMusicTrackIndex;
+        private static Tween backgroundMusicTrackTimer;
+        private static readonly TweenCallback backgroundMusicTrackTimerCallback = OnBackgroundMusicTrackTimer;
+        // Remaining playback below this counts as "track ended" so the timer firing a frame early still advances.
+        private const float BackgroundMusicTrackEndToleranceSeconds = .15f;
+        private const float BackgroundMusicTrackMinTimerSeconds = .05f;
         private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
         private static readonly DOSetter<float> musicDuckSetter = ApplyBackgroundMusicDuckFactor;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
@@ -116,6 +122,8 @@ namespace GravityPuzzle.Infrastructure.Services
             pieceLandingSource = null;
             freezeTimerSequenceSource = null;
             backgroundMusicSource = null;
+            backgroundMusicTrackIndex = 0;
+            KillBackgroundMusicTrackTimer();
             KillMusicDuckSequence();
             preferenceLoaded = false;
             musicPreferenceLoaded = false;
@@ -190,6 +198,7 @@ namespace GravityPuzzle.Infrastructure.Services
             {
                 if (backgroundMusicSource != null && backgroundMusicSource.isPlaying)
                     backgroundMusicSource.Stop();
+                KillBackgroundMusicTrackTimer();
                 backgroundMusicSource = musicAudioSource;
                 backgroundMusicSource.playOnAwake = false;
                 backgroundMusicSource.loop = true;
@@ -1207,9 +1216,10 @@ namespace GravityPuzzle.Infrastructure.Services
             bool enabled = IsMusicEnabled;
             backgroundMusicSource.mute = !enabled;
 
-            AudioClip clip = config != null ? config.BackgroundMusicClip : backgroundMusicSource.clip;
+            AudioClip clip = ResolveBackgroundMusicClip(out bool isPlaylist);
             if (!enabled || clip == null)
             {
+                KillBackgroundMusicTrackTimer();
                 if (backgroundMusicSource.isPlaying)
                     backgroundMusicSource.Pause();
                 return;
@@ -1219,12 +1229,65 @@ namespace GravityPuzzle.Infrastructure.Services
             if (backgroundMusicSource.clip != clip)
                 backgroundMusicSource.clip = clip;
 
-            backgroundMusicSource.loop = true;
+            // A single track keeps the engine loop; a playlist advances through the track timer instead.
+            backgroundMusicSource.loop = !isPlaylist;
             backgroundMusicSource.spatialBlend = 0f;
             backgroundMusicSource.volume = (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor;
 
             if (!backgroundMusicSource.isPlaying)
                 backgroundMusicSource.Play();
+
+            if (isPlaylist)
+                ScheduleBackgroundMusicTrackTimer(clip);
+            else
+                KillBackgroundMusicTrackTimer();
+        }
+
+        /// <summary>Returns the current track; <paramref name="isPlaylist"/> is true when more than one track is configured.</summary>
+        private static AudioClip ResolveBackgroundMusicClip(out bool isPlaylist)
+        {
+            IReadOnlyList<AudioClip> playlist = config != null ? config.BackgroundMusicPlaylist : null;
+            int count = playlist != null ? playlist.Count : 0;
+            if (count == 0)
+            {
+                isPlaylist = false;
+                return backgroundMusicSource.clip;
+            }
+
+            isPlaylist = count > 1;
+            backgroundMusicTrackIndex %= count;
+            return playlist[backgroundMusicTrackIndex];
+        }
+
+        private static void ScheduleBackgroundMusicTrackTimer(AudioClip clip)
+        {
+            KillBackgroundMusicTrackTimer();
+            float remaining = Mathf.Max(clip.length - backgroundMusicSource.time, BackgroundMusicTrackMinTimerSeconds);
+            backgroundMusicTrackTimer = DOVirtual.DelayedCall(remaining, backgroundMusicTrackTimerCallback, ignoreTimeScale: true)
+                .SetLink(backgroundMusicSource.gameObject, LinkBehaviour.KillOnDisable);
+        }
+
+        private static void OnBackgroundMusicTrackTimer()
+        {
+            backgroundMusicTrackTimer = null;
+            if (backgroundMusicSource == null || !IsMusicEnabled)
+                return;
+
+            AudioClip clip = backgroundMusicSource.clip;
+            bool trackEnded = clip == null ||
+                              !backgroundMusicSource.isPlaying ||
+                              clip.length - backgroundMusicSource.time <= BackgroundMusicTrackEndToleranceSeconds;
+            if (trackEnded)
+                backgroundMusicTrackIndex++;
+
+            // Not ended (e.g. audio was paused while the app was backgrounded): reschedule from the real position.
+            UpdateBackgroundMusicPlayback();
+        }
+
+        private static void KillBackgroundMusicTrackTimer()
+        {
+            backgroundMusicTrackTimer?.Kill();
+            backgroundMusicTrackTimer = null;
         }
 
         private static void UpdateFreezeTimerCenterTickingPlayback(bool forceRestart)

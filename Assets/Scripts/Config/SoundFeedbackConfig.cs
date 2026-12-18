@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GravityPuzzle.Config
@@ -169,8 +170,8 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float shredderLoopComboPitchScale = .45f;
 
         [Header("Music")]
-        [Tooltip("Looping background music track played across gameplay and kept alive across level transitions.")]
-        [SerializeField] private AudioClip backgroundMusicClip;
+        [Tooltip("Background music tracks played in order; the list repeats from the first track after the last one ends. A single track loops. Kept alive across level transitions.")]
+        [SerializeField] private AudioClip[] backgroundMusicPlaylist;
         [Range(0f, 1f)] [SerializeField] private float backgroundMusicVolume = .35f;
         [Tooltip("Optional 2D AudioSource prefab prewarmed once by the bootstrap when no music source is already active.")]
         [SerializeField] private AudioSource backgroundMusicSourcePrefab;
@@ -279,7 +280,7 @@ namespace GravityPuzzle.Config
         public int ShredderComboMaxSteps => shredderComboMaxSteps;
         public float ShredderComboResetSeconds => shredderComboResetSeconds;
         public float ShredderLoopComboPitchScale => shredderLoopComboPitchScale;
-        public AudioClip BackgroundMusicClip => backgroundMusicClip;
+        public IReadOnlyList<AudioClip> BackgroundMusicPlaylist => backgroundMusicPlaylist;
         public float BackgroundMusicVolume => backgroundMusicVolume;
         public AudioSource BackgroundMusicSourcePrefab => backgroundMusicSourcePrefab;
         public float MusicJingleDuckMultiplier => musicJingleDuckMultiplier;
