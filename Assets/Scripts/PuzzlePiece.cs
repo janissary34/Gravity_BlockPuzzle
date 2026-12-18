@@ -424,6 +424,7 @@ namespace GravityPuzzle
         private static readonly int IdleHintShineStrengthId = Shader.PropertyToID("_ShineStrength");
         private static readonly Color DefaultIdleHintGlowColor = new Color(1f, .97f, .86f, 1f);
         private const float DefaultIdleHintPulseHalfDuration = .75f;
+        private const float DefaultUnlockPulseHalfDuration = .3f;
         private const float DefaultIdleHintTintStrength = .10f;
         private const float DefaultIdleHintScaleMultiplier = 1.02f;
         private const float IdleHintShineBoostDelta = 1.5f;
@@ -2013,7 +2014,7 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Plays one breath of the idle-hint highlight (same tint, outline, scale and timing) on this Key or Scissor piece
+        /// Plays one short breath of the idle-hint outline glow and scale (no body shine) on this Key or Scissor piece
         /// when the player taps a Lock or Rope piece that depends on it.
         /// </summary>
         public void PlayUnlockSourcePulse(TweenConfig tweenConfig = null)
@@ -2029,8 +2030,8 @@ namespace GravityPuzzle
             unlockPulseConfig = resolvedConfig;
             CacheIdleHintMaterialBaseValues();
             float halfDuration = resolvedConfig != null
-                ? resolvedConfig.IdleHintPulseHalfDuration
-                : DefaultIdleHintPulseHalfDuration;
+                ? resolvedConfig.LockedSourceHighlightHalfDuration
+                : DefaultUnlockPulseHalfDuration;
             isUnlockPulseActive = true;
             unlockPulseProgress = 0f;
             unlockPulseTween = DOTween
@@ -2069,7 +2070,8 @@ namespace GravityPuzzle
             if (isIdleHintHighlighted || isSelected || IsShredderInteractionLocked)
                 return;
 
-            ApplyHintVisualState(progress, unlockPulseConfig);
+            // No body shine: only the soft outline glow and the slight scale breath.
+            ApplyHintVisualState(progress, unlockPulseConfig, 0f);
         }
 
         public void PlayRejectShake()

@@ -254,6 +254,8 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float freezeAtmoFadeOutDuration = .70f;
 
         [Header("Locked Tap Feedback")]
+        [Tooltip("Seconds for each half (grow, shrink) of the outline-glow breath on linked Key/Scissor pieces when tapping a locked piece.")]
+        [Min(.05f)] [SerializeField] private float lockedSourceHighlightHalfDuration = .3f;
         [Tooltip("Scale multiplier applied to the Ice counter text when tapping a frozen piece.")]
         [Min(1f)] [SerializeField] private float lockedIceCounterPulseScale = 1.08f;
         [Tooltip("Total duration (seconds) of the Ice counter pulse when tapping a frozen piece.")]
@@ -459,6 +461,7 @@ namespace GravityPuzzle.Config
                 : StandardLevelIdleDelay;
         }
         public float IdleHintPulseHalfDuration => Mathf.Max(.05f, idleHintPulseHalfDuration);
+        public float LockedSourceHighlightHalfDuration => Mathf.Max(.05f, lockedSourceHighlightHalfDuration);
         public Color IdleHintGlowColor => idleHintGlowColor;
         public float IdleHintTintStrength => Mathf.Clamp01(idleHintTintStrength);
         public float IdleHintScaleMultiplier => Mathf.Max(1f, idleHintScaleMultiplier);
