@@ -30,6 +30,9 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private GameObject musicDisabledIndicator;
         [Tooltip("Artist-authored red strike shown only while haptics are disabled.")]
         [SerializeField] private GameObject vibrationDisabledIndicator;
+        [Tooltip("Optional; authored by Gravity Puzzle/UI/Add Volume Sliders To Settings Panel.")]
+        [SerializeField] private Slider soundVolumeSlider;
+        [SerializeField] private Slider musicVolumeSlider;
         [SerializeField] private string mainMenuSceneName = "Main_Menu";
 
         private bool soundEnabled;
@@ -62,9 +65,15 @@ namespace GravityPuzzle.Presentation.Views
             if (vibrationToggleButton != null)
                 vibrationToggleButton.onClick.AddListener(ToggleVibration);
 
+            if (soundVolumeSlider != null)
+                soundVolumeSlider.onValueChanged.AddListener(OnSoundVolumeSliderChanged);
+            if (musicVolumeSlider != null)
+                musicVolumeSlider.onValueChanged.AddListener(OnMusicVolumeSliderChanged);
+
             SoundFeedbackRuntime.NotifyPreferenceChanged(soundEnabled);
             SoundFeedbackRuntime.NotifyMusicPreferenceChanged(musicEnabled);
             RefreshToggleVisuals();
+            RefreshVolumeSliders();
         }
 
         private void OnEnable()
@@ -72,6 +81,7 @@ namespace GravityPuzzle.Presentation.Views
             soundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
             musicEnabled = SoundFeedbackRuntime.IsMusicEnabled;
             RefreshToggleVisuals();
+            RefreshVolumeSliders();
 
             // The popup can be opened through a parent overlay as well as the
             // Settings button. Its active state is therefore the authoritative
@@ -108,6 +118,10 @@ namespace GravityPuzzle.Presentation.Views
                 musicToggleButton.onClick.RemoveListener(ToggleMusic);
             if (vibrationToggleButton != null)
                 vibrationToggleButton.onClick.RemoveListener(ToggleVibration);
+            if (soundVolumeSlider != null)
+                soundVolumeSlider.onValueChanged.RemoveListener(OnSoundVolumeSliderChanged);
+            if (musicVolumeSlider != null)
+                musicVolumeSlider.onValueChanged.RemoveListener(OnMusicVolumeSliderChanged);
 
             ResumeTimer();
         }
@@ -140,6 +154,24 @@ namespace GravityPuzzle.Presentation.Views
             HapticFeedbackRuntime.SetPreference(vibrationEnabled);
             VibrationChanged?.Invoke(vibrationEnabled);
             RefreshToggleVisuals();
+        }
+
+        private void OnSoundVolumeSliderChanged(float value)
+        {
+            SoundFeedbackRuntime.SetSoundVolume(value);
+        }
+
+        private void OnMusicVolumeSliderChanged(float value)
+        {
+            SoundFeedbackRuntime.SetMusicVolume(value);
+        }
+
+        private void RefreshVolumeSliders()
+        {
+            if (soundVolumeSlider != null)
+                soundVolumeSlider.SetValueWithoutNotify(SoundFeedbackRuntime.SoundVolume);
+            if (musicVolumeSlider != null)
+                musicVolumeSlider.SetValueWithoutNotify(SoundFeedbackRuntime.MusicVolume);
         }
 
         private void RefreshToggleVisuals()

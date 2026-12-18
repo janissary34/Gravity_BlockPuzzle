@@ -15,6 +15,8 @@ namespace GravityPuzzle.Infrastructure.Services
     {
         public const string SoundPreferenceKey = "GravityPuzzle.SoundEnabled";
         public const string MusicPreferenceKey = "GravityPuzzle.MusicEnabled";
+        public const string SoundVolumeKey = "GravityPuzzle.SoundVolume";
+        public const string MusicVolumeKey = "GravityPuzzle.MusicVolume";
 
         private enum FreezeTimerAudioStage
         {
@@ -39,6 +41,9 @@ namespace GravityPuzzle.Infrastructure.Services
         private static bool soundEnabled = true;
         private static bool musicPreferenceLoaded;
         private static bool musicEnabled = true;
+        private static bool volumeLoaded;
+        private static float soundVolume = 1f;
+        private static float musicVolume = 1f;
         private static bool clockTickingRequested;
         private static FreezeTimerAudioStage freezeTimerAudioStage;
         private static bool bombFuseBurningPaused;
@@ -110,6 +115,8 @@ namespace GravityPuzzle.Infrastructure.Services
 
         public static event Action<bool> SoundEnabledChanged;
         public static event Action<bool> MusicEnabledChanged;
+        public static event Action<float> SoundVolumeChanged;
+        public static event Action<float> MusicVolumeChanged;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticAudioState()
@@ -127,6 +134,7 @@ namespace GravityPuzzle.Infrastructure.Services
             KillMusicDuckSequence();
             preferenceLoaded = false;
             musicPreferenceLoaded = false;
+            volumeLoaded = false;
             clockTickingRequested = false;
             freezeTimerAudioStage = FreezeTimerAudioStage.None;
             bombFuseBurningPaused = false;
@@ -156,6 +164,26 @@ namespace GravityPuzzle.Infrastructure.Services
             {
                 EnsureMusicPreferenceLoaded();
                 return musicEnabled;
+            }
+        }
+
+        /// <summary>Master SFX level in 0..1; scales every cue's configured volume.</summary>
+        public static float SoundVolume
+        {
+            get
+            {
+                EnsureVolumeLoaded();
+                return soundVolume;
+            }
+        }
+
+        /// <summary>Background music level in 0..1; scales the configured music volume.</summary>
+        public static float MusicVolume
+        {
+            get
+            {
+                EnsureVolumeLoaded();
+                return musicVolume;
             }
         }
 
@@ -338,6 +366,28 @@ namespace GravityPuzzle.Infrastructure.Services
             PlayerPrefs.SetInt(MusicPreferenceKey, enabled ? 1 : 0);
             PlayerPrefs.Save();
             NotifyMusicPreferenceChanged(enabled);
+        }
+
+        /// <summary>Persists and applies the SFX level (0..1) to cues and active loops.</summary>
+        public static void SetSoundVolume(float volume)
+        {
+            EnsureVolumeLoaded();
+            soundVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(SoundVolumeKey, soundVolume);
+            PlayerPrefs.Save();
+            ApplySoundVolumeToActiveLoops();
+            SoundVolumeChanged?.Invoke(soundVolume);
+        }
+
+        /// <summary>Persists and applies the music level (0..1) to background music.</summary>
+        public static void SetMusicVolume(float volume)
+        {
+            EnsureVolumeLoaded();
+            musicVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(MusicVolumeKey, musicVolume);
+            PlayerPrefs.Save();
+            ApplyBackgroundMusicDuckFactor(backgroundMusicDuckFactor);
+            MusicVolumeChanged?.Invoke(musicVolume);
         }
 
         /// <summary>Applies a sound preference toggle immediately to all active SFX playback.</summary>
@@ -1112,6 +1162,38 @@ namespace GravityPuzzle.Infrastructure.Services
             AudioListener.volume = 1f;
         }
 
+        private static void EnsureVolumeLoaded()
+        {
+            if (volumeLoaded)
+                return;
+
+            soundVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SoundVolumeKey, 1f));
+            musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, 1f));
+            volumeLoaded = true;
+        }
+
+        private static void ApplySoundVolumeToActiveLoops()
+        {
+            UpdateClockTickingVolumeIfPlaying();
+            if (bombFuseBurningSource != null && bombFuseBurningSource.isPlaying)
+                bombFuseBurningSource.volume = ComputeBombFuseBurningVolume();
+            if (freezeTimerSequenceSource != null && freezeTimerSequenceSource.isPlaying)
+                UpdateFreezeTimerSequenceVolume();
+        }
+
+        private static void UpdateFreezeTimerSequenceVolume()
+        {
+            if (config == null)
+                return;
+
+            float baseVolume = freezeTimerAudioStage == FreezeTimerAudioStage.CenterTicking
+                ? config.FreezeTimerCenterTickingVolume
+                : freezeTimerAudioStage == FreezeTimerAudioStage.EntranceSwish
+                    ? config.FreezeTimerEntranceSwishVolume
+                    : config.FreezeTimerFlightSwishVolume;
+            freezeTimerSequenceSource.volume = baseVolume * SoundVolume;
+        }
+
         private static void EnsureMusicPreferenceLoaded()
         {
             if (musicPreferenceLoaded)
@@ -1205,7 +1287,12 @@ namespace GravityPuzzle.Infrastructure.Services
         {
             backgroundMusicDuckFactor = Mathf.Clamp01(factor);
             if (backgroundMusicSource != null)
-                backgroundMusicSource.volume = (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor;
+                backgroundMusicSource.volume = ComputeBackgroundMusicVolume();
+        }
+
+        private static float ComputeBackgroundMusicVolume()
+        {
+            return (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor * MusicVolume;
         }
 
         private static void UpdateBackgroundMusicPlayback()
@@ -1232,7 +1319,7 @@ namespace GravityPuzzle.Infrastructure.Services
             // A single track keeps the engine loop; a playlist advances through the track timer instead.
             backgroundMusicSource.loop = !isPlaylist;
             backgroundMusicSource.spatialBlend = 0f;
-            backgroundMusicSource.volume = (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor;
+            backgroundMusicSource.volume = ComputeBackgroundMusicVolume();
 
             if (!backgroundMusicSource.isPlaying)
                 backgroundMusicSource.Play();
@@ -1323,7 +1410,7 @@ namespace GravityPuzzle.Infrastructure.Services
 
             if (!forceRestart && freezeTimerSequenceSource.isPlaying && freezeTimerSequenceSource.clip == clip)
             {
-                freezeTimerSequenceSource.volume = volume;
+                freezeTimerSequenceSource.volume = volume * SoundVolume;
                 freezeTimerSequenceSource.loop = loop;
                 return;
             }
@@ -1337,7 +1424,7 @@ namespace GravityPuzzle.Infrastructure.Services
             freezeTimerSequenceSource.pitch = 1f;
             freezeTimerSequenceSource.loop = loop;
             freezeTimerSequenceSource.clip = clip;
-            freezeTimerSequenceSource.volume = volume;
+            freezeTimerSequenceSource.volume = volume * SoundVolume;
             freezeTimerSequenceSource.Play();
         }
 
@@ -1374,9 +1461,10 @@ namespace GravityPuzzle.Infrastructure.Services
             bool bombFuseActive = !bombFuseBurningPaused &&
                 urgentBurningBombUrgencies.Count > 0 &&
                 config.BombFuseBurningClip != null;
-            return bombFuseActive
+            float volume = bombFuseActive
                 ? config.ClockTickingVolume * config.ClockTickingBombDuckMultiplier
                 : config.ClockTickingVolume;
+            return volume * SoundVolume;
         }
 
         private static void UpdateClockTickingVolumeIfPlaying()
@@ -1445,7 +1533,7 @@ namespace GravityPuzzle.Infrastructure.Services
                     maxUrgency = urgency;
             }
 
-            return peak * Mathf.Lerp(config.BombFuseBurningStartVolumeScale, 1f, Mathf.Clamp01(maxUrgency));
+            return peak * Mathf.Lerp(config.BombFuseBurningStartVolumeScale, 1f, Mathf.Clamp01(maxUrgency)) * SoundVolume;
         }
 
         private static void Play(AudioClip clip, float volume)
@@ -1459,7 +1547,7 @@ namespace GravityPuzzle.Infrastructure.Services
                 return;
 
             EnsureClipLoaded(clip);
-            target.PlayOneShot(clip, volume);
+            target.PlayOneShot(clip, volume * SoundVolume);
         }
 
         private static void EnsureClipLoaded(AudioClip clip)

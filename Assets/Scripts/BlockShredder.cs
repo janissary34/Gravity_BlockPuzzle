@@ -201,6 +201,8 @@ namespace GravityPuzzle
             Instance = this;
             if (particleShredAudioSource == null)
                 particleShredAudioSource = GetComponent<AudioSource>();
+            if (particleShredAudioSource != null)
+                particleShredBaseVolume = particleShredAudioSource.volume;
             if (debrisParticleSystem != null && shredderConfig != null &&
                 shredderConfig.EnableContactDebrisPresentation)
                 debrisParticleSystem.Configure(shredderConfig);
@@ -847,12 +849,14 @@ namespace GravityPuzzle
         private void OnEnable()
         {
             SoundFeedbackRuntime.SoundEnabledChanged += HandleSoundEnabledChanged;
+            SoundFeedbackRuntime.SoundVolumeChanged += HandleSoundVolumeChanged;
             HandleSoundEnabledChanged(SoundFeedbackRuntime.IsSoundEnabled);
         }
 
         private void OnDisable()
         {
             SoundFeedbackRuntime.SoundEnabledChanged -= HandleSoundEnabledChanged;
+            SoundFeedbackRuntime.SoundVolumeChanged -= HandleSoundVolumeChanged;
             if (particleShredAudioSource != null && particleShredAudioSource.isPlaying)
                 particleShredAudioSource.Stop();
             activeShredSoundCount = 0;
@@ -869,6 +873,7 @@ namespace GravityPuzzle
         private void OnDestroy()
         {
             SoundFeedbackRuntime.SoundEnabledChanged -= HandleSoundEnabledChanged;
+            SoundFeedbackRuntime.SoundVolumeChanged -= HandleSoundVolumeChanged;
             if (particleShredAudioSource != null && particleShredAudioSource.isPlaying)
                 particleShredAudioSource.Stop();
             activeShredSoundCount = 0;
@@ -1798,6 +1803,13 @@ namespace GravityPuzzle
         }
 
         private int activeShredSoundCount;
+        private float particleShredBaseVolume = 1f;
+
+        private void HandleSoundVolumeChanged(float volume)
+        {
+            if (particleShredAudioSource != null)
+                particleShredAudioSource.volume = particleShredBaseVolume * volume;
+        }
 
         private void HandleSoundEnabledChanged(bool enabled)
         {
@@ -1813,6 +1825,7 @@ namespace GravityPuzzle
             {
                 particleShredAudioSource.clip = particleShredClip;
                 particleShredAudioSource.loop = true;
+                particleShredAudioSource.volume = particleShredBaseVolume * SoundFeedbackRuntime.SoundVolume;
                 particleShredAudioSource.pitch = SoundFeedbackRuntime.GetShredderLoopPitchMultiplier();
                 particleShredAudioSource.Play();
             }
@@ -1830,6 +1843,7 @@ namespace GravityPuzzle
 
                 particleShredAudioSource.clip = particleShredClip;
                 particleShredAudioSource.loop = true;
+                particleShredAudioSource.volume = particleShredBaseVolume * SoundFeedbackRuntime.SoundVolume;
                 particleShredAudioSource.pitch = SoundFeedbackRuntime.GetShredderLoopPitchMultiplier();
                 if (!particleShredAudioSource.isPlaying)
                 {

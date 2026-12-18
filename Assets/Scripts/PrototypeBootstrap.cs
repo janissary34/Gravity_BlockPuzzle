@@ -3152,7 +3152,7 @@ namespace GravityPuzzle
             levelEntranceAudioSource.playOnAwake = false;
             levelEntranceAudioSource.loop = true;
             levelEntranceAudioSource.clip = levelEntranceAudioClip;
-            levelEntranceAudioSource.volume = levelEntranceAudioVolume;
+            levelEntranceAudioSource.volume = levelEntranceAudioVolume * SoundFeedbackRuntime.SoundVolume;
             levelEntranceAudioSource.Play();
 
             float settleDelay = Mathf.Max(0f, placementDuration);
@@ -3183,7 +3183,7 @@ namespace GravityPuzzle
             {
                 if (levelEntranceAudioSource.isPlaying)
                     levelEntranceAudioSource.Stop();
-                levelEntranceAudioSource.volume = levelEntranceAudioVolume;
+                levelEntranceAudioSource.volume = levelEntranceAudioVolume * SoundFeedbackRuntime.SoundVolume;
             }
             levelEntranceSoundSequence = null;
         }
