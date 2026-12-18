@@ -840,7 +840,18 @@ namespace GravityPuzzle
         public System.Func<PieceModel, GridCoordinate, bool> CanMovePieceDelegate =>
             cachedCanMovePieceDelegate ?? (cachedCanMovePieceDelegate = CanMovePiece);
 
+        // Temporary: attributes ResolveSim time to the rule queries it calls.
+        private static readonly ProfilerMarker RuleCanMoveMarker = new ProfilerMarker("Gravity.Rule.CanMovePiece");
+        private static readonly ProfilerMarker RuleParticipateMarker = new ProfilerMarker("Gravity.Rule.CanParticipate");
+        private static readonly ProfilerMarker RuleShredderSupportMarker = new ProfilerMarker("Gravity.Rule.ShredderSupport");
+
         public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor)
+        {
+            using (RuleCanMoveMarker.Auto())
+                return CanMovePieceInternal(piece, targetAnchor);
+        }
+
+        private bool CanMovePieceInternal(PieceModel piece, GridCoordinate targetAnchor)
         {
             if (piece == null)
                 return false;
@@ -2263,7 +2274,7 @@ namespace GravityPuzzle
             GravityResolver diag = boardSimulationResolver.GravityDiagnostics;
             double diagMs = (System.Diagnostics.Stopwatch.GetTimestamp() - diagStart) * 1000.0 /
                             System.Diagnostics.Stopwatch.Frequency;
-            if (diagMs >= 5.0)
+            if (diagMs >= 20.0)
             {
                 Debug.Log(
                     $"[SimDiag] {diagMs:F1} ms pieces={BoardSnapshot.Pieces.Count} " +
@@ -2334,6 +2345,12 @@ namespace GravityPuzzle
 
         bool IBoardRuleQueries.CanParticipateInGravity(PieceModel piece)
         {
+            using (RuleParticipateMarker.Auto())
+                return CanParticipateInGravityInternal(piece);
+        }
+
+        private bool CanParticipateInGravityInternal(PieceModel piece)
+        {
             PuzzlePiece activePiece = piece != null ? FindActivePiece(piece.Id) : null;
             return activePiece != null &&
                    !activePiece.IsShredderInteractionLocked &&
@@ -2344,7 +2361,8 @@ namespace GravityPuzzle
             IReadOnlyList<PieceModel> pieces,
             IReadOnlyList<GridCoordinate> targetAnchors)
         {
-            return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
+            using (RuleShredderSupportMarker.Auto())
+                return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
         }
 
         bool IBoardRuleQueries.CanAdmitToMapExit(PieceModel piece)
