@@ -261,6 +261,10 @@ namespace GravityPuzzle.Config
         [Tooltip("Minimum seconds between repeated locked-piece tap feedback pulses.")]
         [Min(0f)] [SerializeField] private float lockedTapCooldownSeconds = .5f;
 
+        [Header("Drag Exit Push")]
+        [Tooltip("Fine cells of downward pointer push, while a held piece already rests on the board floor over an open shredder lane, after which the drag ends as a release so the piece enters the shredder.")]
+        [Min(.5f)] [SerializeField] private float dragExitPushFineCells = 3f;
+
         [Header("Booster Targeting Polish")]
         [Tooltip("Seconds the booster targeting dimmer takes to fade out when targeting is cancelled or hidden.")]
         [Min(0f)] [SerializeField] private float boosterDimFadeOutDuration = .14f;
@@ -461,6 +465,7 @@ namespace GravityPuzzle.Config
         public float IdleHintButtonScaleMultiplier => Mathf.Max(1f, idleHintButtonScaleMultiplier);
         public float LockedIceCounterPulseScale => Mathf.Max(1f, lockedIceCounterPulseScale);
         public float LockedIceCounterPulseDuration => Mathf.Max(.05f, lockedIceCounterPulseDuration);
+        public float DragExitPushFineCells => Mathf.Max(.5f, dragExitPushFineCells);
         public float LockedTapCooldownSeconds => Mathf.Max(0f, lockedTapCooldownSeconds);
         public float BoosterDimFadeOutDuration => Mathf.Max(0f, boosterDimFadeOutDuration);
         public float BoosterHoverScaleMultiplier => Mathf.Max(1f, boosterHoverScaleMultiplier);

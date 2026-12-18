@@ -46,6 +46,7 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 | F4 | Yeni level fikirleri | taslak yazıldı · uygulama solver sonrası | `Docs/LevelIdeasDraft.md`: veri formatı özeti + Matruşka Elevator, sadece Box, sadece Elevator, Box/Elevator pekiştirme. Matruşka için iç içe alan verisi yok; üst üste binen Elevator'larla yaklaşılabilir (doğrulanmadı). |
 | F5 | Combo x2/x3 rozeti | açık · Polish promptu (Faz 6) | Rozet yok. Combo yalnız ses perdesi, kontak parlaması, debris, çark hızı ve bitiş flaşı boyutunu artırıyor (`BlockShredder`, `ShredderContactGlowView`). |
 | F6 | Sol üstteki iki beyaz ok | araştırıldı · kullanıcı kararı: kalsın | `InGameUI.prefab` içindeki `Debug_Next_Level_Button` ve `Debug_Previous_Level_Button` (`DebugLevelStepButton`, `ArrowLeftIcon` sprite'ı): ödül vermeden level atlatan test butonları. Prefab'da aktif ve kodda build koruması yok: release build'de de görünür ve çalışır. |
+| G1 | Level 86 (`Level85.asset`): parça shredder'a sürüklenemiyor | yapıldı · telefonda doğrulama bekliyor | Parça zaten zemin satırındaydı (ızgarada altında satır yok), shredder'a yalnız bırakınca gidiyordu. Zemindeki parça shredder'a çıkabilecekken parmak `DragExitPushFineCells` (3) kadar aşağı itince sürükleme normal bırakma olarak biter. Çekirdek kuralı ve solver değişmedi. EditMode testleri: `DragExitPushTests`. |
 
 ## Raporlanan veri sorunları
 

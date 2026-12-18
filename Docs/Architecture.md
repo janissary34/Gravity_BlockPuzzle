@@ -133,7 +133,12 @@ wakes grid gravity for off-board transform movement. Gravity resolves immediatel
 while a drag is active (on committed fine-grid drag
 steps and wakeups) without waiting for any fall or the drag to finish. A dragged
 selection never waits for a fall: a fall whose remaining visual sweep crosses the
-selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`, presentation only). `PuzzleDragController`
+selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`, presentation only). A held piece has no
+board rows below the floor, so it cannot be carried into the shredder pit by the grid drag. Instead, while the held
+piece would be admitted to the map exit if released now (`MapExitResolver.IsExitEligibleWhileHeld`: floor-row cell in
+an unfrozen lane, clear hanging branches) a sustained downward pointer push of `TweenConfig.DragExitPushFineCells`
+(`DragExitPushState`, fixed-point ticks) ends the drag through the normal `ReleasePiece` path. It is an input policy only:
+the exit itself is still the release snap plus `ResolveToRest`, so the core rules and solver moves are unchanged. `PuzzleDragController`
 clamps overhanging sub-cell drag remainders through `DragMoveResolver` after
 gravity commits, while `ReleaseSnapResolver` owns canonical release snapping,
 fallback order, and delayed resettle strictly from grid state. If every canonical

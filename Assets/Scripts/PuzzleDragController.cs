@@ -70,6 +70,12 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> pendingSettleAssertions = new List<PuzzlePiece>();
         private readonly HashSet<int> settleCheckBlockedColumns = new HashSet<int>();
         private DragSessionState dragSession;
+        // Held piece resting on the floor over an open shredder lane: a sustained
+        // downward push ends the drag as a normal release (presentation input policy).
+        private DragExitPushState exitPushState;
+        private bool exitPushReleaseRequested;
+        private MapExitResolver heldExitQuery;
+        private PrototypeBoard heldExitQueryBoard;
         // Released pieces left off the canonical lattice because every snap
         // candidate was blocked at release time. Each gravity tick retries the
         // snap until the transient blocker clears.
@@ -347,6 +353,13 @@ namespace GravityPuzzle
                 {
                     FlushPendingGravityWakeup();
                 }
+
+                if (exitPushReleaseRequested)
+                {
+                    exitPushReleaseRequested = false;
+                    ReleasePiece();
+                    activeFingerId = -1;
+                }
             }
         }
 
@@ -464,6 +477,8 @@ namespace GravityPuzzle
             selectedPieceIsMovable = false;
             hasLastResolvedDragPosition = false;
             dragSession.Reset();
+            exitPushState.Reset();
+            exitPushReleaseRequested = false;
             pendingDragIntent = Vector2.zero;
             fineDragRemainder = Vector2.zero;
         }
@@ -1624,6 +1639,12 @@ namespace GravityPuzzle
                 long deltaTicksX = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.x * level.subdivisions);
                 long deltaTicksY = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.y * level.subdivisions);
 
+                // Readiness is read before this frame's move so a flick that only
+                // arrives at the floor this frame does not count as a push.
+                bool exitReadyBeforeMove = deltaTicksY < 0 &&
+                                           model.GetLowestWorldCellY() == 0 &&
+                                           ResolveHeldExitQuery(board).IsExitEligibleWhileHeld(snapshot, model);
+
                 if (!board.TryApplyDragDeltaFixed(
                         piece,
                         alignmentStride,
@@ -1634,6 +1655,8 @@ namespace GravityPuzzle
                 {
                     return false;
                 }
+
+                TrackExitPush(piece, exitReadyBeforeMove, deltaTicksY);
 
                 if (committedGridStep)
                 {
@@ -1647,6 +1670,31 @@ namespace GravityPuzzle
                 ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, fineDragRemainder);
                 return true;
             }
+        }
+
+        private MapExitResolver ResolveHeldExitQuery(PrototypeBoard board)
+        {
+            if (heldExitQuery == null || heldExitQueryBoard != board)
+            {
+                heldExitQuery = new MapExitResolver(board);
+                heldExitQueryBoard = board;
+            }
+
+            return heldExitQuery;
+        }
+
+        private void TrackExitPush(PuzzlePiece piece, bool exitReadyBeforeMove, long deltaTicksY)
+        {
+            if (deltaTicksY == 0)
+                return;
+
+            TweenConfig config = piece.GridFallView != null ? piece.GridFallView.Config : null;
+            if (config == null)
+                return;
+
+            long thresholdTicks = DragSessionState.FineUnitsToFixedTicks(config.DragExitPushFineCells);
+            if (exitPushState.Accumulate(exitReadyBeforeMove, deltaTicksY, thresholdTicks))
+                exitPushReleaseRequested = true;
         }
 
         private void ApplySelectedPiecePresentationOffset(
@@ -1916,6 +1964,8 @@ namespace GravityPuzzle
                 return;
 
             dragSession.Begin(selectedModel != null ? selectedModel.Id : 0, startAnchor, hasStartAnchor);
+            exitPushState.Reset();
+            exitPushReleaseRequested = false;
 
             Rigidbody2D body = piece.Body;
             selectedPiece = piece;

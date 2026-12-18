@@ -60,6 +60,21 @@ namespace GravityPuzzle.Core.Simulation
             return selectedPiece != null;
         }
 
+        /// <summary>
+        /// True when <paramref name="piece"/> would be admitted to the map exit
+        /// if it were released where it is now. Unlike the resolve pass this
+        /// accepts a held (Dragging) piece; the footprint rules are the same.
+        /// </summary>
+        public bool IsExitEligibleWhileHeld(LevelBoardSnapshot snapshot, PieceModel piece)
+        {
+            return snapshot != null &&
+                   snapshot.Grid != null &&
+                   piece != null &&
+                   piece.IsOnBoard &&
+                   rules.CanAdmitToMapExit(piece) &&
+                   IsFootprintClearToExit(snapshot.Grid, piece);
+        }
+
         private bool CanPieceExit(GravityBoardGrid grid, PieceModel piece)
         {
             if (piece == null ||
