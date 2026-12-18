@@ -2332,6 +2332,20 @@ namespace GravityPuzzle
 
         bool IBoardRuleQueries.CanAdmitToMapExit(PieceModel piece)
         {
+            return CanAdmitToMapExit(piece, ignoreSelection: false);
+        }
+
+        /// <summary>
+        /// Admission for a piece the player is still holding: identical to the
+        /// committed rule except that being selected is expected.
+        /// </summary>
+        public bool CanAdmitHeldPieceToMapExit(PieceModel piece)
+        {
+            return CanAdmitToMapExit(piece, ignoreSelection: true);
+        }
+
+        private bool CanAdmitToMapExit(PieceModel piece, bool ignoreSelection)
+        {
             if (piece == null || ShredderCatchZone.ActiveZones.Count == 0)
                 return false;
 
@@ -2339,7 +2353,7 @@ namespace GravityPuzzle
             if (activePiece == null)
                 return true;
 
-            if (activePiece.IsSelected ||
+            if ((activePiece.IsSelected && !ignoreSelection) ||
                 activePiece.IsShredderInteractionLocked ||
                 activePiece.IsMovementLocked)
             {

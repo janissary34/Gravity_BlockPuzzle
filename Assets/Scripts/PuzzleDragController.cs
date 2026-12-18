@@ -61,6 +61,8 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> floorPlanPieces = new List<PuzzlePiece>(16);
         private readonly List<PieceModel> floorPlanModels = new List<PieceModel>(16);
         private readonly List<PuzzlePiece> floorPlanGroupBuffer = new List<PuzzlePiece>(8);
+        private readonly List<PuzzlePiece> fallGroupBuffer = new List<PuzzlePiece>(8);
+        private readonly List<PuzzlePiece> siblingLookupBuffer = new List<PuzzlePiece>(8);
         private IFallColumnOverlap floorPlanColumns;
         private readonly List<HeldOffBoardVisualEntry> pendingOffBoardSettlingHolds = new List<HeldOffBoardVisualEntry>(8);
         private const float MaxOffBoardVisualWaitSeconds = 2.5f;
@@ -1099,10 +1101,12 @@ namespace GravityPuzzle
         {
             PieceGridFallView view = piece.GridFallView;
             ResolveFallStartSpeedBounds(snapshot, piece, model, out float startSpeedCap, out float startSpeedFloor);
+            bool settlingAboveReservation = IsSettlingAboveShredderReservation(snapshot, model);
+            ApplyJointGroupStartParameters(snapshot, piece, ref startSpeedCap, ref startSpeedFloor, ref settlingAboveReservation);
             if (!gridFallingPieces.Contains(piece))
                 gridFallingPieces.Add(piece);
 
-            bool played = IsSettlingAboveShredderReservation(snapshot, model)
+            bool played = settlingAboveReservation
                 ? view.PlayReleaseTo(
                     targetPosition,
                     () => CompleteGridGravityPresentation(piece),
@@ -1119,6 +1123,69 @@ namespace GravityPuzzle
             gridFallingPieces.Remove(piece);
             piece.SetGridPresentationPosition(targetPosition);
             return false;
+        }
+
+        private bool IsJointGroupSibling(int pieceId, int otherPieceId)
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null)
+                return false;
+
+            board.CollectJointGroupPieces(pieceId, siblingLookupBuffer);
+            bool isSibling = false;
+            for (int index = 0; index < siblingLookupBuffer.Count && !isSibling; index++)
+            {
+                PuzzlePiece member = siblingLookupBuffer[index];
+                isSibling = member != null && member.SourcePieceId == otherPieceId;
+            }
+
+            siblingLookupBuffer.Clear();
+            return isSibling;
+        }
+
+        // A combined block falls as one rigid body: every member starts with the
+        // speed of a sibling that is already falling, and the group uses the release
+        // start when any member settles above a shredder reservation. Otherwise
+        // members with different neighbours would start at different speeds and
+        // separate in mid-air.
+        private void ApplyJointGroupStartParameters(
+            LevelBoardSnapshot snapshot,
+            PuzzlePiece piece,
+            ref float startSpeedCap,
+            ref float startSpeedFloor,
+            ref bool settlingAboveReservation)
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null)
+                return;
+
+            board.CollectJointGroupPieces(piece, fallGroupBuffer);
+            if (fallGroupBuffer.Count <= 1)
+                return;
+
+            for (int index = 0; index < fallGroupBuffer.Count; index++)
+            {
+                PuzzlePiece member = fallGroupBuffer[index];
+                if (member == null || member == piece)
+                    continue;
+
+                if (!settlingAboveReservation &&
+                    snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel) &&
+                    IsSettlingAboveShredderReservation(snapshot, memberModel))
+                {
+                    settlingAboveReservation = true;
+                }
+
+                if (member.GridFallView != null && member.GridFallView.IsAnimating &&
+                    gridFallingPieces.Contains(member))
+                {
+                    float siblingSpeed = member.GridFallView.CurrentFallSpeed;
+                    startSpeedCap = siblingSpeed;
+                    startSpeedFloor = siblingSpeed;
+                }
+            }
+
+            fallGroupBuffer.Clear();
         }
 
         /// <summary>
@@ -1144,6 +1211,7 @@ namespace GravityPuzzle
                 PuzzlePiece other = gridFallingPieces[index];
                 if (other == null || other == piece || other.GridFallView == null ||
                     !other.GridFallView.IsAnimating || other.GridFallView.Config != config ||
+                    IsJointGroupSibling(model.Id, other.SourcePieceId) ||
                     !snapshot.TryGetPiece(other.SourcePieceId, out PieceModel otherModel) ||
                     !DoesPieceOverlapColumns(snapshot, otherModel.Id, fallCapColumns))
                 {
@@ -1672,8 +1740,7 @@ namespace GravityPuzzle
                 // Readiness is read before this frame's move so a flick that only
                 // arrives at the floor this frame does not count as a push.
                 bool exitReadyBeforeMove = deltaTicksY < 0 &&
-                                           model.GetLowestWorldCellY() == 0 &&
-                                           ResolveHeldExitQuery(board).IsExitEligibleWhileHeld(snapshot, model);
+                                           IsAnyGroupMemberReadyToExit(board, snapshot, piece, model);
 
                 if (!board.TryApplyDragDeltaFixed(
                         piece,
@@ -1702,11 +1769,42 @@ namespace GravityPuzzle
             }
         }
 
+        // A held combined block can leave through any member that rests on the floor
+        // over an open shredder lane (ADR-009: that member leaves alone).
+        private bool IsAnyGroupMemberReadyToExit(
+            PrototypeBoard board,
+            LevelBoardSnapshot snapshot,
+            PuzzlePiece heldPiece,
+            PieceModel heldModel)
+        {
+            MapExitResolver query = ResolveHeldExitQuery(board);
+            if (IsMemberReadyToExit(query, snapshot, heldModel))
+                return true;
+
+            for (int index = 0; index < selectedJointGroupPieces.Count; index++)
+            {
+                PuzzlePiece member = selectedJointGroupPieces[index];
+                if (member != null && member != heldPiece &&
+                    snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel) &&
+                    IsMemberReadyToExit(query, snapshot, memberModel))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsMemberReadyToExit(MapExitResolver query, LevelBoardSnapshot snapshot, PieceModel model)
+        {
+            return model.GetLowestWorldCellY() == 0 && query.IsExitEligibleWhileHeld(snapshot, model);
+        }
+
         private MapExitResolver ResolveHeldExitQuery(PrototypeBoard board)
         {
             if (heldExitQuery == null || heldExitQueryBoard != board)
             {
-                heldExitQuery = new MapExitResolver(board);
+                heldExitQuery = new MapExitResolver(new GravityPuzzle.Gameplay.Input.HeldPieceExitRules(board));
                 heldExitQueryBoard = board;
             }
 
