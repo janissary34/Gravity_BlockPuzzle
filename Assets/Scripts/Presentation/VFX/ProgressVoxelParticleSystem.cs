@@ -257,11 +257,16 @@ namespace GravityPuzzle.Presentation.VFX
             return false;
         }
 
+        private bool isPaused;
+
+        /// <summary>Freezes flight progress while a menu holds the game paused.</summary>
+        public void SetPaused(bool paused) => isPaused = paused;
+
         private void LateUpdate()
         {
             if (activeCount == 0 || particleSys == null) return;
 
-            float dt = Time.deltaTime;
+            float dt = isPaused ? 0f : Time.deltaTime;
             int aliveCount = 0;
             float arrivedProgressThisFrame = 0f;
 
