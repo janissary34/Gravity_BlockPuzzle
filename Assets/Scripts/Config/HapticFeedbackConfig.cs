@@ -62,6 +62,13 @@ namespace GravityPuzzle.Config
         [SerializeField] private Cue shredderPieceCompleted = new Cue();
         [Min(0)] [SerializeField] private int shredderCompletionCooldownMilliseconds = 0;
         [SerializeField] private int shredderCompletionPriority = 2;
+        [Header("Shredder Combo")]
+        [Tooltip("Pieces completed within this gap of each other build a combo; a longer pause resets it.")]
+        [Min(1)] [SerializeField] private int shredderComboResetMilliseconds = 1500;
+        [Tooltip("Combo level at which the shredder cues reach their maximum intensity.")]
+        [Min(1)] [SerializeField] private int shredderComboMaxLevel = 6;
+        [Tooltip("Intensity the tick and completion pulses ramp up to at the max combo level. Each cue's own intensity is the starting point.")]
+        [Range(0f, 1f)] [SerializeField] private float shredderComboMaxIntensity = 1f;
 
         [Header("Level Result")]
         [SerializeField] private Cue levelCompleted = new Cue();
@@ -88,6 +95,9 @@ namespace GravityPuzzle.Config
         public Cue ShredderPieceCompleted => shredderPieceCompleted;
         public int ShredderCompletionCooldownMilliseconds => shredderCompletionCooldownMilliseconds;
         public int ShredderCompletionPriority => shredderCompletionPriority;
+        public int ShredderComboResetMilliseconds => shredderComboResetMilliseconds;
+        public int ShredderComboMaxLevel => shredderComboMaxLevel;
+        public float ShredderComboMaxIntensity => shredderComboMaxIntensity;
         public Cue LevelCompleted => levelCompleted;
         public Cue LevelFailed => levelFailed;
         public int ResultCooldownMilliseconds => resultCooldownMilliseconds;

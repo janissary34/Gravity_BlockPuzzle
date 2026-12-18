@@ -17,8 +17,10 @@ namespace GravityPuzzle.Infrastructure.Services
         private const int CurveSamples = 8;
         private const float CurveTailIntensityRatio = 0.3f;
         private static readonly HashSet<int> activeShredderFeeds = new HashSet<int>();
-        private static readonly Dictionary<HapticFeedbackConfig.Cue, MOST_HapticFeedback.HapticCurve> curveCache =
-            new Dictionary<HapticFeedbackConfig.Cue, MOST_HapticFeedback.HapticCurve>();
+        private static readonly Dictionary<(HapticFeedbackConfig.Cue cue, int comboLevel), MOST_HapticFeedback.HapticCurve> curveCache =
+            new Dictionary<(HapticFeedbackConfig.Cue, int), MOST_HapticFeedback.HapticCurve>();
+        private static int shredderComboCount;
+        private static float lastShredderComboTime = float.NegativeInfinity;
         private static HapticFeedbackConfig config;
         private static float lastHapticTime = float.NegativeInfinity;
         private static int lastHapticPriority = int.MinValue;
@@ -79,25 +81,40 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void TickShredder()
         {
             if (activeShredderFeeds.Count == 0 || config == null) return;
-            TryPlay(config.ShredderTick, config.ShredderTickPriority, config.ShredderTickIntervalMilliseconds, ref lastShredderTickTime);
+            TryPlay(config.ShredderTick, config.ShredderTickPriority, config.ShredderTickIntervalMilliseconds, ref lastShredderTickTime, CurrentShredderComboLevel());
         }
 
         public static void EndShredder(int pieceId, bool completed)
         {
             activeShredderFeeds.Remove(pieceId);
-            if (completed && config != null)
-                TryPlay(config.ShredderPieceCompleted, config.ShredderCompletionPriority, config.ShredderCompletionCooldownMilliseconds, ref lastShredderCompletionTime);
+            if (!completed || config == null) return;
+
+            float now = Time.unscaledTime;
+            bool chained = now - lastShredderComboTime <= config.ShredderComboResetMilliseconds / 1000f;
+            int level = chained ? shredderComboCount : 0;
+            shredderComboCount = level + 1;
+            lastShredderComboTime = now;
+            TryPlay(config.ShredderPieceCompleted, config.ShredderCompletionPriority, config.ShredderCompletionCooldownMilliseconds, ref lastShredderCompletionTime, Mathf.Min(level, config.ShredderComboMaxLevel));
+        }
+
+        // Combo level for the pieces already completed in the current chain; 0 once the chain has gone quiet.
+        private static int CurrentShredderComboLevel()
+        {
+            bool chained = Time.unscaledTime - lastShredderComboTime <= config.ShredderComboResetMilliseconds / 1000f;
+            return chained ? Mathf.Min(shredderComboCount, config.ShredderComboMaxLevel) : 0;
         }
 
         public static void StopAll()
         {
+            shredderComboCount = 0;
+            lastShredderComboTime = float.NegativeInfinity;
             activeShredderFeeds.Clear();
             MOST_HapticFeedback.Stop();
         }
 
         private static bool IsEnabled() => config != null && IsVibrationEnabled && !Application.isEditor;
 
-        private static void TryPlay(HapticFeedbackConfig.Cue cue, int priority, int cooldownMilliseconds, ref float lastCueTime)
+        private static void TryPlay(HapticFeedbackConfig.Cue cue, int priority, int cooldownMilliseconds, ref float lastCueTime, int comboLevel = 0)
         {
             if (!IsEnabled() || !cue.Enabled) return;
 
@@ -113,18 +130,20 @@ namespace GravityPuzzle.Infrastructure.Services
             lastHapticTime = now;
             lastHapticPriority = priority;
             if (cue.UseCurve)
-                MOST_HapticFeedback.Generate(GetCurve(cue));
+                MOST_HapticFeedback.Generate(GetCurve(cue, comboLevel));
             else
                 MOST_HapticFeedback.Generate(cue.Type);
         }
 
-        // Built once per cue: a hard hit that decays, scaled by the cue's peak intensity.
-        private static MOST_HapticFeedback.HapticCurve GetCurve(HapticFeedbackConfig.Cue cue)
+        // Built once per cue and combo level: a hard hit that decays, scaled by the peak intensity.
+        private static MOST_HapticFeedback.HapticCurve GetCurve(HapticFeedbackConfig.Cue cue, int comboLevel)
         {
-            if (curveCache.TryGetValue(cue, out MOST_HapticFeedback.HapticCurve curve))
+            if (curveCache.TryGetValue((cue, comboLevel), out MOST_HapticFeedback.HapticCurve curve))
                 return curve;
 
-            float peak = cue.CurveIntensity;
+            float peak = comboLevel > 0
+                ? Mathf.Lerp(cue.CurveIntensity, Mathf.Max(cue.CurveIntensity, config.ShredderComboMaxIntensity), comboLevel / (float)config.ShredderComboMaxLevel)
+                : cue.CurveIntensity;
             var intensity = new AnimationCurve(
                 new Keyframe(0f, peak),
                 new Keyframe(0.35f, peak),
@@ -136,7 +155,7 @@ namespace GravityPuzzle.Infrastructure.Services
                 cue.CurveSharpness,
                 CurveSamples,
                 cue.Type);
-            curveCache.Add(cue, curve);
+            curveCache.Add((cue, comboLevel), curve);
             return curve;
         }
     }
