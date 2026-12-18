@@ -2105,6 +2105,11 @@ namespace GravityPuzzle
             if (!hasLockedMember)
                 return;
 
+            // Tapping a frozen/roped block is a real player action: the first one
+            // starts the level timer even though no drag begins.
+            board.StartTimer();
+            board.NotifyPlayerActivity();
+
             TweenConfig tweenConfig = piece.GridFallView != null ? piece.GridFallView.Config : null;
             float cooldown = tweenConfig != null ? tweenConfig.LockedTapCooldownSeconds : .5f;
             float now = Time.unscaledTime;
