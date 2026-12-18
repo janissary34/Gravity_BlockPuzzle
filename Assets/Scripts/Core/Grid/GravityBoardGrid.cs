@@ -585,6 +585,68 @@ namespace GravityPuzzle.Core.Grid
             return true;
         }
 
+        /// <summary>
+        /// Holds the cells an exited piece vacated at map exit as shredder-queue
+        /// reservations while its off-board body still covers them. The piece
+        /// stays off board; cells are released one by one as the body leaves.
+        /// </summary>
+        public bool TryReserveExitedFootprint(PieceModel piece)
+        {
+            if (piece == null || piece.IsOnBoard)
+                return false;
+
+            for (int index = 0; index < piece.LocalCells.Count; index++)
+            {
+                GridCoordinate coordinate = piece.GetWorldCell(index);
+                if (!IsInside(coordinate))
+                    return false;
+
+                GridCellState state = cellStates[coordinate.X, coordinate.Y];
+                bool isOwnReservation = state == GridCellState.Reserved &&
+                                        occupantIds[coordinate.X, coordinate.Y] == piece.Id;
+                if (state != GridCellState.Empty && !isOwnReservation)
+                    return false;
+            }
+
+            SetPieceCells(piece, GridCellState.Reserved);
+            return true;
+        }
+
+        /// <summary>True while any cell is still reserved for the exited piece.</summary>
+        public bool HasReservedCells(PieceModel piece)
+        {
+            if (piece == null)
+                return false;
+
+            for (int index = 0; index < piece.LocalCells.Count; index++)
+            {
+                GridCoordinate coordinate = piece.GetWorldCell(index);
+                if (IsInside(coordinate) &&
+                    cellStates[coordinate.X, coordinate.Y] == GridCellState.Reserved &&
+                    occupantIds[coordinate.X, coordinate.Y] == piece.Id)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Releases one reserved cell owned by <paramref name="ownerPieceId"/>.</summary>
+        public bool TryReleaseReservedCell(GridCoordinate coordinate, int ownerPieceId)
+        {
+            if (!IsInside(coordinate) ||
+                cellStates[coordinate.X, coordinate.Y] != GridCellState.Reserved ||
+                occupantIds[coordinate.X, coordinate.Y] != ownerPieceId)
+            {
+                return false;
+            }
+
+            cellStates[coordinate.X, coordinate.Y] = GridCellState.Empty;
+            occupantIds[coordinate.X, coordinate.Y] = default;
+            return true;
+        }
+
         public void ClearPiece(PieceModel piece)
         {
             ClearPieceCells(piece);
