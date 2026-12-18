@@ -65,12 +65,12 @@ namespace GravityPuzzle.Editor
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 label = text.GetComponent<TextMeshProUGUI>();
                 label.text = "x2";
-                label.fontSize = 100f;
                 label.fontStyle = FontStyles.Bold;
                 label.alignment = TextAlignmentOptions.Center;
                 label.raycastTarget = false;
             }
 
+            label.fontSize = 56f;
             ShredderComboCounterView view = root.GetComponent<ShredderComboCounterView>();
             if (view == null)
                 view = Undo.AddComponent<ShredderComboCounterView>(root.gameObject);

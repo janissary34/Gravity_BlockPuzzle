@@ -22,7 +22,8 @@ namespace GravityPuzzle.Presentation.Views
 
         // Index = combo step. Grown lazily once per new step (cold path), never per frame.
         private readonly List<string> labels = new List<string>(16);
-        private Transform labelTransform;
+        private RectTransform labelRect;
+        private bool enterFromRight;
         private Sequence sequence;
 
         private void Awake()
@@ -34,7 +35,7 @@ namespace GravityPuzzle.Presentation.Views
                 return;
             }
 
-            labelTransform = label.transform;
+            labelRect = label.rectTransform;
             canvasGroup.alpha = 0f;
         }
 
@@ -64,15 +65,26 @@ namespace GravityPuzzle.Presentation.Views
             float restScale = config.ComboCounterBaseScale + config.ComboCounterScaleBonus * t;
 
             KillSequence();
-            canvasGroup.alpha = 1f;
-            labelTransform.localScale = Vector3.one * (restScale * config.ComboCounterPunchScale);
-
+            enterFromRight = !enterFromRight;
+            float side = enterFromRight ? 1f : -1f;
             float punch = config.ComboCounterPunchDuration;
             float hold = Mathf.Max(0f, SoundFeedbackRuntime.ShredderComboResetSeconds - punch);
+            float fade = config.ComboCounterFadeOutDuration;
+
+            canvasGroup.alpha = 1f;
+            labelRect.anchoredPosition = new Vector2(side * config.ComboCounterSideOffset, 0f);
+            labelRect.localRotation = Quaternion.Euler(0f, 0f, -side * config.ComboCounterEntryTiltDegrees);
+            labelRect.localScale = Vector3.one * (restScale * .5f);
+
             sequence = DOTween.Sequence()
-                .Append(labelTransform.DOScale(restScale, punch).SetEase(config.ComboCounterPunchEase))
+                .Append(labelRect.DOAnchorPos(Vector2.zero, punch).SetEase(Ease.OutCubic))
+                .Join(labelRect.DOLocalRotate(Vector3.zero, punch).SetEase(Ease.OutCubic))
+                .Join(labelRect.DOScale(restScale * config.ComboCounterPunchScale, punch).SetEase(config.ComboCounterPunchEase))
+                .Append(labelRect.DOScale(restScale, .08f).SetEase(Ease.OutQuad))
                 .AppendInterval(hold)
-                .Append(canvasGroup.DOFade(0f, config.ComboCounterFadeOutDuration))
+                .Append(labelRect.DOAnchorPos(new Vector2(0f, config.ComboCounterFlyAwayOffset), fade).SetEase(Ease.InQuad))
+                .Join(labelRect.DOScale(restScale * config.ComboCounterFlyAwayScale, fade))
+                .Join(canvasGroup.DOFade(0f, fade).SetEase(Ease.InQuad))
                 .SetUpdate(true)
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);

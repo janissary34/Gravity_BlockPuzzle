@@ -726,7 +726,7 @@ namespace GravityPuzzle
         private Sequence levelEntranceSoundSequence;
         private TweenConfig deferredEntranceTweenConfig;
         private bool tutorialResumeAfterEntrance;
-        private TweenCallback cachedLevelEntranceCue;
+        private TweenCallback cachedLevelEntranceFadeComplete;
         private TweenConfig cachedEntranceTweenConfig;
 
         public static event System.Action OnLevelCleared;
@@ -767,6 +767,15 @@ namespace GravityPuzzle
         [Tooltip("Audio clip played when the win panel opens (e.g. Level Up Fanfare).")]
         [SerializeField] private AudioClip winFanfareAudioClip;
         [SerializeField] private AudioSource winAudioSource;
+
+        [Header("Level Entrance Audio")]
+        [Tooltip("Dedicated AudioSource used to play the level-entrance block placement sound.")]
+        [SerializeField] private AudioSource levelEntranceAudioSource;
+        [Tooltip("Audio clip looped while blocks spawn onto the board (blok_yerlesme_sesi).")]
+        [SerializeField] private AudioClip levelEntranceAudioClip;
+        [SerializeField, Range(0f, 1f)] private float levelEntranceAudioVolume = 1f;
+        [Tooltip("Short fade-out duration when blocks finish settling to prevent an abrupt stop click.")]
+        [SerializeField, Range(0.05f, 0.1f)] private float levelEntranceFadeOutDuration = 0.08f;
 
         [Header("Booster Reward Unlock UI")]
         [SerializeField] private NewBoosterPanelView newBoosterPanel;
@@ -1050,9 +1059,13 @@ namespace GravityPuzzle
                 nextLevelButton.onClick.AddListener(LoadNextLevelFromWinPanel);
             if (winAudioSource == null)
                 winAudioSource = GetComponent<AudioSource>();
+            if (levelEntranceAudioSource == null)
+                levelEntranceAudioSource = GetComponent<AudioSource>();
 #if UNITY_EDITOR
             if (winFanfareAudioClip == null)
                 winFanfareAudioClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/Level Up Fanfare.mp3");
+            if (levelEntranceAudioClip == null)
+                levelEntranceAudioClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/blok_yerlesme_sesi.wav");
 #endif
             boosterFirstUseTutorial = new BoosterFirstUseTutorialCoordinator(this);
             BoosterFirstUseTutorialRuntime.Configure(boosterFirstUseTutorial);
@@ -1079,8 +1092,7 @@ namespace GravityPuzzle
             entranceUnlockTime = 0f;
             deferredEntranceTweenConfig = null;
             tutorialResumeAfterEntrance = false;
-            levelEntranceSoundSequence?.Kill();
-            levelEntranceSoundSequence = null;
+            CancelLevelEntranceSound(stopAudio: true);
             if (Active == this)
                 Active = null;
         }
@@ -2895,6 +2907,7 @@ namespace GravityPuzzle
         /// </summary>
         public void BeginLevelEntrance(TweenConfig tweenConfig)
         {
+            CancelLevelEntranceSound(stopAudio: true);
             cachedEntranceTweenConfig = tweenConfig;
             deferredEntranceTweenConfig = null;
             idleHintCoordinator.ClearAndDisarm();
@@ -3085,30 +3098,64 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Repeats the entrance cue back to back until the last piece lands.
-        /// One linked sequence per level start; presentation only.
+        /// Loops the level-entrance clip on spawn start and fades it out briefly
+        /// when the blocks finish settling to avoid an abrupt stop click.
         /// </summary>
         private void PlayLevelEntranceSound(float placementDuration)
         {
-            levelEntranceSoundSequence?.Kill();
-            levelEntranceSoundSequence = null;
+            CancelLevelEntranceSound(stopAudio: true);
 
-            float clipLength = SoundFeedbackRuntime.LevelEntrance();
-            int cueCount = SoundFeedbackRuntime.GetLevelEntranceCueCount(placementDuration, clipLength);
-            if (cueCount <= 1)
+            if (!SoundFeedbackRuntime.IsSoundEnabled)
+            {
+                if (levelEntranceAudioSource != null)
+                    levelEntranceAudioSource.mute = true;
+                return;
+            }
+
+            if (levelEntranceAudioSource == null || levelEntranceAudioClip == null)
                 return;
 
-            cachedLevelEntranceCue ??= PlayRepeatedLevelEntranceCue;
+            if (levelEntranceAudioClip.loadState == AudioDataLoadState.Unloaded)
+                levelEntranceAudioClip.LoadAudioData();
+
+            levelEntranceAudioSource.mute = false;
+            levelEntranceAudioSource.playOnAwake = false;
+            levelEntranceAudioSource.loop = true;
+            levelEntranceAudioSource.clip = levelEntranceAudioClip;
+            levelEntranceAudioSource.volume = levelEntranceAudioVolume;
+            levelEntranceAudioSource.Play();
+
+            float settleDelay = Mathf.Max(0f, placementDuration);
+            float fadeDuration = Mathf.Clamp(levelEntranceFadeOutDuration, 0.05f, 0.1f);
+            cachedLevelEntranceFadeComplete ??= StopAndResetLevelEntranceAudio;
+
             levelEntranceSoundSequence = DOTween.Sequence()
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
-            for (int cue = 1; cue < cueCount; cue++)
-                levelEntranceSoundSequence.InsertCallback(cue * clipLength, cachedLevelEntranceCue);
+            if (settleDelay > 0f)
+                levelEntranceSoundSequence.AppendInterval(settleDelay);
+            levelEntranceSoundSequence
+                .Append(levelEntranceAudioSource.DOFade(0f, fadeDuration).SetEase(Ease.Linear))
+                .OnComplete(cachedLevelEntranceFadeComplete);
         }
 
-        private static void PlayRepeatedLevelEntranceCue()
+        private void CancelLevelEntranceSound(bool stopAudio)
         {
-            SoundFeedbackRuntime.LevelEntrance();
+            levelEntranceSoundSequence?.Kill();
+            levelEntranceSoundSequence = null;
+            if (stopAudio)
+                StopAndResetLevelEntranceAudio();
+        }
+
+        private void StopAndResetLevelEntranceAudio()
+        {
+            if (levelEntranceAudioSource != null)
+            {
+                if (levelEntranceAudioSource.isPlaying)
+                    levelEntranceAudioSource.Stop();
+                levelEntranceAudioSource.volume = levelEntranceAudioVolume;
+            }
+            levelEntranceSoundSequence = null;
         }
 
         private int CompareEntrancePiecesBottomToTop(PuzzlePiece a, PuzzlePiece b)
