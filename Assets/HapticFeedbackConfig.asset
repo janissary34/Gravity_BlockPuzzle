@@ -31,7 +31,7 @@ MonoBehaviour:
   shredderPieceCompleted: {enabled: 1, type: 5, useCurve: 1, curveDurationMilliseconds: 60, curveIntensity: 0.4, curveSharpness: 0.6}
   shredderCompletionCooldownMilliseconds: 0
   shredderCompletionPriority: 2
-  shredderComboResetMilliseconds: 1500
+  shredderComboResetMilliseconds: 2500
   shredderComboMaxLevel: 6
   shredderComboMaxIntensity: 1
   levelCompleted: {enabled: 1, type: 1, useCurve: 0, curveDurationMilliseconds: 60, curveIntensity: 1, curveSharpness: 0.6}

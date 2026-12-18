@@ -64,7 +64,7 @@ namespace GravityPuzzle.Config
         [SerializeField] private int shredderCompletionPriority = 2;
         [Header("Shredder Combo")]
         [Tooltip("Pieces completed within this gap of each other build a combo; a longer pause resets it.")]
-        [Min(1)] [SerializeField] private int shredderComboResetMilliseconds = 1500;
+        [Min(1)] [SerializeField] private int shredderComboResetMilliseconds = 2500;
         [Tooltip("Combo level at which the shredder cues reach their maximum intensity.")]
         [Min(1)] [SerializeField] private int shredderComboMaxLevel = 6;
         [Tooltip("Intensity the tick and completion pulses ramp up to at the max combo level. Each cue's own intensity is the starting point.")]
