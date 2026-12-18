@@ -35,6 +35,12 @@ MonoBehaviour:
   - {fileID: 8300000, guid: ca75dc945f2464b97b6a583287f8f69d, type: 3}
   lockedPieceTapVolume: 0.65
   lockedPieceTapMinInterval: 0.2
+  icePieceTapClips:
+  - {fileID: 8300000, guid: 2dbb4bd61e43e4190a898fb209555b4b, type: 3}
+  icePieceTapVolume: 0.85
+  ropePieceTapClips:
+  - {fileID: 8300000, guid: fea4470b866df493eac563fed736230f, type: 3}
+  ropePieceTapVolume: 0.85
   barFillClips:
   - {fileID: 8300000, guid: 9a58604edbd544ab990b80f7691aa429, type: 3}
   barFillVolume: 1
@@ -46,11 +52,10 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 004987eaeea064c77a8523b2e279b85c, type: 3}
   hammerBreakVolume: 1
   hammerBombDefuseClips:
-  - {fileID: 8300000, guid: ca58576ea1d824710b8ae8b468772025, type: 3}
-  - {fileID: 8300000, guid: e5770c27617a84f0688ec968f3624f31, type: 3}
+  - {fileID: 8300000, guid: 88a8aa39311f94ab9837116fcd74ca75, type: 3}
   hammerBombDefuseVolume: 1
   hammerLockBreakClips:
-  - {fileID: 8300000, guid: b3449de475ece4970b9c1eb87651db40, type: 3}
+  - {fileID: 8300000, guid: bf3446e92290c48ca8c594e602c06a73, type: 3}
   hammerLockBreakVolume: 1
   hammerRopeBreakClips:
   - {fileID: 8300000, guid: 75a866b3f2b004d8aa07bf257b95101a, type: 3}
@@ -115,6 +120,9 @@ MonoBehaviour:
   bombExplosionClips:
   - {fileID: 8300000, guid: 75f7a52e08d354badb7092fc2f764018, type: 3}
   bombExplosionVolume: 0.75
+  bombShredClips:
+  - {fileID: 8300000, guid: d6fc1ee93d5d04d14a12bc87b58b9ead, type: 3}
+  bombShredVolume: 0.85
   coinCollectedClips:
   - {fileID: 8300000, guid: 90908aef522a84d2fa527a6fbe554774, type: 3}
   - {fileID: 8300000, guid: 45927023c69ad4b07888d15833f7e8fe, type: 3}

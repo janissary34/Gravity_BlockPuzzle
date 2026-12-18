@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using DG.Tweening;
 using GravityPuzzle.Config;
@@ -28,7 +29,11 @@ namespace GravityPuzzle.Tests.Editor
             for (int index = cleanup.Count - 1; index >= 0; index--)
             {
                 if (cleanup[index] != null)
+                {
+                    if (cleanup[index] is GameObject go && go.TryGetComponent(out PuzzlePiece trackedPiece))
+                        typeof(PuzzlePiece).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(trackedPiece, null);
                     Object.DestroyImmediate(cleanup[index]);
+                }
             }
 
             cleanup.Clear();
@@ -509,6 +514,9 @@ namespace GravityPuzzle.Tests.Editor
                 null,
                 Color.white,
                 ropeSetup));
+            typeof(PuzzlePiece)
+                .GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.Invoke(piece, null);
             return piece;
         }
 

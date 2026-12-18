@@ -58,6 +58,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastLevelEntranceFrame = -1;
         // Float error must not add a cue that would start as the last piece lands.
         private const float LevelEntranceCueCountTolerance = .0001f;
+        private static int lastBombShredFrame = -1;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
         private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
@@ -67,6 +68,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence pieceLandings = new ShuffledClipSequence();
         private static float nextPieceLandingSoundTime;
         private static readonly ShuffledClipSequence lockedPieceTaps = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence icePieceTaps = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence ropePieceTaps = new ShuffledClipSequence();
         private static float nextLockedPieceTapSoundTime;
         private static readonly ShuffledClipSequence hammerBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence hammerBombDefuses = new ShuffledClipSequence();
@@ -91,6 +94,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence keyUnlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence springBreaks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence bombExplosions = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence bombShreds = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence coinsCollected = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence scissorCuts = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelWins = new ShuffledClipSequence();
@@ -124,6 +128,7 @@ namespace GravityPuzzle.Infrastructure.Services
             nextIceBlockHitSoundTime = 0f;
             nextLockedPieceTapSoundTime = 0f;
             nextBarFillSoundTime = 0f;
+            lastBombShredFrame = -1;
         }
 
         public static bool HasBackgroundMusicSource => backgroundMusicSource != null;
@@ -233,12 +238,15 @@ namespace GravityPuzzle.Infrastructure.Services
             lastLevelWinFrame = -1;
             lastFeatureUnlockFrame = -1;
             lastLevelEntranceFrame = -1;
+            lastBombShredFrame = -1;
 
             buttonClicks.Reset(config != null ? config.ButtonClickClips : null);
             pieceDrops.Reset(config != null ? config.PieceDropClips : null);
             pieceLandings.Reset(config != null ? config.PieceLandingClips : null);
             nextPieceLandingSoundTime = 0f;
             lockedPieceTaps.Reset(config != null ? config.LockedPieceTapClips : null);
+            icePieceTaps.Reset(config != null ? config.IcePieceTapClips : null);
+            ropePieceTaps.Reset(config != null ? config.RopePieceTapClips : null);
             nextLockedPieceTapSoundTime = 0f;
             hammerBreaks.Reset(config != null ? config.HammerBreakClips : null);
             hammerBombDefuses.Reset(config != null ? config.HammerBombDefuseClips : null);
@@ -263,6 +271,7 @@ namespace GravityPuzzle.Infrastructure.Services
             keyUnlocks.Reset(config != null ? config.KeyUnlockClips : null);
             springBreaks.Reset(config != null ? config.SpringBreakClips : null);
             bombExplosions.Reset(config != null ? config.BombExplosionClips : null);
+            bombShreds.Reset(config != null ? config.BombShredClips : null);
             coinsCollected.Reset(config != null ? config.CoinCollectedClips : null);
             scissorCuts.Reset(config != null ? config.ScissorCutClips : null);
             levelWins.Reset(config != null ? config.LevelWinClips : null);
@@ -490,8 +499,34 @@ namespace GravityPuzzle.Infrastructure.Services
             return false;
         }
 
-        /// <summary>Played when the player taps a piece locked by Ice, Key/Lock, or Rope.</summary>
+        /// <summary>Played when the player taps a piece locked by Key/Lock (or as fallback for Ice/Rope taps).</summary>
         public static void LockedPieceTapped()
+        {
+            if (config == null)
+                return;
+
+            PlayLockedTapCueOrFallback(null, config.LockedPieceTapVolume);
+        }
+
+        /// <summary>Played when the player taps or tries to move a frozen Ice block; falls back to <see cref="LockedPieceTapped"/> when unassigned.</summary>
+        public static void IcePieceTapped()
+        {
+            if (config == null)
+                return;
+
+            PlayLockedTapCueOrFallback(icePieceTaps.Next(), config.IcePieceTapVolume);
+        }
+
+        /// <summary>Played when the player taps or tries to move a locked Rope block; falls back to <see cref="LockedPieceTapped"/> when unassigned.</summary>
+        public static void RopePieceTapped()
+        {
+            if (config == null)
+                return;
+
+            PlayLockedTapCueOrFallback(ropePieceTaps.Next(), config.RopePieceTapVolume);
+        }
+
+        private static void PlayLockedTapCueOrFallback(AudioClip specializedClip, float specializedVolume)
         {
             if (config == null)
                 return;
@@ -500,12 +535,19 @@ namespace GravityPuzzle.Infrastructure.Services
             if (now < nextLockedPieceTapSoundTime)
                 return;
 
-            AudioClip clip = lockedPieceTaps.Next();
+            AudioClip clip = specializedClip;
+            float volume = specializedVolume;
+            if (clip == null)
+            {
+                clip = lockedPieceTaps.Next();
+                volume = config.LockedPieceTapVolume;
+            }
+
             if (clip == null)
                 return;
 
             nextLockedPieceTapSoundTime = now + config.LockedPieceTapMinInterval;
-            Play(clip, config.LockedPieceTapVolume);
+            Play(clip, volume);
         }
 
         /// <summary>Returns the continuous shredder grinding pitch multiplier for the current combo chain.</summary>
@@ -747,6 +789,29 @@ namespace GravityPuzzle.Infrastructure.Services
                 return;
 
             Play(bombExplosions.Next(), config.BombExplosionVolume);
+        }
+
+        /// <summary>
+        /// Played once per frame when an armed Bomb block begins shredding at the cutter,
+        /// replacing the normal continuous shredding loop for that feed. Returns false when
+        /// no BombShredClips are assigned so callers fall back to the normal shred loop.
+        /// </summary>
+        public static bool TryPlayBombShred()
+        {
+            if (config == null || !HasAssignedClip(config.BombShredClips))
+                return false;
+
+            int frame = Time.frameCount;
+            if (frame == lastBombShredFrame)
+                return true;
+
+            AudioClip clip = bombShreds.Next();
+            if (clip == null)
+                return false;
+
+            lastBombShredFrame = frame;
+            Play(clip, config.BombShredVolume);
+            return true;
         }
 
         /// <summary>Plays once when the level win panel is revealed and briefly ducks background music.</summary>

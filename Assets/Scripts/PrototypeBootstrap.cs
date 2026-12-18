@@ -705,6 +705,7 @@ namespace GravityPuzzle
         private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
         private readonly List<PieceJointGraph.Joint> hammerJointReplacements = new List<PieceJointGraph.Joint>();
         private readonly List<int> hammerRemovedJointIds = new List<int>();
+        private readonly Dictionary<int, PuzzlePiece> activePiecesById = new Dictionary<int, PuzzlePiece>(64);
         private readonly List<PieceModel> hammerSingleModelBuffer = new List<PieceModel>(1);
         private readonly List<int> shredderSupportVisitIds = new List<int>(32);
         private int jointBlockSize = GravityGridMetrics.FineCellsPerGridCell;
@@ -2682,12 +2683,23 @@ namespace GravityPuzzle
 
         public PuzzlePiece FindActivePiece(int sourcePieceId)
         {
+            if (activePiecesById.TryGetValue(sourcePieceId, out PuzzlePiece cached))
+            {
+                if (cached != null && cached.isActiveAndEnabled && cached.SourcePieceId == sourcePieceId)
+                    return cached;
+
+                activePiecesById.Remove(sourcePieceId);
+            }
+
             IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
             for (int index = 0; index < pieces.Count; index++)
             {
                 PuzzlePiece piece = pieces[index];
                 if (piece != null && piece.SourcePieceId == sourcePieceId)
+                {
+                    activePiecesById[sourcePieceId] = piece;
                     return piece;
+                }
             }
 
             return null;

@@ -245,6 +245,13 @@ namespace GravityPuzzle
 
         private static readonly ProfilerMarker UpdateMarker = new ProfilerMarker("Gravity.DragController.Update");
         private static readonly ProfilerMarker FixedUpdateMarker = new ProfilerMarker("Gravity.DragController.FixedUpdate");
+        private static readonly ProfilerMarker InputMarker = new ProfilerMarker("Gravity.DragController.Input");
+        private static readonly ProfilerMarker SelectMarker = new ProfilerMarker("Gravity.DragController.Select");
+        private static readonly ProfilerMarker ReleaseMarker = new ProfilerMarker("Gravity.DragController.Release");
+        private static readonly ProfilerMarker GridMoveMarker = new ProfilerMarker("Gravity.DragController.GridMove");
+        private static readonly ProfilerMarker GravityAdvanceMarker = new ProfilerMarker("Gravity.DragController.GravityAdvance");
+        private static readonly ProfilerMarker ResolveSimulationMarker = new ProfilerMarker("Gravity.DragController.ResolveSim");
+        private static readonly ProfilerMarker PlayMovesMarker = new ProfilerMarker("Gravity.DragController.PlayMoves");
 
         private void Update()
         {
@@ -319,10 +326,13 @@ namespace GravityPuzzle
                 return;
             }
 
-            if (Input.touchCount > 0)
-                ProcessTouchInput();
-            else
-                ProcessMouseInput();
+            using (InputMarker.Auto())
+            {
+                if (Input.touchCount > 0)
+                    ProcessTouchInput();
+                else
+                    ProcessMouseInput();
+            }
 
             // A held piece consumes only this frame's pointer motion. The grid
             // validates each fine-grid step while presentation retains the
@@ -809,36 +819,44 @@ namespace GravityPuzzle
             if (isAdvancingGravity)
                 return gridFallingPieces.Count > 0;
 
-            isAdvancingGravity = true;
-            try
+            using (GravityAdvanceMarker.Auto())
             {
-                if (gridReleasePresentationPiece != null && !IsGridReleasePresentationAnimating())
-                    FinishGridReleasePresentation();
+                isAdvancingGravity = true;
+                try
+                {
+                    if (gridReleasePresentationPiece != null && !IsGridReleasePresentationAnimating())
+                        FinishGridReleasePresentation();
 
-                RemoveFinishedGridFalls();
+                    RemoveFinishedGridFalls();
 
-                PrototypeBoard activeBoard = PrototypeBoard.Active;
-                LevelBoardSnapshot snapshot = activeBoard != null
-                    ? activeBoard.BoardSnapshot
-                    : null;
-                if (snapshot == null)
-                    return gridFallingPieces.Count > 0;
+                    PrototypeBoard activeBoard = PrototypeBoard.Active;
+                    LevelBoardSnapshot snapshot = activeBoard != null
+                        ? activeBoard.BoardSnapshot
+                        : null;
+                    if (snapshot == null)
+                        return gridFallingPieces.Count > 0;
 
-                TryResettlePendingCanonicalPieces(activeBoard);
+                    TryResettlePendingCanonicalPieces(activeBoard);
 
-                resolvedGravityMoves.Clear();
-                resolvedMapExits.Clear();
-                activeBoard.TryResolveSimulation(resolvedGravityMoves, resolvedMapExits);
-                bool startedAny = PlayResolvedGravityMoves(snapshot);
-                if (startedAny && selectedPiece != null)
-                    ClampSelectedDragPresentationToLegalCells();
+                    resolvedGravityMoves.Clear();
+                    resolvedMapExits.Clear();
+                    using (ResolveSimulationMarker.Auto())
+                        activeBoard.TryResolveSimulation(resolvedGravityMoves, resolvedMapExits);
 
-                FlushPendingCanonicalSettleAssertions(activeBoard, snapshot);
-                return startedAny || gridFallingPieces.Count > 0;
-            }
-            finally
-            {
-                isAdvancingGravity = false;
+                    bool startedAny;
+                    using (PlayMovesMarker.Auto())
+                        startedAny = PlayResolvedGravityMoves(snapshot);
+
+                    if (startedAny && selectedPiece != null)
+                        ClampSelectedDragPresentationToLegalCells();
+
+                    FlushPendingCanonicalSettleAssertions(activeBoard, snapshot);
+                    return startedAny || gridFallingPieces.Count > 0;
+                }
+                finally
+                {
+                    isAdvancingGravity = false;
+                }
             }
         }
 
@@ -1586,46 +1604,49 @@ namespace GravityPuzzle
             Vector2 dragIntent,
             out bool committedGridStep)
         {
-            committedGridStep = false;
-            if (piece == null || piece.Body == null || !dragSession.HasStartAnchor ||
-                !TryGetSnapshotPiece(piece, out LevelBoardSnapshot snapshot, out PieceModel model))
+            using (GridMoveMarker.Auto())
             {
-                return false;
+                committedGridStep = false;
+                if (piece == null || piece.Body == null || !dragSession.HasStartAnchor ||
+                    !TryGetSnapshotPiece(piece, out LevelBoardSnapshot snapshot, out PieceModel model))
+                {
+                    return false;
+                }
+
+                GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+                PrototypeBoard board = PrototypeBoard.Active;
+                if (level == null || board == null)
+                    return false;
+
+                int alignmentStride = AlignmentStride(level);
+                board.CollectJointGroupPieces(piece, selectedJointGroupPieces);
+                bool isCombined = selectedJointGroupPieces.Count > 1;
+                long deltaTicksX = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.x * level.subdivisions);
+                long deltaTicksY = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.y * level.subdivisions);
+
+                if (!board.TryApplyDragDeltaFixed(
+                        piece,
+                        alignmentStride,
+                        deltaTicksX,
+                        deltaTicksY,
+                        ref dragSession,
+                        out committedGridStep))
+                {
+                    return false;
+                }
+
+                if (committedGridStep)
+                {
+                    selectedPieceIsMovable = true;
+                    board.StartTimer();
+                    board.NotifyPlayerActivity();
+                    FinishFallsCrossingSelection(snapshot, level);
+                }
+
+                SyncFineDragRemainderFromSession();
+                ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, fineDragRemainder);
+                return true;
             }
-
-            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
-            PrototypeBoard board = PrototypeBoard.Active;
-            if (level == null || board == null)
-                return false;
-
-            int alignmentStride = AlignmentStride(level);
-            board.CollectJointGroupPieces(piece, selectedJointGroupPieces);
-            bool isCombined = selectedJointGroupPieces.Count > 1;
-            long deltaTicksX = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.x * level.subdivisions);
-            long deltaTicksY = DragSessionState.FineUnitsToFixedTicks((double)dragIntent.y * level.subdivisions);
-
-            if (!board.TryApplyDragDeltaFixed(
-                    piece,
-                    alignmentStride,
-                    deltaTicksX,
-                    deltaTicksY,
-                    ref dragSession,
-                    out committedGridStep))
-            {
-                return false;
-            }
-
-            if (committedGridStep)
-            {
-                selectedPieceIsMovable = true;
-                board.StartTimer();
-                board.NotifyPlayerActivity();
-                FinishFallsCrossingSelection(snapshot, level);
-            }
-
-            SyncFineDragRemainderFromSession();
-            ApplySelectedPiecePresentationOffset(level, snapshot, piece, model, isCombined, fineDragRemainder);
-            return true;
         }
 
         private void ApplySelectedPiecePresentationOffset(
@@ -1851,6 +1872,14 @@ namespace GravityPuzzle
 
         private void TrySelectPiece(Vector2 pointerPosition)
         {
+            using (SelectMarker.Auto())
+            {
+                TrySelectPieceInternal(pointerPosition);
+            }
+        }
+
+        private void TrySelectPieceInternal(Vector2 pointerPosition)
+        {
             // Grid selection is not a physics query. The occupied cell is the
             // authoritative answer, so overlapping visuals, pins, and
             // off-board freefall colliders cannot steal a drag.
@@ -2008,14 +2037,19 @@ namespace GravityPuzzle
 
             board.CollectJointGroupPieces(piece, selectedJointGroupPieces);
             bool hasLockedMember = piece.IsMovementLocked;
+            bool hasFrozenMember = piece.IsFrozen;
+            bool hasRopeLockedMember = !piece.IsFrozen && piece.IsRopeLocked;
             for (int index = 0; index < selectedJointGroupPieces.Count; index++)
             {
                 PuzzlePiece member = selectedJointGroupPieces[index];
-                if (member != null && member.IsMovementLocked)
-                {
-                    hasLockedMember = true;
-                    break;
-                }
+                if (member == null || !member.IsMovementLocked)
+                    continue;
+
+                hasLockedMember = true;
+                if (member.IsFrozen)
+                    hasFrozenMember = true;
+                else if (member.IsRopeLocked)
+                    hasRopeLockedMember = true;
             }
 
             if (!hasLockedMember)
@@ -2029,7 +2063,14 @@ namespace GravityPuzzle
             nextLockedTapFeedbackTime = now + cooldown;
 
             HapticFeedbackRuntime.InvalidDrop();
-            SoundFeedbackRuntime.LockedPieceTapped();
+            bool playIceTap = piece.IsMovementLocked ? piece.IsFrozen : hasFrozenMember;
+            bool playRopeTap = !playIceTap && (piece.IsMovementLocked ? piece.IsRopeLocked : hasRopeLockedMember);
+            if (playIceTap)
+                SoundFeedbackRuntime.IcePieceTapped();
+            else if (playRopeTap)
+                SoundFeedbackRuntime.RopePieceTapped();
+            else
+                SoundFeedbackRuntime.LockedPieceTapped();
 
             if (selectedJointGroupPieces.Count == 0)
                 selectedJointGroupPieces.Add(piece);
@@ -2185,6 +2226,14 @@ namespace GravityPuzzle
         }
 
         private void CommitDragEnd(bool allowDropFeedback, bool allowGravityAdvance)
+        {
+            using (ReleaseMarker.Auto())
+            {
+                CommitDragEndInternal(allowDropFeedback, allowGravityAdvance);
+            }
+        }
+
+        private void CommitDragEndInternal(bool allowDropFeedback, bool allowGravityAdvance)
         {
             if (selectedPiece == null)
                 return;

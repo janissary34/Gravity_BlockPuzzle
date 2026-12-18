@@ -412,28 +412,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 7, y: 1}
       type: 0
-  - pieceId: c860cb69dd514abe94b904659cd57d5d
-    name: Piece 5
-    tutorialTargetId: 
-    visualId: 
-    paletteId: Purple
-    color: {r: 0.692, g: 0.3, b: 1, a: 1}
-    origin: {x: 12, y: 10}
-    quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
-    iceCounterFontSize: 36
-    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
-    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    iceCounterOutlineWidth: 0.18
-    iceCounterOffset: {x: 0, y: 0}
-    bombTimerSeconds: 10
-    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
-    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    bombCounterOutlineWidth: 0.18
-    bombCounterOffset: {x: 0, y: 0}
-    lockKeyPieceId: 
-    cells: []
   - pieceId: 04811acc00b34129bfb32e57c37d9f2f
     name: Piece 6
     tutorialTargetId: 
@@ -874,28 +852,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 7, y: -1}
       type: 0
-  - pieceId: 265af6ba1d6f4c4fbf99b23259b94625
-    name: Piece 10
-    tutorialTargetId: 
-    visualId: 
-    paletteId: Purple
-    color: {r: 0.48199984, g: 0.3, b: 1, a: 1}
-    origin: {x: 12, y: 24}
-    quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
-    iceCounterFontSize: 36
-    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
-    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    iceCounterOutlineWidth: 0.18
-    iceCounterOffset: {x: 0, y: 0}
-    bombTimerSeconds: 10
-    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
-    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    bombCounterOutlineWidth: 0.18
-    bombCounterOffset: {x: 0, y: 0}
-    lockKeyPieceId: 
-    cells: []
   - pieceId: 9371e3ed57524902bded3f3db24f892a
     name: Double 11
     tutorialTargetId: 

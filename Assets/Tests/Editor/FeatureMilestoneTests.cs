@@ -382,11 +382,16 @@ namespace GravityPuzzle.Tests.Editor
                 "Assets/Config/Presentation/SoundFeedbackConfig.asset");
             Assert.That(config, Is.Not.Null);
             Assert.That(config.ClockTickingClip, Is.Not.Null);
-            Assert.That(config.HammerBombDefuseClips, Is.Not.Null.And.Length.EqualTo(2));
+            Assert.That(config.HammerBombDefuseClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.HammerBombDefuseClips[0], Is.Not.Null);
-            Assert.That(config.HammerBombDefuseClips[1], Is.Not.Null);
             Assert.That(config.HammerLockBreakClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.HammerLockBreakClips[0], Is.Not.Null);
+            Assert.That(config.IcePieceTapClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.IcePieceTapClips[0], Is.Not.Null);
+            Assert.That(config.RopePieceTapClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.RopePieceTapClips[0], Is.Not.Null);
+            Assert.That(config.BombShredClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.BombShredClips[0], Is.Not.Null);
             Assert.That(config.HammerRopeBreakClips, Is.Not.Null.And.Length.EqualTo(2));
             Assert.That(config.HammerRopeBreakClips[0], Is.Not.Null);
             Assert.That(config.HammerRopeBreakClips[1], Is.Not.Null);
@@ -600,6 +605,65 @@ namespace GravityPuzzle.Tests.Editor
                 Object.DestroyImmediate(audioGo);
                 Object.DestroyImmediate(config);
                 Object.DestroyImmediate(iceHitClip);
+            }
+        }
+
+        [Test]
+        public void SoundFeedbackRuntime_LockedTapAndBombShredCues_UseSpecializedClipsAndFallBackCleanly()
+        {
+            var audioGo = new GameObject("LockedTapAndBombShredTest");
+            var sfxSource = audioGo.AddComponent<AudioSource>();
+            var config = ScriptableObject.CreateInstance<SoundFeedbackConfig>();
+            AudioClip defaultLockedTap = AudioClip.Create("DefaultLockedTap", 4410, 1, 4410, false);
+            AudioClip iceTap = AudioClip.Create("IceTap", 4410, 1, 4410, false);
+            AudioClip ropeTap = AudioClip.Create("RopeTap", 4410, 1, 4410, false);
+            AudioClip bombShred = AudioClip.Create("BombShred", 4410, 1, 4410, false);
+            bool previousSoundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
+
+            try
+            {
+                System.Reflection.BindingFlags flags =
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(SoundFeedbackConfig).GetField("lockedPieceTapClips", flags)
+                    .SetValue(config, new[] { defaultLockedTap });
+                typeof(SoundFeedbackConfig).GetField("lockedPieceTapMinInterval", flags)
+                    .SetValue(config, 0f);
+
+                SoundFeedbackRuntime.Configure(config, sfxSource);
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+
+                // Empty specialized slots fall back cleanly: tap cues use LockedPieceTapClips and bomb shred returns false.
+                Assert.DoesNotThrow(SoundFeedbackRuntime.IcePieceTapped);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.RopePieceTapped);
+                Assert.That(SoundFeedbackRuntime.TryPlayBombShred(), Is.False);
+
+                typeof(SoundFeedbackConfig).GetField("icePieceTapClips", flags)
+                    .SetValue(config, new[] { iceTap });
+                typeof(SoundFeedbackConfig).GetField("ropePieceTapClips", flags)
+                    .SetValue(config, new[] { ropeTap });
+                typeof(SoundFeedbackConfig).GetField("bombShredClips", flags)
+                    .SetValue(config, new[] { bombShred });
+
+                SoundFeedbackRuntime.Configure(config, sfxSource);
+                SoundFeedbackRuntime.NotifyPreferenceChanged(true);
+
+                Assert.That(config.IcePieceTapClips[0], Is.SameAs(iceTap));
+                Assert.That(config.RopePieceTapClips[0], Is.SameAs(ropeTap));
+                Assert.That(config.BombShredClips[0], Is.SameAs(bombShred));
+                Assert.DoesNotThrow(SoundFeedbackRuntime.IcePieceTapped);
+                Assert.DoesNotThrow(SoundFeedbackRuntime.RopePieceTapped);
+                Assert.That(SoundFeedbackRuntime.TryPlayBombShred(), Is.True);
+            }
+            finally
+            {
+                SoundFeedbackRuntime.NotifyPreferenceChanged(previousSoundEnabled);
+                SoundFeedbackRuntime.Release(sfxSource);
+                Object.DestroyImmediate(audioGo);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(defaultLockedTap);
+                Object.DestroyImmediate(iceTap);
+                Object.DestroyImmediate(ropeTap);
+                Object.DestroyImmediate(bombShred);
             }
         }
 

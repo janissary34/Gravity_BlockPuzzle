@@ -45,3 +45,11 @@ gap. `BB_2x2_C` (rect x=54 y=1369, 310x310) has an 8 px inner-arm gap against
 rects. Grid footprints and the 155 px-per-module rect scale are correct
 (`Tests/Editor/BrickAtlasDiagnosticsTests`); the fix is a repaint of those two
 sprites in both atlases, not code.
+
+## LevelSequence slots with missing level assets
+
+`Assets/Resources/LevelSequence.asset` entries 89 and 99 reference GUIDs
+(`2875ae192fd2c4ab2814d71d56c0a574`, `fe03ea92ed24640f5837500aeda67f52`) that no
+longer match any asset; the campaign `.meta` GUIDs were regenerated in commit
+`6744f2f80`. `Level88.asset` and `Level91.asset` exist but are not in the sequence.
+Reassign the two slots in the LevelSequence inspector to the intended levels.

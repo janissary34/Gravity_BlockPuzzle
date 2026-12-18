@@ -290,6 +290,11 @@ namespace GravityPuzzle.Presentation.Views
                 .SetAutoKill(true);
         }
 
+        public void ClearSplit()
+        {
+            splitEffect.Clear(slotRoot);
+        }
+
         public void Clear()
         {
             KillFlight();

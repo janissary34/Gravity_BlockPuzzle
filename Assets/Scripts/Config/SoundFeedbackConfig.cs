@@ -33,6 +33,12 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float lockedPieceTapVolume = .65f;
         [Tooltip("Minimum real-time interval between locked-piece tap cues.")]
         [Min(0f)] [SerializeField] private float lockedPieceTapMinInterval = .2f;
+        [Tooltip("Played when the player taps or tries to move a frozen Ice block (or a combined group locked by Ice). Falls back to LockedPieceTapClips when empty.")]
+        [SerializeField] private AudioClip[] icePieceTapClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float icePieceTapVolume = .85f;
+        [Tooltip("Played when the player taps or tries to move a locked Rope block (or a combined group locked by Rope). Falls back to LockedPieceTapClips when empty.")]
+        [SerializeField] private AudioClip[] ropePieceTapClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float ropePieceTapVolume = .85f;
 
         [Header("Progress")]
         [Tooltip("Played while shredded voxels fill the level progress bar. It plays on the shredder combo source, so it rises in pitch with the shredder combo.")]
@@ -140,6 +146,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played at the burst moment when an expired Bomb block explodes.")]
         [SerializeField] private AudioClip[] bombExplosionClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float bombExplosionVolume = 1f;
+        [Tooltip("Played once when an armed Bomb block contacts the shredder cutter, replacing the normal continuous shredding loop for that feed.")]
+        [SerializeField] private AudioClip[] bombShredClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float bombShredVolume = .85f;
 
         [Header("Coin Reward")]
         [Tooltip("Played as each reward coin reaches the HUD coin counter. With two or more clips the same clip never plays twice in a row.")]
@@ -200,6 +209,10 @@ namespace GravityPuzzle.Config
         public AudioClip[] LockedPieceTapClips => lockedPieceTapClips;
         public float LockedPieceTapVolume => lockedPieceTapVolume;
         public float LockedPieceTapMinInterval => lockedPieceTapMinInterval;
+        public AudioClip[] IcePieceTapClips => icePieceTapClips;
+        public float IcePieceTapVolume => icePieceTapVolume;
+        public AudioClip[] RopePieceTapClips => ropePieceTapClips;
+        public float RopePieceTapVolume => ropePieceTapVolume;
         public AudioClip[] BarFillClips => barFillClips;
         public float BarFillVolume => barFillVolume;
         public float BarFillMinInterval => barFillMinInterval;
@@ -256,6 +269,8 @@ namespace GravityPuzzle.Config
         public AudioSource BombFuseBurningSourcePrefab => bombFuseBurningSourcePrefab;
         public AudioClip[] BombExplosionClips => bombExplosionClips;
         public float BombExplosionVolume => bombExplosionVolume;
+        public AudioClip[] BombShredClips => bombShredClips;
+        public float BombShredVolume => bombShredVolume;
         public AudioClip[] CoinCollectedClips => coinCollectedClips;
         public float CoinCollectedVolume => coinCollectedVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;

@@ -1176,6 +1176,8 @@ namespace GravityPuzzle
             bool contactPresentationStarted = false;
             Vector2 lastContactCenter = Vector2.zero;
             float lastContactWidth = 0f;
+            bool isArmedBombFeed = piece.IsBomb && !piece.IsBombDefused;
+            bool hasStartedFeedAudio = false;
             bool isShreddingSoundActive = false;
             bool hapticSessionActive = false;
             bool feedCompletedNormally = false;
@@ -1210,10 +1212,14 @@ namespace GravityPuzzle
                     lastContactWidth = contactWidth;
                     lastContactCenter = currentContactCenter;
 
-                    if (!isShreddingSoundActive)
+                    if (!hasStartedFeedAudio)
                     {
-                        isShreddingSoundActive = true;
-                        StartContinuousShredSound();
+                        hasStartedFeedAudio = true;
+                        if (!isArmedBombFeed || !SoundFeedbackRuntime.TryPlayBombShred())
+                        {
+                            isShreddingSoundActive = true;
+                            StartContinuousShredSound();
+                        }
                     }
 
                     if (!hapticSessionActive)

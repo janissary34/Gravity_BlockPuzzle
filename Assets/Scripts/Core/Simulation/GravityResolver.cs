@@ -29,6 +29,7 @@ namespace GravityPuzzle.Core.Simulation
         // A list, not a set: lookups stay deterministic and the count is small.
         private readonly List<int> rejectedPieceIds = new List<int>();
         private readonly HashSet<int> coupledMemberIds = new HashSet<int>();
+        private readonly HashSet<int> evaluatedPieceIds = new HashSet<int>();
 
         public GravityResolver(IBoardRuleQueries rules)
         {
@@ -110,16 +111,35 @@ namespace GravityPuzzle.Core.Simulation
             bool coupleSupportedBlockers)
         {
             ClearSelection();
+            evaluatedPieceIds.Clear();
             int selectedLandingY = int.MaxValue;
             int selectedPieceId = int.MaxValue;
             IReadOnlyList<PieceModel> pieces = snapshot.Pieces;
             for (int index = 0; index < pieces.Count; index++)
             {
                 PieceModel piece = pieces[index];
+                if (piece == null)
+                    continue;
+
+                if (!coupleSupportedBlockers && !evaluatedPieceIds.Add(piece.Id))
+                    continue;
+
+                if (coupleSupportedBlockers && !HasImmediateOccupiedSupportBelow(snapshot.Grid, piece))
+                    continue;
+
                 bool collected = coupleSupportedBlockers
                     ? TryCollectCoupledFallGroup(snapshot, joints, piece)
                     : IsEligible(piece) && TryCollectEligibleGroup(snapshot, joints, piece);
-                if (!collected || !TryPlanGroupFall(snapshot.Grid, alignmentStride))
+                if (!collected)
+                    continue;
+
+                if (!coupleSupportedBlockers && groupModels.Count > 1)
+                {
+                    for (int member = 0; member < groupModels.Count; member++)
+                        evaluatedPieceIds.Add(groupModels[member].Id);
+                }
+
+                if (!TryPlanGroupFall(snapshot.Grid, alignmentStride))
                     continue;
 
                 int landingY = int.MaxValue;
@@ -149,6 +169,29 @@ namespace GravityPuzzle.Core.Simulation
             }
 
             return selectedModels.Count > 0;
+        }
+
+        private static bool HasImmediateOccupiedSupportBelow(GravityBoardGrid grid, PieceModel piece)
+        {
+            if (grid == null || piece == null || !piece.IsOnBoard)
+                return false;
+
+            IReadOnlyList<GridCoordinate> localCells = piece.LocalCells;
+            for (int index = 0; index < localCells.Count; index++)
+            {
+                GridCoordinate below = piece.GetWorldCell(index).Offset(Down);
+                if (!grid.IsInside(below))
+                    continue;
+
+                if (grid.GetCellState(below) == GridCellState.Occupied &&
+                    grid.TryGetOccupantId(below, out int occupantId) &&
+                    occupantId != piece.Id)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool IsEligible(PieceModel piece)
@@ -308,7 +351,12 @@ namespace GravityPuzzle.Core.Simulation
         private bool TryTrimToCanonicalY(GravityBoardGrid grid, int alignmentStride)
         {
             int rawFallDistance = groupModels[0].Anchor.Y - groupTargets[0].Y;
-            for (int lift = 1; lift < rawFallDistance; lift++)
+            int stride = Math.Max(1, alignmentStride);
+            int baseY = groupTargets[0].Y;
+            int rem = ((baseY % stride) + stride) % stride;
+            int firstLift = rem == 0 ? stride : stride - rem;
+
+            for (int lift = firstLift; lift < rawFallDistance; lift += stride)
             {
                 trimmedTargets.Clear();
                 bool allCanonicalY = true;

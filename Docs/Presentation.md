@@ -219,7 +219,7 @@ reapplies visual state; spawning and fragment rebuilds regenerate the grid outli
 Selecting a piece in the Unity editor draws every generated loop's points and
 segments as magenta Gizmos.
 
-`TweenConfig` owns `LockedIceCounterPulseScale` / `Duration` and `LockedTapCooldownSeconds` for tapping pieces locked by Ice, Lock, or Rope: the locked member plays `PlayRejectShake()`, an `Ice` block gently pulses its counter (`PlayLockedCounterFeedback`), and a visible linked `Key` or `Scissor` piece (excluding pieces under Ice, inside a Box/Elevator, or leaving to the shredder) plays one `IdleHint`-styled highlight breath (`PlayUnlockSourcePulse`) alongside `SoundFeedbackRuntime.LockedPieceTapped` and `HapticFeedbackRuntime.InvalidDrop`. `IdleHintCoordinator` does not treat a locked tap as valid activity.
+`TweenConfig` owns `LockedIceCounterPulseScale` / `Duration` and `LockedTapCooldownSeconds` for tapping pieces locked by Ice, Lock, or Rope: the locked member plays `PlayRejectShake()`, an `Ice` block gently pulses its counter (`PlayLockedCounterFeedback`), and a visible linked `Key` or `Scissor` piece (excluding pieces under Ice, inside a Box/Elevator, or leaving to the shredder) plays one `IdleHint`-styled highlight breath (`PlayUnlockSourcePulse`) alongside lock-specific tap audio (`SoundFeedbackRuntime.IcePieceTapped` for Ice, `SoundFeedbackRuntime.RopePieceTapped` for Rope, and `SoundFeedbackRuntime.LockedPieceTapped` for Lock, each falling back to `LockedPieceTapClips` if unassigned) and `HapticFeedbackRuntime.InvalidDrop`. `IdleHintCoordinator` does not treat a locked tap as valid activity.
 
 ## Landing Dust & Audio
 

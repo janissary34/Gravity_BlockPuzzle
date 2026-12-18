@@ -391,8 +391,6 @@ namespace GravityPuzzle
         private bool lastAppliedBombFuseBurningState;
         private static readonly int BombBurnProgressShaderId = Shader.PropertyToID("_BurnProgress");
         private static readonly int BombIsBurningShaderId = Shader.PropertyToID("_IsBurning");
-        private static readonly int BombStubClipMinShaderId = Shader.PropertyToID("_StubClipMin");
-        private static readonly int BombStubClipEnabledShaderId = Shader.PropertyToID("_StubClipEnabled");
         private static readonly int MainTexShaderId = Shader.PropertyToID("_MainTex");
         private int previousBombRemaining = -1;
         private Tween iceCounterPunchTween;
@@ -650,6 +648,8 @@ namespace GravityPuzzle
             SetBoosterHoverHighlighted(false);
             StopUnlockSourcePulse();
             SetIdleHintHighlighted(false);
+            ClearBombDefusePresentation();
+            keyLockBadge?.ClearSplit();
             activePieces.Remove(this);
         }
 
@@ -5114,20 +5114,11 @@ namespace GravityPuzzle
             {
                 renderer.sharedMaterial = bombFuseOverlayMaterial;
                 renderer.enabled = true;
-                // Clip in sprite UV space: URP 2D SpriteRenderer batches quads into world-space
-                // vertex positions, making object-space positionOS unreliable across board coordinates.
-                Vector4 outerUv = UnityEngine.Sprites.DataUtility.GetOuterUV(bombOverlaySprite);
                 if (bombOverlayPropertyBlock == null)
                     bombOverlayPropertyBlock = new MaterialPropertyBlock();
                 bombOverlayPropertyBlock.Clear();
                 if (bombOverlaySprite.texture != null)
                     bombOverlayPropertyBlock.SetTexture(MainTexShaderId, bombOverlaySprite.texture);
-                bombOverlayPropertyBlock.SetVector(BombStubClipMinShaderId, new Vector4(
-                    Mathf.Lerp(outerUv.x, outerUv.z, .5f + bombFuseStubClipMinNormalized.x),
-                    Mathf.Lerp(outerUv.y, outerUv.w, .5f + bombFuseStubClipMinNormalized.y),
-                    0f,
-                    0f));
-                bombOverlayPropertyBlock.SetFloat(BombStubClipEnabledShaderId, 1f);
                 renderer.SetPropertyBlock(bombOverlayPropertyBlock);
             }
             else

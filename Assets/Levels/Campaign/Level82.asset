@@ -1043,34 +1043,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 13, y: 11}
       type: 0
-  - pieceId: piece-8289775f1924545bfb80aa41ae6d405d-000a-00
-    name: Piece 11
-    tutorialTargetId: 
-    visualId: 
-    paletteId: Pink
-    color: {r: 1, g: 0.3, b: 0.72000027, a: 1}
-    origin: {x: 18, y: 24}
-    quarterTurns: 0
-    specialBlockType: 6
-    frozenMoveCount: 0
-    iceCounterFontSize: 36
-    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
-    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    iceCounterOutlineWidth: 0.18
-    iceCounterOffset: {x: 0, y: 0}
-    bombTimerSeconds: 10
-    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
-    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    bombCounterOutlineWidth: 0.18
-    bombCounterOffset: {x: 0, y: 0}
-    lockKeyPieceId: 
-    ropeScissorPieceIds:
-    - piece-8289775f1924545bfb80aa41ae6d405d-0006-00
-    - piece-8289775f1924545bfb80aa41ae6d405d-0007-00
-    - piece-8289775f1924545bfb80aa41ae6d405d-0008-00
-    - piece-8289775f1924545bfb80aa41ae6d405d-0009-00
-    - piece-8289775f1924545bfb80aa41ae6d405d-000b-00
-    cells: []
   - pieceId: piece-8289775f1924545bfb80aa41ae6d405d-000b-00
     name: Piece 12
     tutorialTargetId: 

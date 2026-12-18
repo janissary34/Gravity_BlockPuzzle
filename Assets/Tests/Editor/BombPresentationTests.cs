@@ -1213,6 +1213,7 @@ public sealed class BombPresentationTests
         try
         {
             PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeLifecycle(board, "OnEnable");
             typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
 
             GravityBoardGrid grid = new GravityBoardGrid(8, 12);
@@ -1269,6 +1270,7 @@ public sealed class BombPresentationTests
             typeof(GravityLevelRuntime).GetField("levelSequenceInitialized", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
 
             PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeLifecycle(board, "OnEnable");
             typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
 
             GravityBoardGrid grid = new GravityBoardGrid(8, 8);
@@ -1407,6 +1409,7 @@ public sealed class BombPresentationTests
         try
         {
             PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeLifecycle(board, "OnEnable");
             typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
             board.InitializeBoardSnapshot(new LevelBoardSnapshot(new GravityBoardGrid(4, 4), new List<PieceModel>(), new List<LevelBoardSnapshotIssue>()));
 
@@ -1532,6 +1535,7 @@ public sealed class BombPresentationTests
                 fuseSource);
 
             PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeLifecycle(board, "OnEnable");
             typeof(PrototypeBoard).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(board, null);
             board.InitializeBoardSnapshot(new LevelBoardSnapshot(new GravityBoardGrid(4, 4), new List<PieceModel>(), new List<LevelBoardSnapshotIssue>()));
 
@@ -1728,6 +1732,7 @@ public sealed class BombPresentationTests
         try
         {
             PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+            InvokeLifecycle(board, "OnEnable");
             GravityBoardGrid grid = new GravityBoardGrid(8, 12);
             var cell = new List<GridCoordinate> { new GridCoordinate(0, 0) };
             PieceModel exitingModel = new PieceModel(1, new GridCoordinate(0, 0), default, cell);
@@ -1745,11 +1750,14 @@ public sealed class BombPresentationTests
 
             PuzzlePiece exitingPiece = exitingGo.AddComponent<PuzzlePiece>();
             exitingPiece.ConfigureSourcePieceId(1);
+            InvokeLifecycle(exitingPiece, "OnEnable");
             PuzzlePiece secondPiece = secondGo.AddComponent<PuzzlePiece>();
             secondPiece.ConfigureSourcePieceId(2);
+            InvokeLifecycle(secondPiece, "OnEnable");
             PuzzlePiece icePiece = iceGo.AddComponent<PuzzlePiece>();
             icePiece.ConfigureSourcePieceId(3);
             icePiece.ConfigureFreeze(2);
+            InvokeLifecycle(icePiece, "OnEnable");
 
             Assert.That(board.DestroyedPieceCount, Is.EqualTo(0));
             Assert.That(icePiece.IsFrozen, Is.True);
@@ -1787,6 +1795,14 @@ public sealed class BombPresentationTests
         finally
         {
             DOTween.KillAll();
+            if (iceGo != null && iceGo.TryGetComponent(out PuzzlePiece ip))
+                InvokeLifecycle(ip, "OnDisable");
+            if (secondGo != null && secondGo.TryGetComponent(out PuzzlePiece sp))
+                InvokeLifecycle(sp, "OnDisable");
+            if (exitingGo != null && exitingGo.TryGetComponent(out PuzzlePiece ep))
+                InvokeLifecycle(ep, "OnDisable");
+            if (boardGo != null && boardGo.TryGetComponent(out PrototypeBoard b))
+                InvokeLifecycle(b, "OnDisable");
             Object.DestroyImmediate(iceGo);
             Object.DestroyImmediate(secondGo);
             Object.DestroyImmediate(exitingGo);
