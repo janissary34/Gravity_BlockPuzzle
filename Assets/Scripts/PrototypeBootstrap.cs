@@ -840,18 +840,7 @@ namespace GravityPuzzle
         public System.Func<PieceModel, GridCoordinate, bool> CanMovePieceDelegate =>
             cachedCanMovePieceDelegate ?? (cachedCanMovePieceDelegate = CanMovePiece);
 
-        // Temporary: attributes ResolveSim time to the rule queries it calls.
-        private static readonly ProfilerMarker RuleCanMoveMarker = new ProfilerMarker("Gravity.Rule.CanMovePiece");
-        private static readonly ProfilerMarker RuleParticipateMarker = new ProfilerMarker("Gravity.Rule.CanParticipate");
-        private static readonly ProfilerMarker RuleShredderSupportMarker = new ProfilerMarker("Gravity.Rule.ShredderSupport");
-
         public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor)
-        {
-            using (RuleCanMoveMarker.Auto())
-                return CanMovePieceInternal(piece, targetAnchor);
-        }
-
-        private bool CanMovePieceInternal(PieceModel piece, GridCoordinate targetAnchor)
         {
             if (piece == null)
                 return false;
@@ -2259,9 +2248,6 @@ namespace GravityPuzzle
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
             int alignmentStride = level != null ? Mathf.Max(1, level.subdivisions) : 1;
             boardSimulationResolver ??= new BoardSimulationResolver(this);
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-            long diagStart = System.Diagnostics.Stopwatch.GetTimestamp();
-#endif
             boardSimulationResolver.ResolveToRest(
                 BoardSnapshot,
                 pieceJointGraph,
@@ -2269,20 +2255,6 @@ namespace GravityPuzzle
                 committedMoves,
                 committedExits,
                 out bool hitIterationLimit);
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-            // Temporary: measures ResolveSim cost drivers; remove after tuning.
-            GravityResolver diag = boardSimulationResolver.GravityDiagnostics;
-            double diagMs = (System.Diagnostics.Stopwatch.GetTimestamp() - diagStart) * 1000.0 /
-                            System.Diagnostics.Stopwatch.Frequency;
-            if (diagMs >= 20.0)
-            {
-                Debug.Log(
-                    $"[SimDiag] {diagMs:F1} ms pieces={BoardSnapshot.Pieces.Count} " +
-                    $"outer={boardSimulationResolver.DiagOuterIterations} commits={diag.DiagCommits} " +
-                    $"selectPasses={diag.DiagSelectPasses} evals={diag.DiagPieceEvaluations} " +
-                    $"fallPlans={diag.DiagFallPlans}");
-            }
-#endif
             if (hitIterationLimit)
             {
                 int moveCount = committedMoves != null ? committedMoves.Count - firstMoveIndex : 0;
@@ -2345,12 +2317,6 @@ namespace GravityPuzzle
 
         bool IBoardRuleQueries.CanParticipateInGravity(PieceModel piece)
         {
-            using (RuleParticipateMarker.Auto())
-                return CanParticipateInGravityInternal(piece);
-        }
-
-        private bool CanParticipateInGravityInternal(PieceModel piece)
-        {
             PuzzlePiece activePiece = piece != null ? FindActivePiece(piece.Id) : null;
             return activePiece != null &&
                    !activePiece.IsShredderInteractionLocked &&
@@ -2361,8 +2327,7 @@ namespace GravityPuzzle
             IReadOnlyList<PieceModel> pieces,
             IReadOnlyList<GridCoordinate> targetAnchors)
         {
-            using (RuleShredderSupportMarker.Auto())
-                return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
+            return HasTransitiveShredderSupportBelow(pieces, targetAnchors);
         }
 
         bool IBoardRuleQueries.CanAdmitToMapExit(PieceModel piece)
