@@ -12,7 +12,7 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 |----|-------|-------|--------------|
 | A1 | Level 25: kuyruğa giren blok engel içinden geçiyor | yapıldı · kullanıcı doğrulaması bekliyor | `e48854c5` — onaylanan (a) sunum çözümü: kuyruk gövdesinin üstündeki blok ilk dolu tahta hücresinin ötesine itilmez, çakışma kalırsa yerinde bekler. Çekirdek/solver değişmedi; ADR-010'a kural eklendi. |
 | A2 | Kuyruktaki bloğun içinden blok sürüklenebiliyor | yapıldı (G3) · kullanıcı denedi, çalışıyor | Karar 2026-12-18'de değişti: ADR-011. |
-| A3 | Elevator üstteki parçanın shred'ini bekliyor | yapıldı · kullanıcı doğrulaması bekliyor | `c9281d36` — `RefreshElevatorOccupancy` artık `IsOnBoard` şartı arıyor. |
+| A3 | Elevator üstteki parçanın shred'ini bekliyor | yapıldı · kullanıcı doğrulaması bekliyor | `c9281d36` — `RefreshElevatorOccupancy` artık `IsOnBoard` şartı arıyor. Level 95'te hâlâ bekledi: shredder besleme/rocket handoff'ta grid `Reserved` ayak izi ve `IsOnBoard` korunuyordu; artık `HandoffToPhysics`/`OpenFreefall`/`Shredding` durumundaki parça da sayılmıyor. |
 | A4 | Level 8: spiral bloklar havada ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `15d679f7` — kök neden sunumda: `UpdateFallingVisualFloors` alt düşüşü FixedUpdate'te örnekleyip üstü bir adım geride tutuyordu. Çekirdek değişmedi (ADR-009 korunur). |
 | A5 | HUD 51 (`Level50.asset`): açılışta spiral parça ayrılıyor | yapıldı · kullanıcı doğrulaması bekliyor | `a9e2b5fc` — `Piece 6` bir satır yukarı (origin y −6→−2), joint ucu aynı satıra. |
 | A6 | Level 14: açılışta blok düşüyor, U-spiral sürüklenemiyor | yapıldı · kullanıcı doğrulaması bekliyor | `d45fd0d4` — (6,2) ve (7,2) gizli engelleri silindi. Kampanya taraması: başka yerleşim çakışması yok. |

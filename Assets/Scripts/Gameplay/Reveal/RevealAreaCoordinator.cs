@@ -1039,13 +1039,14 @@ namespace GravityPuzzle.Gameplay.Reveal
             elevator.NextOccupantIds.Clear();
             // Only live board pieces are top-layer occupants. Fixed interior
             // pieces are deliberately not instantiated before the unlock. A
-            // map-exited piece is off the grid at commit, so its shred
-            // presentation never holds the elevator closed.
+            // piece that has committed to leaving (map exit, shredder feed or
+            // rocket handoff) never holds the elevator closed, whether or not
+            // the grid still reserves its footprint during the presentation.
             IReadOnlyList<PieceModel> models = board.BoardSnapshot.Pieces;
             for (int index = 0; index < models.Count; index++)
             {
                 PieceModel model = models[index];
-                if (model != null && model.IsOnBoard && model.State != PieceState.Despawned &&
+                if (model != null && model.IsOnBoard && !IsLeavingBoard(model.State) &&
                     IntersectsArea(model, model.Anchor, bounds))
                     elevator.NextOccupantIds.Add(model.Id);
             }
@@ -1073,6 +1074,14 @@ namespace GravityPuzzle.Gameplay.Reveal
             }
 
             return false;
+        }
+
+        private static bool IsLeavingBoard(PieceState state)
+        {
+            return state == PieceState.HandoffToPhysics ||
+                   state == PieceState.OpenFreefall ||
+                   state == PieceState.Shredding ||
+                   state == PieceState.Despawned;
         }
 
         private void PublishElevatorOccupancyChanges(ElevatorRuntime elevator)

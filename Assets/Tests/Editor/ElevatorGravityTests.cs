@@ -214,6 +214,49 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void ReservedShredFeedOccupant_OpensElevatorWhileGridStillHoldsItsFootprint()
+        {
+            const string elevatorId = "elev-feed";
+            GravityLevelDefinition level = CreateLevelWithElevator(elevatorId, 0, 1, 4, 4);
+            GameObject boardGo = new GameObject("ElevatorShredFeedTestBoard");
+            try
+            {
+                PrototypeBoard board = boardGo.AddComponent<PrototypeBoard>();
+                GravityBoardGrid grid = new GravityBoardGrid(4, 10);
+                PieceModel occupant = CreatePiece(1, 1, 1);
+                Assert.That(grid.TryPlace(occupant), Is.True);
+                board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                    grid,
+                    new List<PieceModel> { occupant },
+                    new List<LevelBoardSnapshotIssue>()));
+
+                RevealAreaCoordinator coordinator = new RevealAreaCoordinator();
+                coordinator.RegisterPresentation(elevatorId, new DeferredPresentation());
+                int unlockStarts = 0;
+                coordinator.AreaUnlockStarted += _ => unlockStarts++;
+                board.ConfigureRevealAreas(coordinator);
+                coordinator.Initialize(board, level);
+                Assert.That(unlockStarts, Is.EqualTo(0), "An occupied elevator stays closed.");
+
+                // Legacy shredder feed / rocket handoff: the piece is committed to
+                // leaving but the grid keeps a Reserved footprint (and IsOnBoard).
+                Assert.That(grid.TryReserve(occupant), Is.True);
+                Assert.That(occupant.TrySetState(PieceState.HandoffToPhysics), Is.True);
+                coordinator.NotifyBoardChanged();
+
+                Assert.That(
+                    unlockStarts,
+                    Is.EqualTo(1),
+                    "A piece being fed to the shredder must not keep the elevator closed.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(boardGo);
+                UnityEngine.Object.DestroyImmediate(level);
+            }
+        }
+
+        [Test]
         public void SetRevealAreaOrigin_ShiftsHiddenPiecesBySameDeltaAndKeepsThemInsideBounds()
         {
             ElevatorRevealDefinition elevator = new ElevatorRevealDefinition
