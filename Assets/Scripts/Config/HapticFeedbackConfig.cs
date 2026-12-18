@@ -7,14 +7,31 @@ namespace GravityPuzzle.Config
     [CreateAssetMenu(fileName = "HapticFeedbackConfig", menuName = "Gravity Puzzle/Config/Haptic Feedback")]
     public sealed class HapticFeedbackConfig : ScriptableObject
     {
-        /// <summary>One haptic cue played through a MOST preset (iOS UIKit feedback / Android waveform).</summary>
+        /// <summary>
+        /// One haptic cue. Plays a fixed MOST preset, or, with <see cref="UseCurve"/>, a short
+        /// intensity/sharpness-tunable pulse (iOS Core Haptics / Android amplitude waveform).
+        /// The preset <see cref="Type"/> is also the fallback when curves are unsupported.
+        /// </summary>
         [Serializable]
-        public struct Cue
+        public sealed class Cue
         {
             [SerializeField] private bool enabled;
             [SerializeField] private MOST_HapticFeedback.HapticTypes type;
+            [Tooltip("Play a tunable pulse instead of the fixed preset. Falls back to the preset where curves are unsupported.")]
+            [SerializeField] private bool useCurve;
+            [Tooltip("Pulse length in milliseconds.")]
+            [Min(10)] [SerializeField] private int curveDurationMilliseconds = 60;
+            [Tooltip("Peak strength. 1 = strongest the device can do.")]
+            [Range(0f, 1f)] [SerializeField] private float curveIntensity = 1f;
+            [Tooltip("iOS only. 0 = soft and rounded, 1 = sharp and crisp.")]
+            [Range(0f, 1f)] [SerializeField] private float curveSharpness = 0.6f;
+
             public bool Enabled => enabled;
             public MOST_HapticFeedback.HapticTypes Type => type;
+            public bool UseCurve => useCurve;
+            public int CurveDurationMilliseconds => curveDurationMilliseconds;
+            public float CurveIntensity => curveIntensity;
+            public float CurveSharpness => curveSharpness;
         }
 
         [Header("Global")]

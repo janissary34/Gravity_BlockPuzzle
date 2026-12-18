@@ -14,7 +14,11 @@ namespace GravityPuzzle.Infrastructure.Services
     {
         public const string PreferenceKey = "GravityPuzzle.VibrationEnabled";
         public static bool IsVibrationEnabled => PlayerPrefs.GetInt(PreferenceKey, 1) != 0;
+        private const int CurveSamples = 8;
+        private const float CurveTailIntensityRatio = 0.3f;
         private static readonly HashSet<int> activeShredderFeeds = new HashSet<int>();
+        private static readonly Dictionary<HapticFeedbackConfig.Cue, MOST_HapticFeedback.HapticCurve> curveCache =
+            new Dictionary<HapticFeedbackConfig.Cue, MOST_HapticFeedback.HapticCurve>();
         private static HapticFeedbackConfig config;
         private static float lastHapticTime = float.NegativeInfinity;
         private static int lastHapticPriority = int.MinValue;
@@ -27,6 +31,7 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void Configure(HapticFeedbackConfig value)
         {
             StopAll();
+            curveCache.Clear();
             config = value;
             if (config == null)
                 Debug.LogWarning("[Haptics] HapticFeedbackConfig is not assigned on the bootstrap; haptics are disabled.");
@@ -107,7 +112,32 @@ namespace GravityPuzzle.Infrastructure.Services
             lastCueTime = now;
             lastHapticTime = now;
             lastHapticPriority = priority;
-            MOST_HapticFeedback.Generate(cue.Type);
+            if (cue.UseCurve)
+                MOST_HapticFeedback.Generate(GetCurve(cue));
+            else
+                MOST_HapticFeedback.Generate(cue.Type);
+        }
+
+        // Built once per cue: a hard hit that decays, scaled by the cue's peak intensity.
+        private static MOST_HapticFeedback.HapticCurve GetCurve(HapticFeedbackConfig.Cue cue)
+        {
+            if (curveCache.TryGetValue(cue, out MOST_HapticFeedback.HapticCurve curve))
+                return curve;
+
+            float peak = cue.CurveIntensity;
+            var intensity = new AnimationCurve(
+                new Keyframe(0f, peak),
+                new Keyframe(0.35f, peak),
+                new Keyframe(1f, peak * CurveTailIntensityRatio));
+
+            curve = new MOST_HapticFeedback.HapticCurve(
+                intensity,
+                cue.CurveDurationMilliseconds,
+                cue.CurveSharpness,
+                CurveSamples,
+                cue.Type);
+            curveCache.Add(cue, curve);
+            return curve;
         }
     }
 }
