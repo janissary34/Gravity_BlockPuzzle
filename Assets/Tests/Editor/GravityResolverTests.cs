@@ -208,6 +208,31 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(inside.Anchor, Is.EqualTo(new GridCoordinate(0, 4)));
         }
 
+        [Test]
+        public void ResolveToRest_PieceAboveReservedExitFootprint_WaitsUntilTheCellsAreReleased()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(8, 24);
+            PieceModel exited = Place(grid, 1, 0, 0, 4, 4);
+            grid.ClearPiece(exited);
+            Assert.That(grid.TryReserveExitedFootprint(exited), Is.True);
+            PieceModel above = Place(grid, 2, 0, 8, 4, 4);
+            LevelBoardSnapshot snapshot = Snapshot(grid, exited, above);
+
+            List<GridGravityMove> blocked = Resolve(snapshot, new TestRules { ShredderSupportsEverything = true });
+
+            Assert.That(above.Anchor, Is.EqualTo(new GridCoordinate(0, 4)),
+                "The piece stops on top of the reserved footprint, never inside it.");
+            Assert.That(blocked.Count, Is.EqualTo(1));
+
+            for (int index = 0; index < exited.LocalCells.Count; index++)
+                grid.TryReleaseReservedCell(exited.GetWorldCell(index), exited.Id);
+
+            List<GridGravityMove> afterRelease = Resolve(snapshot, new TestRules());
+
+            Assert.That(above.Anchor, Is.EqualTo(new GridCoordinate(0, 0)));
+            Assert.That(afterRelease.Count, Is.EqualTo(1));
+        }
+
         private static List<GridGravityMove> Resolve(
             LevelBoardSnapshot snapshot,
             TestRules rules,

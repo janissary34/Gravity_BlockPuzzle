@@ -80,6 +80,12 @@ so presentation queues never deadlock, and dragging across any fall or hold
 clears the clamp and finishes it at once (`FinishFallsCrossingSelection`).
 `FixedUpdate` runs zero rule polling while idle.
 
+A runtime map exit also reserves the exited block's footprint in the grid
+(`GravityBoardGrid.TryReserveExitedFootprint`, ADR-011). `ExitedFootprintReservations`,
+owned by `PrototypeBoard`, only releases those cells as the shredder body leaves them
+(or when the body is gone or a timeout elapses) and wakes gravity on each release, so
+nothing is dragged or dropped through a block still entering the shredder.
+
 `BlockShredder` owns visual off-board presentation (`OpenFreefall` and the
 cutter `Shredding` feed) after map-exit admission has already been committed by
 the simulation core. There is no transform-driven approach phase: `Rigidbody2D`

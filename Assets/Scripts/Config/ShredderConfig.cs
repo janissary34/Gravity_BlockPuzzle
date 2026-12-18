@@ -8,6 +8,11 @@ namespace GravityPuzzle.Config
     [CreateAssetMenu(fileName = "ShredderConfig", menuName = "Gravity Puzzle/Config/Shredder")]
     public sealed class ShredderConfig : ScriptableObject
     {
+        [Header("Queue Reservation")]
+        [Tooltip("Keeps the board cells an exited block's shredder body still covers reserved, so nothing can be dragged or dropped through it. Off restores the old behaviour (ADR-011).")]
+        [SerializeField] private bool reserveExitedFootprint = true;
+        [Tooltip("Safety net: seconds after map exit when any reservation left behind is released regardless of the body.")]
+        [Range(1f, 60f)] [SerializeField] private float exitedFootprintMaxSeconds = 12f;
         [Header("Contact Occlusion Presentation")]
         [Tooltip("Keeps the clipped edge slightly inside the rotating teeth, so material is hidden by the mechanism instead of appearing to vanish on its top edge.")]
         [Range(0f, .5f)] [SerializeField] private float feedMaskMouthInset = .14f;
@@ -304,6 +309,8 @@ namespace GravityPuzzle.Config
         public Vector2 VoxelEjectionDirection => voxelEjectionDirection;
         public float VoxelEjectionSpreadAngle => voxelEjectionSpreadAngle;
         public float FeedMaskMouthInset => feedMaskMouthInset;
+        public bool ReserveExitedFootprint => reserveExitedFootprint;
+        public float ExitedFootprintMaxSeconds => Mathf.Max(1f, exitedFootprintMaxSeconds);
         public bool EnableContactDebrisPresentation => enableContactDebrisPresentation;
         public int ProgressVoxelMultiplier => Mathf.Clamp(progressVoxelMultiplier, 1, 48);
 

@@ -1278,6 +1278,7 @@ namespace GravityPuzzle
                     continue;
 
                 if (occupant.State == PieceState.HandoffToPhysics ||
+                    occupant.State == PieceState.OpenFreefall ||
                     occupant.State == PieceState.Shredding)
                     return true;
             }

@@ -99,10 +99,8 @@ different board.
 * Grabbing an animating piece makes it jump to its landing.
 * Off-board `OpenFreefall`/`Shredding` bodies and `PieceGridFallView` affect
   visual clamping/queueing only.
-* The shredder queue is not board state (decided 2026-12-16, Level 25). Cells
-  an exiting piece's body still covers visually are free to the rules, so a
-  player may drag or drop a block there; it briefly overlaps the queue body and
-  waits above it. Blocking those cells would need a deterministic core
-  reservation (and solver state for it), which was rejected for now.
+* Superseded by ADR-011 (2026-12-18): the cells an exiting piece's body still
+  covers are now reserved until it leaves them. Headless simulation and the
+  solver still treat the footprint as empty at exit.
 * Box content moved by gravity is released through
   `RevealAreaCoordinator.NotifyPieceMovedByGravity` instead of a `Falling` check.

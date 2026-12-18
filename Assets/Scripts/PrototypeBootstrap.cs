@@ -693,6 +693,7 @@ namespace GravityPuzzle
             new RopeScissorCoordinator(PuzzleDragController.WakeUpGravity);
         private readonly FrozenShredderCoordinator frozenShredderCoordinator =
             new FrozenShredderCoordinator(PuzzleDragController.WakeUpGravity);
+        private ExitedFootprintReservations exitedFootprints;
         private readonly List<int> jointGroupMemberIds = new List<int>();
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
@@ -1172,6 +1173,7 @@ namespace GravityPuzzle
         public void InitializeBoardSnapshot(LevelBoardSnapshot snapshot)
         {
             BoardSnapshot = snapshot;
+            exitedFootprints?.Clear();
             if (TryTransitionGameState(GameState.Ready))
                 idleHintCoordinator.ArmAndReset();
         }
@@ -2398,6 +2400,7 @@ namespace GravityPuzzle
             PuzzlePiece exitedPiece = FindActivePiece(piece.Id);
             if (exitedPiece != null)
             {
+                ReserveExitedFootprint(piece);
                 exitedPiece.MarkMapExitCountersCommitted();
                 TryLockFinalShredderOutcome(exitedPiece);
                 if (exitedPiece.IsKey)
@@ -2415,6 +2418,31 @@ namespace GravityPuzzle
             BlockShredded?.Invoke(piece.Id);
             frozenShredderCoordinator.NotifyPieceDestroyed(wakeGravityOnThaw: false);
             idleHintCoordinator.NotifyBoardStateChanged(this);
+        }
+
+        // ADR-011: the cells an exited block's shredder body still covers stay
+        // reserved. Headless model-only simulations have no body and skip this.
+        private void ReserveExitedFootprint(PieceModel piece)
+        {
+            ShredderConfig config = BlockShredder.Instance != null ? BlockShredder.Instance.Config : null;
+            if (config == null || !config.ReserveExitedFootprint)
+                return;
+
+            exitedFootprints ??= new ExitedFootprintReservations(FindActivePiece, PuzzleDragController.WakeUpGravity);
+            exitedFootprints.TryReserve(BoardSnapshot, piece, Time.time);
+        }
+
+        private void TickExitedFootprints()
+        {
+            if (exitedFootprints == null || !exitedFootprints.HasReservations)
+                return;
+
+            ShredderConfig config = BlockShredder.Instance != null ? BlockShredder.Instance.Config : null;
+            exitedFootprints.Tick(
+                BoardSnapshot,
+                GravityLevelRuntime.FindLevelToPlay(),
+                Time.time,
+                config != null ? config.ExitedFootprintMaxSeconds : 0f);
         }
 
         public bool IsLandingSupportedByShredderReservation(PieceModel model, GridCoordinate candidateAnchor)
@@ -2531,7 +2559,9 @@ namespace GravityPuzzle
 
                 if (state == GridCellState.Reserved)
                 {
-                    if (occupant.State == PieceState.HandoffToPhysics || occupant.State == PieceState.Shredding)
+                    if (occupant.State == PieceState.HandoffToPhysics ||
+                        occupant.State == PieceState.OpenFreefall ||
+                        occupant.State == PieceState.Shredding)
                         return true;
 
                     continue;
@@ -3443,6 +3473,7 @@ namespace GravityPuzzle
             }
 
             idleHintCoordinator.Tick(this, cachedEntranceTweenConfig, Time.deltaTime);
+            TickExitedFootprints();
 
             if (IsTimerActive && !IsTimerPaused)
             {
