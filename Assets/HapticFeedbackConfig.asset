@@ -25,14 +25,14 @@ MonoBehaviour:
   freezeActivated: {enabled: 1, type: 6, useCurve: 0, curveDurationMilliseconds: 90, curveIntensity: 1, curveSharpness: 0.5}
   impactCooldownMilliseconds: 0
   impactPriority: 3
-  shredderTick: {enabled: 1, type: 0, useCurve: 1, curveDurationMilliseconds: 30, curveIntensity: 0.25, curveSharpness: 0.8}
+  shredderTick: {enabled: 1, type: 0, useCurve: 1, curveDurationMilliseconds: 45, curveIntensity: 0.55, curveSharpness: 0.8}
   shredderTickIntervalMilliseconds: 90
   shredderTickPriority: 0
-  shredderPieceCompleted: {enabled: 1, type: 5, useCurve: 1, curveDurationMilliseconds: 60, curveIntensity: 0.4, curveSharpness: 0.6}
+  shredderPieceCompleted: {enabled: 1, type: 5, useCurve: 1, curveDurationMilliseconds: 80, curveIntensity: 0.65, curveSharpness: 0.6}
   shredderCompletionCooldownMilliseconds: 0
   shredderCompletionPriority: 2
   shredderComboResetMilliseconds: 2500
-  shredderComboMaxLevel: 6
+  shredderComboMaxLevel: 5
   shredderComboMaxIntensity: 1
   levelCompleted: {enabled: 1, type: 1, useCurve: 0, curveDurationMilliseconds: 60, curveIntensity: 1, curveSharpness: 0.6}
   levelFailed: {enabled: 1, type: 3, useCurve: 0, curveDurationMilliseconds: 60, curveIntensity: 1, curveSharpness: 0.6}
