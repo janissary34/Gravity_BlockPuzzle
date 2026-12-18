@@ -719,7 +719,10 @@ namespace GravityPuzzle
                 return;
 
             if (PrototypeBoard.Active?.BreakJointsForPiece(piece) > 0)
+            {
+                SoundFeedbackRuntime.SpringBroken();
                 PuzzleDragController.WakeUpGravity();
+            }
         }
 
         private void CompleteRocketImpact(PuzzlePiece piece, Vector3 piecePos, float targetY)

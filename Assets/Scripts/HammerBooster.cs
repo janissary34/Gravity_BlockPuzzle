@@ -739,7 +739,10 @@ namespace GravityPuzzle
                 return;
 
             if (board?.BreakJointsById(hammerJointIds) > 0)
+            {
+                SoundFeedbackRuntime.SpringBroken();
                 PuzzleDragController.WakeUpGravity();
+            }
             Color color = new Color(cell.color.r, cell.color.g, cell.color.b, 1f);
             LevelProgressManager manager = LevelProgressManager.Instance;
             if (manager != null)
