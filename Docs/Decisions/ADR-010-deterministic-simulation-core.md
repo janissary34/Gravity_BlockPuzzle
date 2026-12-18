@@ -50,7 +50,9 @@ different board.
     in shared columns, `PieceGridFallView` clamps its visual Y above the lower
     visual (`UpdateFallingVisualFloors`) and non-exiting settling holds wait
     with a timeout (`MaxOffBoardVisualWaitSeconds`) so visual queues never
-    overlap or deadlock;
+    overlap or deadlock; the floors come from `FallVisualFloorPlanner`, which also
+    counts held settling pieces and release-snap pieces as lower visuals and keeps
+    the falling members of one combined block rigid (presentation only);
   * an off-board freefall body that overlaps a lower off-board body is lifted
     only up to the first non-empty board cell above it; whatever overlap
     remains waits in place until the lower body moves away, so a block dropped

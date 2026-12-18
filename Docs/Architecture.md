@@ -70,7 +70,11 @@ board rules never consult `PieceGridFallView.IsAnimating` or off-board
 uses the same `TweenConfig` acceleration curve, keeping start speed bounded by
 adjacent falls in shared columns (`ResolveFallStartSpeedBounds`), while
 `PieceGridFallView.SetVisualFloorCenterY` prevents falling visuals from visually
-overlapping active off-board freefall/feed bodies or slower falls below them;
+overlapping active off-board freefall/feed bodies, slower falls, held settling
+pieces and release-snap pieces below them. `FallVisualFloorPlanner` (plain C#,
+`Presentation/Views`) computes those floors in one bottom-up pass per tick and moves
+the falling members of a combined block as one rigid body (the largest offset any
+member needs, no member floors another);
 non-exiting settling holds expire on a visual timeout (`MaxOffBoardVisualWaitSeconds`)
 so presentation queues never deadlock, and dragging across any fall or hold
 clears the clamp and finishes it at once (`FinishFallsCrossingSelection`).

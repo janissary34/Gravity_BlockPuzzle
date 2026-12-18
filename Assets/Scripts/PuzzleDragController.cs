@@ -55,7 +55,13 @@ namespace GravityPuzzle
         private readonly Dictionary<int, int> coalescedMoveIndexByPieceId = new Dictionary<int, int>(32);
         private readonly Dictionary<PuzzlePiece, MapExitEvent> pendingVisualMapExits = new Dictionary<PuzzlePiece, MapExitEvent>(16);
         private readonly List<PuzzlePiece> directMapExitPieces = new List<PuzzlePiece>(16);
-        private readonly List<PuzzlePiece> fallingVisualSortBuffer = new List<PuzzlePiece>(16);
+        private readonly FallVisualFloorPlanner floorPlanner = new FallVisualFloorPlanner();
+        private readonly List<FallVisualBody> floorPlanBodies = new List<FallVisualBody>(16);
+        private readonly List<FallVisualFloor> floorPlanResults = new List<FallVisualFloor>(16);
+        private readonly List<PuzzlePiece> floorPlanPieces = new List<PuzzlePiece>(16);
+        private readonly List<PieceModel> floorPlanModels = new List<PieceModel>(16);
+        private readonly List<PuzzlePiece> floorPlanGroupBuffer = new List<PuzzlePiece>(8);
+        private IFallColumnOverlap floorPlanColumns;
         private readonly List<HeldOffBoardVisualEntry> pendingOffBoardSettlingHolds = new List<HeldOffBoardVisualEntry>(8);
         private const float MaxOffBoardVisualWaitSeconds = 2.5f;
         // Release-snap members whose gravity landing differs from their snap
@@ -101,7 +107,6 @@ namespace GravityPuzzle
         private int activeFingerId = -1;
         private const float FallSweepWorldEpsilon = .001f;
         private const float FallSweepRowEpsilon = .01f;
-        private const float FallSpeedMatchEpsilon = .001f;
         public static PuzzleDragController Instance { get; private set; }
         public bool IsInteractingOrSettling =>
             selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null ||
@@ -436,7 +441,7 @@ namespace GravityPuzzle
             coalescedMoveIndexByPieceId.Clear();
             pendingVisualMapExits.Clear();
             directMapExitPieces.Clear();
-            fallingVisualSortBuffer.Clear();
+            ClearFloorPlanBodies();
             pendingOffBoardSettlingHolds.Clear();
             releaseFollowUpFalls.Clear();
 
@@ -546,6 +551,9 @@ namespace GravityPuzzle
             }
         }
 
+        // Presentation only. Plans the lowest visual centre of every falling piece so it
+        // never passes through a lower fall, a held or snapping piece, or an off-board
+        // body, and combined members move as one rigid body (FallVisualFloorPlanner).
         private void UpdateFallingVisualFloors()
         {
             if (gridFallingPieces.Count == 0)
@@ -557,90 +565,111 @@ namespace GravityPuzzle
             if (snapshot == null || level == null)
                 return;
 
-            fallingVisualSortBuffer.Clear();
+            ClearFloorPlanBodies();
+            BlockShredder shredder = BlockShredder.Instance;
             for (int index = 0; index < gridFallingPieces.Count; index++)
             {
                 PuzzlePiece falling = gridFallingPieces[index];
                 if (falling != null && falling.GridFallView != null && falling.GridFallView.IsAnimating)
-                    fallingVisualSortBuffer.Add(falling);
+                    TryAddFloorPlanBody(board, snapshot, level, shredder, falling, isFalling: true);
             }
 
-            if (fallingVisualSortBuffer.Count == 0)
+            if (floorPlanBodies.Count == 0)
                 return;
 
-            // Process lowest visual pieces first so upper falls stack on lower ones.
-            for (int i = 1; i < fallingVisualSortBuffer.Count; i++)
-            {
-                PuzzlePiece key = fallingVisualSortBuffer[i];
-                float keyMinY = key.TryGetActiveCellVerticalExtents(out float minY, out _) ? minY : key.transform.position.y;
-                int j = i - 1;
-                while (j >= 0)
-                {
-                    PuzzlePiece prev = fallingVisualSortBuffer[j];
-                    float prevMinY = prev.TryGetActiveCellVerticalExtents(out float pMinY, out _) ? pMinY : prev.transform.position.y;
-                    if (prevMinY <= keyMinY)
-                        break;
-                    fallingVisualSortBuffer[j + 1] = prev;
-                    j--;
-                }
-                fallingVisualSortBuffer[j + 1] = key;
-            }
+            // Pieces that are not falling but still show above their committed cells are floors too.
+            for (int index = 0; index < pendingOffBoardSettlingHolds.Count; index++)
+                TryAddFloorPlanBody(board, snapshot, level, shredder, pendingOffBoardSettlingHolds[index].Piece, isFalling: false);
+            for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
+                TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPieces[index], isFalling: false);
+            TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPiece, isFalling: false);
 
-            BlockShredder shredder = BlockShredder.Instance;
-            for (int i = 0; i < fallingVisualSortBuffer.Count; i++)
+            floorPlanColumns ??= new FloorPlanColumnOverlap(floorPlanModels);
+            floorPlanner.Plan(floorPlanBodies, floorPlanColumns, floorPlanResults);
+            for (int index = 0; index < floorPlanBodies.Count; index++)
             {
-                PuzzlePiece piece = fallingVisualSortBuffer[i];
-                if (!snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model) ||
-                    !piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
-                {
+                if (!floorPlanBodies[index].IsFalling)
                     continue;
-                }
 
-                float floorBottomY = float.NegativeInfinity;
-                if (shredder != null &&
-                    shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY))
-                {
-                    floorBottomY = offBoardTopY;
-                }
-
-                for (int lowerIndex = 0; lowerIndex < i; lowerIndex++)
-                {
-                    PuzzlePiece lower = fallingVisualSortBuffer[lowerIndex];
-                    if (lower == null ||
-                        !snapshot.TryGetPiece(lower.SourcePieceId, out PieceModel lowerModel) ||
-                        !DoModelsShareAnyColumn(lowerModel, model) ||
-                        !lower.TryGetActiveCellVerticalExtents(out float lowerMinY, out float lowerMaxY))
-                    {
-                        continue;
-                    }
-
-                    if (lowerMinY >= pieceMinY - 0.01f)
-                        continue;
-
-                    // Grid falls share one acceleration curve, so an unclamped lower fall
-                    // at least as fast as this one can never be caught. Its top is sampled
-                    // here at the fixed step while tweens advance every frame; using it as
-                    // a floor would hold this piece one step behind and open a mid-air gap.
-                    if (!lower.GridFallView.HasVisualFloor &&
-                        lower.GridFallView.CurrentFallSpeed >=
-                        piece.GridFallView.CurrentFallSpeed - FallSpeedMatchEpsilon)
-                    {
-                        continue;
-                    }
-
-                    floorBottomY = Mathf.Max(floorBottomY, lowerMaxY);
-                }
-
-                Vector2 targetPos = AnchorToWorld(level, model, model.Anchor);
-                float pivotAboveBottom = piece.transform.position.y - pieceMinY;
-                float minCenterY = floorBottomY + pivotAboveBottom;
-                if (floorBottomY > float.NegativeInfinity && minCenterY > targetPos.y + 0.001f)
-                    piece.GridFallView.SetVisualFloorCenterY(minCenterY);
+                PieceGridFallView view = floorPlanPieces[index].GridFallView;
+                FallVisualFloor floor = floorPlanResults[index];
+                if (floor.HasFloor)
+                    view.SetVisualFloorCenterY(floor.CenterY);
                 else
-                    piece.GridFallView.ClearVisualFloor();
+                    view.ClearVisualFloor();
             }
 
-            fallingVisualSortBuffer.Clear();
+            ClearFloorPlanBodies();
+        }
+
+        private void ClearFloorPlanBodies()
+        {
+            floorPlanBodies.Clear();
+            floorPlanPieces.Clear();
+            floorPlanModels.Clear();
+            floorPlanResults.Clear();
+        }
+
+        private void TryAddFloorPlanBody(
+            PrototypeBoard board,
+            LevelBoardSnapshot snapshot,
+            GravityLevelDefinition level,
+            BlockShredder shredder,
+            PuzzlePiece piece,
+            bool isFalling)
+        {
+            if (piece == null || floorPlanPieces.Contains(piece) ||
+                !snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model) ||
+                !piece.TryGetActiveCellVerticalExtents(out float minY, out float maxY))
+            {
+                return;
+            }
+
+            float offBoardTopY = float.NegativeInfinity;
+            if (isFalling && shredder != null &&
+                shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float highestTopY))
+            {
+                offBoardTopY = highestTopY;
+            }
+
+            board.CollectJointGroupPieces(piece, floorPlanGroupBuffer);
+            int groupId = piece.SourcePieceId;
+            for (int index = 0; index < floorPlanGroupBuffer.Count; index++)
+            {
+                PuzzlePiece member = floorPlanGroupBuffer[index];
+                if (member != null && member.SourcePieceId < groupId)
+                    groupId = member.SourcePieceId;
+            }
+
+            floorPlanGroupBuffer.Clear();
+            floorPlanBodies.Add(new FallVisualBody
+            {
+                GroupId = groupId,
+                IsFalling = isFalling,
+                CenterY = piece.transform.position.y,
+                TargetCenterY = AnchorToWorld(level, model, model.Anchor).y,
+                MinY = minY,
+                MaxY = maxY,
+                Speed = isFalling ? piece.GridFallView.CurrentFallSpeed : 0f,
+                OffBoardTopY = offBoardTopY,
+            });
+            floorPlanPieces.Add(piece);
+            floorPlanModels.Add(model);
+        }
+
+        private sealed class FloorPlanColumnOverlap : IFallColumnOverlap
+        {
+            private readonly List<PieceModel> models;
+
+            public FloorPlanColumnOverlap(List<PieceModel> models)
+            {
+                this.models = models;
+            }
+
+            public bool SharesColumn(int bodyIndexA, int bodyIndexB)
+            {
+                return DoModelsShareAnyColumn(models[bodyIndexA], models[bodyIndexB]);
+            }
         }
 
         private static bool DoModelsShareAnyColumn(PieceModel a, PieceModel b)
