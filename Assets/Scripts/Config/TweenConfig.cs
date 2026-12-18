@@ -254,10 +254,6 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float freezeAtmoFadeOutDuration = .70f;
 
         [Header("Locked Tap Feedback")]
-        [Tooltip("Total duration (seconds) of the IdleHint-style highlight breath on linked Key/Scissor pieces when tapping a locked piece.")]
-        [Min(.05f)] [SerializeField] private float lockedSourceHighlightDuration = .45f;
-        [Tooltip("Peak shimmer/outline intensity (fraction, lower than IdleHintTintStrength) on linked Key/Scissor pieces when tapping a locked piece.")]
-        [Range(0f, 1f)] [SerializeField] private float lockedSourceHighlightStrength = .04f;
         [Tooltip("Scale multiplier applied to the Ice counter text when tapping a frozen piece.")]
         [Min(1f)] [SerializeField] private float lockedIceCounterPulseScale = 1.08f;
         [Tooltip("Total duration (seconds) of the Ice counter pulse when tapping a frozen piece.")]
@@ -463,8 +459,6 @@ namespace GravityPuzzle.Config
         public float IdleHintTintStrength => Mathf.Clamp01(idleHintTintStrength);
         public float IdleHintScaleMultiplier => Mathf.Max(1f, idleHintScaleMultiplier);
         public float IdleHintButtonScaleMultiplier => Mathf.Max(1f, idleHintButtonScaleMultiplier);
-        public float LockedSourceHighlightDuration => Mathf.Max(.05f, lockedSourceHighlightDuration);
-        public float LockedSourceHighlightStrength => Mathf.Clamp01(lockedSourceHighlightStrength);
         public float LockedIceCounterPulseScale => Mathf.Max(1f, lockedIceCounterPulseScale);
         public float LockedIceCounterPulseDuration => Mathf.Max(.05f, lockedIceCounterPulseDuration);
         public float LockedTapCooldownSeconds => Mathf.Max(0f, lockedTapCooldownSeconds);

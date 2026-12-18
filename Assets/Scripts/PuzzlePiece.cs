@@ -2013,7 +2013,7 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Plays one idle-hint-style highlight breath on this Key or Scissor piece
+        /// Plays one breath of the idle-hint highlight (same tint, outline, scale and timing) on this Key or Scissor piece
         /// when the player taps a Lock or Rope piece that depends on it.
         /// </summary>
         public void PlayUnlockSourcePulse(TweenConfig tweenConfig = null)
@@ -2028,13 +2028,13 @@ namespace GravityPuzzle
             TweenConfig resolvedConfig = tweenConfig != null ? tweenConfig : (GridFallView != null ? GridFallView.Config : null);
             unlockPulseConfig = resolvedConfig;
             CacheIdleHintMaterialBaseValues();
-            float totalDuration = resolvedConfig != null
-                ? resolvedConfig.LockedSourceHighlightDuration
-                : .45f;
+            float halfDuration = resolvedConfig != null
+                ? resolvedConfig.IdleHintPulseHalfDuration
+                : DefaultIdleHintPulseHalfDuration;
             isUnlockPulseActive = true;
             unlockPulseProgress = 0f;
             unlockPulseTween = DOTween
-                .To(unlockPulseGetter, unlockPulseSetter, 1f, totalDuration * .5f)
+                .To(unlockPulseGetter, unlockPulseSetter, 1f, halfDuration)
                 .SetEase(Ease.InOutSine)
                 .SetLoops(2, LoopType.Yoyo)
                 .SetLink(gameObject, LinkBehaviour.KillOnDisable)
@@ -2069,10 +2069,7 @@ namespace GravityPuzzle
             if (isIdleHintHighlighted || isSelected || IsShredderInteractionLocked)
                 return;
 
-            float strength = unlockPulseConfig != null
-                ? unlockPulseConfig.LockedSourceHighlightStrength
-                : .04f;
-            ApplyHintVisualState(progress, unlockPulseConfig, strength);
+            ApplyHintVisualState(progress, unlockPulseConfig);
         }
 
         public void PlayRejectShake()
@@ -2360,7 +2357,7 @@ namespace GravityPuzzle
                 TweenConfig activeHintConfig = isIdleHintHighlighted ? idleHintConfig : unlockPulseConfig;
                 float activeHintProgress = isIdleHintHighlighted
                     ? idleHintProgress
-                    : unlockPulseProgress * .5f;
+                    : unlockPulseProgress;
                 Color glowColor = activeHintConfig != null ? activeHintConfig.IdleHintGlowColor : DefaultIdleHintGlowColor;
                 glowColor.a *= IdleHintOutlineAlpha;
                 outlineWidth = Mathf.Lerp(restingOutlineWidth, selectedOutlineWidth * IdleHintOutlineWidthFactor, activeHintProgress);
