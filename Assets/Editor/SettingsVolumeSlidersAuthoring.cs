@@ -180,7 +180,7 @@ namespace GravityPuzzle.Editor
         private static void Anchor(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
         {
             rect.anchorMin = rect.anchorMax = anchor;
-            rect.pivot = new Vector2(anchor.x == 0f ? 0.5f : 0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
         }
