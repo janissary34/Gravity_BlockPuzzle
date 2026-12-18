@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using GravityPuzzle.Gameplay.Pieces;
 
@@ -9,6 +10,11 @@ namespace GravityPuzzle.Core.Grid
 
         private readonly GridCellState[,] cellStates;
         private readonly int[,] occupantIds;
+        // Group placement stamps each target cell with the current generation,
+        // so duplicate detection is one lookup per cell instead of a rescan of
+        // every earlier cell. Bumping the generation invalidates all stamps.
+        private readonly int[,] duplicateStamps;
+        private int duplicateGeneration;
 
         public int Columns { get; }
         public int Rows { get; }
@@ -19,6 +25,7 @@ namespace GravityPuzzle.Core.Grid
             Rows = rows;
             cellStates = new GridCellState[columns, rows];
             occupantIds = new int[columns, rows];
+            duplicateStamps = new int[columns, rows];
         }
 
         public bool IsInside(GridCoordinate coordinate)
@@ -322,6 +329,7 @@ namespace GravityPuzzle.Core.Grid
                     default);
             }
 
+            BeginDuplicateGeneration();
             for (int pieceIndex = 0; pieceIndex < pieces.Count; pieceIndex++)
             {
                 PieceModel piece = pieces[pieceIndex];
@@ -347,12 +355,7 @@ namespace GravityPuzzle.Core.Grid
                             default);
                     }
 
-                    if (TargetCoordinateIsDuplicated(
-                            pieces,
-                            targetAnchors,
-                            pieceIndex,
-                            localIndex,
-                            coordinate))
+                    if (duplicateStamps[coordinate.X, coordinate.Y] == duplicateGeneration)
                     {
                         return GridPlacementResult.Failure(
                             GridPlacementFailureReason.DuplicateCell,
@@ -360,6 +363,8 @@ namespace GravityPuzzle.Core.Grid
                             GridCellState.Empty,
                             default);
                     }
+
+                    duplicateStamps[coordinate.X, coordinate.Y] = duplicateGeneration;
 
                     GridCellState state = cellStates[coordinate.X, coordinate.Y];
                     if (state == GridCellState.Empty)
@@ -487,31 +492,15 @@ namespace GravityPuzzle.Core.Grid
             return false;
         }
 
-        private static bool TargetCoordinateIsDuplicated(
-            IReadOnlyList<PieceModel> pieces,
-            IReadOnlyList<GridCoordinate> targetAnchors,
-            int pieceIndex,
-            int localIndex,
-            GridCoordinate coordinate)
+        private void BeginDuplicateGeneration()
         {
-            for (int previousPieceIndex = 0; previousPieceIndex <= pieceIndex; previousPieceIndex++)
+            if (duplicateGeneration == int.MaxValue)
             {
-                PieceModel previousPiece = pieces[previousPieceIndex];
-                int localCellCount = previousPiece.LocalCells.Count;
-                if (previousPieceIndex == pieceIndex)
-                    localCellCount = localIndex;
-
-                for (int previousLocalIndex = 0; previousLocalIndex < localCellCount; previousLocalIndex++)
-                {
-                    if (coordinate.Equals(targetAnchors[previousPieceIndex].Offset(
-                            previousPiece.LocalCells[previousLocalIndex])))
-                    {
-                        return true;
-                    }
-                }
+                Array.Clear(duplicateStamps, 0, duplicateStamps.Length);
+                duplicateGeneration = 0;
             }
 
-            return false;
+            duplicateGeneration++;
         }
 
         private static GridPlacementFailureReason FailureReasonFor(GridCellState state)
