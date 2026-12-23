@@ -80,6 +80,22 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void TrappedPiece_IsNamedWithItsPlace()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 3);
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("bar", 0, 4, 3));
+
+            using (LevelSolverBatch batch = Run(new List<LevelSolverEntry> { new LevelSolverEntry(1, level) }, new SolverOptions()))
+            {
+                Assert.That(LevelSolverReportText.DescribeStatus(batch.GetResult(0)), Is.EqualTo("No solution"));
+                Assert.That(
+                    LevelSolverReportText.CollectNotes(batch.GetEntry(0), batch.GetResult(0)).Single(),
+                    Is.EqualTo("Certain: the walls never let bar (column 1, row 2) reach the shredder"));
+            }
+        }
+
+        [Test]
         public void StoppedScan_KeepsNoHalfAnswers()
         {
             GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(SequencePath);

@@ -11,6 +11,12 @@ namespace GravityPuzzle.Core.Simulation.Solver
         /// <summary>Every reachable board was visited and none is a win.</summary>
         UnsolvableExhausted,
 
+        /// <summary>
+        /// The walls alone keep a piece from ever reaching the shredder, see
+        /// <see cref="SolveReport.TrappedSlots"/>. This one is certain.
+        /// </summary>
+        UnsolvableTrappedPiece,
+
         /// <summary>The budget ran out first: nothing is known about the level.</summary>
         BudgetExceeded,
 
@@ -61,6 +67,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
 
         /// <summary>Why the level is invalid; empty otherwise.</summary>
         public string Detail { get; }
+
+        /// <summary>The trapped piece and everything joined to it.</summary>
+        public IReadOnlyList<int> TrappedSlots { get; internal set; } = Array.Empty<int>();
         public SolveMethod Method { get; internal set; }
         public IReadOnlyList<SolverMove> Moves { get; internal set; } = Array.Empty<SolverMove>();
         public IReadOnlyList<BombExit> BombExits { get; internal set; } = Array.Empty<BombExit>();

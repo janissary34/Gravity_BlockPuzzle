@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.Simulation.Solver;
 
@@ -28,6 +30,7 @@ namespace GravityPuzzle.Editor
                 case SolveStatus.Solved:
                     return "Solvable";
                 case SolveStatus.UnsolvableExhausted:
+                case SolveStatus.UnsolvableTrappedPiece:
                     return "No solution";
                 case SolveStatus.InvalidLevel:
                     return "Invalid level";
@@ -54,6 +57,9 @@ namespace GravityPuzzle.Editor
                 case SolveStatus.InvalidLevel:
                     notes.Add(report.Detail);
                     return notes;
+                case SolveStatus.UnsolvableTrappedPiece:
+                    notes.Add($"Certain: the walls never let {DescribePieces(entry.Data, report.TrappedSlots)} reach the shredder");
+                    return notes;
                 case SolveStatus.BudgetExceeded:
                     notes.Add("Board budget ran out: this says nothing about the level");
                     return notes;
@@ -73,6 +79,41 @@ namespace GravityPuzzle.Editor
             return notes;
         }
 
+        private static string DescribePieces(HeadlessLevelData level, IReadOnlyList<int> slots)
+        {
+            List<string> names = new List<string>();
+            for (int index = 0; index < slots.Count; index++)
+            {
+                GridCoordinate corner = GetCorner(level.Pieces[slots[index]]);
+                names.Add(Format(
+                    "{0} (column {1:0.##}, row {2:0.##})",
+                    level.Pieces[slots[index]].Name,
+                    ToBlock(level, corner.X + level.Pieces[slots[index]].Anchor.X),
+                    ToBlock(level, corner.Y + level.Pieces[slots[index]].Anchor.Y)));
+            }
+
+            return string.Join(" + ", names);
+        }
+
+        /// <summary>Lower-left cell of the piece, relative to its anchor.</summary>
+        private static GridCoordinate GetCorner(HeadlessPieceData piece)
+        {
+            int minX = int.MaxValue;
+            int minY = int.MaxValue;
+            for (int cell = 0; cell < piece.LocalCells.Count; cell++)
+            {
+                minX = Math.Min(minX, piece.LocalCells[cell].X);
+                minY = Math.Min(minY, piece.LocalCells[cell].Y);
+            }
+
+            return new GridCoordinate(minX, minY);
+        }
+
+        private static float ToBlock(HeadlessLevelData level, int fine)
+        {
+            return (float)fine / level.Subdivisions + 1f;
+        }
+
         /// <summary>One line per drag, in blocks from the lower-left corner, counted from 1.</summary>
         public static List<string> DescribeMoves(HeadlessLevelData level, SolveReport report)
         {
@@ -80,25 +121,16 @@ namespace GravityPuzzle.Editor
             for (int index = 0; index < report.Moves.Count; index++)
             {
                 SolverMove move = report.Moves[index];
-                float subdivisions = level.Subdivisions;
                 HeadlessPieceData piece = level.Pieces[move.PieceSlot];
-                int minX = int.MaxValue;
-                int minY = int.MaxValue;
-                for (int cell = 0; cell < piece.LocalCells.Count; cell++)
-                {
-                    minX = System.Math.Min(minX, piece.LocalCells[cell].X);
-                    minY = System.Math.Min(minY, piece.LocalCells[cell].Y);
-                }
-
-                lines.Add(string.Format(
-                    CultureInfo.InvariantCulture,
+                GridCoordinate corner = GetCorner(piece);
+                lines.Add(Format(
                     "{0}. {1}: column {2:0.##}, row {3:0.##} to column {4:0.##}, row {5:0.##}",
                     index + 1,
                     piece.Name,
-                    (move.Start.X + minX) / subdivisions + 1f,
-                    (move.Start.Y + minY) / subdivisions + 1f,
-                    (move.Target.X + minX) / subdivisions + 1f,
-                    (move.Target.Y + minY) / subdivisions + 1f));
+                    ToBlock(level, move.Start.X + corner.X),
+                    ToBlock(level, move.Start.Y + corner.Y),
+                    ToBlock(level, move.Target.X + corner.X),
+                    ToBlock(level, move.Target.Y + corner.Y)));
             }
 
             return lines;

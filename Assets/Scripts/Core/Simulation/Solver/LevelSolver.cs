@@ -63,6 +63,10 @@ namespace GravityPuzzle.Core.Simulation.Solver
             if (issues.Count > 0)
                 return new SolveReport(SolveStatus.InvalidLevel, $"{issues.Count} piece(s) do not fit the opening board.");
 
+            List<int> trapped = new SolverEscapeCheck(board.Level).FindTrappedPieces();
+            if (trapped != null)
+                return new SolveReport(SolveStatus.UnsolvableTrappedPiece) { TrappedSlots = trapped };
+
             List<MapExitEvent> openingExits = new List<MapExitEvent>();
             board.Simulator.Settle(new List<GridGravityMove>(), openingExits, out bool hitLimit);
             if (hitLimit)

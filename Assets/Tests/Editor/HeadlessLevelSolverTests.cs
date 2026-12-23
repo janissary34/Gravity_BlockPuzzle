@@ -107,13 +107,39 @@ namespace GravityPuzzle.Tests.Editor
         {
             GravityLevelDefinition level = CreateShelf(4);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 4));
-            level.pieces.Add(HeadlessTestLevels.CreateBlock("too-wide", 0, 8, 2));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("no-key", 4, 4, "missing"));
 
             SolveReport report = Solve(level);
 
             Assert.That(report.Status, Is.EqualTo(SolveStatus.UnsolvableExhausted));
             Assert.That(report.Moves, Is.Empty);
             Assert.That(report.ExpandedCount, Is.EqualTo(report.VisitedCount));
+        }
+
+        [Test]
+        public void PieceTheWallsNeverLetOut_IsNamed()
+        {
+            GravityLevelDefinition level = CreateShelf(4);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("too-wide", 0, 8, 2));
+
+            SolveReport report = Solve(level);
+
+            Assert.That(report.Status, Is.EqualTo(SolveStatus.UnsolvableTrappedPiece));
+            Assert.That(report.TrappedSlots, Is.EqualTo(new[] { 1 }));
+        }
+
+        [Test]
+        public void CombinedBlock_IsNotTrapped_WhenOneMemberCanLeaveAndFreeIt()
+        {
+            // As one block they are too wide for the opening; "foot" reaches
+            // the shredder first and leaves "arm" behind on its own.
+            GravityLevelDefinition level = CreateShelf(4);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("arm", 4, 8));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("foot", 8, 4, 1, 2));
+            HeadlessTestLevels.AddJoint(level, "arm", "foot");
+
+            Assert.That(SolveAndReplay(level).Moves.Count, Is.EqualTo(2));
         }
 
         [Test]
