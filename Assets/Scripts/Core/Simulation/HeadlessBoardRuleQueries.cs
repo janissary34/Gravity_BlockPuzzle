@@ -25,17 +25,18 @@ namespace GravityPuzzle.Core.Simulation
         /// </summary>
         public bool CanBeginInteraction(PieceModel piece)
         {
-            return piece != null && piece.IsOnBoard && piece.State == PieceState.Placed;
+            return piece != null && piece.IsOnBoard && piece.State == PieceState.Placed &&
+                   !state.IsMovementLocked(piece.Id);
         }
 
         public bool CanParticipateInGravity(PieceModel piece)
         {
-            return piece != null;
+            return piece != null && !state.IsMovementLocked(piece.Id);
         }
 
         public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor)
         {
-            return piece != null;
+            return piece != null && !state.IsMovementLocked(piece.Id);
         }
 
         /// <summary>
@@ -69,6 +70,11 @@ namespace GravityPuzzle.Core.Simulation
         {
         }
 
+        /// <summary>
+        /// Counters advance at the exit itself, so thawed ice joins the same
+        /// cascade. The game thaws ice later, when the piece reaches the
+        /// cutter; the difference is a solver decision (Docs/SolverPlan.md).
+        /// </summary>
         public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)
         {
             state.DestroyedPieceCount++;

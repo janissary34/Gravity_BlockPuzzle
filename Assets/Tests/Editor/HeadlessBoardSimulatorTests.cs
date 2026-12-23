@@ -52,6 +52,67 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void Ice_ThawsInsideTheSameCascade_AndLeavesInTurn()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("first", 0, 0));
+            PieceDefinition ice = HeadlessTestLevels.CreateBlock("ice", 4, 0);
+            ice.frozenMoveCount = 1;
+            level.pieces.Add(ice);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("last", 8, 0));
+            Run run = new Run(level);
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("ice")), Is.False);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "first", "ice", "last" }),
+                "Ice thaws at the exit itself, so the lower id leaves before the last piece.");
+        }
+
+        [Test]
+        public void Ice_HoldsUntilItsCountIsReached_OnAnyBlockType()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 0));
+            PieceDefinition bomb = HeadlessTestLevels.CreateBlock("frozen-bomb", 4, 8);
+            bomb.specialBlockType = PieceSpecialBlockType.Bomb;
+            bomb.frozenMoveCount = 2;
+            level.pieces.Add(bomb);
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "free" }));
+            Assert.That(run.Find("frozen-bomb").Anchor, Is.EqualTo(new GridCoordinate(4, 8)), "Frozen pieces do not fall.");
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("frozen-bomb")), Is.False);
+        }
+
+        [Test]
+        public void LockedMember_HoldsItsWholeGroup_ButAFreeMemberStillExitsAlone()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("held", 0, 8));
+            PieceDefinition ice = HeadlessTestLevels.CreateBlock("ice", 4, 8);
+            ice.frozenMoveCount = 5;
+            level.pieces.Add(ice);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("at-exit", 8, 0));
+            PieceDefinition secondIce = HeadlessTestLevels.CreateBlock("second-ice", 12, 0);
+            secondIce.frozenMoveCount = 5;
+            level.pieces.Add(secondIce);
+            HeadlessTestLevels.AddJoint(level, "held", "ice");
+            HeadlessTestLevels.AddJoint(level, "at-exit", "second-ice");
+            Run run = new Run(level);
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("held")), Is.False, "One frozen member locks the drag.");
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "at-exit" }), "Exit admission is per member.");
+            Assert.That(run.Find("held").Anchor, Is.EqualTo(new GridCoordinate(0, 8)), "The frozen member holds the group up.");
+        }
+
+        [Test]
         public void PlainCampaignLevels_SettleOnceAndStayAtRest()
         {
             int plainLevels = 0;

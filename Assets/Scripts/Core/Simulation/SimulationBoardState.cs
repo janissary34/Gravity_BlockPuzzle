@@ -76,6 +76,12 @@ namespace GravityPuzzle.Core.Simulation
             return Level.Pieces[slotByPieceId[pieceId]];
         }
 
+        /// <summary>True while ice keeps this piece from moving.</summary>
+        public bool IsMovementLocked(int pieceId)
+        {
+            return DestroyedPieceCount < GetPieceData(pieceId).IceCount;
+        }
+
         private List<PieceJointGraph.Joint> CollectBoardJoints()
         {
             List<PieceJointGraph.Joint> joints = new List<PieceJointGraph.Joint>();
