@@ -117,6 +117,12 @@ namespace GravityPuzzle.Tests.PlayMode
         [UnityTest, Timeout(TimeoutMilliseconds)]
         public IEnumerator RopeSolution_WinsTheGame() => PlaySolution("Level81", "unlocked=[1-9].*won=True");
 
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator BoxSolution_WinsTheGame() => PlaySolution("Level33", "boxContent=[1-9].*won=True");
+
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator ElevatorSolution_WinsTheGame() => PlaySolution("Level48", "elevatorContent=[1-9].*won=True");
+
         private static MethodInfo FindDriverMethod(string name)
         {
             return Type
