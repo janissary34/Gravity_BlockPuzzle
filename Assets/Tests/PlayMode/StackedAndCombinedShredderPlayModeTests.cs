@@ -491,6 +491,9 @@ namespace GravityPuzzle.Tests.PlayMode
         public IEnumerator BlockDroppedIntoShredderQueueUnderObstacle_NeverRisesIntoObstacle()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);
+            // The footprint reservation (ADR-011) refuses this drop. Switched off, the
+            // presentation clamp alone must still keep the queued body out of the bar.
+            SetField(sim.shredderConfig, "reserveExitedFootprint", false);
             object grid = Activator.CreateInstance(GridType, 16, 24);
 
             // Level 25 shape: an obstacle bar at row 3 (fine Y 12..15) roofs a

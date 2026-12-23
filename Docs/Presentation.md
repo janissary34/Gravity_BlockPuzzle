@@ -178,8 +178,9 @@ continuously across the final-10-second window without silent gaps, ramping volu
   albedo `_Color` (or soft `SpriteRenderer.color` lift on fallback renderers), gently pulses the piece
   outline, and breathes via `PieceLiftView.SetIdleHintScale`, clearing all property blocks and tweens on
   hide/despawn/disable. Touching or dragging a movable piece (or using an
-  available booster) immediately clears and resets the timer; tapping empty space or immovable/locked/trapped
-  pieces does not reset the inactivity timer.
+  available booster) immediately clears and resets the timer; tapping empty space or a trapped
+  piece does not reset the inactivity timer. Tapping a movement-locked block (Ice, Rope, Lock) counts as the
+  first player action: it starts the level timer, which disarms the hint.
 - **Win Panel & Confetti**: `FullscreenSuccess.prefab` uses `PanelEntrancePresentation` in
   `SequentialScale` mode (`LevelText (TMP)` -> `GoodJob` -> `Coin` -> `Claim_btn` -> optional
   `x2_add_btn`), staggering active entries by `ModalPanelSequenceDelay` without dead intervals and enabling button pulse

@@ -27,7 +27,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private static readonly Type TweenConfigType = Type.GetType("GravityPuzzle.Config.TweenConfig, Assembly-CSharp");
 
         [UnityTest]
-        public IEnumerator PreMove_EmptySpaceAndImmovablePieceTaps_DoNotResetIdleTimer()
+        public IEnumerator PreMove_EmptySpaceAndTrappedPieceTaps_DoNotResetIdleTimer()
         {
             IdleHintPlayModeFixture fixture = new IdleHintPlayModeFixture();
             try
@@ -60,10 +60,6 @@ namespace GravityPuzzle.Tests.PlayMode
                 fixture.TapWorldCell(4, 12);
                 Assert.That(fixture.IdleHintElapsed, Is.GreaterThanOrEqualTo(elapsedBeforeTaps));
 
-                // Tap frozen piece (12, 0) -> must NOT reset timer.
-                fixture.TapWorldCell(12, 0);
-                Assert.That(fixture.IdleHintElapsed, Is.GreaterThanOrEqualTo(elapsedBeforeTaps));
-
                 // Tap trapped piece (0, 0) -> must NOT reset timer.
                 fixture.TapWorldCell(0, 0);
                 fixture.ReleaseDrag();
@@ -76,6 +72,36 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(fixture.IsPieceHighlighted(movable.piece), Is.True);
                 Assert.That(fixture.IsPieceHighlighted(trapped.piece), Is.False);
                 Assert.That(fixture.IsPieceHighlighted(locked.piece), Is.False);
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TappingFrozenPiece_StartsLevelTimerAndDisarmsHint()
+        {
+            IdleHintPlayModeFixture fixture = new IdleHintPlayModeFixture();
+            try
+            {
+                fixture.Create(columns: 4, rows: 4, subdivisions: 4, earlyIdleDelay: 1.0f);
+                var frozen = fixture.AddBlock(1, anchorX: 12, anchorY: 0, widthCells: 4, heightCells: 4);
+                fixture.SetPieceFrozen(frozen.piece, true);
+                var movable = fixture.AddBlock(2, anchorX: 4, anchorY: 0, widthCells: 4, heightCells: 4);
+                fixture.InitializeBoard();
+                yield return new WaitForSeconds(0.3f);
+                Assert.That(fixture.IsTimerStarted, Is.False);
+                Assert.That(fixture.IdleHintElapsed, Is.GreaterThan(0f));
+
+                // A locked-block tap is a real player action: the level starts, so the
+                // level-start hint is over.
+                fixture.TapWorldCell(12, 0);
+                Assert.That(fixture.IsTimerStarted, Is.True);
+
+                yield return new WaitForSeconds(1.15f);
+                Assert.That(fixture.IsIdleHintActive, Is.False);
+                Assert.That(fixture.IsPieceHighlighted(movable.piece), Is.False);
             }
             finally
             {
