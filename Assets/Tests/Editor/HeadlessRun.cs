@@ -64,6 +64,17 @@ namespace GravityPuzzle.Tests.Editor
             return null;
         }
 
+        public PieceModel FindSlot(int slot)
+        {
+            foreach (PieceModel piece in State.Snapshot.Pieces)
+            {
+                if (State.GetSlot(piece.Id) == slot)
+                    return piece;
+            }
+
+            return null;
+        }
+
         /// <summary>Drags by fine cells and releases, without the settle that follows the release.</summary>
         public bool TryDrag(string name, int fineX, int fineY)
         {

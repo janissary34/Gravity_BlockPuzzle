@@ -117,7 +117,7 @@ namespace GravityPuzzle.Tests.Editor
                     (restoredRun, spareRun) = (spareRun, restoredRun);
                     Assert.That(restored.Capture(), Is.EqualTo(before), $"{level.name} move {move}");
                     int slot = plain.Simulator.State.GetSlot(next.Piece.Id);
-                    PieceModel twin = FindSlot(restored, slot);
+                    PieceModel twin = restoredRun.FindSlot(slot);
 
                     bool moved = plainRun.TryDrag(next.Piece, next.FineX, next.FineY);
                     Assert.That(
@@ -141,17 +141,6 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             Assert.That(exits, Is.GreaterThan(50), "The scripts must reach the exit rules.");
-        }
-
-        private static PieceModel FindSlot(SolverBoard board, int slot)
-        {
-            foreach (PieceModel piece in board.Simulator.State.Snapshot.Pieces)
-            {
-                if (board.Simulator.State.GetSlot(piece.Id) == slot)
-                    return piece;
-            }
-
-            return null;
         }
 
         private static SolverBoard CreateBoard(GravityLevelDefinition level)
