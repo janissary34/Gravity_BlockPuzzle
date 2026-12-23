@@ -2,7 +2,7 @@
 
 Tarih: 2026-12-23 · Dal: `bugfix-work` · Bakılan son kod commit'i: `1b3215d2`
 
-Bu not, solver işini devralan ajan içindir. Tasarımın tamamı `Docs/SolverPlan.md` dosyasında; burada güncel durum, planın kodla uyuşmayan yerleri ve ilk adım var. Plan ile bu not çelişirse kodu kontrol et. Aşağıdaki "plan düzeltmeleri" koddan doğrulandı.
+Bu not, solver işini devralan ajan içindir. Tasarımın tamamı `Docs/SolverPlan.md` dosyasında; burada güncel durum, planın kodla uyuşmayan yerleri ve ilk adım var. Plan ile bu not çelişirse kodu kontrol et; buz ve kutu zamanlamasında ise 6. bölümdeki karar geçerlidir. 3. bölümdeki farklar koddan doğrulandı.
 
 ## 1. Durum
 
@@ -31,7 +31,9 @@ Tek öncü kod: `Assets/Tests/Editor/CampaignLevelDataTests.cs` içindeki `Campa
 
 `Docs/HANDOFF.md` 2026-12-15 tarihli ve bugfix bölümü eski. Oradaki `IsCellOccupiedByShredderQueue` planını **uygulama**; sorun ADR-010 ve ADR-011 ile başka yoldan çözüldü. Güncel bugfix kaydı: `Docs/BUGFIX_STATUS.md`.
 
-## 3. Plan düzeltmeleri
+## 3. Plan ile kod arasındaki farklar
+
+Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer satırlarda "Kodda olan" sütunu esas alınır.
 
 | Konu | Planda yazan | Kodda olan |
 |---|---|---|
@@ -65,18 +67,18 @@ Tek öncü kod: `Assets/Tests/Editor/CampaignLevelDataTests.cs` içindeki `Campa
 
 150.000 durum için yalnız bu çağrı Level93'te yaklaşık 39 saniye eder. Gerçek süre daha uzun olur, çünkü tekrar eden durumlar, erişim taraması ve kopyalama da maliyet ekler. Plandaki "level başına 5–10 saniye" hedefi bu yüzden yoğun level'larda gerçekçi değil. Unity Editor'ün Mono çalışma zamanındaki süre ölçülmedi. Aşama 8'den önce Editor'de ölç, bütçeyi ona göre belirle.
 
-## 6. Kullanıcıya sorulacak karar
+## 6. Karar: buz ve kutu zincir sırasında açılır
 
-**Ertelenen olayların sırası.** Kilit ve ip için onaylı kural (3A): ilk zincir durur, sonra açılır, sonra ikinci zincir çalışır. Buz ve kutu da oyunda zincirden sonra etkili oluyor, ama planda bu yazmıyor.
+Kullanıcı kararı (2026-12-23): buz ve kutu plandaki gibi kalır, kilit ve ip gibi zincir sonuna ertelenmez.
 
-Öneri: hepsini aynı döngüye koy.
+- **Buz:** Sayaç her map exit'te hemen artar. Eşiği dolan parça aynı `ResolveToRest` içinde düşebilir ve çıkabilir.
+- **Kutu:** Sayaç map exit'te hemen düşer; açılan satırların içeriği aynı zincirde tahtaya girer. Plan kutu içeriğinin anını açıkça yazmıyor, bu karar onu netleştirir.
+- **Kilit ve ip:** 3A değişmedi. Zincir durunca açılır, ardından ikinci zincir çalışır.
+- **Asansör:** Koddaki gibi `ResolveToRest` bittikten sonra değerlendirilir; açılan varsa yeniden çözülür.
 
-1. `ResolveToRest`
-2. Asansörleri değerlendir; açılan varsa 1'e dön
-3. Buz sayaçlarını, kutu içeriğini, kilitleri ve ipleri işle; değişen varsa 1'e dön
-4. Hiçbir şey değişmiyorsa hamle bitti
+Bilinen sonuç: oyunda buz ve kutu içeriği zincirden sonra etkili olduğu için, bu level'larda solver'ın tahtası oyundakinden farklı bitebilir. "Çözülebilir" ve "çözülemez" sonuçları bu yüzden kesin değildir; rapor buzlu ve kutulu level'larda bunu belirtmeli. Oyunun davranışı bu karar için değiştirilmeyecek.
 
-Oyunda 3. adımdaki olayların sırası animasyon sürelerine bağlı; solver'da tek ve sabit bir sıra seçilmeli. Bu model oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için "çözülemez" sonucu kesin kanıt değildir; raporda bu belirtilmeli.
+Solver ayrıca oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için "çözülemez" sonucu hiçbir level'da kesin kanıt değildir.
 
 ## 7. İlk adım: Aşama 5
 
@@ -88,7 +90,7 @@ Her adım ayrı commit, önce kırmızı test:
 4. Asansör (16 level), en son kutu (12 level). En riskli parça kutu.
 5. Frozen shredder kampanyada hiç kullanılmıyor; en sona bırak.
 
-Bitti ölçütü `SolverPlan.md` Aşama 5'te. Ek olarak en az bir buzlu, bir kilitli, bir kutulu ve bir asansörlü level'da aynı hamle dizisi hem oyunda hem sahnesiz çalıştırılıp son tahta karşılaştırılmalı; yalnız başlangıç durumunu karşılaştırmak 3. bölümdeki farkları yakalamaz.
+Bitti ölçütü `SolverPlan.md` Aşama 5'te. Ek olarak en az bir buzlu, bir kilitli, bir kutulu ve bir asansörlü level'da aynı hamle dizisi hem oyunda hem sahnesiz çalıştırılıp son tahta karşılaştırılmalı; yalnız başlangıç durumunu karşılaştırmak kural farklarını yakalamaz. Buz ve kutu testlerinde 6. bölümdeki zamanlama farkından doğan sapma beklenir; testi bunu ayırt edecek şekilde kur, başka sapmaları hata say.
 
 ## 8. Çalışma kuralları
 
