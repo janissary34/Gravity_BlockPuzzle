@@ -138,19 +138,37 @@ namespace GravityPuzzle.Core.Simulation
             }
         }
 
-        /// <summary>Adds every fine cell of every closed area.</summary>
+        /// <summary>
+        /// Adds every fine cell of every closed area and of the content it
+        /// still hides: the only cells where a piece can affect an opening.
+        /// </summary>
         internal void AddClosedAreas(ulong[] rows)
         {
             for (int index = 0; index < boxes.Length; index++)
             {
                 if (!boxes[index].IsOpen)
-                    AddRows(rows, board.Level.Boxes[index], board.Level.Boxes[index].YMin);
+                    AddAreaAndContent(rows, board.Level.Boxes[index]);
             }
 
             for (int index = 0; index < elevatorStates.Length; index++)
             {
                 if (elevatorStates[index] == AreaState.Closed)
-                    AddRows(rows, board.Level.Elevators[index], board.Level.Elevators[index].YMin);
+                    AddAreaAndContent(rows, board.Level.Elevators[index]);
+            }
+        }
+
+        private void AddAreaAndContent(ulong[] rows, HeadlessRevealAreaData area)
+        {
+            AddRows(rows, area, area.YMin);
+            for (int index = 0; index < area.ContentSlots.Count; index++)
+            {
+                HeadlessPieceData piece = board.Level.Pieces[area.ContentSlots[index]];
+                for (int cell = 0; !board.IsActivated(area.ContentSlots[index]) && cell < piece.LocalCells.Count; cell++)
+                {
+                    GridCoordinate target = piece.Anchor.Offset(piece.LocalCells[cell]);
+                    if (board.Snapshot.Grid.IsInside(target))
+                        rows[target.Y] |= 1UL << target.X;
+                }
             }
         }
 
