@@ -1,25 +1,65 @@
-# Solver Devir Notu
+# Solver Notu
 
-Tarih: 2026-12-23 · Dal: `bugfix-work` · Bakılan son kod commit'i: `1b3215d2`
+Son güncelleme: 2026-12-24 · Dal: `feat/solver-phase5-headless`
 
-Bu not, solver işini devralan ajan içindir. Tasarımın tamamı `Docs/SolverPlan.md` dosyasında; burada güncel durum, planın kodla uyuşmayan yerleri ve ilk adım var. Plan ile bu not çelişirse kodu kontrol et; buz ve kutu zamanlamasında ise 6. bölümdeki karar geçerlidir. 3. bölümdeki farklar koddan doğrulandı.
+Solver'ın bugünkü halini, nasıl kullanılacağını ve cevaplarının neyi kanıtlayıp neyi kanıtlamadığını anlatır. İlk tasarım `Docs/SolverPlan.md` dosyasındadır; plan ile bu not çelişirse bu not ve kod geçerlidir.
 
 ## 1. Durum
 
-Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kısa çözümünü ve zorluk ölçülerini sahne açmadan bulmak; ardından bütün kampanyayı Editor'den toplu taramak.
+Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kısa çözümünü ve zorluk ölçülerini sahne açmadan bulmak; bütün kampanyayı Editor'den toplu taramak. Aşama 0–9 bitti.
 
-| Aşama | İçerik | Durum |
+| Aşama | İçerik | Yer |
 |---|---|---|
-| 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları saf C#'ta (`Assets/Scripts/Core/Simulation`) | bitti (son: `c14a3445`, 2026-12-14) |
-| 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **bitti** (2026-12-24, dal `feat/solver-phase5-headless`; doğrulama 7. bölümde) |
-| 6 | `SolverState`, kopyalama, hash | başlanmadı |
-| 7 | Hamle üretici | başlanmadı |
-| 8 | Arama (BFS, bütçe aşılırsa A*) | başlanmadı |
-| 9 | Editor penceresi, toplu tarama | başlanmadı |
+| 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları | `Assets/Scripts/Core/Simulation` |
+| 5 | Sahnesiz level yükleme; buz, kilit, ip, kutu, asansör kuralları | `Headless*` sınıfları |
+| 6 | Durumu kaydetme, geri yükleme, karşılaştırma | `Solver/SolverState`, `SolverBoard` |
+| 7 | Bir hamleyle ulaşılan bütün tahtalar | `Solver/SolverMoveGenerator`, `SolverSupportGraph`, `SolverMovePlayer` |
+| 8 | Arama ve rapor | `Solver/LevelSolver`, `SolverGuide`, `SolverEscapeCheck`, `SolveReport` |
+| 9 | Toplu tarama, CSV, pencere | `Assets/Editor/LevelSolverBatch`, `LevelSolverReportText`, `LevelSolverWindow` |
 
-Planın 6 tasarım kararı kullanıcı tarafından onaylandı (`beedb06e`, 2026-12-15). Sonrasında bugfix, ses, haptic ve performans işine geçildi. Aşama 5 tipleri (`HeadlessLevelData`, `SimulationBoardState`, `HeadlessBoardRuleQueries`, `HeadlessRevealAreas`, `HeadlessBoardSimulator`) var; `SolverState` ve `LevelSolver` henüz yok.
+### Kullanım
 
-Giriş noktası: `HeadlessLevelDataBuilder.Build(level)` → `new HeadlessBoardSimulator(data)`. Hamle, `simulator.Rules` ile kurulan `DragMoveResolver` ve `ReleaseSnapResolver` üzerinden yapılır; tahtayı değiştiren her sürükleme adımından sonra ve bırakınca `Settle()` çağrılır. Tam örnek: `HeadlessRun.TryDrag` (`Assets/Tests/Editor`).
+`Gravity Puzzle > Level Authoring > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
+
+### Sonuçların anlamı
+
+| Sonuç | Anlamı |
+|---|---|
+| Solvable | Çözüm bulundu ve sahnesiz tahtada baştan oynatılıp kazanıldı. "May not be the shortest" notu yoksa en kısa çözümdür. |
+| No solution, "Certain" | Bir parça yalnız duvarlar yüzünden kesiciye hiç ulaşamaz. Zamanlamadan bağımsızdır, kesindir. |
+| No solution, "Not a proof" | Bütün tahtalar denendi. Solver oyuncunun her şey durana kadar beklediğini varsaydığı için kesin kanıt değildir. |
+| Unknown | Tahta bütçesi veya süre bitti. Level hakkında hiçbir şey söylemez. |
+| Invalid level | Asset silinmiş, boş veya parçalar başlangıç tahtasına sığmıyor. |
+
+Buzlu ve kutulu level'larda sonuç ayrıca "Not certain" notu alır (6. bölüm). Süre ve bomba aramayı durdurmaz; hamle başına 3 saniyeden az kalıyorsa not düşülür. Bomba süresi buz çözülünce ve parça tahtada görününce sayılmaya başlar. Oyun kutudaki bombayı kutudan çıkana veya kutu tamamen açılana kadar durdurur; rapor bu durumda biraz karamsardır.
+
+### Aramanın çalışması
+
+1. Duvarlar yüzünden hiç çıkamayacak parça var mı bakılır (`SolverEscapeCheck`).
+2. En kısa çözüm için genişlik öncelikli arama yapılır (varsayılan 5.000 tahta).
+3. Yetmezse yönlendirmeli arama herhangi bir çözüm arar (varsayılan 100.000 tahta). Sırayla iki ölçü kullanır: biri yalnız kalan parçayı sayar, öbürü (`SolverGuide`) her parçanın çıkış yolunu kapatanları da sayar. Kampanyada her biri ötekinin takıldığı level'ları çözdü. Plandaki A* gibi en iyiyi garanti etmez; bulunan çözüm sonradan kısaltılır.
+
+Tahta bütçeleri sonucu makineden bağımsız kılar. Level başına süre sınırı (varsayılan 60 saniye) yalnız Editor'ü korur; ona takılan level'ın sonucu makineye göre değişebilir.
+
+### Modellenmeyenler
+
+- Oyuncunun animasyon sürerken yaptığı hamleler.
+- Tek karede birkaç hücre atlayan hızlı sürükleme ve blok ızgarasının dışında bırakıp yakındaki hücreye oturtma. Solver yalnız ızgaraya oturan bırakışları dener.
+- Booster'lar ve revive.
+
+### Kampanya sonucu (2026-12-24)
+
+Varsayılan bütçelerle, commit'lenmemiş 13 level düzenlemesi dahil, 5 thread ile yaklaşık 4 dakika sürdü. 100 sıradan 98'inin asset'i var:
+
+| Sonuç | Level sayısı |
+|---|---|
+| Çözüldü, en kısa çözüm kesin | 28 |
+| Çözüldü, daha kısası olabilir | 57 |
+| Bilinmiyor | 12: Level28, 39, 42, 55, 57, 58, 60, 61, 67, 71, 75, 76 |
+| Kesin çözümsüz | 1: Level97 (`Docs/KnownIssues.md`) |
+| Asset yok | HUD 89 ve 99 |
+
+Çözülenlerin 43'ü buz veya kutu yüzünden "Not certain" notu taşır. Level28 başka bir ayarla 15 saniyede çözülmüştü; "bilinmiyor" listesi level'ların kötü olduğunu göstermez.
 
 ## 2. Okuma sırası
 
@@ -27,11 +67,11 @@ Giriş noktası: `HeadlessLevelDataBuilder.Build(level)` → `new HeadlessBoardS
 2. `Docs/SolverPlan.md`
 3. `Docs/Decisions/ADR-010`, `ADR-009`, `ADR-011`, `ADR-003`, `ADR-006`
 4. `Assets/Scripts/Core/Simulation/`, özellikle `IBoardRuleQueries.cs` ve `BoardSimulationResolver.cs`
-5. Taşınacak kurallar: `PrototypeBoard` (`Assets/Scripts/PrototypeBootstrap.cs`, `IBoardRuleQueries` üyeleri), `RevealAreaCoordinator`, `KeyLockCoordinator`, `RopeScissorCoordinator`, `FrozenShredderCoordinator`
+5. Aynı kuralların oyundaki hali: `PrototypeBoard` (`Assets/Scripts/PrototypeBootstrap.cs`, `IBoardRuleQueries` üyeleri), `RevealAreaCoordinator`, `KeyLockCoordinator`, `RopeScissorCoordinator`, `FrozenShredderCoordinator`
 
 `Docs/HANDOFF.md` 2026-12-15 tarihli ve bugfix bölümü eski. Oradaki `IsCellOccupiedByShredderQueue` planını **uygulama**; sorun ADR-010 ve ADR-011 ile başka yoldan çözüldü. Güncel bugfix kaydı: `Docs/BUGFIX_STATUS.md`.
 
-## 3. Plan ile kod arasındaki farklar
+## 3. İlk plan ile kod arasındaki farklar
 
 Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer satırlarda "Kodda olan" sütunu esas alınır.
 
@@ -41,8 +81,8 @@ Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer s
 | Kutu içeriği | Ne zaman tahtaya girdiği belirtilmemiş | Kutu sayacı map exit'te hemen düşer. İçerik ise kapak animasyonu ilerledikçe (`HandleBoxExposure`), kalanlar açılış bitince (`CompleteBoxUnlock`) eklenir. Zincirin içinde değil, sonrasında. |
 | Asansöre giriş | Açılana kadar alana girilemez | `Locked` asansör girişi **engellemez**. Yalnız `Unlocking` sırasında dışarıdan giriş yasak (`RevealAreaCoordinator.CanMovePiece`). |
 | Buzlu parça türü | Yalnız `Ice` türü ima ediliyor | `frozenMoveCount > 0` olan **her tür** donar (`PuzzlePiece.UsesIceCountdown` hep `true` döner). 9 level asset'inde `Ice` olmayan türde sayaç var. |
-| Asansörün değerlendirilme anı | Belirtilmemiş | `ResolveToRest` sonrasına ek olarak her sürükleme adımında ve bırakmada da değerlendirilir (`BoardOccupancyChanged`). Parça alandan çıkınca asansör daha parça eldeyken açılabilir. Aşama 7'de aynı hedefe giden yol bu yüzden sonucu değiştirebilir. |
-| Sürükleme sırasında yerçekimi | Hamle bırakıldıktan sonra tek `ResolveToRest` | Oyun, tahtayı değiştiren her sürükleme adımında yerçekimini ve çıkışları hemen çözer (`PuzzleDragController.TickUpdate`); üstteki parçalar parça daha eldeyken düşer ve yolu kapatabilir. Aşama 7 hamleyi adım adım çözmeli, yalnız hedefe bakarak değil. |
+| Asansörün değerlendirilme anı | Belirtilmemiş | `ResolveToRest` sonrasına ek olarak her sürükleme adımında ve bırakmada da değerlendirilir (`BoardOccupancyChanged`). Parça alandan çıkınca asansör daha parça eldeyken açılabilir. Aynı hedefe giden yol bu yüzden sonucu değiştirebilir. |
+| Sürükleme sırasında yerçekimi | Hamle bırakıldıktan sonra tek `ResolveToRest` | Oyun, tahtayı değiştiren her sürükleme adımında yerçekimini ve çıkışları hemen çözer (`PuzzleDragController.TickUpdate`); üstteki parçalar parça daha eldeyken düşer ve yolu kapatabilir. Hamle üretici bu yüzden hamleyi adım adım çözer. |
 | Asansörün açılması | Alanda aktif parça kalmayınca | Yalnız `IsOnBoard` olan ve tahtadan ayrılmayan parçalar sayılır (`c9281d36`, `cb4c8df2`). Açılmamış kutunun alanla kesişen, henüz çıkmamış içeriği de asansörü kapalı tutar. Kontrol `ResolveToRest` bittikten sonra çalışır; içerik `Unlocking` başında eklenir. |
 | Combined block | ADR-008'e dayanıyor | ADR-009 geçerli: kesiciye değen üye tek başına çıkar, bağı kopar, ortak tahtada kalır. |
 | Çıkan parçanın ayak izi | Yok | ADR-011: oyunda gövde ayrılana kadar hücreler `Reserved`. Solver bunu bilerek yok sayar ve hücreyi hemen boş kabul eder. `IsLandingSupportedByShredder` solver'da `false` dönebilir. |
@@ -52,23 +92,26 @@ Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer s
 ## 4. Kodlarken takılacağın yerler
 
 - **`LevelBoardSnapshotBuilder` saf değil.** `UnityEngine` kullanıyor, `Debug.LogWarning` yazıyor ve `LockUnlockedBoxes()` ile level asset'ini bellekte değiştirebiliyor. Level → düz veri dönüşümü ana thread'de ve çekirdeğin dışında kalmalı; toplu taramada asset'leri kirletmediğini test et.
-- **Durum geri yüklenemiyor.** Resolver'lar `SolverState` değil `LevelBoardSnapshot` + `PieceModel` alıyor. `PieceModel`, `OpenFreefall` durumundan `Placed` durumuna dönemez ve her örnek kendi geçiş tablosunu kurar. Aşama 6 için ya her düğümde yeni model kurulmalı ya da çekirdeğe açık bir "durumu geri yükle" API'si eklenmeli. İkincisi daha hızlı olur ama yaşam döngüsü kuralını atlamamalı.
-- **Parça id'si sonucu etkiler.** Eşitlikte küçük id önce işlenir. Kutu ve asansör parçaları id'yi tahtaya girerken `NextPieceId` ile alır, yani id açılış sırasına bağlıdır. Sabit slot numarasını id yerine kullanırsan oyunla sıra farkı doğar.
+- **Durum geri yükleme.** `SimulationBoardState.RestoreAtRest` yalnız duran tahtayı kurar; `PieceModel` yaşam döngüsünü atlamaz, gerekirse yeni model alır.
+- **Parça id'si sonucu etkiler.** Eşitlikte küçük id önce işlenir. Kutu ve asansör parçaları id'yi tahtaya girerken `NextPieceId` ile alır, yani id açılış sırasına bağlıdır. `SolverState` bu yüzden id'lerin sırasını da saklar; slot numarasını id yerine kullanma.
 - **Grup kilidi:** Buz, kilit veya ip altındaki tek üye bütün combined grubun sürüklenmesini ve düşmesini engeller. Map exit ise üye bazında kontrol edilir (`CanAdmitToMapExit`): ortağı kilitli olsa bile kendisi kilitsiz olan üye kesiciye tek başına çıkabilir.
 - **`CorePurityTests` metin tarar.** Yasaklı kelimeler (`UnityEngine`, `Stopwatch`, `DateTime` vb.) yorumda geçse bile test düşer.
-- **HUD numarası dosya adı değildir.** Sıra için `Assets/Resources/LevelSequence.asset` esas; HUD 49 `elevator_intro2`, sonrası kayık. HUD 89 ve 99 silinmiş asset'e bakıyor; toplu tarama bunları `InvalidLevel` olarak raporlamalı, çökmemeli.
+- **HUD numarası dosya adı değildir.** Sıra için `Assets/Resources/LevelSequence.asset` esas; HUD 49 `elevator_intro2`, sonrası kayık. HUD 89 ve 99 silinmiş asset'e bakıyor; toplu tarama bunları `Invalid level` olarak gösterir.
 
-## 5. Hız: plan bütçesi büyük level'larda tutmuyor
+## 5. Hız
 
-2026-12-23'te saf çekirdek Unity dışında ölçüldü (Apple M1, .NET Release, tahta zaten dururken tek `ResolveToRest`, çalışma dizinindeki level'lar, özel blok kuralları devre dışı):
+2026-12-24'te Unity'nin Mono çalışma zamanında, Apple M1'de, tek thread ile ölçüldü. "Açılan tahta", bir tahtadan çıkan bütün hamlelerin üretilmesidir.
 
-| Level | Parça | Joint | Süre |
-|---|---|---|---|
-| Level6 | 6 | 0 | 0,03 ms |
-| Level13 | 14 | 3 | 0,10 ms |
-| Level93 | 35 | 26 | 0,26 ms |
+| Level | Saniyede açılan tahta |
+|---|---|
+| Level33 | 4.243 |
+| Level6 | 2.407 |
+| Level13 | 997 |
+| Level98 | 391 |
+| Level14 | 181 |
+| Level93 | 79 |
 
-150.000 durum için yalnız bu çağrı Level93'te yaklaşık 39 saniye eder. Gerçek süre daha uzun olur, çünkü tekrar eden durumlar, erişim taraması ve kopyalama da maliyet ekler. Plandaki "level başına 5–10 saniye" hedefi bu yüzden yoğun level'larda gerçekçi değil. Unity Editor'ün Mono çalışma zamanındaki süre ölçülmedi. Aşama 8'den önce Editor'de ölç, bütçeyi ona göre belirle.
+Yoğun level'larda bir tahta 20–50 hamle ürettiği için arama derine inemez. Plandaki "level başına 5–10 saniye" hedefi bu level'larda tutmaz.
 
 ## 6. Karar: buz ve kutu zincir sırasında açılır
 
@@ -79,11 +122,19 @@ Kullanıcı kararı (2026-12-23): buz ve kutu plandaki gibi kalır, kilit ve ip 
 - **Kilit ve ip:** 3A değişmedi. Zincir durunca açılır, ardından ikinci zincir çalışır.
 - **Asansör:** Koddaki gibi `ResolveToRest` bittikten sonra değerlendirilir; açılan varsa yeniden çözülür.
 
-Bilinen sonuç: oyunda buz ve kutu içeriği zincirden sonra etkili olduğu için, bu level'larda solver'ın tahtası oyundakinden farklı bitebilir. "Çözülebilir" ve "çözülemez" sonuçları bu yüzden kesin değildir; rapor buzlu ve kutulu level'larda bunu belirtmeli. Oyunun davranışı bu karar için değiştirilmeyecek.
+Bilinen sonuç: oyunda buz ve kutu içeriği zincirden sonra etkili olduğu için, bu level'larda solver'ın tahtası oyundakinden farklı bitebilir. "Çözülebilir" ve "çözülemez" sonuçları bu yüzden kesin değildir; rapor buzlu ve kutulu level'larda bunu belirtir. Oyunun davranışı bu karar için değiştirilmeyecek.
 
-Solver ayrıca oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için "çözülemez" sonucu hiçbir level'da kesin kanıt değildir.
+Solver ayrıca oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için arama sonucu "çözülemez" kesin kanıt değildir. Tek istisna duvarların hiç bırakmadığı parçadır (1. bölüm).
 
-## 7. Aşama 5 doğrulaması
+## 7. Doğrulama
+
+**Solver çözümleri gerçek oyunda.** `HeadlessGameParityPlayModeTests`, Level8, 52 (buz), 65 (kilit), 81 (ip), 33 (kutu) ve 48 (asansör) için solver'ın çözümünü gerçek `Scene1`'de oynatır; tahta her adımda aynı çıkar ve level kazanılır.
+
+**Hamle üretici.** 98 level'da, 737 rastgele yürüyüşte 36.347 tahta için üretilen hamleler, hamleleri tek tek oynatan yavaş yöntemle karşılaştırıldı; fark çıkmadı. Bu tarama testlerde yoktur, elle yapıldı.
+
+**Oyunla ortak kod.** `GravityResolver` hızlandırıldı; eski ve yeni hali 14.700 tahtada aynı sonucu verdi.
+
+**Kurallar (Aşama 5).**
 
 `HeadlessGameParityPlayModeTests` aynı hamleleri gerçek `Scene1`'de ve sahnesiz tahtada oynatır, her sürükleme adımından sonra iki tahtayı karşılaştırır: parça id'si, konum, hücre sayısı, kilit durumu, grup büyüklüğü ve çıkış sayısı. Düz, buzlu, kilitli, ipli, kutulu ve asansörlü birer level aynı çıkar. Süre sayacı ve bombalar karşılaştırmaya girmez. Karşılaştırma `Assets/Tests/Editor/HeadlessGameParityDriver.cs` içindedir; yeni bir level veya seed denemek için teste bir satır eklemek yeter.
 
@@ -99,4 +150,3 @@ Aşama 5'te verilen sıra kararı: zincirler arasında önce açılan asansörle
 - **Commit'lenmemiş 13 level dosyası kullanıcınındır** (`Campaign/Level51, 57, 59, 73, 74, 82, 88, 89, 91, 92, 97, 99` ve `CampaignUnused/Level96`). Yalnız biçim farkı değil: hepsine parça ve joint eklenmiş. Commit etme, geri alma. Test sonuçları bu dosyalara göre değişebilir.
 - Test: `env -u USERPROFILE ./Tools/run_unity_tests.sh [EditMode|PlayMode] [filtre]`. Unity Editor kapalı olmalı. Yalnız ilgili testleri çalıştır, tam paketi iş grubunun sonunda bir kez.
 - Bilinen kırık testler `Tools/known_failures.txt` içinde tutulur; 2026-12-24 itibarıyla liste boş.
-- Bu not yazılırken Unity testleri çalıştırılmadı (Editor açıktı). `1b3215d2` için test sonucu bilinmiyor; işe başlamadan EditMode'u bir kez çalıştır.

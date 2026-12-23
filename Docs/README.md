@@ -10,6 +10,7 @@ This directory contains durable technical knowledge that is useful beyond a sing
 * `GameFoundation.md`: reusable package boundaries and installation guidance for future games.
 * `Presentation.md`: board, piece, obstacle, renderer-slot, and visual fallback rules.
 * `KnownIssues.md`: verified unresolved defects and architectural gaps.
+* `SolverHandoff.md`: how the level solver works, how to use it, and what its answers do and do not prove. `SolverPlan.md` is its original design plan.
 * `Decisions/`: architectural decision records for choices that should remain understandable after the original implementation context is gone.
 
 Current accepted decisions include presentation authority boundaries, the

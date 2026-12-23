@@ -1,7 +1,7 @@
 # Aşama 5–9 Planı: Saf C# Çözücü (Solver) ve Toplu Seviye Doğrulama
 
 > [!NOTE]
-> Bu doküman Aşama 5–9 **tasarım ve uygulama planıdır**. Aşağıdaki 6 tasarım kararı kullanıcı tarafından onaylanmıştır; uygulamaya başlama onayıyla Aşama 5'e geçilir.
+> Bu doküman Aşama 5–9'un **ilk tasarım planıdır**; aşamaların hepsi 2026-12-24'te uygulandı. 7. bölümdeki kararlar geçerlidir. Uygulanan hali, plandan ayrılan yerler ve ölçümler için `Docs/SolverHandoff.md` esastır.
 
 ---
 

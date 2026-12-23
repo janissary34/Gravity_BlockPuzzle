@@ -200,13 +200,26 @@ on the bottom row, supports pieces above it, and can still be dragged sideways
 onto an open column. Thawing a frozen section immediately calls `WakeUpGravity`
 so waiting pieces exit in the same deterministic resolve step.
 
-Scene-free play (solver foundation): `HeadlessLevelDataBuilder` converts a level
+Scene-free play: `HeadlessLevelDataBuilder` converts a level
 asset into immutable `HeadlessLevelData` without changing the asset, and
 `HeadlessBoardSimulator` plays it with the same resolvers as the game.
 `HeadlessBoardRuleQueries` and `HeadlessRevealAreas` restate the rules that
 `PrototypeBoard` and `RevealAreaCoordinator` answer from runtime objects, so a
 change to ice, lock, rope, Box, elevator or frozen shredder rules must be made
 in both. Intended timing differences are listed in `Docs/SolverHandoff.md`.
+
+Level solver (`Core/Simulation/Solver`): `LevelSolver` searches the scene-free
+board for a win without boosters. `SolverBoard` owns the only mutable board and
+captures or restores it as an immutable `SolverState`; `SolverMoveGenerator`
+lists every resting board one drag away. The solver holds no rules of its own:
+moves go through `DragMoveResolver`, `ReleaseSnapResolver` and
+`HeadlessBoardSimulator.Settle`, and each solution is played back that way
+before it is reported. `SolverSupportGraph` and `SolverGuide` are shortcuts for
+speed and search order only. `Assets/Editor/LevelSolverBatch` owns threads and
+the time limit, because the core uses no clock; `LevelSolverWindow` shows the
+results. Level assets are read on the main thread and never changed.
+`GravityResolver`, `PieceModel` and `StateMachine` are shared with the game, so
+a change made there for solver speed must keep the game parity tests green.
 
 Level outcome evaluation (`Core/Simulation/BoardOutcomeResolver`, ADR-010):
 `PrototypeBoard` delegates Win (`Completed` / `LogicallyWonPendingPresentation`),
