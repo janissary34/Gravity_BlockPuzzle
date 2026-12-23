@@ -86,6 +86,15 @@ namespace GravityPuzzle.Core.Grid
             return false;
         }
 
+        /// <summary>
+        /// Forgets every model so that a scene-free search can restore another
+        /// board. The caller has already cleared their cells from Grid.
+        /// </summary>
+        internal void ClearPieces()
+        {
+            pieces.Clear();
+        }
+
         public bool TryGetPiece(int pieceId, out PieceModel piece)
         {
             for (int index = 0; index < Pieces.Count; index++)

@@ -23,8 +23,13 @@ namespace GravityPuzzle.Tests.Editor
         private DragSessionState session;
 
         public HeadlessRun(GravityLevelDefinition level)
+            : this(new HeadlessBoardSimulator(HeadlessLevelDataBuilder.Build(level)))
         {
-            Simulator = new HeadlessBoardSimulator(HeadlessLevelDataBuilder.Build(level));
+        }
+
+        public HeadlessRun(HeadlessBoardSimulator simulator)
+        {
+            Simulator = simulator;
             drag = new DragMoveResolver(Simulator.Rules);
             release = new ReleaseSnapResolver(drag, Simulator.Rules);
         }

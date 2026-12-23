@@ -6,6 +6,9 @@ namespace GravityPuzzle.Gameplay.Pieces
 {
     public sealed class PieceModel
     {
+        private static readonly HashSet<StateTransition<PieceState>> Transitions =
+            new HashSet<StateTransition<PieceState>>(PieceStateTransitionRules.Create());
+
         private readonly List<GridCoordinate> localCells;
         private readonly StateMachine<PieceState> stateMachine;
 
@@ -28,7 +31,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             localCells = localCellCoordinates;
             stateMachine = new StateMachine<PieceState>(
                 PieceState.Placed,
-                PieceStateTransitionRules.Create());
+                Transitions);
         }
 
         public GridCoordinate GetWorldCell(int localCellIndex)

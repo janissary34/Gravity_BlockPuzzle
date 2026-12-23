@@ -12,7 +12,10 @@ namespace GravityPuzzle.Core.Simulation
     /// </summary>
     public sealed class SimulationBoardState
     {
-        private readonly Dictionary<int, int> slotByPieceId = new Dictionary<int, int>();
+        private const int NoSlot = -1;
+
+        // Indexed by piece id.
+        private readonly int[] slotByPieceId;
 
         // A Key or Scissor consumes its link the moment it leaves; the pieces
         // waiting on the board are released later, by ReleaseConsumedLinks.
@@ -24,6 +27,18 @@ namespace GravityPuzzle.Core.Simulation
         private readonly int[] linksOpenOnEntry;
         private readonly bool[] activatedSlots;
 
+        // One cell list per slot, shared by every model of that slot: the
+        // shape of a piece never changes here.
+        private readonly List<GridCoordinate>[] localCellsBySlot;
+
+        // Models kept from the last restore, so that a search does not build
+        // new ones for every board it visits.
+        private readonly PieceModel[] reusableModels;
+        private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
+        private readonly List<PieceJointGraph.Joint> liveJointBuffer = new List<PieceJointGraph.Joint>();
+        private readonly List<int> memberIdBuffer = new List<int>();
+        private int registeredMemberCount;
+
         private SimulationBoardState(HeadlessLevelData level, LevelBoardSnapshot snapshot)
         {
             Level = level;
@@ -32,6 +47,18 @@ namespace GravityPuzzle.Core.Simulation
             releasedLinks = new bool[level.LinkCount];
             linksOpenOnEntry = new int[level.Pieces.Count];
             activatedSlots = new bool[level.Pieces.Count];
+            localCellsBySlot = new List<GridCoordinate>[level.Pieces.Count];
+            reusableModels = new PieceModel[level.Pieces.Count];
+            int highestBoardId = -1;
+            for (int slot = 0; slot < level.Pieces.Count; slot++)
+            {
+                localCellsBySlot[slot] = new List<GridCoordinate>(level.Pieces[slot].LocalCells);
+                highestBoardId = Math.Max(highestBoardId, level.Pieces[slot].BoardPieceId);
+            }
+
+            slotByPieceId = new int[highestBoardId + 1 + level.Pieces.Count];
+            for (int id = 0; id < slotByPieceId.Length; id++)
+                slotByPieceId[id] = NoSlot;
             RevealAreas = new HeadlessRevealAreas(this);
         }
 
@@ -70,7 +97,7 @@ namespace GravityPuzzle.Core.Simulation
                 if (piece.BoardPieceId == HeadlessPieceData.Hidden)
                     continue;
 
-                PieceModel model = CreateModel(piece, piece.BoardPieceId);
+                PieceModel model = state.CreateModel(slot, piece.BoardPieceId, piece.Anchor);
                 if (!grid.TryPlace(model, out GridPlacementResult result))
                     issues.Add(new LevelBoardSnapshotIssue(model.Id, piece.Name, result));
 
@@ -89,7 +116,8 @@ namespace GravityPuzzle.Core.Simulation
             return Level.Pieces[GetSlot(pieceId)];
         }
 
-        internal int GetSlot(int pieceId)
+        /// <summary>Index in <see cref="HeadlessLevelData.Pieces"/> of a piece that has entered the board.</summary>
+        public int GetSlot(int pieceId)
         {
             return slotByPieceId[pieceId];
         }
@@ -102,7 +130,7 @@ namespace GravityPuzzle.Core.Simulation
 
         private void RegisterSlot(int pieceId, int slot)
         {
-            slotByPieceId.Add(pieceId, slot);
+            slotByPieceId[pieceId] = slot;
             activatedSlots[slot] = true;
             linksOpenOnEntry[slot] = 0;
             IReadOnlyList<int> links = Level.Pieces[slot].WaitsForLinks;
@@ -141,7 +169,7 @@ namespace GravityPuzzle.Core.Simulation
             int firstPieceId = Snapshot.NextPieceId;
             for (int index = 0; index < slots.Count; index++)
             {
-                PieceModel model = CreateModel(Level.Pieces[slots[index]], firstPieceId + index);
+                PieceModel model = CreateModel(slots[index], firstPieceId + index, Level.Pieces[slots[index]].Anchor);
                 if (!Snapshot.Grid.TryPlace(model))
                 {
                     RemoveActivatedContent(firstPieceId, index);
@@ -187,7 +215,7 @@ namespace GravityPuzzle.Core.Simulation
                 Snapshot.Grid.ClearPiece(model);
                 Snapshot.TryRemoveRegisteredPiece(model);
                 activatedSlots[GetSlot(id)] = false;
-                slotByPieceId.Remove(id);
+                slotByPieceId[id] = NoSlot;
             }
         }
 
@@ -251,13 +279,138 @@ namespace GravityPuzzle.Core.Simulation
             return joints;
         }
 
-        private static PieceModel CreateModel(HeadlessPieceData piece, int pieceId)
+        private PieceModel CreateModel(int slot, int pieceId, GridCoordinate anchor)
         {
-            return new PieceModel(
-                pieceId,
-                piece.Anchor,
-                piece.PivotOffset,
-                new List<GridCoordinate>(piece.LocalCells));
+            return new PieceModel(pieceId, anchor, Level.Pieces[slot].PivotOffset, localCellsBySlot[slot]);
+        }
+
+        /// <summary>
+        /// Replaces the whole board with a resting one. Pieces get the ids
+        /// 0, 1, 2... in list order, so only the order of ids survives, which is
+        /// all the resolvers use them for. Exited pieces have no model any more.
+        /// At rest every consumed link has been released and a joint lives
+        /// exactly while both of its pieces are on the board, so exits decide
+        /// both. A held piece gets a model but no cells.
+        /// </summary>
+        internal void RestoreAtRest(IReadOnlyList<RestingPiece> pieces, bool[] exitedSlots)
+        {
+            for (int index = 0; index < Snapshot.Pieces.Count; index++)
+            {
+                if (Snapshot.Pieces[index].IsOnBoard)
+                    Snapshot.Grid.ClearPiece(Snapshot.Pieces[index]);
+                slotByPieceId[Snapshot.Pieces[index].Id] = NoSlot;
+            }
+
+            Snapshot.ClearPieces();
+            Array.Clear(consumedLinks, 0, consumedLinks.Length);
+            Array.Clear(linksOpenOnEntry, 0, linksOpenOnEntry.Length);
+            DestroyedPieceCount = 0;
+            for (int slot = 0; slot < exitedSlots.Length; slot++)
+            {
+                activatedSlots[slot] = exitedSlots[slot];
+                if (!exitedSlots[slot])
+                    continue;
+
+                DestroyedPieceCount++;
+                ConsumeLink(Level.Pieces[slot].ReleasesLink);
+            }
+
+            Array.Copy(consumedLinks, releasedLinks, consumedLinks.Length);
+            for (int id = 0; id < pieces.Count; id++)
+                RestorePiece(id, pieces[id]);
+
+            RestoreJoints(pieces.Count);
+        }
+
+        private void RestorePiece(int id, RestingPiece piece)
+        {
+            PieceModel model = reusableModels[piece.Slot];
+            if (model == null || model.Id != id || !model.TrySetState(PieceState.Placed))
+            {
+                model = CreateModel(piece.Slot, id, piece.Anchor);
+                reusableModels[piece.Slot] = model;
+            }
+
+            model.SetAnchor(piece.Anchor);
+            Snapshot.TryRegisterPlacedPiece(model);
+            slotByPieceId[id] = piece.Slot;
+            activatedSlots[piece.Slot] = true;
+            if (piece.IsHeld)
+                model.MarkOffBoard();
+            else if (!Snapshot.Grid.TryPlace(model))
+                throw new InvalidOperationException($"{Level.Name}: piece slot {piece.Slot} does not fit the restored board.");
+        }
+
+        private void RestoreJoints(int pieceCount)
+        {
+            for (; registeredMemberCount < pieceCount; registeredMemberCount++)
+                Joints.RegisterMember(registeredMemberCount);
+
+            if (Level.Joints.Count == 0)
+                return;
+
+            jointBuffer.Clear();
+            for (int index = 0; index < Level.Joints.Count; index++)
+            {
+                HeadlessJointData joint = Level.Joints[index];
+                int memberA = FindPieceId(joint.SlotA, pieceCount);
+                int memberB = FindPieceId(joint.SlotB, pieceCount);
+                if (memberA != NoSlot && memberB != NoSlot)
+                    jointBuffer.Add(new PieceJointGraph.Joint(joint.Id, memberA, memberB, joint.BlockA, joint.BlockB));
+            }
+
+            Joints.CollectJoints(liveJointBuffer);
+            if (HaveSameEdges(jointBuffer, liveJointBuffer))
+                return;
+
+            memberIdBuffer.Clear();
+            for (int id = 0; id < registeredMemberCount; id++)
+                memberIdBuffer.Add(id);
+            Joints.Configure(memberIdBuffer, jointBuffer);
+        }
+
+        private int FindPieceId(int slot, int pieceCount)
+        {
+            for (int id = 0; id < pieceCount; id++)
+            {
+                if (slotByPieceId[id] == slot)
+                    return id;
+            }
+
+            return NoSlot;
+        }
+
+        private static bool HaveSameEdges(List<PieceJointGraph.Joint> first, List<PieceJointGraph.Joint> second)
+        {
+            if (first.Count != second.Count)
+                return false;
+
+            for (int index = 0; index < first.Count; index++)
+            {
+                if (first[index].Id != second[index].Id ||
+                    first[index].MemberA != second[index].MemberA ||
+                    first[index].MemberB != second[index].MemberB)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>One piece of a restored board, listed in id order.</summary>
+        internal readonly struct RestingPiece
+        {
+            public RestingPiece(int slot, GridCoordinate anchor, bool isHeld)
+            {
+                Slot = slot;
+                Anchor = anchor;
+                IsHeld = isHeld;
+            }
+
+            public int Slot { get; }
+            public GridCoordinate Anchor { get; }
+            public bool IsHeld { get; }
         }
     }
 }

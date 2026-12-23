@@ -75,6 +75,94 @@ namespace GravityPuzzle.Core.Simulation
             }
         }
 
+        internal bool IsBoxOpen(int boxIndex)
+        {
+            return boxes[boxIndex].IsOpen;
+        }
+
+        internal bool IsElevatorOpen(int elevatorIndex)
+        {
+            return elevatorStates[elevatorIndex] == AreaState.Open;
+        }
+
+        /// <summary>
+        /// True for content that has moved clear of its Box. It stops mattering
+        /// once the Box is open and then reads false.
+        /// </summary>
+        internal bool HasLeftClosedBox(int slot)
+        {
+            return hasLeftBox[slot] && !boxes[boxBySlot[slot]].IsOpen;
+        }
+
+        /// <summary>True for a piece that its own closed Box still holds.</summary>
+        internal bool IsHeldByClosedBox(int slot)
+        {
+            return boxBySlot[slot] >= 0 && !boxes[boxBySlot[slot]].IsOpen && !hasLeftBox[slot];
+        }
+
+        /// <summary>
+        /// Puts the areas of a resting board back; none is mid-opening then.
+        /// Every exit counts on every closed Box, so the exit count gives the
+        /// Box counters.
+        /// </summary>
+        internal void RestoreAtRest(bool[] openBoxes, bool[] openElevators, bool[] leftBoxSlots)
+        {
+            for (int index = 0; index < boxes.Length; index++)
+            {
+                boxes[index].IsOpen = openBoxes[index];
+                boxes[index].Removed = Math.Min(
+                    Math.Max(0, board.Level.Boxes[index].TargetCount),
+                    board.DestroyedPieceCount);
+            }
+
+            for (int index = 0; index < elevatorStates.Length; index++)
+                elevatorStates[index] = openElevators[index] ? AreaState.Open : AreaState.Closed;
+            Array.Copy(leftBoxSlots, hasLeftBox, hasLeftBox.Length);
+        }
+
+        /// <summary>
+        /// Adds the fine cells, one bit per column, that closed Boxes keep this
+        /// piece out of. The same rule as <see cref="CanMovePiece"/>, for
+        /// callers that test many targets at once.
+        /// </summary>
+        internal void AddClosedCells(int slot, ulong[] rows)
+        {
+            for (int index = 0; index < boxes.Length; index++)
+            {
+                if (boxes[index].IsOpen)
+                    continue;
+
+                HeadlessRevealAreaData box = board.Level.Boxes[index];
+                int passableRows = boxBySlot[slot] == index && !hasLeftBox[slot] ? GetPassableRows(index) : 0;
+                AddRows(rows, box, box.YMin + passableRows);
+            }
+        }
+
+        /// <summary>Adds every fine cell of every closed area.</summary>
+        internal void AddClosedAreas(ulong[] rows)
+        {
+            for (int index = 0; index < boxes.Length; index++)
+            {
+                if (!boxes[index].IsOpen)
+                    AddRows(rows, board.Level.Boxes[index], board.Level.Boxes[index].YMin);
+            }
+
+            for (int index = 0; index < elevatorStates.Length; index++)
+            {
+                if (elevatorStates[index] == AreaState.Closed)
+                    AddRows(rows, board.Level.Elevators[index], board.Level.Elevators[index].YMin);
+            }
+        }
+
+        private static void AddRows(ulong[] rows, HeadlessRevealAreaData area, int firstRow)
+        {
+            int xMin = Math.Max(0, area.XMin);
+            int xMax = Math.Min(64, area.XMin + area.Width);
+            for (int y = Math.Max(0, firstRow); y < Math.Min(rows.Length, area.YMin + area.Height); y++)
+            for (int x = xMin; x < xMax; x++)
+                rows[y] |= 1UL << x;
+        }
+
         /// <summary>
         /// Content may fall once its Box has exposed all of it. Pieces that no
         /// Box ever held are not restricted here.

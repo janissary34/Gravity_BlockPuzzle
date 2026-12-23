@@ -48,6 +48,59 @@ namespace GravityPuzzle.Tests.Editor
             return piece;
         }
 
+        public static PieceDefinition CreateSpecial(string id, int x, int y, PieceSpecialBlockType type)
+        {
+            PieceDefinition piece = CreateBlock(id, x, y);
+            piece.specialBlockType = type;
+            return piece;
+        }
+
+        public static PieceDefinition CreateLock(string id, int x, int y, string keyId)
+        {
+            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Lock);
+            piece.lockKeyPieceId = keyId;
+            return piece;
+        }
+
+        public static PieceDefinition CreateRope(string id, int x, int y, params string[] scissorIds)
+        {
+            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Rope);
+            piece.ropeScissorPieceIds = new List<string>(scissorIds);
+            return piece;
+        }
+
+        /// <summary>Adds an elevator; its bounds are in coarse cells.</summary>
+        public static void AddElevator(
+            GravityLevelDefinition level, int column, int row, int columns, int rows, params PieceDefinition[] content)
+        {
+            level.elevators.Add(new ElevatorRevealDefinition
+            {
+                areaId = $"elevator-{level.elevators.Count}",
+                bounds = new RevealAreaBounds(column * Subdivisions, row * Subdivisions, columns * Subdivisions, rows * Subdivisions),
+                hiddenPieces = new List<PieceDefinition>(content)
+            });
+        }
+
+        /// <summary>Adds a Box that opens after <paramref name="target"/> exits; its bounds are in coarse cells.</summary>
+        public static void AddBox(
+            GravityLevelDefinition level,
+            int target,
+            int column,
+            int row,
+            int columns,
+            int rows,
+            params PieceDefinition[] content)
+        {
+            level.boxes.Add(new BoxRevealDefinition
+            {
+                areaId = $"box-{level.boxes.Count}",
+                bounds = new RevealAreaBounds(column * Subdivisions, row * Subdivisions, columns * Subdivisions, rows * Subdivisions),
+                targetShredCount = target,
+                editorLocked = true,
+                hiddenPieces = new List<PieceDefinition>(content)
+            });
+        }
+
         /// <summary>Blocks one coarse cell for the whole level.</summary>
         public static void AddWall(GravityLevelDefinition level, int column, int row)
         {

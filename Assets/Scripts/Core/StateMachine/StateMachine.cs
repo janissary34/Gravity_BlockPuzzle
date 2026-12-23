@@ -43,6 +43,13 @@ namespace GravityPuzzle.Core.StateMachine
             allowedTransitions = new HashSet<StateTransition<TState>>(transitions);
         }
 
+        /// <summary>Uses a transition table shared by many machines; it is only read.</summary>
+        public StateMachine(TState initialState, HashSet<StateTransition<TState>> sharedTransitions)
+        {
+            Current = initialState;
+            allowedTransitions = sharedTransitions ?? throw new ArgumentNullException(nameof(sharedTransitions));
+        }
+
         public bool TryTransition(TState next)
         {
             StateTransition<TState> transition = new StateTransition<TState>(Current, next);

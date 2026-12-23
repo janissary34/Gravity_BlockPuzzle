@@ -116,8 +116,8 @@ namespace GravityPuzzle.Tests.Editor
         public void Lock_OpensOnlyAfterTheCascade_ThenRunsASecondOne()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
-            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
-            level.pieces.Add(CreateLock("lock", 4, 0, "key"));
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("lock", 4, 0, "key"));
             level.pieces.Add(HeadlessTestLevels.CreateBlock("last", 8, 0));
             HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Simulator.CanBeginDrag(run.Find("lock")), Is.False);
@@ -134,12 +134,12 @@ namespace GravityPuzzle.Tests.Editor
         public void LockChain_OpensOneLinkPerCascade()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
-            PieceDefinition lockedScissor = CreateSpecial("scissor", 4, 0, PieceSpecialBlockType.Scissor);
+            PieceDefinition lockedScissor = HeadlessTestLevels.CreateSpecial("scissor", 4, 0, PieceSpecialBlockType.Scissor);
             lockedScissor.frozenMoveCount = 1;
-            level.pieces.Add(CreateLock("lock", 8, 0, "key"));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("lock", 8, 0, "key"));
             level.pieces.Add(lockedScissor);
-            level.pieces.Add(CreateRope("rope", 0, 4, "scissor"));
-            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(HeadlessTestLevels.CreateRope("rope", 0, 4, "scissor"));
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -151,9 +151,9 @@ namespace GravityPuzzle.Tests.Editor
         public void Rope_StaysFixedUntilEveryScissorIsGone()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
-            level.pieces.Add(CreateSpecial("scissor-a", 0, 0, PieceSpecialBlockType.Scissor));
-            level.pieces.Add(CreateRope("rope", 4, 8, "scissor-a", "scissor-b"));
-            level.pieces.Add(CreateSpecial("scissor-b", 8, 4, PieceSpecialBlockType.Scissor));
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("scissor-a", 0, 0, PieceSpecialBlockType.Scissor));
+            level.pieces.Add(HeadlessTestLevels.CreateRope("rope", 4, 8, "scissor-a", "scissor-b"));
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("scissor-b", 8, 4, PieceSpecialBlockType.Scissor));
             HeadlessTestLevels.AddWall(level, 2, 0);
             HeadlessRun run = new HeadlessRun(level);
 
@@ -172,8 +172,8 @@ namespace GravityPuzzle.Tests.Editor
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 0));
-            level.pieces.Add(CreateLock("orphan", 4, 0, "missing"));
-            level.pieces.Add(CreateLock("unlinked", 8, 0, ""));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("orphan", 4, 0, "missing"));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("unlinked", 8, 0, ""));
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -187,7 +187,7 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 4, 4));
             HeadlessTestLevels.AddWall(level, 1, 0);
-            AddElevator(
+            HeadlessTestLevels.AddElevator(
                 level, 1, 1, 1, 2,
                 HeadlessTestLevels.CreateBlock("inside-low", 4, 4),
                 HeadlessTestLevels.CreateBlock("inside-high", 4, 8));
@@ -214,7 +214,7 @@ namespace GravityPuzzle.Tests.Editor
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("above", 0, 8));
-            AddElevator(level, 0, 0, 1, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4));
+            HeadlessTestLevels.AddElevator(level, 0, 0, 1, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4));
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -235,7 +235,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(outsider);
             PieceDefinition frozenInside = HeadlessTestLevels.CreateBlock("inside-ice", 4, 4);
             frozenInside.frozenMoveCount = 2;
-            AddElevator(level, 0, 1, 2, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4), frozenInside);
+            HeadlessTestLevels.AddElevator(level, 0, 1, 2, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4), frozenInside);
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -255,7 +255,7 @@ namespace GravityPuzzle.Tests.Editor
             HeadlessTestLevels.AddWall(level, 0, 0);
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddWall(level, 2, 0);
-            AddElevator(level, 1, 1, 2, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
+            HeadlessTestLevels.AddElevator(level, 1, 1, 2, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
             HeadlessRun run = new HeadlessRun(level);
             run.Settle();
 
@@ -274,7 +274,7 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 0, 4));
             HeadlessTestLevels.AddWall(level, 0, 0);
-            AddElevator(level, 0, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 0, 4));
+            HeadlessTestLevels.AddElevator(level, 0, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 0, 4));
             HeadlessRun run = new HeadlessRun(level);
             run.Settle();
 
@@ -290,7 +290,7 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 8, 0));
             HeadlessTestLevels.AddWall(level, 0, 1);
-            AddElevator(
+            HeadlessTestLevels.AddElevator(
                 level, 0, 0, 1, 2,
                 HeadlessTestLevels.CreateBlock("fits", 0, 0),
                 HeadlessTestLevels.CreateBlock("in-wall", 0, 4));
@@ -307,9 +307,9 @@ namespace GravityPuzzle.Tests.Editor
         public void Box_ReleasesEachExposedRowInsideTheCascade_AndItsOwnContentCounts()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
-            level.pieces.Add(CreateSpecial("trigger", 0, 0, PieceSpecialBlockType.Key));
-            level.pieces.Add(CreateLock("lock", 8, 0, "trigger"));
-            AddBox(
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("trigger", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("lock", 8, 0, "trigger"));
+            HeadlessTestLevels.AddBox(
                 level, 2, 1, 1, 1, 2,
                 HeadlessTestLevels.CreateBlock("upper", 4, 8),
                 HeadlessTestLevels.CreateBlock("lower", 4, 4));
@@ -332,7 +332,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("beside", 0, 4));
             level.pieces.Add(HeadlessTestLevels.CreateBlock("covered", 4, 4));
             HeadlessTestLevels.AddWall(level, 0, 0);
-            AddBox(level, 1, 1, 0, 1, 2);
+            HeadlessTestLevels.AddBox(level, 1, 1, 0, 1, 2);
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -354,7 +354,7 @@ namespace GravityPuzzle.Tests.Editor
             HeadlessTestLevels.AddWall(level, 0, 1);
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddWall(level, 2, 0);
-            AddBox(
+            HeadlessTestLevels.AddBox(
                 level, 2, 1, 1, 2, 2,
                 HeadlessTestLevels.CreateBlock("pair-low", 4, 4),
                 HeadlessTestLevels.CreateBlock("pair-high", 4, 8),
@@ -376,7 +376,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddWall(level, 2, 0);
-            AddBox(
+            HeadlessTestLevels.AddBox(
                 level, 1, 1, 1, 2, 2,
                 HeadlessTestLevels.CreateBlock("top", 4, 8),
                 HeadlessTestLevels.CreateBlock("bottom-left", 4, 4),
@@ -397,7 +397,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddWall(level, 2, 0);
-            AddBox(
+            HeadlessTestLevels.AddBox(
                 level, 3, 1, 1, 1, 3,
                 HeadlessTestLevels.CreateBlock("on-wall", 4, 4),
                 HeadlessTestLevels.CreateBlock("hidden", 4, 8));
@@ -415,11 +415,11 @@ namespace GravityPuzzle.Tests.Editor
         public void ContentEnteringAfterItsKeyOrCount_StartsFree()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
-            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
-            level.pieces.Add(CreateLock("outside-lock", 12, 0, "key"));
+            level.pieces.Add(HeadlessTestLevels.CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(HeadlessTestLevels.CreateLock("outside-lock", 12, 0, "key"));
             PieceDefinition ice = HeadlessTestLevels.CreateBlock("inside-ice", 8, 4);
             ice.frozenMoveCount = 1;
-            AddBox(level, 1, 1, 1, 2, 1, CreateLock("inside-lock", 4, 4, "key"), ice);
+            HeadlessTestLevels.AddBox(level, 1, 1, 1, 2, 1, HeadlessTestLevels.CreateLock("inside-lock", 4, 4, "key"), ice);
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -436,8 +436,8 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 4));
             HeadlessTestLevels.AddWall(level, 0, 0);
-            AddBox(level, 1, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("boxed", 4, 4));
-            AddElevator(level, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("behind", 4, 4));
+            HeadlessTestLevels.AddBox(level, 1, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("boxed", 4, 4));
+            HeadlessTestLevels.AddElevator(level, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("behind", 4, 4));
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -453,7 +453,7 @@ namespace GravityPuzzle.Tests.Editor
         public void ZeroTargetBox_IsOpenFromTheStart()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
-            AddBox(level, 0, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
+            HeadlessTestLevels.AddBox(level, 0, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
             HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Find("inside"), Is.Not.Null);
             run.Settle();
@@ -469,7 +469,7 @@ namespace GravityPuzzle.Tests.Editor
             for (int row = 1; row < 6; row++)
             for (int column = 0; column < 9; column++)
                 content.Add(HeadlessTestLevels.CreateBlock($"{column}-{row}", column * 4, row * 4));
-            AddBox(level, 1, 0, 1, 9, 5, content.ToArray());
+            HeadlessTestLevels.AddBox(level, 1, 0, 1, 9, 5, content.ToArray());
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
@@ -535,61 +535,6 @@ namespace GravityPuzzle.Tests.Editor
                 second.PlayScript(level.name, 30);
                 Assert.That(second.Describe(), Is.EqualTo(first.Describe()), level.name);
             }
-        }
-
-        private static PieceDefinition CreateSpecial(string id, int x, int y, PieceSpecialBlockType type)
-        {
-            PieceDefinition piece = HeadlessTestLevels.CreateBlock(id, x, y);
-            piece.specialBlockType = type;
-            return piece;
-        }
-
-        private static PieceDefinition CreateLock(string id, int x, int y, string keyId)
-        {
-            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Lock);
-            piece.lockKeyPieceId = keyId;
-            return piece;
-        }
-
-        private static PieceDefinition CreateRope(string id, int x, int y, params string[] scissorIds)
-        {
-            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Rope);
-            piece.ropeScissorPieceIds = new List<string>(scissorIds);
-            return piece;
-        }
-
-        /// <summary>Adds an elevator; its bounds are in coarse cells.</summary>
-        private static void AddElevator(
-            GravityLevelDefinition level, int column, int row, int columns, int rows, params PieceDefinition[] content)
-        {
-            const int Fine = HeadlessTestLevels.Subdivisions;
-            level.elevators.Add(new ElevatorRevealDefinition
-            {
-                areaId = $"elevator-{level.elevators.Count}",
-                bounds = new RevealAreaBounds(column * Fine, row * Fine, columns * Fine, rows * Fine),
-                hiddenPieces = new List<PieceDefinition>(content)
-            });
-        }
-
-        /// <summary>Adds a Box that opens after <paramref name="target"/> exits; its bounds are in coarse cells.</summary>
-        private static void AddBox(
-            GravityLevelDefinition level,
-            int target,
-            int column,
-            int row,
-            int columns,
-            int rows,
-            params PieceDefinition[] content)
-        {
-            const int Fine = HeadlessTestLevels.Subdivisions;
-            level.boxes.Add(new BoxRevealDefinition
-            {
-                areaId = $"box-{level.boxes.Count}",
-                bounds = new RevealAreaBounds(column * Fine, row * Fine, columns * Fine, rows * Fine),
-                targetShredCount = target,
-                editorLocked = true,
-                hiddenPieces = new List<PieceDefinition>(content)
-            });
         }
 
         private static bool IsPlain(HeadlessLevelData level)
