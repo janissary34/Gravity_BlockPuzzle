@@ -13,7 +13,7 @@ namespace GravityPuzzle.Tests.PlayMode
     /// The scene-free board must match the real game when both play the same
     /// drags. HeadlessGameParityDriver holds the comparison itself. Every
     /// script is a fixed seed that sets off the named mechanic and stops
-    /// before the level is won.
+    /// before the level is won, except the solver's own solutions.
     /// </summary>
     public sealed class HeadlessGameParityPlayModeTests
     {
@@ -21,13 +21,17 @@ namespace GravityPuzzle.Tests.PlayMode
         private const int MoveCount = 12;
         private const int TimeoutMilliseconds = 600000;
 
-        private static readonly MethodInfo PlayMethod = Type
-            .GetType("GravityPuzzle.Tests.Editor.HeadlessGameParityDriver, Assembly-CSharp-Editor")
-            ?.GetMethod("Play", BindingFlags.Public | BindingFlags.Static);
+        private static readonly MethodInfo PlayMethod = FindDriverMethod("Play");
+        private static readonly MethodInfo PlaySolutionMethod = FindDriverMethod("PlaySolution");
 
-        // Starting a level grants boosters and may start their first-use lesson.
+        private const string LevelRewardKeyPrefix = "GravityPuzzle.BoosterEconomy.LevelReward.";
+        private const int LastLevelNumber = 100;
+
+        // Starting a level grants boosters and may start their first-use
+        // lesson; winning one pays coins and marks its reward as taken.
         private static readonly string[] TouchedPreferenceKeys =
         {
+            "GravityPuzzle.Campaign.CurrentLevelIndex",
             "GravityPuzzle.PlayerCoins.Spent.v2",
             "GravityPuzzle.PlayerCoins.Earned.v1",
             "GravityPuzzle.BoosterInventory.FreezeTimer.Count",
@@ -52,7 +56,14 @@ namespace GravityPuzzle.Tests.PlayMode
         {
             savedPreferences.Clear();
             foreach (string key in TouchedPreferenceKeys)
-                savedPreferences[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : (int?)null;
+                SavePreference(key);
+            for (int level = 0; level <= LastLevelNumber; level++)
+                SavePreference(LevelRewardKeyPrefix + level);
+        }
+
+        private void SavePreference(string key)
+        {
+            savedPreferences[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : (int?)null;
         }
 
         [UnityTearDown]
@@ -93,12 +104,44 @@ namespace GravityPuzzle.Tests.PlayMode
         [UnityTest, Timeout(TimeoutMilliseconds)]
         public IEnumerator ElevatorLevel_MatchesTheGame() => Compare("Level48", 1, "elevatorContent=[1-9]");
 
+        /// <summary>What the solver calls a win must be one in the real game.</summary>
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator PlainSolution_WinsTheGame() => PlaySolution("Level8", "won=True");
+
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator IceSolution_WinsTheGame() => PlaySolution("Level52", "thawed=[1-9].*won=True");
+
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator LockSolution_WinsTheGame() => PlaySolution("Level65", "unlocked=[1-9].*won=True");
+
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator RopeSolution_WinsTheGame() => PlaySolution("Level81", "unlocked=[1-9].*won=True");
+
+        private static MethodInfo FindDriverMethod(string name)
+        {
+            return Type
+                .GetType("GravityPuzzle.Tests.Editor.HeadlessGameParityDriver, Assembly-CSharp-Editor")
+                ?.GetMethod(name, BindingFlags.Public | BindingFlags.Static);
+        }
+
         private static IEnumerator Compare(string levelName, uint seed, string requiredCoverage)
         {
-            Assert.That(PlayMethod, Is.Not.Null, "HeadlessGameParityDriver is missing.");
+            return Run(PlayMethod, requiredCoverage, report =>
+                new object[] { $"{Campaign}{levelName}.asset", MoveCount, seed, report });
+        }
+
+        private static IEnumerator PlaySolution(string levelName, string requiredCoverage)
+        {
+            return Run(PlaySolutionMethod, requiredCoverage, report =>
+                new object[] { $"{Campaign}{levelName}.asset", report });
+        }
+
+        private static IEnumerator Run(
+            MethodInfo method, string requiredCoverage, Func<List<string>, object[]> getArguments)
+        {
+            Assert.That(method, Is.Not.Null, "HeadlessGameParityDriver is missing.");
             List<string> report = new List<string>();
-            yield return (IEnumerator)PlayMethod.Invoke(
-                null, new object[] { $"{Campaign}{levelName}.asset", MoveCount, seed, report });
+            yield return (IEnumerator)method.Invoke(null, getArguments(report));
 
             Assert.That(report, Has.Count.EqualTo(1));
             Debug.Log("[HeadlessParity] " + report[0]);

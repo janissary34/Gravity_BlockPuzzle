@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.Simulation;
+using GravityPuzzle.Core.Simulation.Solver;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Presentation.Views;
 using UnityEditor;
@@ -39,6 +40,20 @@ namespace GravityPuzzle.Tests.Editor
         /// </summary>
         public static IEnumerator Play(string levelPath, int moveCount, uint seed, List<string> report)
         {
+            return Run(levelPath, report, comparison => comparison.Play(moveCount, seed));
+        }
+
+        /// <summary>
+        /// Solves the level, plays the solution in both and expects the real
+        /// game to be won. Reports like <see cref="Play"/>.
+        /// </summary>
+        public static IEnumerator PlaySolution(string levelPath, List<string> report)
+        {
+            return Run(levelPath, report, comparison => comparison.PlaySolution());
+        }
+
+        private static IEnumerator Run(string levelPath, List<string> report, Func<Comparison, IEnumerator> play)
+        {
             float previousCaptureDelta = Time.captureDeltaTime;
             Time.captureDeltaTime = FrameSeconds;
             EditorPrefs.SetString(PreviewPathKey, levelPath);
@@ -48,7 +63,7 @@ namespace GravityPuzzle.Tests.Editor
             {
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
                     ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-                IEnumerator script = comparison.Play(moveCount, seed);
+                IEnumerator script = play(comparison);
                 while (script.MoveNext())
                     yield return script.Current;
             }
@@ -78,21 +93,10 @@ namespace GravityPuzzle.Tests.Editor
 
             public IEnumerator Play(int moveCount, uint seed)
             {
-                float deadline = Time.time + LoadTimeoutSeconds;
-                while (!game.TryBind() && Time.time < deadline)
-                    yield return null;
-
-                if (!game.IsBound)
-                {
-                    Fail("the scene did not become playable");
+                for (IEnumerator start = Start(); start.MoveNext();)
+                    yield return start.Current;
+                if (failed)
                     yield break;
-                }
-
-                headless = new HeadlessRun(AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>(levelPath));
-                headless.Settle();
-                for (IEnumerator rest = WaitForRest(); rest.MoveNext();)
-                    yield return rest.Current;
-                Compare();
 
                 HeadlessMoveScript script = new HeadlessMoveScript(seed);
                 int played = 0;
@@ -119,7 +123,7 @@ namespace GravityPuzzle.Tests.Editor
                         continue;
 
                     GridCoordinate start = move.Piece.Anchor;
-                    for (IEnumerator drag = Drag(move); drag.MoveNext();)
+                    for (IEnumerator drag = Drag(GetSteps(move)); drag.MoveNext();)
                         yield return drag.Current;
                     if (!move.Piece.Anchor.Equals(start) || !move.Piece.IsOnBoard)
                         played++;
@@ -129,17 +133,82 @@ namespace GravityPuzzle.Tests.Editor
                     report.Add($"SAME {levelPath} seed={seed} moves={played} {Coverage()}");
             }
 
-            private IEnumerator Drag(HeadlessMove move)
+            public IEnumerator PlaySolution()
             {
-                int steps = Math.Max(Math.Abs(move.FineX), Math.Abs(move.FineY));
+                for (IEnumerator start = Start(); start.MoveNext();)
+                    yield return start.Current;
+                if (failed)
+                    yield break;
+
+                SolveReport solution = LevelSolver.Solve(headless.Simulator.State.Level);
+                if (solution.Status != SolveStatus.Solved)
+                {
+                    Fail($"the solver ended with {solution.Status}");
+                    yield break;
+                }
+
+                for (int index = 0; index < solution.Moves.Count && !failed; index++)
+                {
+                    SolverMove move = solution.Moves[index];
+                    PieceModel piece = headless.FindSlot(move.PieceSlot);
+                    where = $"solution move {index + 1}/{solution.Moves.Count} (piece {piece.Id})";
+                    if (!game.TryBeginDrag(piece.Id) || !headless.TryBeginDrag(piece))
+                    {
+                        Fail("the drag could not begin");
+                        break;
+                    }
+
+                    for (IEnumerator drag = Drag(move.Path); drag.MoveNext();)
+                        yield return drag.Current;
+                }
+
+                float deadline = Time.time + RestTimeoutSeconds;
+                while (!failed && !game.IsWon && Time.time < deadline)
+                    yield return null;
+                if (!failed && !game.IsWon)
+                    Fail("the solution did not win the real game");
+                if (!failed)
+                    report.Add($"SAME {levelPath} solution={solution.Moves.Count} {solution.Method} {Coverage()}");
+            }
+
+            private IEnumerator Start()
+            {
+                float deadline = Time.time + LoadTimeoutSeconds;
+                while (!game.TryBind() && Time.time < deadline)
+                    yield return null;
+
+                if (!game.IsBound)
+                {
+                    Fail("the scene did not become playable");
+                    yield break;
+                }
+
+                headless = new HeadlessRun(AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>(levelPath));
+                headless.Settle();
+                for (IEnumerator rest = WaitForRest(); rest.MoveNext();)
+                    yield return rest.Current;
+                Compare();
+            }
+
+            private static List<GridCoordinate> GetSteps(HeadlessMove move)
+            {
+                List<GridCoordinate> steps = new List<GridCoordinate>();
+                int count = Math.Max(Math.Abs(move.FineX), Math.Abs(move.FineY));
+                for (int step = 0; step < count; step++)
+                    steps.Add(new GridCoordinate(Math.Sign(move.FineX), Math.Sign(move.FineY)));
+                return steps;
+            }
+
+            private IEnumerator Drag(IReadOnlyList<GridCoordinate> steps)
+            {
                 string moveLabel = where;
-                for (int step = 0; step < steps && !failed; step++)
+                for (int step = 0; step < steps.Count && !failed; step++)
                 {
                     where = $"{moveLabel} step {step}";
                     string before = Describe();
-                    headless.StepDrag(Math.Sign(move.FineX), Math.Sign(move.FineY));
+                    headless.StepDrag(steps[step].X, steps[step].Y);
                     string after = Describe();
-                    game.PushDrag(Math.Sign(move.FineX), Math.Sign(move.FineY));
+                    game.PushDrag(steps[step].X, steps[step].Y);
                     yield return null;
                     yield return null;
 
@@ -284,6 +353,7 @@ namespace GravityPuzzle.Tests.Editor
             private GravityLevelDefinition level;
 
             public bool IsBound { get; private set; }
+            public bool IsWon => board.HasCleared;
             public bool IsHolding => (PuzzlePiece)SelectedField.GetValue(controller) != null;
 
             public bool IsMoving =>
