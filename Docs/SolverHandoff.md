@@ -10,7 +10,7 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 | Aşama | İçerik | Durum |
 |---|---|---|
-| 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları saf C#'ta (`Assets/Scripts/Core/Simulation`) | bitti (son: `c14a3445`, 2026-12-11) |
+| 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları saf C#'ta (`Assets/Scripts/Core/Simulation`) | bitti (son: `c14a3445`, 2026-12-14) |
 | 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **başlanmadı, sıradaki iş** |
 | 6 | `SolverState`, kopyalama, hash | başlanmadı |
 | 7 | Hamle üretici | başlanmadı |
@@ -49,7 +49,7 @@ Tek öncü kod: `Assets/Tests/Editor/CampaignLevelDataTests.cs` içindeki `Campa
 - **`LevelBoardSnapshotBuilder` saf değil.** `UnityEngine` kullanıyor, `Debug.LogWarning` yazıyor ve `LockUnlockedBoxes()` ile level asset'ini bellekte değiştirebiliyor. Level → düz veri dönüşümü ana thread'de ve çekirdeğin dışında kalmalı; toplu taramada asset'leri kirletmediğini test et.
 - **Durum geri yüklenemiyor.** Resolver'lar `SolverState` değil `LevelBoardSnapshot` + `PieceModel` alıyor. `PieceModel`, `OpenFreefall` durumundan `Placed` durumuna dönemez ve her örnek kendi geçiş tablosunu kurar. Aşama 6 için ya her düğümde yeni model kurulmalı ya da çekirdeğe açık bir "durumu geri yükle" API'si eklenmeli. İkincisi daha hızlı olur ama yaşam döngüsü kuralını atlamamalı.
 - **Parça id'si sonucu etkiler.** Eşitlikte küçük id önce işlenir. Kutu ve asansör parçaları id'yi tahtaya girerken `NextPieceId` ile alır, yani id açılış sırasına bağlıdır. Sabit slot numarasını id yerine kullanırsan oyunla sıra farkı doğar.
-- **Grup kilidi:** Buz, kilit veya ip altındaki tek üye bütün combined grubu kilitler.
+- **Grup kilidi:** Buz, kilit veya ip altındaki tek üye bütün combined grubun sürüklenmesini ve düşmesini engeller. Map exit ise üye bazında kontrol edilir (`CanAdmitToMapExit`): ortağı kilitli olsa bile kendisi kilitsiz olan üye kesiciye tek başına çıkabilir.
 - **`CorePurityTests` metin tarar.** Yasaklı kelimeler (`UnityEngine`, `Stopwatch`, `DateTime` vb.) yorumda geçse bile test düşer.
 - **HUD numarası dosya adı değildir.** Sıra için `Assets/Resources/LevelSequence.asset` esas; HUD 49 `elevator_intro2`, sonrası kayık. HUD 89 ve 99 silinmiş asset'e bakıyor; toplu tarama bunları `InvalidLevel` olarak raporlamalı, çökmemeli.
 
