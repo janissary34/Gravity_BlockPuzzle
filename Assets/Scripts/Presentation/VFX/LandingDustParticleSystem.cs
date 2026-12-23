@@ -5,7 +5,8 @@ namespace GravityPuzzle.Presentation.VFX
 {
     /// <summary>
     /// One shared world-space particle system for landing dust: small puffs
-    /// that spread outward along a landed piece's bottom edge and fade. It is
+    /// that spread outward along a landed piece's bottom edge, or around an
+    /// opening Box or Elevator, and fade. It is
     /// presentation only and emits on request; nothing is spawned per landing.
     /// </summary>
     // ParticleSystem adds its own renderer; requiring the renderer too adds a
@@ -55,6 +56,26 @@ namespace GravityPuzzle.Presentation.VFX
                 // Puffs nearer the ends move faster, like air pushed out from under the piece.
                 float reach = emitWidth > 0f ? Mathf.Abs(x - centerX) / (emitWidth * .5f) : 1f;
                 EmitPuff(ref emit, new Vector2(x, emitLeft.y), side * Mathf.Lerp(.35f, 1f, reach));
+            }
+        }
+
+        /// <summary>Puffs pushed out from the sides and bottom of an opening Box or Elevator.</summary>
+        public void EmitAreaOpening(Rect area)
+        {
+            if (dustSystem == null || config == null)
+                return;
+
+            EmitLanding(area.min, new Vector2(area.xMax, area.yMin));
+            int perSide = Mathf.RoundToInt(area.height * config.OpeningParticlesPerUnit);
+            ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
+            {
+                startColor = config.Color,
+                startLifetime = config.Lifetime
+            };
+            for (int index = 0; index < perSide; index++)
+            {
+                EmitPuff(ref emit, new Vector2(area.xMin, Random.Range(area.yMin, area.yMax)), -1f);
+                EmitPuff(ref emit, new Vector2(area.xMax, Random.Range(area.yMin, area.yMax)), 1f);
             }
         }
 

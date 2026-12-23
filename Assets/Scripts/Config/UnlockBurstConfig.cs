@@ -4,7 +4,8 @@ namespace GravityPuzzle.Config
 {
     /// <summary>
     /// Presentation tuning for the small particle bursts played when a Lock
-    /// opens (metal sparks) and when a rope is cut (rope fibers).
+    /// opens (metal sparks) and when a rope is cut (rope fibers), and for the
+    /// trail behind the flying Key or Scissor.
     /// </summary>
     [CreateAssetMenu(fileName = "UnlockBurstConfig", menuName = "Gravity Puzzle/Config/Unlock Burst")]
     public sealed class UnlockBurstConfig : ScriptableObject
@@ -47,6 +48,17 @@ namespace GravityPuzzle.Config
         [Tooltip("Most a fiber may be lightened towards white from its rope's colour.")]
         [Range(0f, 1f)] [SerializeField] private float fiberLightenMax = .45f;
 
+        [Header("Key and Scissor Flight Trail")]
+        [Tooltip("Soft round material of the trail.")]
+        [SerializeField] private Material trailMaterial;
+        [Tooltip("Distance between trail points (world units).")]
+        [Min(.02f)] [SerializeField] private float trailSpacing = .07f;
+        [Min(.01f)] [SerializeField] private float trailSize = .3f;
+        [Min(.01f)] [SerializeField] private float trailLifetime = .28f;
+        [Range(0f, 1f)] [SerializeField] private float trailAlpha = .6f;
+        [Tooltip("How far the trail is lightened towards white from the icon's colour.")]
+        [Range(0f, 1f)] [SerializeField] private float trailLighten = .35f;
+
         public ParticleSystem ParticleTemplate => particleTemplate;
         public Material Material => material;
         public int SortingOrder => sortingOrder;
@@ -69,5 +81,11 @@ namespace GravityPuzzle.Config
         public float FiberGravityModifier => fiberGravityModifier;
         public float FiberDrag => fiberDrag;
         public float FiberLightenMax => fiberLightenMax;
+        public Material TrailMaterial => trailMaterial;
+        public float TrailSpacing => Mathf.Max(.02f, trailSpacing);
+        public float TrailSize => trailSize;
+        public float TrailLifetime => trailLifetime;
+        public float TrailAlpha => trailAlpha;
+        public float TrailLighten => trailLighten;
     }
 }

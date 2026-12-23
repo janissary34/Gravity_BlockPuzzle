@@ -23,6 +23,8 @@ namespace GravityPuzzle.Config
         [SerializeField] private Color environmentTint = Color.white;
         [Tooltip("Material used behind the checker grid to give every generated board the authored environment base.")]
         [SerializeField] private Material environmentBackdropMaterial;
+        [Tooltip("Faint motes drifting behind the board. Leave empty for a still background.")]
+        [SerializeField] private AmbientParticleConfig ambientParticles;
         [Tooltip("Transparent gradient material used to darken only the outer viewport edges behind the board.")]
         [SerializeField] private Material exteriorEdgeDarkeningMaterial;
         [Tooltip("Width in world units over which the exterior environment gently darkens toward each screen edge.")]
@@ -180,6 +182,7 @@ namespace GravityPuzzle.Config
         public float ShredderToBoosterGapInGridCells => Mathf.Max(0f, shredderToBoosterGapInGridCells);
         public bool CenterBoardAndShredderVertically => centerBoardAndShredderVertically;
         public bool RespectRuntimeSafeArea => respectRuntimeSafeArea;
+        public AmbientParticleConfig AmbientParticles => ambientParticles;
         public Material EnvironmentBackdropMaterial => environmentBackdropMaterial;
         public Material ExteriorEdgeDarkeningMaterial => exteriorEdgeDarkeningMaterial;
         public float ExteriorEdgeDarkeningWidth => Mathf.Max(.1f, exteriorEdgeDarkeningWidth);

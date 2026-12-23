@@ -150,6 +150,31 @@ namespace GravityPuzzle.Gameplay.Reveal
             }
         }
 
+        /// <summary>World rectangle of a configured Box or Elevator, for presentation.</summary>
+        public bool TryGetAreaWorldRect(string areaId, out Rect worldRect)
+        {
+            for (int index = 0; index < boxes.Count; index++)
+            {
+                if (boxes[index].Definition.areaId == areaId)
+                {
+                    worldRect = boxes[index].Definition.GetWorldRect(level);
+                    return true;
+                }
+            }
+
+            for (int index = 0; index < elevators.Count; index++)
+            {
+                if (elevators[index].Definition.areaId == areaId)
+                {
+                    worldRect = elevators[index].Definition.GetWorldRect(level);
+                    return true;
+                }
+            }
+
+            worldRect = default;
+            return false;
+        }
+
         public void Initialize(PrototypeBoard owner, GravityLevelDefinition level)
         {
             this.level = level;

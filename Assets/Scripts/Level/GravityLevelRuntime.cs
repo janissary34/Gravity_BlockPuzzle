@@ -816,12 +816,9 @@ namespace GravityPuzzle
                     boardState.HasRevealPresentation(definition.areaId))
                     continue;
 
-                Vector2 size = (Vector2)definition.bounds.size / Mathf.Max(1, level.subdivisions);
-                Vector2 centre = new Vector2(
-                    -level.boardColumns * .5f +
-                    (definition.bounds.origin.x + definition.bounds.size.x * .5f) / level.subdivisions,
-                    -level.boardRows * .5f +
-                    (definition.bounds.origin.y + definition.bounds.size.y * .5f) / level.subdivisions);
+                Rect worldRect = definition.GetWorldRect(level);
+                Vector2 size = worldRect.size;
+                Vector2 centre = worldRect.center;
 
                 if (kind == RevealAreaKind.Box)
                 {

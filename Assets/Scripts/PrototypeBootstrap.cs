@@ -738,6 +738,8 @@ namespace GravityPuzzle
         public event System.Action<int, PieceState, PieceState> PieceStateChanged;
         public event System.Action<int> BlockShredded;
         public event System.Action BoardOccupancyChanged;
+        /// <summary>A Box or Elevator starts opening; carries its world rectangle.</summary>
+        public event System.Action<Rect> RevealAreaOpening;
         public event System.Action LevelCleared;
         public event System.Action LevelFailed;
 
@@ -991,6 +993,7 @@ namespace GravityPuzzle
             {
                 BlockShredded -= revealAreaCoordinator.NotifyPieceShredded;
                 BoardOccupancyChanged -= revealAreaCoordinator.NotifyBoardChanged;
+                revealAreaCoordinator.AreaUnlockStarted -= HandleRevealAreaUnlockStarted;
             }
 
             revealAreaCoordinator = coordinator;
@@ -998,9 +1001,16 @@ namespace GravityPuzzle
             {
                 BlockShredded += revealAreaCoordinator.NotifyPieceShredded;
                 BoardOccupancyChanged += revealAreaCoordinator.NotifyBoardChanged;
+                revealAreaCoordinator.AreaUnlockStarted += HandleRevealAreaUnlockStarted;
             }
             foreach (KeyValuePair<string, IRevealAreaPresentation> entry in revealPresentations)
                 revealAreaCoordinator?.RegisterPresentation(entry.Key, entry.Value);
+        }
+
+        private void HandleRevealAreaUnlockStarted(RevealAreaEvent areaEvent)
+        {
+            if (revealAreaCoordinator.TryGetAreaWorldRect(areaEvent.AreaId, out Rect worldRect))
+                RevealAreaOpening?.Invoke(worldRect);
         }
 
         public void RegisterRevealPresentation(string areaId, IRevealAreaPresentation presentation)
@@ -3643,6 +3653,15 @@ namespace GravityPuzzle
             return BoardOutcomeResolver.IsFinalRemainingPiece(BoardSnapshot, pieceModel.Id, revealPending);
         }
 
+        /// <summary>
+        /// Pieces still on the board, not counting those already on their way
+        /// into the shredder. Read-only query for presentation.
+        /// </summary>
+        public int PiecesOnBoardCount => BoardOutcomeResolver.CountPiecesOnBoard(BoardSnapshot);
+
+        public bool HasPendingRevealContent =>
+            revealAreaCoordinator != null && revealAreaCoordinator.HasPendingRevealContent;
+
         private bool HasRemainingBoardPieces()
         {
             return BoardOutcomeResolver.HasRemainingDespawnablePieces(BoardSnapshot);
@@ -3808,6 +3827,13 @@ namespace GravityPuzzle
             PlayWinFanfare();
             if (winCoinRewardPresentation != null)
                 winCoinRewardPresentation.RaiseHudAboveOverlay();
+        }
+
+        /// <summary>Rolls the HUD coin counter down after a spend. False when nothing presents it.</summary>
+        public bool TryPresentCoinSpend(int previousBalance, int newBalance)
+        {
+            return winCoinRewardPresentation != null &&
+                   winCoinRewardPresentation.TryRollHud(previousBalance, newBalance);
         }
 
         private int awardedCoinReward;

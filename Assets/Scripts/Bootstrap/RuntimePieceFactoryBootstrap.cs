@@ -143,6 +143,9 @@ namespace GravityPuzzle.Bootstrap
         private AudioSource activeBombFuseAudioSource;
         private AudioSource activePieceLandingAudioSource;
         private AudioSource activeFreezeTimerSequenceAudioSource;
+        private AmbientBackgroundParticles ambientParticles;
+        private FinalPieceInvitePresenter finalPieceInvitePresenter;
+        private int shownCoinAmount;
         private bool isReady;
 
         private void Awake()
@@ -316,6 +319,9 @@ namespace GravityPuzzle.Bootstrap
                 SoundFeedbackRuntime.SetBombFuseBurningSource(activeBombFuseAudioSource);
             }
 
+            if (boardPresentationConfig != null && boardPresentationConfig.AmbientParticles != null)
+                ambientParticles = new AmbientBackgroundParticles(boardPresentationConfig.AmbientParticles, parent);
+
             RuntimePieceFactory.SetPresentationMode(poolConfig.UseVoxelShardGrid);
 
             if (poolConfig.UseVoxelShardGrid)
@@ -356,6 +362,8 @@ namespace GravityPuzzle.Bootstrap
         private void OnDestroy()
         {
             GravityLevelRuntime.PlayerCoinAmountChanged -= HandlePlayerCoinAmountChanged;
+            finalPieceInvitePresenter?.Dispose();
+            finalPieceInvitePresenter = null;
             HapticFeedbackRuntime.StopAll();
             HammerTargetCellOutlineView.ReleaseDefaultOutlineMaterial();
             SoundFeedbackRuntime.Release(
@@ -372,6 +380,13 @@ namespace GravityPuzzle.Bootstrap
 
         private void HandlePlayerCoinAmountChanged(int coinAmount)
         {
+            int previousAmount = shownCoinAmount;
+            shownCoinAmount = coinAmount;
+            // Earned coins are counted by the win claim; only a spend rolls here.
+            if (coinAmount < previousAmount && prototypeBoard != null &&
+                prototypeBoard.TryPresentCoinSpend(previousAmount, coinAmount))
+                return;
+
             if (coinDisplayText != null)
                 coinDisplayText.SetText("{0}", coinAmount);
         }
@@ -497,8 +512,9 @@ namespace GravityPuzzle.Bootstrap
                     difficultyDisplayText.SetText(FormatDifficultyLabel(difficulty));
             }
 
+            shownCoinAmount = GravityLevelRuntime.CurrentPlayerCoinAmount;
             if (coinDisplayText != null)
-                coinDisplayText.SetText("{0}", GravityLevelRuntime.CurrentPlayerCoinAmount);
+                coinDisplayText.SetText("{0}", shownCoinAmount);
 
             if (retryLevelText != null)
                 retryLevelText.SetText("Level {0}", currentLevelNumber);
@@ -564,8 +580,13 @@ namespace GravityPuzzle.Bootstrap
 
         private void Start()
         {
-            if (isReady)
-                PrototypeBootstrap.StartForActiveScene();
+            if (!isReady)
+                return;
+
+            if (prototypeBoard != null && BlockShredder.Instance != null)
+                finalPieceInvitePresenter = new FinalPieceInvitePresenter(prototypeBoard, BlockShredder.Instance);
+            PrototypeBootstrap.StartForActiveScene();
+            ambientParticles?.Play(gameplayCamera);
         }
 
 #if UNITY_EDITOR

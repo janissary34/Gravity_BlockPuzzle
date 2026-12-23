@@ -123,6 +123,23 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void CountPiecesOnBoard_IgnoresPiecesAlreadyLeavingForTheShredder()
+        {
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                new GravityBoardGrid(8, 8),
+                new List<PieceModel>
+                {
+                    CreatePiece(1, PieceState.Despawned),
+                    CreatePiece(2, PieceState.OpenFreefall),
+                    CreatePiece(3, PieceState.Placed)
+                },
+                new List<LevelBoardSnapshotIssue>());
+
+            Assert.That(BoardOutcomeResolver.CountPiecesOnBoard(snapshot), Is.EqualTo(1));
+            Assert.That(BoardOutcomeResolver.CountPiecesOnBoard(null), Is.Zero);
+        }
+
+        [Test]
         public void IsFinalRemainingPiece_AndTimerResumeValidation_MatchRules()
         {
             GravityBoardGrid grid = new GravityBoardGrid(8, 8);

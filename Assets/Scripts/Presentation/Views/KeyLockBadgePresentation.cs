@@ -1,5 +1,6 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Presentation.VFX;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.Views
@@ -23,6 +24,9 @@ namespace GravityPuzzle.Presentation.Views
         private Sequence flightSequence;
         private Sequence breakSequence;
         private readonly TweenCallback moveKeyBehindLockCallback;
+        private readonly TweenCallback emitTrailCallback;
+        private IUnlockBurstVfx flightTrail;
+        private Vector2 lastTrailPosition;
         private bool isKeyBehindLock;
         private Vector3 lastBadgeWorldPosition;
         private bool hasBadgePosition;
@@ -32,6 +36,13 @@ namespace GravityPuzzle.Presentation.Views
             this.slotRoot = slotRoot;
             splitEffect = new SpriteSplitBreakEffect(slotRoot);
             moveKeyBehindLockCallback = MoveKeyBehindLock;
+            emitTrailCallback = EmitTrail;
+        }
+
+        /// <summary>Supplies the trail drawn behind a flying Key; null flies without one.</summary>
+        public void SetFlightTrail(IUnlockBurstVfx trail)
+        {
+            flightTrail = trail;
         }
 
         public bool HasBadge => badgeRenderer != null;
@@ -158,6 +169,7 @@ namespace GravityPuzzle.Presentation.Views
             slot.transform.localPosition = localStart;
             slot.transform.localScale = localScale;
             flightRenderer = slot;
+            lastTrailPosition = slot.transform.position;
 
             // The Key icon stands upright with its bit at the bottom. In flight it
             // lies down so the bit points at the Lock and lands with its tip at
@@ -194,6 +206,7 @@ namespace GravityPuzzle.Presentation.Views
                 .Append(slot.transform
                     .DOLocalRotate(new Vector3(0f, config.KeyTurnAngle, 0f), config.KeyTurnDuration, RotateMode.LocalAxisAdd)
                     .SetEase(config.KeyTurnEase))
+                .OnUpdate(emitTrailCallback)
                 .OnComplete(onArrived)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
@@ -316,6 +329,19 @@ namespace GravityPuzzle.Presentation.Views
             isKeyBehindLock = true;
             if (flightRenderer != null && badgeRenderer != null)
                 flightRenderer.sortingOrder = GetFlightSortingOrder(badgeRenderer.sortingOrder);
+        }
+
+        private void EmitTrail()
+        {
+            // Once inserted the Key only turns inside the Lock.
+            if (flightTrail == null || flightRenderer == null || isKeyBehindLock)
+                return;
+
+            lastTrailPosition = flightTrail.EmitFlightTrail(
+                lastTrailPosition,
+                flightRenderer.transform.position,
+                flightRenderer.color,
+                flightRenderer.sortingOrder - 1);
         }
 
         private static void AppendBreak(Sequence sequence, SpriteRenderer renderer, TweenConfig config)

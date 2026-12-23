@@ -396,6 +396,7 @@ namespace GravityPuzzle
                 subscribedBoard.GameStateChanged -= HandleGameStateChanged;
                 subscribedBoard.BoardOccupancyChanged -= HandleBoardOccupancyChanged;
                 subscribedBoard.EntranceInputLockChanged -= HandleEntranceInputLockChanged;
+                subscribedBoard.RevealAreaOpening -= HandleRevealAreaOpening;
             }
 
             subscribedBoard = nextBoard;
@@ -407,6 +408,7 @@ namespace GravityPuzzle
                 subscribedBoard.GameStateChanged += HandleGameStateChanged;
                 subscribedBoard.BoardOccupancyChanged += HandleBoardOccupancyChanged;
                 subscribedBoard.EntranceInputLockChanged += HandleEntranceInputLockChanged;
+                subscribedBoard.RevealAreaOpening += HandleRevealAreaOpening;
             }
         }
 
@@ -415,6 +417,12 @@ namespace GravityPuzzle
             inputLockedByGameState = IsGameplayInteractionLocked(subscribedBoard);
             if (!inputLockedByGameState)
                 hasPendingGravityWakeup = true;
+        }
+
+        private void HandleRevealAreaOpening(Rect worldRect)
+        {
+            if (landingDust != null)
+                landingDust.EmitAreaOpening(worldRect);
         }
 
         private void HandleBoardOccupancyChanged()

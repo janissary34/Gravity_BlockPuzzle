@@ -133,6 +133,28 @@ namespace GravityPuzzle.Core.Simulation
             return false;
         }
 
+        /// <summary>Counts pieces that have not left the board for the shredder yet.</summary>
+        public static int CountPiecesOnBoard(LevelBoardSnapshot snapshot)
+        {
+            if (snapshot == null)
+                return 0;
+
+            int count = 0;
+            IReadOnlyList<PieceModel> models = snapshot.Pieces;
+            for (int index = 0; index < models.Count; index++)
+            {
+                PieceModel model = models[index];
+                if (model != null &&
+                    model.State != PieceState.HandoffToPhysics &&
+                    model.State != PieceState.OpenFreefall &&
+                    model.State != PieceState.Shredding &&
+                    model.State != PieceState.Despawned)
+                    count++;
+            }
+
+            return count;
+        }
+
         public static bool IsFinalRemainingPiece(
             LevelBoardSnapshot snapshot,
             int candidatePieceId,

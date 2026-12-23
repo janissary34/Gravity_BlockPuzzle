@@ -52,6 +52,16 @@ namespace GravityPuzzle
         [Tooltip("Editor-only authoring state. It never changes runtime reveal rules.")]
         public bool editorLocked;
         public List<PieceDefinition> hiddenPieces = new List<PieceDefinition>();
+
+        /// <summary>World rectangle of this area on the centred board.</summary>
+        public Rect GetWorldRect(GravityLevelDefinition level)
+        {
+            float cellsPerUnit = Mathf.Max(1, level.subdivisions);
+            Vector2 size = (Vector2)bounds.size / cellsPerUnit;
+            Vector2 min = (Vector2)bounds.origin / cellsPerUnit -
+                          new Vector2(level.boardColumns, level.boardRows) * .5f;
+            return new Rect(min, size);
+        }
     }
 
     [Serializable]

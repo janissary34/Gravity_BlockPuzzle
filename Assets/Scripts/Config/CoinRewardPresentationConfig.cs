@@ -35,6 +35,8 @@ namespace GravityPuzzle.Config
         [Tooltip("Extra scale added by the punch on each coin arrival.")]
         [Min(0f)] [SerializeField] private float hudPunchScale = .18f;
         [Min(.001f)] [SerializeField] private float hudPunchDuration = .18f;
+        [Tooltip("Seconds the HUD balance takes to count to each new value. Keep at or below Hold After Last Arrival.")]
+        [Min(0f)] [SerializeField] private float counterRollDuration = .22f;
         [Tooltip("Peak scale of the small gold sparkle on each arrival.")]
         [Min(0f)] [SerializeField] private float sparkleScale = 1.2f;
         [Min(.001f)] [SerializeField] private float sparkleDuration = .35f;
@@ -51,6 +53,7 @@ namespace GravityPuzzle.Config
         public float FlightStagger => flightStagger;
         public float ArrivalScale => arrivalScale;
         public float HoldAfterLastArrival => holdAfterLastArrival;
+        public float CounterRollDuration => counterRollDuration;
         public float HudPunchScale => hudPunchScale;
         public float HudPunchDuration => hudPunchDuration;
         public float SparkleScale => sparkleScale;

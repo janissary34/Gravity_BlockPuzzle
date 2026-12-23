@@ -11,7 +11,7 @@ namespace GravityPuzzle.Presentation.Views
     /// Presentation of the level coin reward. The balance is already credited
     /// by gameplay; this keeps the HUD counter at the old balance and above the
     /// win panel's dark background, then on claim flies a few symbolic coins
-    /// from the panel icon to the HUD. Each arrival ticks the counter toward the
+    /// from the panel icon to the HUD. Each arrival counts the counter toward the
     /// new balance, punches it, plays a small gold sparkle and a coin sound.
     /// Lives on an always-active full-screen layer drawn above the win panel,
     /// so its images are prewarmed at scene load.
@@ -42,6 +42,10 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3 hudBaseScale = Vector3.one;
         private Color sparkleBaseColor = Color.white;
         private Tween hudPunch;
+        private Tween balanceRoll;
+        private TweenCallback<int> showBalanceCallback;
+        private int shownBalance;
+        private int rollTarget;
         private bool hudRaised;
         private bool hudBaseOverrideSorting;
         private int hudBaseSortingOrder;
@@ -52,6 +56,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void Awake()
         {
+            showBalanceCallback = ShowBalance;
             flightLayer = (RectTransform)transform;
             flightLayerCamera = ResolveCanvasCamera(flightLayer);
             sourceCamera = ResolveCanvasCamera(flightSource);
@@ -71,6 +76,35 @@ namespace GravityPuzzle.Presentation.Views
         /// <summary>Keeps the HUD at the balance before the reward until the coins land.</summary>
         public void HoldHudAt(int balance)
         {
+            balanceRoll?.Kill();
+            balanceRoll = null;
+            ShowBalance(balance);
+        }
+
+        /// <summary>Counts the HUD from one balance to another. False when nothing can be shown.</summary>
+        public bool TryRollHud(int previousBalance, int newBalance)
+        {
+            if (hudAmountText == null || config == null || !isActiveAndEnabled)
+                return false;
+
+            HoldHudAt(previousBalance);
+            RollHudTo(newBalance);
+            return true;
+        }
+
+        private void RollHudTo(int balance)
+        {
+            balanceRoll?.Kill();
+            rollTarget = balance;
+            balanceRoll = DOVirtual.Int(shownBalance, balance, config.CounterRollDuration, showBalanceCallback)
+                .SetEase(Ease.OutQuad)
+                .SetUpdate(true)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable);
+        }
+
+        private void ShowBalance(int balance)
+        {
+            shownBalance = balance;
             if (hudAmountText != null)
                 hudAmountText.SetText("{0}", balance);
         }
@@ -143,7 +177,7 @@ namespace GravityPuzzle.Presentation.Views
             int balance = arrivedCoins >= coins.Length
                 ? toBalance
                 : Mathf.RoundToInt(Mathf.Lerp(fromBalance, toBalance, (float)arrivedCoins / coins.Length));
-            HoldHudAt(balance);
+            RollHudTo(balance);
             PunchHud();
             PlaySparkle(sparkles[coinIndex], target);
             SoundFeedbackRuntime.CoinCollected();
@@ -195,6 +229,9 @@ namespace GravityPuzzle.Presentation.Views
             hudPunch = null;
             if (hudTarget != null)
                 hudTarget.localScale = hudBaseScale;
+
+            if (balanceRoll != null && balanceRoll.IsActive())
+                HoldHudAt(rollTarget);
 
             DeactivateAll(coins);
             if (sparkles != null)

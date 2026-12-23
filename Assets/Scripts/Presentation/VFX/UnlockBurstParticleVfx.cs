@@ -10,10 +10,17 @@ namespace GravityPuzzle.Presentation.VFX
 
         /// <summary>Loose strands along a cut rope, tinted from its colour.</summary>
         void EmitRopeFibers(Vector2 left, Vector2 right, Color ropeColor);
+
+        /// <summary>
+        /// Glowing trail behind a flying Key or Scissor. Emits evenly spaced
+        /// points between two flight positions and returns the last one, from
+        /// which the next step continues.
+        /// </summary>
+        Vector2 EmitFlightTrail(Vector2 from, Vector2 to, Color color, int sortingOrder);
     }
 
     /// <summary>
-    /// Bootstrap-owned Lock and Rope opening particles. One prewarmed
+    /// Bootstrap-owned Lock and Rope opening particles, flight trails included. One prewarmed
     /// world-space system per effect is shared by every piece, so bursts
     /// outlive the piece's own icon and nothing is spawned per opening.
     /// </summary>
@@ -22,6 +29,8 @@ namespace GravityPuzzle.Presentation.VFX
         private readonly UnlockBurstConfig config;
         private readonly ParticleSystem sparkEffect;
         private readonly ParticleSystem fiberEffect;
+        private readonly ParticleSystem trailEffect;
+        private readonly ParticleSystemRenderer trailRenderer;
 
         public UnlockBurstParticleVfx(UnlockBurstConfig config, Transform parent)
         {
@@ -42,7 +51,13 @@ namespace GravityPuzzle.Presentation.VFX
             fiberEffect = CreateEffect("Rope Fiber Burst", parent, config.FiberGravityModifier, config.FiberDrag);
             ParticleSystem.MainModule fiberMain = fiberEffect.main;
             fiberMain.startSize3D = true;
-            fiberEffect.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.Billboard;
+
+            trailEffect = PrewarmedParticleEffect.Create(
+                config.ParticleTemplate, parent, "Unlock Flight Trail", config.TrailMaterial, config.SortingOrder, config.Capacity);
+            PrewarmedParticleEffect.SetShrinkOverLifetime(trailEffect, 0f);
+            PrewarmedParticleEffect.SetAlphaOverLifetime(
+                trailEffect, new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f));
+            trailRenderer = trailEffect.GetComponent<ParticleSystemRenderer>();
         }
 
         public void EmitLockSparks(Vector2 center)
@@ -84,6 +99,37 @@ namespace GravityPuzzle.Presentation.VFX
             }
         }
 
+        public Vector2 EmitFlightTrail(Vector2 from, Vector2 to, Color color, int sortingOrder)
+        {
+            if (trailEffect == null)
+                return to;
+
+            float distance = Vector2.Distance(from, to);
+            int count = Mathf.FloorToInt(distance / config.TrailSpacing);
+            if (count <= 0)
+                return from;
+
+            trailRenderer.sortingOrder = sortingOrder;
+            color = Color.Lerp(color, Color.white, config.TrailLighten);
+            color.a = config.TrailAlpha;
+            Vector2 step = (to - from) / distance * config.TrailSpacing;
+            ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
+            {
+                startColor = color,
+                startSize = config.TrailSize,
+                startLifetime = config.TrailLifetime,
+                velocity = Vector3.zero
+            };
+            for (int index = 0; index < count; index++)
+            {
+                from += step;
+                emit.position = from;
+                trailEffect.Emit(emit, 1);
+            }
+
+            return from;
+        }
+
         private static float RandomIn(Vector2 range)
         {
             return Random.Range(range.x, range.y);
@@ -91,29 +137,10 @@ namespace GravityPuzzle.Presentation.VFX
 
         private ParticleSystem CreateEffect(string effectName, Transform parent, float gravityModifier, float drag)
         {
-            ParticleSystem effect = Object.Instantiate(config.ParticleTemplate, parent);
-            effect.name = effectName;
-            effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            effect.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-
+            ParticleSystem effect = PrewarmedParticleEffect.Create(
+                config.ParticleTemplate, parent, effectName, config.Material, config.SortingOrder, config.Capacity);
             ParticleSystem.MainModule main = effect.main;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
-            main.maxParticles = config.Capacity;
             main.gravityModifier = gravityModifier;
-            main.startSpeed = 0f;
-
-            ParticleSystem.EmissionModule emission = effect.emission;
-            emission.enabled = false;
-            // A disabled shape gives the empty system non-finite render bounds.
-            ParticleSystem.ShapeModule shape = effect.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = .01f;
-            ParticleSystem.CollisionModule collision = effect.collision;
-            collision.enabled = false;
 
             ParticleSystem.LimitVelocityOverLifetimeModule limitVelocity = effect.limitVelocityOverLifetime;
             limitVelocity.enabled = true;
@@ -123,23 +150,10 @@ namespace GravityPuzzle.Presentation.VFX
             limitVelocity.multiplyDragByParticleSize = false;
             limitVelocity.multiplyDragByParticleVelocity = false;
 
-            ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = effect.sizeOverLifetime;
-            sizeOverLifetime.enabled = true;
-            sizeOverLifetime.separateAxes = false;
-            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, .3f));
-
-            Gradient fade = new Gradient();
-            fade.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .55f), new GradientAlphaKey(0f, 1f) });
-            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = effect.colorOverLifetime;
-            colorOverLifetime.enabled = true;
-            colorOverLifetime.color = fade;
-
-            ParticleSystemRenderer renderer = effect.GetComponent<ParticleSystemRenderer>();
-            if (config.Material != null)
-                renderer.sharedMaterial = config.Material;
-            renderer.sortingOrder = config.SortingOrder;
+            PrewarmedParticleEffect.SetShrinkOverLifetime(effect, .3f);
+            PrewarmedParticleEffect.SetAlphaOverLifetime(
+                effect,
+                new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .55f), new GradientAlphaKey(0f, 1f));
             return effect;
         }
     }

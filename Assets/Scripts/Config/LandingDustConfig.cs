@@ -16,6 +16,8 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float particlesPerUnit = 5f;
         [Tooltip("Puffs always emitted at each end of the landing edge.")]
         [Min(0)] [SerializeField] private int particlesPerCorner = 2;
+        [Tooltip("Puffs emitted per world unit along each side of an opening Box or Elevator.")]
+        [Min(0f)] [SerializeField] private float openingParticlesPerUnit = 4f;
         [Min(.01f)] [SerializeField] private float lifetime = .38f;
         [Tooltip("Outward horizontal speed at the edge ends (world units/second).")]
         [Min(0f)] [SerializeField] private float outwardSpeed = 1.4f;
@@ -31,6 +33,7 @@ namespace GravityPuzzle.Config
         public int Capacity => capacity;
         public float ParticlesPerUnit => particlesPerUnit;
         public int ParticlesPerCorner => particlesPerCorner;
+        public float OpeningParticlesPerUnit => openingParticlesPerUnit;
         public float Lifetime => lifetime;
         public float OutwardSpeed => outwardSpeed;
         public Vector2 UpwardSpeed => upwardSpeed;

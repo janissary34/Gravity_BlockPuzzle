@@ -1,0 +1,165 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace GravityPuzzle.Tests.PlayMode
+{
+    /// <summary>Checks that the config-driven polish effects are wired in Scene1 and really emit.</summary>
+    public sealed class PolishEffectsPlayModeTests
+    {
+        private const string ScenePath = "Assets/Scenes/Scene1.unity";
+        private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
+        // Not the levels that introduce Lock or Rope: their panel keeps the pieces at entrance scale.
+        private const int LockLevelIndex = 67;
+        private const int RopeLevelIndex = 81;
+        private const int RevealAreaLevelIndex = 47;
+        private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+
+        private static readonly Type PieceType = GameType("PuzzlePiece");
+        private static readonly Type BoardType = GameType("PrototypeBoard");
+        private static readonly Type ShredderType = GameType("BlockShredder");
+
+        private int? savedLevelIndex;
+
+        [SetUp]
+        public void SetUp()
+        {
+            savedLevelIndex = PlayerPrefs.HasKey(LevelIndexKey) ? PlayerPrefs.GetInt(LevelIndexKey) : (int?)null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator UnloadScene1()
+        {
+            yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (savedLevelIndex.HasValue)
+                PlayerPrefs.SetInt(LevelIndexKey, savedLevelIndex.Value);
+            else
+                PlayerPrefs.DeleteKey(LevelIndexKey);
+            PlayerPrefs.Save();
+        }
+
+        [UnityTest]
+        public IEnumerator Lock_KeyFlightLeavesTrail_AndOpeningThrowsSparks()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            Assert.That(ParticleCount("Ambient Background Particles"), Is.GreaterThan(0), "Background motes are not running.");
+
+            object lockPiece = FindPiece("IsKeyLocked");
+            Vector3 start = ((Component)lockPiece).transform.position + new Vector3(2f, 3f, 0f);
+            Assert.That(Call(lockPiece, "TryBeginKeyArrival", start, null), Is.True);
+            yield return Wait(.3f);
+            Assert.That(ParticleCount("Unlock Flight Trail"), Is.GreaterThan(0));
+
+            Assert.That(Call(lockPiece, "TryReleaseKeyLock", false, false), Is.True);
+            Assert.That(ParticleCount("Lock Spark Burst"), Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator Rope_CuttingThrowsFibers()
+        {
+            yield return LoadLevel(RopeLevelIndex);
+            object ropePiece = FindPiece("IsRopeLocked");
+            Assert.That(Call(ropePiece, "TryReleaseAllRopes", new List<string>()), Is.True);
+            Assert.That(ParticleCount("Rope Fiber Burst"), Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator RevealAreaOpening_PuffsDust()
+        {
+            yield return LoadLevel(RevealAreaLevelIndex);
+            object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            object coordinator = BoardType.GetField("revealAreaCoordinator", Any).GetValue(board);
+            var opening = (Delegate)coordinator.GetType().GetField("AreaUnlockStarted", Any).GetValue(coordinator);
+            var presentations = (IDictionary)BoardType.GetField("revealPresentations", Any).GetValue(board);
+            foreach (string areaId in presentations.Keys)
+            {
+                Type eventType = opening.Method.GetParameters()[0].ParameterType;
+                opening.DynamicInvoke(Activator.CreateInstance(eventType, areaId, Enum.ToObject(eventType.GetProperty("Kind").PropertyType, 0)));
+                break;
+            }
+
+            Assert.That(ParticleCount("Landing Dust"), Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator LastPieceInvite_BreathesThenFades_AndCoinCounterRollsToTarget()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            object shredder = ShredderType.GetProperty("Instance", Any).GetValue(null);
+            Call(shredder, "SetFinalPieceInvite", true);
+            var view = (Component)ShredderType.GetField("finalPieceInviteView", Any).GetValue(shredder);
+            Assert.That(view, Is.Not.Null, "No contact glow was free for the invite.");
+            var glow = view.GetComponent<SpriteRenderer>();
+
+            object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            Assert.That(Call(board, "TryPresentCoinSpend", 100, 60), Is.True);
+            yield return Wait(.5f);
+            Assert.That(glow.enabled && glow.color.a > .05f, Is.True, "The invite glow is not visible.");
+            object coins = BoardType.GetField("winCoinRewardPresentation", Any).GetValue(board);
+            object text = coins.GetType().GetField("hudAmountText", Any).GetValue(coins);
+            Assert.That(text.GetType().GetProperty("text").GetValue(text), Is.EqualTo("60"));
+
+            Call(shredder, "SetFinalPieceInvite", false);
+            yield return Wait(.5f);
+            Assert.That(glow.enabled, Is.False, "The invite glow did not fade out.");
+        }
+
+        private static IEnumerator LoadLevel(int levelIndex)
+        {
+            PlayerPrefs.SetInt(LevelIndexKey, levelIndex);
+            GameType("GravityLevelRuntime").GetMethod("ResetCampaignState", Any).Invoke(null, null);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return Wait(3f);
+        }
+
+        private static IEnumerator Wait(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+                yield return null;
+        }
+
+        private static Type GameType(string name)
+        {
+            return Type.GetType($"GravityPuzzle.{name}, Assembly-CSharp", true);
+        }
+
+        private static object Call(object target, string method, params object[] arguments)
+        {
+            return target.GetType().GetMethod(method, Any).Invoke(target, arguments);
+        }
+
+        private static object FindPiece(string stateProperty)
+        {
+            foreach (object piece in (IList)PieceType.GetProperty("ActivePieces", Any).GetValue(null))
+            {
+                if ((bool)PieceType.GetProperty(stateProperty, Any).GetValue(piece) &&
+                    !(bool)PieceType.GetProperty("IsFrozen", Any).GetValue(piece))
+                    return piece;
+            }
+
+            Assert.Fail($"The level has no piece with {stateProperty}.");
+            return null;
+        }
+
+        private static int ParticleCount(string objectName)
+        {
+            GameObject effect = GameObject.Find(objectName);
+            Assert.That(effect, Is.Not.Null, $"'{objectName}' was not prewarmed.");
+            return effect.GetComponent<ParticleSystem>().particleCount;
+        }
+    }
+}
+#endif

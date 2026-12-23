@@ -227,6 +227,14 @@ namespace GravityPuzzle.Config
         [Tooltip("Above pieces (5..9), below the wheels (25..27).")]
         [SerializeField] private int mouthShadeSortingOrder = 24;
 
+        [Header("Final Piece Invite")]
+        [Tooltip("Glow breathing over the shredder mouth while a single piece is left on the board. Alpha is its peak strength.")]
+        [SerializeField] private Color finalPieceInviteColor = new Color(1f, .8f, .35f, .5f);
+        [Tooltip("World-space height of the invite glow.")]
+        [Min(.05f)] [SerializeField] private float finalPieceInviteHeight = .7f;
+        [Min(.05f)] [SerializeField] private float finalPieceInvitePulseHalfDuration = .7f;
+        [Min(.01f)] [SerializeField] private float finalPieceInviteFadeOutDuration = .2f;
+
         [Header("Final Piece Timer Grace")]
         [Tooltip("If the final live piece enters a shredder within this many seconds of 00:00, its feed is allowed to finish and the result becomes a win.")]
         [Min(0f)] [SerializeField] private float finalPieceTimerGraceSeconds = 1f;
@@ -354,6 +362,10 @@ namespace GravityPuzzle.Config
         public float TremorFrequency => tremorFrequency;
         public float FeedShakeAmplitude => feedShakeAmplitude;
         public float FinalPieceTimerGraceSeconds => finalPieceTimerGraceSeconds;
+        public Color FinalPieceInviteColor => finalPieceInviteColor;
+        public float FinalPieceInviteHeight => finalPieceInviteHeight;
+        public float FinalPieceInvitePulseHalfDuration => finalPieceInvitePulseHalfDuration;
+        public float FinalPieceInviteFadeOutDuration => finalPieceInviteFadeOutDuration;
         public Color MouthShadeColor => mouthShadeColor;
         public float MouthShadeHeightAboveMouth => mouthShadeHeightAboveMouth;
         public int MouthShadeSortingOrder => mouthShadeSortingOrder;

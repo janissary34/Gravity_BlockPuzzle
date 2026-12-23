@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 
@@ -25,6 +26,7 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3 lastScissorWorldPosition;
         private bool hasScissorPosition;
         private Action<string> arrivalHandler;
+        private IUnlockBurstVfx flightTrail;
 
         public RopeBadgePresentation(Transform slotRoot, int capacity)
         {
@@ -39,6 +41,12 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             scissorBreakCompleted = ReleaseScissorBadgeAfterBreak;
+        }
+
+        /// <summary>Supplies the trail drawn behind a flying Scissor; null flies without one.</summary>
+        public void SetFlightTrail(IUnlockBurstVfx trail)
+        {
+            flightTrail = trail;
         }
 
         public bool HasScissorBadge => scissorBadgeRenderer != null;
@@ -364,6 +372,7 @@ namespace GravityPuzzle.Presentation.Views
             FlightEntry flight = flights[flightIndex];
             flight.ScissorId = scissorId;
             flight.Renderer = slot;
+            flight.LastTrailPosition = slot.transform.position;
             flight.FrontRenderer = snips ? frontSlot : null;
             float ownerScale = Mathf.Max(Mathf.Abs(owner.lossyScale.y), .0001f);
             Sequence sequence = DOTween.Sequence()
@@ -379,6 +388,7 @@ namespace GravityPuzzle.Presentation.Views
                     RotateMode.LocalAxisAdd));
 
             flight.Sequence = sequence
+                .OnUpdate(flight.Updated)
                 .OnComplete(flight.Completed)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
@@ -596,11 +606,13 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
-        /// <summary>One concurrent Scissor flight slot. Its completion callback is allocated once.</summary>
+        /// <summary>One concurrent Scissor flight slot. Its callbacks are allocated once.</summary>
         private sealed class FlightEntry
         {
             private readonly RopeBadgePresentation owner;
             public readonly TweenCallback Completed;
+            public readonly TweenCallback Updated;
+            public Vector2 LastTrailPosition;
             public string ScissorId;
             public SpriteRenderer Renderer;
             public SpriteRenderer FrontRenderer;
@@ -610,6 +622,19 @@ namespace GravityPuzzle.Presentation.Views
             {
                 this.owner = owner;
                 Completed = HandleCompleted;
+                Updated = EmitTrail;
+            }
+
+            private void EmitTrail()
+            {
+                if (owner.flightTrail == null || Renderer == null)
+                    return;
+
+                LastTrailPosition = owner.flightTrail.EmitFlightTrail(
+                    LastTrailPosition,
+                    Renderer.transform.position,
+                    Renderer.color,
+                    Renderer.sortingOrder - 1);
             }
 
             public void Release()

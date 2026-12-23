@@ -3635,6 +3635,7 @@ namespace GravityPuzzle
                 return false;
 
             keyArrivalHandler = onArrived;
+            keyLockBadge.SetFlightTrail(unlockBurstVfx);
             bool isPlaying = keyLockBadge.PlayKeyArrival(
                 slot,
                 PresentationRoot,
@@ -4064,6 +4065,7 @@ namespace GravityPuzzle
             bool snips = frontSlot != null;
 
             int ropeIndex = activeRopeScissorIds.IndexOf(scissorId);
+            ropeBadge.SetFlightTrail(unlockBurstVfx);
             bool isPlaying = ropeBadge.PlayScissorArrival(
                 scissorId,
                 slot,

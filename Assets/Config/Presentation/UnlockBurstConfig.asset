@@ -34,3 +34,9 @@ MonoBehaviour:
   fiberGravityModifier: 0.5
   fiberDrag: 2
   fiberLightenMax: 0.45
+  trailMaterial: {fileID: 2100000, guid: 68257b3845f814518b0b51e18b18d248, type: 2}
+  trailSpacing: 0.07
+  trailSize: 0.3
+  trailLifetime: 0.28
+  trailAlpha: 0.6
+  trailLighten: 0.35
