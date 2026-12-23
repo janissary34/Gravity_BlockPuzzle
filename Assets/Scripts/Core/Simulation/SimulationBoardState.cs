@@ -290,15 +290,19 @@ namespace GravityPuzzle.Core.Simulation
         /// all the resolvers use them for. Exited pieces have no model any more.
         /// At rest every consumed link has been released and a joint lives
         /// exactly while both of its pieces are on the board, so exits decide
-        /// both. A held piece gets a model but no cells.
+        /// both. A held piece gets a model but no cells. Pieces that are already
+        /// in place are left alone, because boards of one search are alike.
         /// </summary>
         internal void RestoreAtRest(IReadOnlyList<RestingPiece> pieces, bool[] exitedSlots)
         {
             for (int index = 0; index < Snapshot.Pieces.Count; index++)
             {
-                if (Snapshot.Pieces[index].IsOnBoard)
-                    Snapshot.Grid.ClearPiece(Snapshot.Pieces[index]);
-                slotByPieceId[Snapshot.Pieces[index].Id] = NoSlot;
+                PieceModel model = Snapshot.Pieces[index];
+                int slot = slotByPieceId[model.Id];
+                slotByPieceId[model.Id] = NoSlot;
+                reusableModels[slot] = model;
+                if (model.IsOnBoard && !IsInPlace(model, slot, pieces))
+                    Snapshot.Grid.ClearPiece(model);
             }
 
             Snapshot.ClearPieces();
@@ -322,22 +326,34 @@ namespace GravityPuzzle.Core.Simulation
             RestoreJoints(pieces.Count);
         }
 
+        private static bool IsInPlace(PieceModel model, int slot, IReadOnlyList<RestingPiece> pieces)
+        {
+            return model.Id < pieces.Count &&
+                   pieces[model.Id].Slot == slot &&
+                   !pieces[model.Id].IsHeld &&
+                   pieces[model.Id].Anchor.Equals(model.Anchor) &&
+                   model.TrySetState(PieceState.Placed);
+        }
+
         private void RestorePiece(int id, RestingPiece piece)
         {
             PieceModel model = reusableModels[piece.Slot];
             if (model == null || model.Id != id || !model.TrySetState(PieceState.Placed))
             {
                 model = CreateModel(piece.Slot, id, piece.Anchor);
+                model.MarkOffBoard();
                 reusableModels[piece.Slot] = model;
             }
 
+            // Only a piece that is already in place was left on the grid.
+            bool isInPlace = model.IsOnBoard;
             model.SetAnchor(piece.Anchor);
             Snapshot.TryRegisterPlacedPiece(model);
             slotByPieceId[id] = piece.Slot;
             activatedSlots[piece.Slot] = true;
             if (piece.IsHeld)
                 model.MarkOffBoard();
-            else if (!Snapshot.Grid.TryPlace(model))
+            else if (!isInPlace && !Snapshot.Grid.TryPlace(model))
                 throw new InvalidOperationException($"{Level.Name}: piece slot {piece.Slot} does not fit the restored board.");
         }
 

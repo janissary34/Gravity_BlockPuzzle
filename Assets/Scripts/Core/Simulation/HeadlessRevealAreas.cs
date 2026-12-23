@@ -100,6 +100,18 @@ namespace GravityPuzzle.Core.Simulation
             return boxBySlot[slot] >= 0 && !boxes[boxBySlot[slot]].IsOpen && !hasLeftBox[slot];
         }
 
+        /// <summary>True while an elevator stays shut although no piece covers it.</summary>
+        internal bool HasUncoveredClosedElevator()
+        {
+            for (int index = 0; index < elevatorStates.Length; index++)
+            {
+                if (elevatorStates[index] == AreaState.Closed && !IsCovered(board.Level.Elevators[index]))
+                    return true;
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Puts the areas of a resting board back; none is mid-opening then.
         /// Every exit counts on every closed Box, so the exit count gives the

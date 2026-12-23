@@ -133,6 +133,34 @@ namespace GravityPuzzle.Core.Simulation.Solver
             Simulator.State.RevealAreas.RestoreAtRest(openBoxes, openElevators, leftBoxSlots);
         }
 
+        /// <summary>True when every piece has left and no area hides anything.</summary>
+        public bool IsWon(SolverState state)
+        {
+            if (CountRemainingPieces(state) > 0)
+                return false;
+
+            for (int area = 0; area < openBoxes.Length + openElevators.Length; area++)
+            {
+                if (!GetAreaBit(state.Words, area))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Pieces still on the board or hidden.</summary>
+        public int CountRemainingPieces(SolverState state)
+        {
+            int count = 0;
+            for (int slot = 0; slot < exitedSlots.Length; slot++)
+            {
+                if (GetStatus(state.Words[slot]) != Exited)
+                    count++;
+            }
+
+            return count;
+        }
+
         internal static uint GetStatus(uint word)
         {
             return word & StatusMask;

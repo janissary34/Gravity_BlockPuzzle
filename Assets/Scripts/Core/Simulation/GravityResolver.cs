@@ -30,6 +30,9 @@ namespace GravityPuzzle.Core.Simulation
         private readonly List<int> rejectedPieceIds = new List<int>();
         private readonly HashSet<int> coupledMemberIds = new HashSet<int>();
         private readonly HashSet<int> evaluatedPieceIds = new HashSet<int>();
+        private readonly HashSet<int> heldPieceIds = new HashSet<int>();
+        private readonly List<PieceJointGraph.Joint> jointBuffer = new List<PieceJointGraph.Joint>();
+        private readonly List<SupportEdge> supportEdges = new List<SupportEdge>();
 
         public GravityResolver(IBoardRuleQueries rules)
         {
@@ -100,8 +103,82 @@ namespace GravityPuzzle.Core.Simulation
             PieceJointGraph joints,
             int alignmentStride)
         {
+            CollectHeldPieces(snapshot, joints);
+            if (heldPieceIds.Count == snapshot.Pieces.Count)
+            {
+                ClearSelection();
+                return false;
+            }
+
             return TrySelectLowestGroup(snapshot, joints, alignmentStride, coupleSupportedBlockers: false) ||
                    TrySelectLowestGroup(snapshot, joints, alignmentStride, coupleSupportedBlockers: true);
+        }
+
+        /// <summary>
+        /// Finds the pieces that cannot drop even one row: the ones that may
+        /// not fall, rest on a wall or the floor, rest on such a piece, or are
+        /// joined to one. Most boards are asked while everything is at rest,
+        /// and this answers that without planning a single fall.
+        /// </summary>
+        private void CollectHeldPieces(LevelBoardSnapshot snapshot, PieceJointGraph joints)
+        {
+            heldPieceIds.Clear();
+            supportEdges.Clear();
+            IReadOnlyList<PieceModel> pieces = snapshot.Pieces;
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                PieceModel piece = pieces[index];
+                if (piece != null && (!IsEligible(piece) || RestsOnWall(snapshot.Grid, piece)))
+                    heldPieceIds.Add(piece.Id);
+            }
+
+            if (joints != null)
+            {
+                joints.CollectJoints(jointBuffer);
+                for (int index = 0; index < jointBuffer.Count; index++)
+                {
+                    supportEdges.Add(new SupportEdge(jointBuffer[index].MemberA, jointBuffer[index].MemberB));
+                    supportEdges.Add(new SupportEdge(jointBuffer[index].MemberB, jointBuffer[index].MemberA));
+                }
+            }
+
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                for (int index = 0; index < supportEdges.Count; index++)
+                {
+                    if (heldPieceIds.Contains(supportEdges[index].SupportId))
+                        changed |= heldPieceIds.Add(supportEdges[index].PieceId);
+                }
+            }
+        }
+
+        /// <summary>True on a wall or the floor; otherwise notes which pieces lie directly below.</summary>
+        private bool RestsOnWall(GravityBoardGrid grid, PieceModel piece)
+        {
+            int firstEdge = supportEdges.Count;
+            IReadOnlyList<GridCoordinate> localCells = piece.LocalCells;
+            for (int index = 0; index < localCells.Count; index++)
+            {
+                GridCoordinate below = piece.GetWorldCell(index).Offset(Down);
+                GridCellState state = grid.GetCellState(below);
+                if (state == GridCellState.Blocked)
+                    return true;
+
+                // Shredder reservations are left to the full check.
+                if (state != GridCellState.Occupied)
+                    continue;
+
+                int supportId = grid.GetOccupantId(below);
+                if (supportId != piece.Id &&
+                    (supportEdges.Count == firstEdge || supportEdges[supportEdges.Count - 1].SupportId != supportId))
+                {
+                    supportEdges.Add(new SupportEdge(piece.Id, supportId));
+                }
+            }
+
+            return false;
         }
 
         private bool TrySelectLowestGroup(
@@ -118,7 +195,7 @@ namespace GravityPuzzle.Core.Simulation
             for (int index = 0; index < pieces.Count; index++)
             {
                 PieceModel piece = pieces[index];
-                if (piece == null)
+                if (piece == null || heldPieceIds.Contains(piece.Id))
                     continue;
 
                 if (!coupleSupportedBlockers && !evaluatedPieceIds.Add(piece.Id))
@@ -414,6 +491,19 @@ namespace GravityPuzzle.Core.Simulation
             selectedModels.Clear();
             selectedSources.Clear();
             selectedTargets.Clear();
+        }
+
+        /// <summary>The piece cannot drop while its support cannot.</summary>
+        private readonly struct SupportEdge
+        {
+            public SupportEdge(int pieceId, int supportId)
+            {
+                PieceId = pieceId;
+                SupportId = supportId;
+            }
+
+            public int PieceId { get; }
+            public int SupportId { get; }
         }
     }
 }

@@ -65,6 +65,20 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void NestedElevators_OpenTheInnerOneFirst_WhileTheOuterStaysCovered()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(5, 5);
+            for (int column = 0; column < 5; column++)
+                HeadlessTestLevels.AddWall(level, column, 0);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("outer", 0, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("inner", 4, 4));
+            HeadlessTestLevels.AddElevator(level, 0, 1, 3, 2, HeadlessTestLevels.CreateBlock("wide", 0, 4));
+            HeadlessTestLevels.AddElevator(level, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("narrow", 4, 4));
+
+            AssertMatchesStepByStepPlay(level, 3, 3);
+        }
+
+        [Test]
         public void ReleaseOverTheShredder_RunsTheWholeCascade()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 4);

@@ -20,7 +20,8 @@ namespace GravityPuzzle.Core.Simulation.Solver
     /// flood fill. Otherwise the board can only react to the group's cells
     /// inside the critical cells, the ones the others would pass through with
     /// the group gone, so positions that cover the same critical cells share
-    /// one simulated answer.
+    /// one simulated answer. <see cref="SolverSupportGraph"/> spares most of
+    /// those simulations, the ones where nothing would have moved.
     ///
     /// Releases are considered where all of a group rests on the block
     /// lattice, as the release snap leaves it.
@@ -41,6 +42,8 @@ namespace GravityPuzzle.Core.Simulation.Solver
         private readonly int fineColumns;
         private readonly int fineRows;
         private readonly int stride;
+
+        private readonly SolverSupportGraph originSupports;
 
         private readonly List<GridGravityMove> moves = new List<GridGravityMove>();
         private readonly List<MapExitEvent> exits = new List<MapExitEvent>();
@@ -79,6 +82,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
                 shapes[slot] = new SolverPieceShape(level.Pieces[slot].LocalCells);
             for (int index = 0; index < level.BlockedCells.Count; index++)
                 blockedRows[level.BlockedCells[index].Y] |= 1UL << level.BlockedCells[index].X;
+            originSupports = new SolverSupportGraph(board, shapes, blockedRows);
         }
 
         /// <summary>Settles that ran into the resolver's loop guard; their moves were dropped.</summary>
@@ -155,6 +159,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
 
                 groups.Add(group);
             }
+
+            if (groups.Count > 0)
+                originSupports.Build();
         }
 
         private void Explore(
@@ -230,7 +237,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
                     return index;
             }
 
-            Phase phase = freePhases.Count > 0 ? freePhases.Pop() : new Phase(fineRows);
+            Phase phase = freePhases.Count > 0
+                ? freePhases.Pop()
+                : new Phase(fineRows, new SolverSupportGraph(board, shapes, blockedRows));
             phase.Begin(lifted);
             phases.Add(phase);
             board.Restore(lifted);
@@ -238,8 +247,29 @@ namespace GravityPuzzle.Core.Simulation.Solver
             FindFreeCorners(phase);
             Array.Clear(closedRows, 0, closedRows.Length);
             board.Simulator.State.RevealAreas.AddClosedAreas(closedRows);
-            phase.IsStill = phases.Count == 1 && NothingRestsOnTheStart() || IsStillWithoutGroup(phase);
+            FindMobility(phase);
+            phase.IsStill = !phase.ReactsInAreas && phase.Mobility.IsNone || IsStillWithoutGroup(phase);
             return phases.Count - 1;
+        }
+
+        private void FindMobility(Phase phase)
+        {
+            // Content that leaves its own closed Box changes the board by itself.
+            HeadlessRevealAreas areas = board.Simulator.State.RevealAreas;
+            phase.ReactsInAreas = areas.HasUncoveredClosedElevator();
+            for (int index = 0; index < members.Length; index++)
+                phase.ReactsInAreas |= areas.IsHeldByClosedBox(members[index]);
+
+            // The first phase is the origin without the group, which the
+            // origin's graph can answer for every group.
+            phase.Supports = originSupports;
+            if (phases.Count > 1)
+            {
+                phase.Supports = phase.OwnSupports;
+                phase.Supports.Build();
+            }
+
+            phase.Mobility = phase.Supports.FindMobility(members);
         }
 
         private void CollectOtherRows()
@@ -283,38 +313,11 @@ namespace GravityPuzzle.Core.Simulation.Solver
         }
 
         /// <summary>
-        /// Quick answer for the common case: no piece is anywhere above the
-        /// group and it touches no closed area, so nothing can depend on it.
-        /// </summary>
-        private bool NothingRestsOnTheStart()
-        {
-            Array.Clear(scratchRows, 0, scratchRows.Length);
-            AddGroup(scratchRows, startCorner);
-            ulong columnsBelow = 0;
-            for (int y = startCorner.Y; y < fineRows; y++)
-            {
-                if ((scratchRows[y] & closedRows[y]) != 0 ||
-                    (columnsBelow & otherRows[y] & ~blockedRows[y]) != 0)
-                {
-                    return false;
-                }
-
-                columnsBelow |= scratchRows[y];
-            }
-
-            return true;
-        }
-
-        /// <summary>
         /// Settles the board without the group. When something moves, records
         /// the critical cells. The live board is no longer the phase afterwards.
         /// </summary>
         private bool IsStillWithoutGroup(Phase phase)
         {
-            bool heldByBox = false;
-            for (int index = 0; index < members.Length; index++)
-                heldByBox |= board.Simulator.State.RevealAreas.IsHeldByClosedBox(members[index]);
-
             Array.Copy(closedRows, phase.Critical, fineRows);
             if (!TrySettle())
             {
@@ -323,13 +326,8 @@ namespace GravityPuzzle.Core.Simulation.Solver
                 return false;
             }
 
-            Array.Clear(scratchRows, 0, scratchRows.Length);
-            board.Simulator.State.RevealAreas.AddClosedAreas(scratchRows);
-            bool areasChanged = false;
-            for (int y = 0; y < fineRows; y++)
-                areasChanged |= scratchRows[y] != closedRows[y];
-            if (moves.Count == 0 && exits.Count == 0 && !areasChanged)
-                return !heldByBox;
+            if (moves.Count == 0 && exits.Count == 0 && !phase.ReactsInAreas)
+                return true;
 
             for (int index = 0; index < moves.Count; index++)
             {
@@ -463,6 +461,14 @@ namespace GravityPuzzle.Core.Simulation.Solver
             ulong signature = GetCriticalSignature(node.Corner, phase);
             if (phase.Reactions.TryGetValue(signature, out int known))
                 return known;
+
+            // The signature left the group's cells in scratchRows.
+            if (!phase.ReactsInAreas &&
+                phase.Supports.HoldsEverything(phase.Mobility, scratchRows, node.Corner.Y, groupHeight))
+            {
+                phase.Reactions.Add(signature, NoEvent);
+                return NoEvent;
+            }
 
             int reaction = Unusable;
             PlaceGroup(phase, node.Corner, isHeld: true);
@@ -620,8 +626,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
 
         private sealed class Phase
         {
-            public Phase(int fineRows)
+            public Phase(int fineRows, SolverSupportGraph ownSupports)
             {
+                OwnSupports = ownSupports;
                 Free = new ulong[fineRows];
                 Visited = new ulong[fineRows];
                 Critical = new ulong[fineRows];
@@ -636,6 +643,12 @@ namespace GravityPuzzle.Core.Simulation.Solver
             public ulong[] Critical { get; }
             public Dictionary<ulong, int> Reactions { get; } = new Dictionary<ulong, int>();
             public bool IsStill { get; set; }
+
+            /// <summary>True when a closed area can react to where the group is.</summary>
+            public bool ReactsInAreas { get; set; }
+            public SolverSupportGraph OwnSupports { get; }
+            public SolverSupportGraph Supports { get; set; }
+            public SolverSupportGraph.Mobility Mobility { get; set; }
 
             public void Begin(SolverState lifted)
             {
