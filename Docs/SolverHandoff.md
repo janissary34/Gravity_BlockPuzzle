@@ -11,7 +11,7 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 | Aşama | İçerik | Durum |
 |---|---|---|
 | 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları saf C#'ta (`Assets/Scripts/Core/Simulation`) | bitti (son: `c14a3445`, 2026-12-14) |
-| 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **kod bitti, doğrulama eksik** (dal `feat/solver-phase5-headless`; kalanlar 7. bölümde) |
+| 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **bitti** (2026-12-24, dal `feat/solver-phase5-headless`; doğrulama 7. bölümde) |
 | 6 | `SolverState`, kopyalama, hash | başlanmadı |
 | 7 | Hamle üretici | başlanmadı |
 | 8 | Arama (BFS, bütçe aşılırsa A*) | başlanmadı |
@@ -83,12 +83,13 @@ Bilinen sonuç: oyunda buz ve kutu içeriği zincirden sonra etkili olduğu içi
 
 Solver ayrıca oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için "çözülemez" sonucu hiçbir level'da kesin kanıt değildir.
 
-## 7. Aşama 5'ten kalanlar
+## 7. Aşama 5 doğrulaması
 
-Kurallar ve sentetik testler yazıldı. Testler ve kampanya karşılaştırması Unity dışında, Unity'nin Mono'su ve gerçek level dosyalarıyla geçti; `Assembly-CSharp` ve `Assembly-CSharp-Editor` derlendi. Şunlar eksik:
+`HeadlessGameParityPlayModeTests` aynı hamleleri gerçek `Scene1`'de ve sahnesiz tahtada oynatır, her sürükleme adımından sonra iki tahtayı karşılaştırır: parça id'si, konum, hücre sayısı, kilit durumu, grup büyüklüğü ve çıkış sayısı. Düz, buzlu, kilitli, ipli, kutulu ve asansörlü birer level aynı çıkar. Süre sayacı ve bombalar karşılaştırmaya girmez. Karşılaştırma `Assets/Tests/Editor/HeadlessGameParityDriver.cs` içindedir; yeni bir level veya seed denemek için teste bir satır eklemek yeter.
 
-1. **Unity'de EditMode koşusu** (Editor kapalıyken).
-2. **Oyunla hamle paritesi:** en az bir buzlu, bir kilitli, bir kutulu ve bir asansörlü level'da aynı hamle dizisi hem oyunda hem sahnesiz çalıştırılıp son tahta karşılaştırılmalı. Buz ve kutuda yalnız 6. bölümdeki zamanlama farkından doğan sapma beklenir; başka sapmayı hata say.
+Bunun dışında 22 level bir kez elle tarandı; 21'i aynı çıktı. Tek fark Level36'da (seed 1): iki kutu aynı anda açılırken oyunda kapak animasyonları iç içe geçtiği için içerik karışık sırada, sahnesiz tahtada ise kutu kutu girer. Konumlar aynıdır, yalnız parça id'leri kayar. Bu, 6. bölümdeki zamanlama farkıdır; id eşitlik bozduğu için sonraki bir çıkış sırasını değiştirebilir.
+
+Taramada gerçekten tetiklenen kurallar buz, kilit, kutu ve asansördür; bazı yoğun level'larda (Level34, 86, 87) rastgele hamle hiç ilerlemedi. Frozen shredder oyunla karşılaştırılmadı, yalnız sentetik testi var; kampanyada bu özelliği kullanan level yok.
 
 Aşama 5'te verilen sıra kararı: zincirler arasında önce açılan asansörler tamamlanır, sonra boşalan asansörler açılmaya başlar, en son kilit ve ip çözülür. Oyunda asansör ile anahtar uçuşunun sırası animasyon süresine bağlıdır.
 
