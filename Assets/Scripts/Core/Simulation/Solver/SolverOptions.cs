@@ -7,9 +7,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
     public sealed class SolverOptions
     {
         /// <summary>Boards the shortest-first search may visit before the guided one takes over.</summary>
-        public int MaxShortestFirstBoards { get; set; } = 20000;
+        public int MaxShortestFirstBoards { get; set; } = 5000;
 
         /// <summary>Boards the guided search may visit.</summary>
-        public int MaxGuidedBoards { get; set; } = 60000;
+        public int MaxGuidedBoards { get; set; } = 100000;
     }
 }
