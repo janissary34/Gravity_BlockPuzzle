@@ -1,16 +1,4 @@
 # Known, deferred test failures (see Docs/HANDOFF.md). Tools/run_unity_tests.sh
 # exits non-zero only for failures NOT listed here.
 # One NUnit fullname per line; a trailing '*' matches a prefix.
-
-# LevelSequence shift (elevator_intro2 at index 48): milestone table out of sync.
-GravityPuzzle.Tests.Editor.FeatureMilestoneTests.GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(47,"Elevator",False)
-GravityPuzzle.Tests.Editor.FeatureMilestoneTests.GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(64,"KeyLock",False)
-GravityPuzzle.Tests.Editor.FeatureMilestoneTests.GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(81,"RopeBlock",False)
-GravityPuzzle.Tests.Editor.FeatureMilestoneTests.LevelSequence_ContainsExpectedFeatureIntroductionLevels
-# EditMode AddComponent does not run OnEnable -> PuzzlePiece.ActivePieces stays empty.
-BombPresentationTests.IceCountdown_WaitsUntilMapExitedPieceReachesShredder
-# Lock break moved to SpriteSplitBreakEffect; test still searches old slot names.
-BombPresentationTests.HammerHitOnLock_TargetsLockBadgeCenter_AndSplitsLockInTwoHalves
-GravityPuzzle.Tests.Editor.RopeBlockTests.LockedTapUnlockSources_ExcludeFrozenAndRevealContainedScissorsAndKeys
-# -nographics frame timing too short for the rotation threshold.
-GravityPuzzle.Tests.PlayMode.FrozenShredderPlayModeTests.FrozenWheel_DoesNotRotate_AndPoolReturnClearsFrozenState
+# (none)

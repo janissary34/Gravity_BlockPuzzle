@@ -48,17 +48,8 @@ Bu dosya, projenin mevcut durumunu, test altyapısını, **Bugfix** gündemini v
   * `CorePurityTests`: **1 / 1 geçti**.
   * Unstaged `CombinedBlockGravityAndShredderTests.QueuedPieceUnderObstacle_Level25Scenario_StaysOnGridAndNeverPenetratesObstacleAbove`: **0 / 1 geçti (1 kaldı — beklenen TDD RED durumu)**; düzeltme yapılana kadar tam EditMode koşusunda kalan sayısını `7` yerine `8` yapacaktır.
 
-#### Bilinen / Ertelenen Kırık Testler (7 EditMode + 1 PlayMode) ve Nedenleri
-1. **`FeatureMilestoneTests.GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind`** (3 kırık vaka: Level 47 `Elevator`, Level 64 `KeyLock`, Level 81 `RopeBlock`) ve **`FeatureMilestoneTests.LevelSequence_ContainsExpectedFeatureIntroductionLevels`** (1 kırık: Level 47 `Elevator`):
-   * **Nedeni:** Kampanya levelleri güncellenirken ve `Assets/Resources/LevelSequence.asset` içinde 49. sıraya `Assets/elevator_intro2.asset` eklendiğinde mekanik tanıtım sıraları kaydı (`HUD Level 47` = `Level47.asset` Ice+Box içeriyor, Elevator `HUD Level 48`'de başlıyor; `HUD Level 64` = `Level63.asset` yalnız Bomb içeriyor). Kullanıcı bu milestone testi senkronizasyonunu sonraya erteledi.
-2. **`BombPresentationTests.IceCountdown_WaitsUntilMapExitedPieceReachesShredder`**:
-   * **Nedeni:** Önceki aşamalardan kalan kırık. EditMode'da `AddComponent<PuzzlePiece>()` çağrıldığında `OnEnable()` otomatik tetiklenmediği için parça `PuzzlePiece.ActivePieces` listesine kaydolmuyor ve `PrototypeBoard.OnPieceCommittedMapExit` sahnesiz (`exitedPiece == null`) dalına girip `DestroyedPieceCount++` yapıyor.
-3. **`BombPresentationTests.HammerHitOnLock_TargetsLockBadgeCenter_AndSplitsLockInTwoHalves`**:
-   * **Nedeni:** Önceki değişikliklerden kalan kırık; kilit kırma efektinin `SpriteSplitBreakEffect` yapısına geçmesi sonrası testin `iceSlots` içinde `"Lock Break Left"` / `"Lock Break Right"` araması güncellenmemiş.
-4. **`RopeBlockTests.LockedTapUnlockSources_ExcludeFrozenAndRevealContainedScissorsAndKeys`**:
-   * **Nedeni:** Önceki değişikliklerden kalan kırık; EditMode'da `CreateConfiguredPiece` -> `AddComponent<PuzzlePiece>()` sonrasında `OnEnable()` çağrılmadığı için `PuzzlePiece.ActivePieces` boş kalıyor.
-5. **`FrozenShredderPlayModeTests.FrozenWheel_DoesNotRotate_AndPoolReturnClearsFrozenState`** (PlayMode):
-   * **Nedeni:** `-nographics` batchmode'da `10` adet `yield return null` karesi toplam `~1–2 ms` sürdüğü için tekerlek dönüş açısı `> 0.5°` eşiğinin altında (`~0.35°–0.39°`) ölçülüyor (headless zamanlama hassasiyeti).
+#### Bilinen Kırık Testler
+Yok. 2026-12-24'te eski 8 kayıt kapatıldı ve `Tools/known_failures.txt` boşaltıldı.
 
 ### Alınan Önemli Kararlar ve Nedenleri
 * **Saf C# Çekirdek Sınırı (`Assets/Scripts/Core/Simulation/` + `CorePurityTests.cs`):** Yerçekimi (`GravityResolver`), harita çıkışı (`MapExitResolver`, `BoardSimulationResolver`), sonuç değerlendirme (`BoardOutcomeResolver`), sürükleme (`DragMoveResolver`, `DragSessionState`) ve kanonik bırakma (`ReleaseSnapResolver`) tamamen saf C#'tır; `UnityEngine`, `UnityEditor`, rastgelelik ve saat API'si yasaktır. Nedeni: animasyon hızından bağımsız determinizm ve sahnesiz Solver (Aşama 5–9).
@@ -193,10 +184,9 @@ Bu dosya, projenin mevcut durumunu, test altyapısını, **Bugfix** gündemini v
 ## 4. DİĞER
 
 ### Ertelenen İşler
-* **`FeatureMilestoneTests` ve Kampanya Tanıtım Sıralaması (Level 16 Ice / Level 23 Bomba / Level 47 Elevator / Level 64 KeyLock / Level 81 Rope vb.):**
-  * `NewBoosterPanelView.GetFeatureTargetNameForLevel` şu an `4: Freeze_Timer`, `6: Hammer`, `8: CombinedBlock`, `10: Rocket`, `16: Ice_block`, `23: BombBlock`, `33: Box`, `47: Elevator`, `64: KeyLock`, `81: RopeBlock` sabit tablosunu kullanıyor; `LevelSequence.asset` kaymaları nedeniyle Level 47, 64 ve 81 milestone testleri kırık ve kullanıcı tarafından kampanya dizisi kesinleşene kadar ertelenmiş durumda.
+* **Kampanya Tanıtım Sıralaması:**
+  * Tanıtım levelları: `8: CombinedBlock`, `16: Ice_block`, `23: BombBlock`, `33: Box`, `48: Elevator`, `66: KeyLock`, `81: RopeBlock`. Panel mekaniğin dizide ilk göründüğü levelda açılır; yalnız Rope `RopeBlockRewardConfig.PresentationLevel` değerini izler, çünkü Level 71 (Super Hard) ipi tanıtımdan önce kullanır. Dizi değişirse `FeatureMilestoneTests` güncellenmelidir.
   * **Ek `LevelSequence.asset` uyarısı:** `Assets/Resources/LevelSequence.asset` toplam **100** eleman içeriyor ve **HUD Level 89 (`guid: 2875ae192fd2c4ab2814d71d56c0a574`) ile HUD Level 99 (`guid: fe03ea92ed24640f5837500aeda67f52`) silinmiş/kırık asset GUID'lerine** işaret ediyor (toplu kampanya taramasında/Aşama 9'da null level üretecektir).
-* **Önceki Aşamalardan Kalan Kırık Testler:** `BombPresentationTests` (2 test), `RopeBlockTests` (1 test), `FrozenShredderPlayModeTests` (1 test).
 * **`Docs/KnownIssues.md` Kayıtlı Teknik Borçlar:** Kalibre edilmemiş harici sprite'lar için joint yay hizası cihaz kontrolü ve runtime üretilen `pin` objelerinin havuzlu/authored yapıya taşınması.
 * **Saf C# Solver (Aşama 5–9):** Tasarım tamamlandı (`Docs/SolverPlan.md`), kodlama devir sonrası başlayacak.
 

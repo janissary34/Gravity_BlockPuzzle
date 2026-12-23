@@ -97,5 +97,5 @@ Aşama 5'te verilen sıra kararı: zincirler arasında önce açılan asansörle
 - `main` dalına dokunma. `git add -A` kullanma. `.unity` ve `.prefab` dosyalarını elle düzenleme.
 - **Commit'lenmemiş 13 level dosyası kullanıcınındır** (`Campaign/Level51, 57, 59, 73, 74, 82, 88, 89, 91, 92, 97, 99` ve `CampaignUnused/Level96`). Yalnız biçim farkı değil: hepsine parça ve joint eklenmiş. Commit etme, geri alma. Test sonuçları bu dosyalara göre değişebilir.
 - Test: `env -u USERPROFILE ./Tools/run_unity_tests.sh [EditMode|PlayMode] [filtre]`. Unity Editor kapalı olmalı. Yalnız ilgili testleri çalıştır, tam paketi iş grubunun sonunda bir kez.
-- Bilinen kırık testler `Tools/known_failures.txt` içinde. 2026-12-18'de iki PlayMode testi daha kırıktı ve listede yok: `PreMove_EmptySpaceAndImmovablePieceTaps_DoNotResetIdleTimer`, `BlockDroppedIntoShredderQueueUnderObstacle_NeverRisesIntoObstacle`.
+- Bilinen kırık testler `Tools/known_failures.txt` içinde tutulur; 2026-12-24 itibarıyla liste boş.
 - Bu not yazılırken Unity testleri çalıştırılmadı (Editor açıktı). `1b3215d2` için test sonucu bilinmiyor; işe başlamadan EditMode'u bir kez çalıştır.

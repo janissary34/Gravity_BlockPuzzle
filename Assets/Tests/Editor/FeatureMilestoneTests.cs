@@ -21,9 +21,8 @@ namespace GravityPuzzle.Tests.Editor
         [TestCase(16, "Ice_block", false)]
         [TestCase(23, "BombBlock", false)]
         [TestCase(33, "Box", false)]
-        [TestCase(47, "Elevator", false)]
-        [TestCase(64, "KeyLock", false)]
-        [TestCase(81, "RopeBlock", false)]
+        [TestCase(48, "Elevator", false)]
+        [TestCase(66, "KeyLock", false)]
         public void GetFeatureTargetNameForLevel_ReturnsExpectedSlotAndKind(
             int levelNumber,
             string expectedTargetName,
@@ -42,6 +41,24 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(
                 NewBoosterPanelView.IsBoosterMilestoneLevel(levelNumber),
                 Is.EqualTo(expectedIsBooster));
+        }
+
+        [TestCase(48, "Elevator")]
+        [TestCase(66, "KeyLock")]
+        [TestCase(71, null)]
+        [TestCase(81, "RopeBlock")]
+        [TestCase(82, null)]
+        public void Panel_PresentsRopeAtItsIntroLevel_NotAtTheEarlierSuperHard(
+            int levelNumber,
+            string expectedFeature)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/MainPrefabs/UI/New_Booster_Panel.prefab");
+            Assert.That(prefab, Is.Not.Null);
+            NewBoosterPanelView panel = prefab.GetComponentInChildren<NewBoosterPanelView>(true);
+            Assert.That(panel, Is.Not.Null);
+
+            Assert.That(panel.ResolvePresentedFeatureForLevel(levelNumber), Is.EqualTo(expectedFeature));
         }
 
         [TestCase(1)]
@@ -96,18 +113,18 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(boxLevel.boxes != null && boxLevel.boxes.Count > 0, Is.True,
                 "Level 33 must contain at least one Box reveal area.");
 
-            GravityLevelDefinition elevatorLevel = sequence.levels[46];
-            Assert.That(elevatorLevel, Is.Not.Null, "Level 47 (Elevator milestone) must be assigned.");
+            GravityLevelDefinition elevatorLevel = sequence.levels[47];
+            Assert.That(elevatorLevel, Is.Not.Null, "Level 48 (Elevator milestone) must be assigned.");
             Assert.That(elevatorLevel.elevators != null && elevatorLevel.elevators.Count > 0, Is.True,
-                "Level 47 must contain at least one Elevator reveal area.");
+                "Level 48 must contain at least one Elevator reveal area.");
 
-            GravityLevelDefinition keyLockLevel = sequence.levels[63];
-            Assert.That(keyLockLevel, Is.Not.Null, "Level 64 (KeyLock milestone) must be assigned.");
+            GravityLevelDefinition keyLockLevel = sequence.levels[65];
+            Assert.That(keyLockLevel, Is.Not.Null, "Level 66 (KeyLock milestone) must be assigned.");
             Assert.That(
                 HasSpecialBlockType(keyLockLevel, PieceSpecialBlockType.Key) &&
                 HasSpecialBlockType(keyLockLevel, PieceSpecialBlockType.Lock),
                 Is.True,
-                "Level 64 must contain both Key and Lock blocks.");
+                "Level 66 must contain both Key and Lock blocks.");
 
             GravityLevelDefinition ropeLevel = sequence.levels[80];
             Assert.That(ropeLevel, Is.Not.Null, "Level 81 (RopeBlock milestone) must be assigned.");

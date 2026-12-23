@@ -374,14 +374,13 @@ namespace GravityPuzzle.Tests.PlayMode
                 .Invoke(wheel, new object[] { true, new Color(.5f, .5f, 1f, 1f) });
             Quaternion frozenRotation = wheelGo.transform.rotation;
             Assert.That(discRenderer.color, Is.Not.EqualTo(Color.white), "Frozen tint is applied.");
-            for (int frame = 0; frame < 10; frame++)
-                yield return null;
+            // Wait on game time: headless frames are too short for a frame count to mean anything.
+            yield return new WaitForSeconds(.1f);
             Assert.That(Quaternion.Angle(frozenRotation, wheelGo.transform.rotation), Is.LessThan(.01f));
 
             WheelType.GetMethod("SetFrozen", new[] { typeof(bool) }).Invoke(wheel, new object[] { false });
             Assert.That(discRenderer.color, Is.EqualTo(Color.white), "Thaw restores the authored colours.");
-            for (int frame = 0; frame < 10; frame++)
-                yield return null;
+            yield return new WaitForSeconds(.1f);
             Assert.That(Quaternion.Angle(frozenRotation, wheelGo.transform.rotation), Is.GreaterThan(.5f));
 
             WheelType.GetMethod("SetFrozen", new[] { typeof(bool) }).Invoke(wheel, new object[] { true });

@@ -78,8 +78,8 @@ namespace GravityPuzzle.Presentation.Views
                 16 => "Ice_block",
                 23 => "BombBlock",
                 33 => "Box",
-                47 => "Elevator",
-                64 => "KeyLock",
+                48 => "Elevator",
+                66 => "KeyLock",
                 81 => "RopeBlock",
                 _ => null
             };
@@ -307,15 +307,7 @@ namespace GravityPuzzle.Presentation.Views
         /// </summary>
         public bool ShowMilestoneFeatureForLevel(int levelNumber, PrototypeBoard board = null)
         {
-            string targetFeature = GetFeatureTargetNameForLevel(levelNumber);
-            if (TryGetConfiguredPresentationLevel(BoosterRewardType.RopeBlock, out int ropePresentationLevel))
-            {
-                if (targetFeature == "RopeBlock" && levelNumber != ropePresentationLevel)
-                    targetFeature = null;
-                else if (string.IsNullOrEmpty(targetFeature) && levelNumber == ropePresentationLevel)
-                    targetFeature = "RopeBlock";
-            }
-
+            string targetFeature = ResolvePresentedFeatureForLevel(levelNumber);
             Transform contentRoot = ResolveBoosterContentRoot();
 
             if (string.IsNullOrEmpty(targetFeature) || contentRoot == null)
@@ -537,6 +529,24 @@ namespace GravityPuzzle.Presentation.Views
                 if (content != null)
                     content.SetVisible(false);
             }
+        }
+
+        /// <summary>
+        /// The feature this panel really shows at <paramref name="levelNumber"/>. Rope follows its
+        /// reward config instead of its first appearance: a Super Hard mixes it in before its intro level.
+        /// </summary>
+        public string ResolvePresentedFeatureForLevel(int levelNumber)
+        {
+            string targetFeature = GetFeatureTargetNameForLevel(levelNumber);
+            if (TryGetConfiguredPresentationLevel(BoosterRewardType.RopeBlock, out int ropePresentationLevel))
+            {
+                if (targetFeature == "RopeBlock" && levelNumber != ropePresentationLevel)
+                    targetFeature = null;
+                else if (string.IsNullOrEmpty(targetFeature) && levelNumber == ropePresentationLevel)
+                    targetFeature = "RopeBlock";
+            }
+
+            return targetFeature;
         }
 
         private bool TryGetConfiguredPresentationLevel(BoosterRewardType boosterType, out int presentationLevel)
