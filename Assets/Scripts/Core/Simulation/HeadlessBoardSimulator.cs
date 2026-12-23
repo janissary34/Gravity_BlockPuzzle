@@ -22,6 +22,7 @@ namespace GravityPuzzle.Core.Simulation
             State = SimulationBoardState.Create(level);
             Rules = new HeadlessBoardRuleQueries(State);
             resolver = new BoardSimulationResolver(Rules);
+            State.RevealAreas.OpenZeroTargetBoxes();
         }
 
         public SimulationBoardState State { get; }
@@ -53,6 +54,7 @@ namespace GravityPuzzle.Core.Simulation
         /// </summary>
         public void NotifyBoardChanged()
         {
+            State.RevealAreas.RefreshLeftContent();
             State.RevealAreas.OpenClearedElevators();
         }
 
@@ -67,7 +69,7 @@ namespace GravityPuzzle.Core.Simulation
             List<MapExitEvent> committedExits,
             out bool hitIterationLimit)
         {
-            State.RevealAreas.OpenClearedElevators();
+            NotifyBoardChanged();
             do
             {
                 resolver.ResolveToRest(
@@ -83,6 +85,8 @@ namespace GravityPuzzle.Core.Simulation
 
         private bool AdvanceBetweenCascades()
         {
+            State.RevealAreas.RefreshLeftContent();
+
             // Finish first: an elevator that starts opening now must stay in
             // its opening phase for the whole next cascade.
             bool anyFinished = State.RevealAreas.CompleteOpeningElevators();

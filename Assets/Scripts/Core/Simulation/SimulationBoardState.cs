@@ -19,12 +19,19 @@ namespace GravityPuzzle.Core.Simulation
         private readonly bool[] consumedLinks;
         private readonly bool[] releasedLinks;
 
+        // Per slot, a bit for each awaited link that was already consumed when
+        // the piece entered the board: such a lock or rope starts open.
+        private readonly int[] linksOpenOnEntry;
+        private readonly bool[] activatedSlots;
+
         private SimulationBoardState(HeadlessLevelData level, LevelBoardSnapshot snapshot)
         {
             Level = level;
             Snapshot = snapshot;
             consumedLinks = new bool[level.LinkCount];
             releasedLinks = new bool[level.LinkCount];
+            linksOpenOnEntry = new int[level.Pieces.Count];
+            activatedSlots = new bool[level.Pieces.Count];
             RevealAreas = new HeadlessRevealAreas(this);
         }
 
@@ -69,7 +76,7 @@ namespace GravityPuzzle.Core.Simulation
 
                 models.Add(model);
                 memberIds.Add(model.Id);
-                state.slotByPieceId.Add(model.Id, slot);
+                state.RegisterSlot(model.Id, slot);
             }
 
             state.Joints.Configure(memberIds, state.CollectBoardJoints());
@@ -79,19 +86,45 @@ namespace GravityPuzzle.Core.Simulation
         /// <summary>Authored data of a piece that has entered the board.</summary>
         public HeadlessPieceData GetPieceData(int pieceId)
         {
-            return Level.Pieces[slotByPieceId[pieceId]];
+            return Level.Pieces[GetSlot(pieceId)];
+        }
+
+        internal int GetSlot(int pieceId)
+        {
+            return slotByPieceId[pieceId];
+        }
+
+        /// <summary>True once the piece of this slot has entered the board.</summary>
+        internal bool IsActivated(int slot)
+        {
+            return activatedSlots[slot];
+        }
+
+        private void RegisterSlot(int pieceId, int slot)
+        {
+            slotByPieceId.Add(pieceId, slot);
+            activatedSlots[slot] = true;
+            linksOpenOnEntry[slot] = 0;
+            IReadOnlyList<int> links = Level.Pieces[slot].WaitsForLinks;
+            for (int index = 0; index < links.Count; index++)
+            {
+                if (consumedLinks[links[index]])
+                    linksOpenOnEntry[slot] |= 1 << index;
+            }
         }
 
         /// <summary>True while ice, a lock or a rope keeps this piece from moving.</summary>
         public bool IsMovementLocked(int pieceId)
         {
-            HeadlessPieceData piece = GetPieceData(pieceId);
+            int slot = GetSlot(pieceId);
+            HeadlessPieceData piece = Level.Pieces[slot];
             if (DestroyedPieceCount < piece.IceCount)
                 return true;
 
             for (int index = 0; index < piece.WaitsForLinks.Count; index++)
             {
-                if (!releasedLinks[piece.WaitsForLinks[index]])
+                bool openedOnEntry = (linksOpenOnEntry[slot] & 1 << index) != 0;
+                if (!openedOnEntry && !releasedLinks[piece.WaitsForLinks[index]])
                     return true;
             }
 
@@ -116,7 +149,7 @@ namespace GravityPuzzle.Core.Simulation
                 }
 
                 Snapshot.TryRegisterPlacedPiece(model);
-                slotByPieceId.Add(model.Id, slots[index]);
+                RegisterSlot(model.Id, slots[index]);
             }
 
             for (int index = 0; index < slots.Count; index++)
@@ -153,6 +186,7 @@ namespace GravityPuzzle.Core.Simulation
                 Snapshot.TryGetPiece(id, out PieceModel model);
                 Snapshot.Grid.ClearPiece(model);
                 Snapshot.TryRemoveRegisteredPiece(model);
+                activatedSlots[GetSlot(id)] = false;
                 slotByPieceId.Remove(id);
             }
         }

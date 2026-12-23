@@ -9,9 +9,10 @@ namespace GravityPuzzle.Core.Simulation
     /// <summary>
     /// Runs gravity and map-exit admission together until the board reaches a
     /// deterministic steady state. Each committed exit clears its grid footprint
-    /// and updates destruction counters immediately, unlocking gravity, Ice,
-    /// Frozen shredder sections, and Box progress for subsequent passes without
-    /// waiting on visual animation timers or off-board physics.
+    /// and notifies the rules at once, so whatever they unlock there takes part
+    /// in the next pass. The game unlocks Frozen shredder sections and counts
+    /// Box progress at the exit but thaws Ice at the cutter; the scene-free
+    /// rules also thaw Ice and admit Box content at the exit.
     /// </summary>
     public sealed class BoardSimulationResolver
     {
@@ -42,9 +43,8 @@ namespace GravityPuzzle.Core.Simulation
             int initialMoveCount = committedMoves != null ? committedMoves.Count : 0;
             int initialExitCount = committedExits != null ? committedExits.Count : 0;
             List<GridGravityMove> targetMoves = committedMoves ?? scratchMoves;
-            int maxIterations = Math.Max(1, snapshot.Pieces.Count * (snapshot.Grid.Rows + 4));
 
-            for (int iteration = 0; iteration < maxIterations; iteration++)
+            for (int iteration = 0; iteration < GetIterationLimit(snapshot); iteration++)
             {
                 if (committedMoves == null)
                     scratchMoves.Clear();
@@ -71,13 +71,19 @@ namespace GravityPuzzle.Core.Simulation
                     continue;
                 }
 
-                if (iteration == maxIterations - 1)
+                if (iteration == GetIterationLimit(snapshot) - 1)
                     hitIterationLimit = true;
             }
 
             bool hasMoves = committedMoves != null && committedMoves.Count > initialMoveCount;
             bool hasExits = committedExits != null && committedExits.Count > initialExitCount;
             return hasMoves || hasExits;
+        }
+
+        // Read again on every pass: an exit can put Box content on the board.
+        private static int GetIterationLimit(LevelBoardSnapshot snapshot)
+        {
+            return Math.Max(1, snapshot.Pieces.Count * (snapshot.Grid.Rows + 4));
         }
 
         private bool TryCommitMapExit(

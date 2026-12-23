@@ -304,6 +304,180 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void Box_ReleasesEachExposedRowInsideTheCascade_AndItsOwnContentCounts()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(CreateSpecial("trigger", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(CreateLock("lock", 8, 0, "trigger"));
+            AddBox(
+                level, 2, 1, 1, 1, 2,
+                HeadlessTestLevels.CreateBlock("upper", 4, 8),
+                HeadlessTestLevels.CreateBlock("lower", 4, 4));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "trigger", "lower", "upper", "lock" }),
+                "The lower row falls out, counts for its own Box and opens the rest before the Lock opens.");
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.True);
+        }
+
+        [Test]
+        public void ClosedBox_IsASolidObstacle_AndHidesItsContent()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("on-top", 4, 12));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("beside", 0, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("covered", 4, 4));
+            HeadlessTestLevels.AddWall(level, 0, 0);
+            AddBox(level, 1, 1, 0, 1, 2);
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.Empty);
+            Assert.That(run.Find("on-top").Anchor, Is.EqualTo(new GridCoordinate(4, 8)), "It lands on the lid.");
+            Assert.That(run.Find("covered").Anchor, Is.EqualTo(new GridCoordinate(4, 4)), "A piece inside the bounds is held.");
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("covered")), Is.False);
+            Assert.That(run.TryDrag("beside", 4, 0), Is.False, "Nothing enters a closed Box from the side.");
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
+        }
+
+        [Test]
+        public void Box_KeepsCombinedContentHiddenUntilEveryMemberIsExposed()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("second-trigger", 0, 8));
+            HeadlessTestLevels.AddWall(level, 0, 1);
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            HeadlessTestLevels.AddWall(level, 2, 0);
+            AddBox(
+                level, 2, 1, 1, 2, 2,
+                HeadlessTestLevels.CreateBlock("pair-low", 4, 4),
+                HeadlessTestLevels.CreateBlock("pair-high", 4, 8),
+                HeadlessTestLevels.CreateBlock("single", 8, 4));
+            HeadlessTestLevels.AddJoint(level, "pair-low", "pair-high");
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "trigger" }));
+            Assert.That(run.Find("single"), Is.Not.Null);
+            Assert.That(run.Find("pair-low"), Is.Null, "Half of a combined block may not appear alone.");
+        }
+
+        [Test]
+        public void OpenedBox_HandsOutIdsFromTheBottomRowUp()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            HeadlessTestLevels.AddWall(level, 2, 0);
+            AddBox(
+                level, 1, 1, 1, 2, 2,
+                HeadlessTestLevels.CreateBlock("top", 4, 8),
+                HeadlessTestLevels.CreateBlock("bottom-left", 4, 4),
+                HeadlessTestLevels.CreateBlock("bottom-right", 8, 4));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.Find("bottom-left").Id, Is.EqualTo(1));
+            Assert.That(run.Find("bottom-right").Id, Is.EqualTo(2));
+            Assert.That(run.Find("top").Id, Is.EqualTo(3), "The shutter exposes the top row last.");
+        }
+
+        [Test]
+        public void ExposedBoxContent_IsDraggableOnlyOnAWall_AndNeverReturns()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            HeadlessTestLevels.AddWall(level, 2, 0);
+            AddBox(
+                level, 3, 1, 1, 1, 3,
+                HeadlessTestLevels.CreateBlock("on-wall", 4, 4),
+                HeadlessTestLevels.CreateBlock("hidden", 4, 8));
+            Run run = new Run(level);
+            run.Settle();
+
+            Assert.That(run.Find("hidden"), Is.Null);
+            Assert.That(run.TryDrag("on-wall", 0, 4), Is.False, "Covered rows stay closed to the content too.");
+            Assert.That(run.TryDrag("on-wall", 4, 0), Is.True);
+            run.Settle();
+            Assert.That(run.TryDrag("on-wall", -4, 0), Is.False, "Content that left may not go back in.");
+        }
+
+        [Test]
+        public void ContentEnteringAfterItsKeyOrCount_StartsFree()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(CreateLock("outside-lock", 12, 0, "key"));
+            PieceDefinition ice = HeadlessTestLevels.CreateBlock("inside-ice", 8, 4);
+            ice.frozenMoveCount = 1;
+            AddBox(level, 1, 1, 1, 2, 1, CreateLock("inside-lock", 4, 4, "key"), ice);
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "key", "inside-lock", "inside-ice", "outside-lock" }),
+                "A Lock revealed after its Key has gone starts open; one already on the board waits.");
+        }
+
+        [Test]
+        public void ClosedBoxContent_HoldsAnElevatorClosed()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 4));
+            HeadlessTestLevels.AddWall(level, 0, 0);
+            AddBox(level, 1, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("boxed", 4, 4));
+            AddElevator(level, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("behind", 4, 4));
+            Run run = new Run(level);
+
+            run.Settle();
+            Assert.That(run.Find("behind"), Is.Null);
+
+            Assert.That(run.TryDrag("trigger", 0, 8), Is.True);
+            Assert.That(run.TryDrag("trigger", 8, 0), Is.True);
+            run.Settle();
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "trigger", "boxed", "behind" }));
+        }
+
+        [Test]
+        public void ZeroTargetBox_IsOpenFromTheStart()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            AddBox(level, 0, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
+            Run run = new Run(level);
+            Assert.That(run.Find("inside"), Is.Not.Null);
+            run.Settle();
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.True);
+        }
+
+        [Test]
+        public void BoxWithFarMorePiecesThanTheBoard_SettlesWithoutHittingTheLimit()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(9, 6);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
+            List<PieceDefinition> content = new List<PieceDefinition>();
+            for (int row = 1; row < 6; row++)
+            for (int column = 0; column < 9; column++)
+                content.Add(HeadlessTestLevels.CreateBlock($"{column}-{row}", column * 4, row * 4));
+            AddBox(level, 1, 0, 1, 9, 5, content.ToArray());
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.Exits.Count, Is.EqualTo(46));
+        }
+
+        [Test]
         public void PlainCampaignLevels_SettleOnceAndStayAtRest()
         {
             int plainLevels = 0;
@@ -369,6 +543,27 @@ namespace GravityPuzzle.Tests.Editor
             {
                 areaId = $"elevator-{level.elevators.Count}",
                 bounds = new RevealAreaBounds(column * Fine, row * Fine, columns * Fine, rows * Fine),
+                hiddenPieces = new List<PieceDefinition>(content)
+            });
+        }
+
+        /// <summary>Adds a Box that opens after <paramref name="target"/> exits; its bounds are in coarse cells.</summary>
+        private static void AddBox(
+            GravityLevelDefinition level,
+            int target,
+            int column,
+            int row,
+            int columns,
+            int rows,
+            params PieceDefinition[] content)
+        {
+            const int Fine = HeadlessTestLevels.Subdivisions;
+            level.boxes.Add(new BoxRevealDefinition
+            {
+                areaId = $"box-{level.boxes.Count}",
+                bounds = new RevealAreaBounds(column * Fine, row * Fine, columns * Fine, rows * Fine),
+                targetShredCount = target,
+                editorLocked = true,
                 hiddenPieces = new List<PieceDefinition>(content)
             });
         }
