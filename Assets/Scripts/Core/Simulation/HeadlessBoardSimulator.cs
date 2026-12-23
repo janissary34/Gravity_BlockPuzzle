@@ -47,20 +47,26 @@ namespace GravityPuzzle.Core.Simulation
 
         /// <summary>
         /// Runs gravity and map exits until nothing moves any more, appending
-        /// what happened in commit order.
+        /// what happened in commit order. Locks and ropes open between
+        /// cascades: the game opens them when a flying Key or Scissor arrives,
+        /// which is modelled as "after the board has come to rest".
         /// </summary>
         public void Settle(
             List<GridGravityMove> committedMoves,
             List<MapExitEvent> committedExits,
             out bool hitIterationLimit)
         {
-            resolver.ResolveToRest(
-                State.Snapshot,
-                State.Joints,
-                State.Level.Subdivisions,
-                committedMoves,
-                committedExits,
-                out hitIterationLimit);
+            do
+            {
+                resolver.ResolveToRest(
+                    State.Snapshot,
+                    State.Joints,
+                    State.Level.Subdivisions,
+                    committedMoves,
+                    committedExits,
+                    out hitIterationLimit);
+            }
+            while (!hitIterationLimit && State.ReleaseConsumedLinks());
         }
 
         /// <summary>Win state of the board; time and bombs are reported separately.</summary>

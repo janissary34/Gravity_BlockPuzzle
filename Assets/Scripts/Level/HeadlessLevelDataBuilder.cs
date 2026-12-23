@@ -186,7 +186,6 @@ namespace GravityPuzzle
                         blockCells.Add(footprint.GetWorldCell(index));
                 }
 
-                PieceSpecialBlockType type = definition.specialBlockType;
                 if (!string.IsNullOrEmpty(definition.pieceId))
                 {
                     slotByPieceId[definition.pieceId] = pieces.Count;
@@ -202,30 +201,33 @@ namespace GravityPuzzle
                     blockCells,
                     // PuzzlePiece.UsesIceCountdown: a count freezes every block type.
                     Math.Max(0, definition.frozenMoveCount),
-                    type == PieceSpecialBlockType.Bomb ? definition.bombTimerSeconds : 0f,
-                    ResolveLink(keyLinkByPieceId, type == PieceSpecialBlockType.Key, definition.pieceId),
-                    ResolveLink(keyLinkByPieceId, type == PieceSpecialBlockType.Lock, definition.lockKeyPieceId),
-                    ResolveLink(scissorLinkByPieceId, type == PieceSpecialBlockType.Scissor, definition.pieceId),
-                    ResolveRopeLinks(definition)));
+                    definition.specialBlockType == PieceSpecialBlockType.Bomb ? definition.bombTimerSeconds : 0f,
+                    ResolveReleasedLink(definition),
+                    ResolveAwaitedLinks(definition)));
                 return true;
             }
 
-            private int ResolveLink(Dictionary<string, int> linkByPieceId, bool applies, string pieceId)
+            private int ResolveReleasedLink(PieceDefinition definition)
             {
-                if (!applies || string.IsNullOrEmpty(pieceId))
-                    return HeadlessPieceData.NoLink;
-
-                if (!linkByPieceId.TryGetValue(pieceId, out int link))
+                switch (definition.specialBlockType)
                 {
-                    link = linkCount++;
-                    linkByPieceId.Add(pieceId, link);
+                    case PieceSpecialBlockType.Key:
+                        return ResolveLink(keyLinkByPieceId, definition.pieceId);
+                    case PieceSpecialBlockType.Scissor:
+                        return ResolveLink(scissorLinkByPieceId, definition.pieceId);
+                    default:
+                        return HeadlessPieceData.NoLink;
                 }
-
-                return link;
             }
 
-            private IReadOnlyList<int> ResolveRopeLinks(PieceDefinition definition)
+            private IReadOnlyList<int> ResolveAwaitedLinks(PieceDefinition definition)
             {
+                if (definition.specialBlockType == PieceSpecialBlockType.Lock)
+                {
+                    int link = ResolveLink(keyLinkByPieceId, definition.lockKeyPieceId);
+                    return link != HeadlessPieceData.NoLink ? new[] { link } : NoLinks;
+                }
+
                 if (definition.specialBlockType != PieceSpecialBlockType.Rope ||
                     definition.ropeScissorPieceIds == null)
                 {
@@ -235,7 +237,7 @@ namespace GravityPuzzle
                 List<int> links = new List<int>();
                 for (int index = 0; index < definition.ropeScissorPieceIds.Count; index++)
                 {
-                    int link = ResolveLink(scissorLinkByPieceId, true, definition.ropeScissorPieceIds[index]);
+                    int link = ResolveLink(scissorLinkByPieceId, definition.ropeScissorPieceIds[index]);
                     if (link != HeadlessPieceData.NoLink && !links.Contains(link) &&
                         links.Count < PieceDefinition.MaxRopeScissorCount)
                     {
@@ -244,6 +246,20 @@ namespace GravityPuzzle
                 }
 
                 return links;
+            }
+
+            private int ResolveLink(Dictionary<string, int> linkByPieceId, string pieceId)
+            {
+                if (string.IsNullOrEmpty(pieceId))
+                    return HeadlessPieceData.NoLink;
+
+                if (!linkByPieceId.TryGetValue(pieceId, out int link))
+                {
+                    link = linkCount++;
+                    linkByPieceId.Add(pieceId, link);
+                }
+
+                return link;
             }
 
             private void AddContainerJoints()

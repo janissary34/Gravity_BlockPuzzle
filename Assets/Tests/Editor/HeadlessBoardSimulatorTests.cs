@@ -113,6 +113,75 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void Lock_OpensOnlyAfterTheCascade_ThenRunsASecondOne()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            level.pieces.Add(CreateLock("lock", 4, 0, "key"));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("last", 8, 0));
+            Run run = new Run(level);
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("lock")), Is.False);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "key", "last", "lock" }),
+                "The Lock waits for the first cascade to finish, unlike ice.");
+        }
+
+        [Test]
+        public void LockChain_OpensOneLinkPerCascade()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            PieceDefinition lockedScissor = CreateSpecial("scissor", 4, 0, PieceSpecialBlockType.Scissor);
+            lockedScissor.frozenMoveCount = 1;
+            level.pieces.Add(CreateLock("lock", 8, 0, "key"));
+            level.pieces.Add(lockedScissor);
+            level.pieces.Add(CreateRope("rope", 0, 4, "scissor"));
+            level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "key", "scissor", "lock", "rope" }));
+        }
+
+        [Test]
+        public void Rope_StaysFixedUntilEveryScissorIsGone()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(CreateSpecial("scissor-a", 0, 0, PieceSpecialBlockType.Scissor));
+            level.pieces.Add(CreateRope("rope", 4, 8, "scissor-a", "scissor-b"));
+            level.pieces.Add(CreateSpecial("scissor-b", 8, 4, PieceSpecialBlockType.Scissor));
+            HeadlessTestLevels.AddWall(level, 2, 0);
+            Run run = new Run(level);
+
+            run.Settle();
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "scissor-a" }));
+            Assert.That(run.Find("rope").Anchor, Is.EqualTo(new GridCoordinate(4, 8)));
+            Assert.That(run.Simulator.CanBeginDrag(run.Find("rope")), Is.False);
+
+            Assert.That(run.TryDrag("scissor-b", 4, 0), Is.True);
+            run.Settle();
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "scissor-a", "scissor-b", "rope" }));
+        }
+
+        [Test]
+        public void Lock_WithoutAKeyOnTheLevel_NeverOpens()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 0));
+            level.pieces.Add(CreateLock("orphan", 4, 0, "missing"));
+            level.pieces.Add(CreateLock("unlinked", 8, 0, ""));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "free", "unlinked" }));
+        }
+
+        [Test]
         public void PlainCampaignLevels_SettleOnceAndStayAtRest()
         {
             int plainLevels = 0;
@@ -146,6 +215,27 @@ namespace GravityPuzzle.Tests.Editor
                 second.PlayScript(level.name, 30);
                 Assert.That(second.Describe(), Is.EqualTo(first.Describe()), level.name);
             }
+        }
+
+        private static PieceDefinition CreateSpecial(string id, int x, int y, PieceSpecialBlockType type)
+        {
+            PieceDefinition piece = HeadlessTestLevels.CreateBlock(id, x, y);
+            piece.specialBlockType = type;
+            return piece;
+        }
+
+        private static PieceDefinition CreateLock(string id, int x, int y, string keyId)
+        {
+            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Lock);
+            piece.lockKeyPieceId = keyId;
+            return piece;
+        }
+
+        private static PieceDefinition CreateRope(string id, int x, int y, params string[] scissorIds)
+        {
+            PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Rope);
+            piece.ropeScissorPieceIds = new List<string>(scissorIds);
+            return piece;
         }
 
         private static bool IsPlain(HeadlessLevelData level)

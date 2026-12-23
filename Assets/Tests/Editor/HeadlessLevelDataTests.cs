@@ -124,19 +124,24 @@ namespace GravityPuzzle.Tests.Editor
             unlinkedLock.specialBlockType = PieceSpecialBlockType.Lock;
             PieceDefinition plain = HeadlessTestLevels.CreateBlock("plain", 20, 0);
             plain.lockKeyPieceId = "key";
-            level.pieces.AddRange(new[] { key, lockPiece, scissor, rope, unlinkedLock, plain });
+            PieceDefinition bomb = HeadlessTestLevels.CreateBlock("bomb", 0, 4);
+            bomb.specialBlockType = PieceSpecialBlockType.Bomb;
+            bomb.bombTimerSeconds = 25f;
+            level.pieces.AddRange(new[] { key, lockPiece, scissor, rope, unlinkedLock, plain, bomb });
 
             IReadOnlyList<HeadlessPieceData> pieces = HeadlessLevelDataBuilder.Build(level).Pieces;
 
             Assert.That(pieces[0].IceCount, Is.EqualTo(3), "The game freezes any block type with a count.");
-            Assert.That(pieces[0].KeyLink, Is.GreaterThanOrEqualTo(0));
-            Assert.That(pieces[1].LockKeyLink, Is.EqualTo(pieces[0].KeyLink));
-            Assert.That(pieces[2].ScissorLink, Is.GreaterThanOrEqualTo(0));
-            Assert.That(pieces[3].RopeScissorLinks.Count, Is.EqualTo(2), "Empty and repeated links are ignored.");
-            Assert.That(pieces[3].RopeScissorLinks[0], Is.EqualTo(pieces[2].ScissorLink));
-            Assert.That(pieces[3].RopeScissorLinks[1], Is.Not.EqualTo(pieces[0].KeyLink), "A Key never cuts a rope.");
-            Assert.That(pieces[4].LockKeyLink, Is.EqualTo(HeadlessPieceData.NoLink));
-            Assert.That(pieces[5].LockKeyLink, Is.EqualTo(HeadlessPieceData.NoLink));
+            Assert.That(pieces[0].ReleasesLink, Is.Not.EqualTo(HeadlessPieceData.NoLink));
+            Assert.That(pieces[1].WaitsForLinks, Is.EqualTo(new[] { pieces[0].ReleasesLink }));
+            Assert.That(pieces[2].ReleasesLink, Is.Not.EqualTo(HeadlessPieceData.NoLink));
+            Assert.That(pieces[3].WaitsForLinks.Count, Is.EqualTo(2), "Empty and repeated links are ignored.");
+            Assert.That(pieces[3].WaitsForLinks[0], Is.EqualTo(pieces[2].ReleasesLink));
+            Assert.That(pieces[3].WaitsForLinks[1], Is.Not.EqualTo(pieces[0].ReleasesLink), "A Key never cuts a rope.");
+            Assert.That(pieces[4].WaitsForLinks, Is.Empty);
+            Assert.That(pieces[5].WaitsForLinks, Is.Empty);
+            Assert.That(pieces[5].BombSeconds, Is.EqualTo(0f));
+            Assert.That(pieces[6].BombSeconds, Is.EqualTo(25f));
             Object.DestroyImmediate(level);
         }
 

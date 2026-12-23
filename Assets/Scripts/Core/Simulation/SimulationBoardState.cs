@@ -14,10 +14,17 @@ namespace GravityPuzzle.Core.Simulation
     {
         private readonly Dictionary<int, int> slotByPieceId = new Dictionary<int, int>();
 
+        // A Key or Scissor consumes its link the moment it leaves; the pieces
+        // waiting on the board are released later, by ReleaseConsumedLinks.
+        private readonly bool[] consumedLinks;
+        private readonly bool[] releasedLinks;
+
         private SimulationBoardState(HeadlessLevelData level, LevelBoardSnapshot snapshot)
         {
             Level = level;
             Snapshot = snapshot;
+            consumedLinks = new bool[level.LinkCount];
+            releasedLinks = new bool[level.LinkCount];
         }
 
         public HeadlessLevelData Level { get; }
@@ -76,10 +83,45 @@ namespace GravityPuzzle.Core.Simulation
             return Level.Pieces[slotByPieceId[pieceId]];
         }
 
-        /// <summary>True while ice keeps this piece from moving.</summary>
+        /// <summary>True while ice, a lock or a rope keeps this piece from moving.</summary>
         public bool IsMovementLocked(int pieceId)
         {
-            return DestroyedPieceCount < GetPieceData(pieceId).IceCount;
+            HeadlessPieceData piece = GetPieceData(pieceId);
+            if (DestroyedPieceCount < piece.IceCount)
+                return true;
+
+            for (int index = 0; index < piece.WaitsForLinks.Count; index++)
+            {
+                if (!releasedLinks[piece.WaitsForLinks[index]])
+                    return true;
+            }
+
+            return false;
+        }
+
+        internal void ConsumeLink(int link)
+        {
+            if (link != HeadlessPieceData.NoLink)
+                consumedLinks[link] = true;
+        }
+
+        /// <summary>
+        /// Lets every consumed Key and Scissor reach its Lock or Rope. Returns
+        /// true when a new link was released, so the board must settle again.
+        /// </summary>
+        internal bool ReleaseConsumedLinks()
+        {
+            bool anyReleased = false;
+            for (int link = 0; link < consumedLinks.Length; link++)
+            {
+                if (!consumedLinks[link] || releasedLinks[link])
+                    continue;
+
+                releasedLinks[link] = true;
+                anyReleased = true;
+            }
+
+            return anyReleased;
         }
 
         private List<PieceJointGraph.Joint> CollectBoardJoints()

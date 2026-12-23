@@ -73,11 +73,12 @@ namespace GravityPuzzle.Core.Simulation
         /// <summary>
         /// Counters advance at the exit itself, so thawed ice joins the same
         /// cascade. The game thaws ice later, when the piece reaches the
-        /// cutter; the difference is a solver decision (Docs/SolverPlan.md).
+        /// cutter; the difference is a solver decision (Docs/SolverHandoff.md).
         /// </summary>
         public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)
         {
             state.DestroyedPieceCount++;
+            state.ConsumeLink(state.GetPieceData(piece.Id).ReleasesLink);
         }
     }
 }

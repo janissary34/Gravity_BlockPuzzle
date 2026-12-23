@@ -71,10 +71,8 @@ namespace GravityPuzzle.Core.Simulation
             IReadOnlyList<GridCoordinate> authoredBlockCells,
             int iceCount,
             float bombSeconds,
-            int keyLink,
-            int lockKeyLink,
-            int scissorLink,
-            IReadOnlyList<int> ropeScissorLinks)
+            int releasesLink,
+            IReadOnlyList<int> waitsForLinks)
         {
             Name = name;
             BoardPieceId = boardPieceId;
@@ -84,10 +82,8 @@ namespace GravityPuzzle.Core.Simulation
             AuthoredBlockCells = authoredBlockCells;
             IceCount = iceCount;
             BombSeconds = bombSeconds;
-            KeyLink = keyLink;
-            LockKeyLink = lockKeyLink;
-            ScissorLink = scissorLink;
-            RopeScissorLinks = ropeScissorLinks;
+            ReleasesLink = releasesLink;
+            WaitsForLinks = waitsForLinks;
         }
 
         public string Name { get; }
@@ -111,17 +107,14 @@ namespace GravityPuzzle.Core.Simulation
         /// <summary>Bomb countdown for reporting; 0 when the piece is not a bomb.</summary>
         public float BombSeconds { get; }
 
-        /// <summary>Link this Key releases, or <see cref="NoLink"/>.</summary>
-        public int KeyLink { get; }
+        /// <summary>Link a Key or Scissor releases by leaving, or <see cref="NoLink"/>.</summary>
+        public int ReleasesLink { get; }
 
-        /// <summary>Link this Lock waits for, or <see cref="NoLink"/>.</summary>
-        public int LockKeyLink { get; }
-
-        /// <summary>Link this Scissor cuts, or <see cref="NoLink"/>.</summary>
-        public int ScissorLink { get; }
-
-        /// <summary>Links that must all be cut before this Rope piece is free.</summary>
-        public IReadOnlyList<int> RopeScissorLinks { get; }
+        /// <summary>
+        /// Links that must all be released before this piece may move: one for
+        /// a Lock, one per rope for a Rope piece, none for other pieces.
+        /// </summary>
+        public IReadOnlyList<int> WaitsForLinks { get; }
     }
 
     /// <summary>Joint between two pieces that enter the board together.</summary>
