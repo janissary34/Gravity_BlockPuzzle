@@ -478,6 +478,30 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void FrozenShredderSection_HoldsItsColumnsUntilEnoughPiecesLeave()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("frozen-column", 0, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("half-frozen", 4, 0, 2));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 12, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free-too", 12, 4));
+            level.frozenShredderSections.Add(new FrozenShredderSectionDefinition
+            {
+                startColumn = -1,
+                columnCount = 3,
+                requiredPieceCount = 2
+            });
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "free", "free-too", "frozen-column", "half-frozen" }),
+                "One frozen column holds a whole piece; the section thaws inside the cascade.");
+        }
+
+        [Test]
         public void PlainCampaignLevels_SettleOnceAndStayAtRest()
         {
             int plainLevels = 0;

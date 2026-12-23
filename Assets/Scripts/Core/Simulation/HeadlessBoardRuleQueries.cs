@@ -66,7 +66,7 @@ namespace GravityPuzzle.Core.Simulation
 
         public bool IsShredderFineColumnFrozen(int fineColumn)
         {
-            return false;
+            return state.IsShredderFrozen(fineColumn);
         }
 
         public void OnBeforePieceExitMap(PieceModel piece)

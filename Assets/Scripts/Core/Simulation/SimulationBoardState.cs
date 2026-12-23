@@ -191,6 +191,26 @@ namespace GravityPuzzle.Core.Simulation
             }
         }
 
+        /// <summary>
+        /// True while the shredder below this fine column is frozen. Every exit
+        /// lowers every section, so the exit count alone decides it.
+        /// </summary>
+        public bool IsShredderFrozen(int fineColumn)
+        {
+            int column = fineColumn / Level.Subdivisions;
+            for (int index = 0; index < Level.FrozenSections.Count; index++)
+            {
+                HeadlessFrozenSectionData section = Level.FrozenSections[index];
+                if (DestroyedPieceCount < section.RequiredCount &&
+                    column >= section.StartColumn && column < section.EndColumnExclusive)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         internal void ConsumeLink(int link)
         {
             if (link != HeadlessPieceData.NoLink)
