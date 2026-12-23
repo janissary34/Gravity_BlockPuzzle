@@ -182,6 +182,128 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void Elevator_OpensWhenItsLastPieceLeaves_AndItsContentTakesTheNextIds()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 4, 4));
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            AddElevator(
+                level, 1, 1, 1, 2,
+                HeadlessTestLevels.CreateBlock("inside-low", 4, 4),
+                HeadlessTestLevels.CreateBlock("inside-high", 4, 8));
+            HeadlessTestLevels.AddJoint(level, "inside-low", "inside-high");
+            Run run = new Run(level);
+
+            run.Settle();
+            Assert.That(run.Find("inside-low"), Is.Null, "A piece still covers the elevator.");
+            Assert.That(run.Simulator.State.RevealAreas.HasPendingContent, Is.True);
+
+            Assert.That(run.TryDrag("blocker", 4, 0), Is.True);
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "blocker" }));
+            Assert.That(run.Find("inside-low").Id, Is.EqualTo(1));
+            Assert.That(run.Find("inside-high").Id, Is.EqualTo(2));
+            Assert.That(run.Simulator.State.Joints.JointCount, Is.EqualTo(1), "Combined content stays combined.");
+            Assert.That(run.Simulator.State.RevealAreas.HasPendingContent, Is.False);
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
+        }
+
+        [Test]
+        public void EmptyElevator_OpensBeforeTheFirstFall_AndKeepsOutsidersOutWhileOpening()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("above", 0, 8));
+            AddElevator(level, 0, 0, 1, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "inside", "above" }));
+            Assert.That(run.Moves.Count, Is.EqualTo(2), "The outsider waits, then falls the whole way in one move.");
+            Assert.That(run.Moves[1].FromAnchor.Y, Is.EqualTo(8));
+            Assert.That(run.Moves[1].ToAnchor.Y, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ElevatorClearedByACascade_StillKeepsOutsidersOutWhileOpening()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 0, 4));
+            PieceDefinition outsider = HeadlessTestLevels.CreateBlock("outsider", 0, 12);
+            outsider.frozenMoveCount = 2;
+            level.pieces.Add(outsider);
+            PieceDefinition frozenInside = HeadlessTestLevels.CreateBlock("inside-ice", 4, 4);
+            frozenInside.frozenMoveCount = 2;
+            AddElevator(level, 0, 1, 2, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4), frozenInside);
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(
+                run.ExitOrder(),
+                Is.EqualTo(new[] { "blocker", "inside", "inside-ice", "outsider" }),
+                "The outsider thaws with the content but may not pass the opening doors.");
+        }
+
+        [Test]
+        public void ClosedElevator_LetsPiecesIn_AndCountsThemAsOccupants()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("occupant", 4, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("visitor", 0, 4));
+            HeadlessTestLevels.AddWall(level, 0, 0);
+            HeadlessTestLevels.AddWall(level, 1, 0);
+            HeadlessTestLevels.AddWall(level, 2, 0);
+            AddElevator(level, 1, 1, 2, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
+            Run run = new Run(level);
+            run.Settle();
+
+            Assert.That(run.TryDrag("occupant", 4, 0), Is.True);
+            Assert.That(run.TryDrag("visitor", 4, 0), Is.True, "A closed elevator does not block entry.");
+            run.Settle();
+            Assert.That(run.TryDrag("occupant", 4, 0), Is.True);
+            run.Settle();
+
+            Assert.That(run.Find("inside"), Is.Null, "The visitor still holds the elevator closed.");
+        }
+
+        [Test]
+        public void Elevator_OpensDuringTheDragThatClearsIt()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 0, 4));
+            HeadlessTestLevels.AddWall(level, 0, 0);
+            AddElevator(level, 0, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 0, 4));
+            Run run = new Run(level);
+            run.Settle();
+
+            Assert.That(run.TryDrag("blocker", 0, 4), Is.True);
+            Assert.That(run.Find("inside"), Is.Not.Null, "The doors open as soon as the held piece is clear.");
+            run.Settle();
+            Assert.That(run.Find("blocker").Anchor, Is.EqualTo(new GridCoordinate(0, 8)), "It now rests on the content.");
+        }
+
+        [Test]
+        public void Elevator_WhoseContentDoesNotFit_StaysClosedWithoutPartialContent()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 8, 0));
+            HeadlessTestLevels.AddWall(level, 0, 1);
+            AddElevator(
+                level, 0, 0, 1, 2,
+                HeadlessTestLevels.CreateBlock("fits", 0, 0),
+                HeadlessTestLevels.CreateBlock("in-wall", 0, 4));
+            Run run = new Run(level);
+
+            run.Settle();
+
+            Assert.That(run.Simulator.State.Snapshot.Pieces.Count, Is.EqualTo(1));
+            Assert.That(run.Simulator.State.Snapshot.Grid.GetCellState(new GridCoordinate(0, 0)), Is.EqualTo(GridCellState.Empty));
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
+        }
+
+        [Test]
         public void PlainCampaignLevels_SettleOnceAndStayAtRest()
         {
             int plainLevels = 0;
@@ -236,6 +358,19 @@ namespace GravityPuzzle.Tests.Editor
             PieceDefinition piece = CreateSpecial(id, x, y, PieceSpecialBlockType.Rope);
             piece.ropeScissorPieceIds = new List<string>(scissorIds);
             return piece;
+        }
+
+        /// <summary>Adds an elevator; its bounds are in coarse cells.</summary>
+        private static void AddElevator(
+            GravityLevelDefinition level, int column, int row, int columns, int rows, params PieceDefinition[] content)
+        {
+            const int Fine = HeadlessTestLevels.Subdivisions;
+            level.elevators.Add(new ElevatorRevealDefinition
+            {
+                areaId = $"elevator-{level.elevators.Count}",
+                bounds = new RevealAreaBounds(column * Fine, row * Fine, columns * Fine, rows * Fine),
+                hiddenPieces = new List<PieceDefinition>(content)
+            });
         }
 
         private static bool IsPlain(HeadlessLevelData level)
@@ -365,6 +500,7 @@ namespace GravityPuzzle.Tests.Editor
                     {
                         drag.TryRecordCanonicalAnchor(
                             State.Snapshot, State.Joints, State.Level.Subdivisions, piece, piece.Anchor, ref session);
+                        Simulator.NotifyBoardChanged();
                     }
                 }
 

@@ -8,8 +8,9 @@ namespace GravityPuzzle.Core.Simulation
     /// <summary>
     /// Plays one level without a scene. The caller moves pieces with
     /// <see cref="DragMoveResolver"/> and <see cref="ReleaseSnapResolver"/>
-    /// using <see cref="Rules"/>, then calls <see cref="Settle"/>. The player
-    /// is assumed to wait until everything has come to rest.
+    /// using <see cref="Rules"/>, reports each committed drag step through
+    /// <see cref="NotifyBoardChanged"/>, then calls <see cref="Settle"/>. The
+    /// player is assumed to wait until everything has come to rest.
     /// </summary>
     public sealed class HeadlessBoardSimulator
     {
@@ -46,16 +47,27 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         /// <summary>
-        /// Runs gravity and map exits until nothing moves any more, appending
-        /// what happened in commit order. Locks and ropes open between
-        /// cascades: the game opens them when a flying Key or Scissor arrives,
-        /// which is modelled as "after the board has come to rest".
+        /// Call after every committed drag step. The game re-evaluates its
+        /// elevators on each occupancy change, so an elevator can open under
+        /// the player's finger before the held piece is released.
+        /// </summary>
+        public void NotifyBoardChanged()
+        {
+            State.RevealAreas.OpenClearedElevators();
+        }
+
+        /// <summary>
+        /// Runs the board until nothing moves any more, appending what happened
+        /// in commit order. Between cascades it advances whatever the game ties
+        /// to an animation, in a fixed order: opening elevators finish, cleared
+        /// elevators start opening, and only then flying Keys and Scissors arrive.
         /// </summary>
         public void Settle(
             List<GridGravityMove> committedMoves,
             List<MapExitEvent> committedExits,
             out bool hitIterationLimit)
         {
+            State.RevealAreas.OpenClearedElevators();
             do
             {
                 resolver.ResolveToRest(
@@ -66,7 +78,16 @@ namespace GravityPuzzle.Core.Simulation
                     committedExits,
                     out hitIterationLimit);
             }
-            while (!hitIterationLimit && State.ReleaseConsumedLinks());
+            while (!hitIterationLimit && AdvanceBetweenCascades());
+        }
+
+        private bool AdvanceBetweenCascades()
+        {
+            // Finish first: an elevator that starts opening now must stay in
+            // its opening phase for the whole next cascade.
+            bool anyFinished = State.RevealAreas.CompleteOpeningElevators();
+            bool anyStarted = State.RevealAreas.OpenClearedElevators();
+            return anyFinished || anyStarted || State.ReleaseConsumedLinks();
         }
 
         /// <summary>Win state of the board; time and bombs are reported separately.</summary>
@@ -74,7 +95,7 @@ namespace GravityPuzzle.Core.Simulation
         {
             return BoardOutcomeResolver.Evaluate(
                 State.Snapshot,
-                hasPendingRevealContent: State.HasPendingRevealContent,
+                hasPendingRevealContent: State.RevealAreas.HasPendingContent,
                 undefusedBombRemoved: false,
                 bombExpired: false,
                 hasTimeLimit: false,

@@ -25,17 +25,16 @@ namespace GravityPuzzle.Core.Simulation
             Snapshot = snapshot;
             consumedLinks = new bool[level.LinkCount];
             releasedLinks = new bool[level.LinkCount];
+            RevealAreas = new HeadlessRevealAreas(this);
         }
 
         public HeadlessLevelData Level { get; }
         public LevelBoardSnapshot Snapshot { get; }
         public PieceJointGraph Joints { get; } = new PieceJointGraph();
+        public HeadlessRevealAreas RevealAreas { get; }
 
         /// <summary>Pieces that have left through the shredder so far.</summary>
         public int DestroyedPieceCount { get; internal set; }
-
-        /// <summary>True while a Box or Elevator still hides content, so the level is not won.</summary>
-        public bool HasPendingRevealContent => Level.Boxes.Count > 0 || Level.Elevators.Count > 0;
 
         /// <summary>
         /// Places the opening board. Pieces that do not fit are kept as models
@@ -97,6 +96,65 @@ namespace GravityPuzzle.Core.Simulation
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Puts hidden pieces on the board as one batch, or none of them. Each
+        /// takes the next free id in the given order, and joints with both ends
+        /// in the batch come with them.
+        /// </summary>
+        internal bool TryActivateContent(IReadOnlyList<int> slots)
+        {
+            int firstPieceId = Snapshot.NextPieceId;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                PieceModel model = CreateModel(Level.Pieces[slots[index]], firstPieceId + index);
+                if (!Snapshot.Grid.TryPlace(model))
+                {
+                    RemoveActivatedContent(firstPieceId, index);
+                    return false;
+                }
+
+                Snapshot.TryRegisterPlacedPiece(model);
+                slotByPieceId.Add(model.Id, slots[index]);
+            }
+
+            for (int index = 0; index < slots.Count; index++)
+                Joints.RegisterMember(firstPieceId + index);
+
+            AddBatchJoints(slots, firstPieceId);
+            return true;
+        }
+
+        private void AddBatchJoints(IReadOnlyList<int> slots, int firstPieceId)
+        {
+            for (int index = 0; index < Level.Joints.Count; index++)
+            {
+                HeadlessJointData joint = Level.Joints[index];
+                int memberA = HeadlessPieceData.Hidden;
+                int memberB = HeadlessPieceData.Hidden;
+                for (int entry = 0; entry < slots.Count; entry++)
+                {
+                    if (slots[entry] == joint.SlotA)
+                        memberA = firstPieceId + entry;
+                    if (slots[entry] == joint.SlotB)
+                        memberB = firstPieceId + entry;
+                }
+
+                if (memberA != HeadlessPieceData.Hidden && memberB != HeadlessPieceData.Hidden)
+                    Joints.TryAddJoint(new PieceJointGraph.Joint(joint.Id, memberA, memberB, joint.BlockA, joint.BlockB));
+            }
+        }
+
+        private void RemoveActivatedContent(int firstPieceId, int count)
+        {
+            for (int id = firstPieceId; id < firstPieceId + count; id++)
+            {
+                Snapshot.TryGetPiece(id, out PieceModel model);
+                Snapshot.Grid.ClearPiece(model);
+                Snapshot.TryRemoveRegisteredPiece(model);
+                slotByPieceId.Remove(id);
+            }
         }
 
         internal void ConsumeLink(int link)

@@ -36,7 +36,8 @@ namespace GravityPuzzle.Core.Simulation
 
         public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor)
         {
-            return piece != null && !state.IsMovementLocked(piece.Id);
+            return piece != null && !state.IsMovementLocked(piece.Id) &&
+                   state.RevealAreas.CanMovePiece(piece, targetAnchor);
         }
 
         /// <summary>
