@@ -11,15 +11,15 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 | Aşama | İçerik | Durum |
 |---|---|---|
 | 0–4 | Gravity, map exit, sonuç, sürükleme ve bırakma kuralları saf C#'ta (`Assets/Scripts/Core/Simulation`) | bitti (son: `c14a3445`, 2026-12-14) |
-| 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **başlanmadı, sıradaki iş** |
+| 5 | Sahnesiz level yükleme + saf C# buz/kilit/ip/kutu/asansör kuralları | **kod bitti, doğrulama eksik** (dal `feat/solver-phase5-headless`; kalanlar 7. bölümde) |
 | 6 | `SolverState`, kopyalama, hash | başlanmadı |
 | 7 | Hamle üretici | başlanmadı |
 | 8 | Arama (BFS, bütçe aşılırsa A*) | başlanmadı |
 | 9 | Editor penceresi, toplu tarama | başlanmadı |
 
-Planın 6 tasarım kararı kullanıcı tarafından onaylandı (`beedb06e`, 2026-12-15). Sonrasında bugfix, ses, haptic ve performans işine geçildi. `HeadlessLevelData`, `SolverState`, `LevelSolver` gibi plan tiplerinin hiçbiri hiçbir dalda yok.
+Planın 6 tasarım kararı kullanıcı tarafından onaylandı (`beedb06e`, 2026-12-15). Sonrasında bugfix, ses, haptic ve performans işine geçildi. Aşama 5 tipleri (`HeadlessLevelData`, `SimulationBoardState`, `HeadlessBoardRuleQueries`, `HeadlessRevealAreas`, `HeadlessBoardSimulator`) var; `SolverState` ve `LevelSolver` henüz yok.
 
-Tek öncü kod: `Assets/Tests/Editor/CampaignLevelDataTests.cs` içindeki `CampaignBoard` ve `SolverAssumptionRules`. Gerçek bir level asset'ini sahnesiz yükleyip `ResolveToRest` çalıştırıyor. Yalnız başlangıçtaki buzu biliyor; sayaç, kilit, ip, kutu, asansör ve joint'li grup kilidi yok. Aşama 5 için başlangıç noktası olarak kullan.
+Giriş noktası: `HeadlessLevelDataBuilder.Build(level)` → `new HeadlessBoardSimulator(data)`. Hamle, `simulator.Rules` ile kurulan `DragMoveResolver` ve `ReleaseSnapResolver` üzerinden yapılır; her sürükleme adımından sonra `NotifyBoardChanged()`, bırakınca `Settle()` çağrılır. Tam örnek: `HeadlessBoardSimulatorTests.Run.TryDrag`.
 
 ## 2. Okuma sırası
 
@@ -40,6 +40,8 @@ Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer s
 | Buz sayacı | Her map exit'te 1 artar | Oyunda parça **kesiciye girince** artar (`NotifyPieceDestroyed` → `AdvanceIceCountersForDestruction`), yani çıkış zinciri çözüldükten sonra. `OnPieceCommittedMapExit` içindeki anında artış yalnız `PuzzlePiece` olmayan testler içindir. `BoardSimulationResolver` sınıf yorumu da bu konuda eski. |
 | Kutu içeriği | Ne zaman tahtaya girdiği belirtilmemiş | Kutu sayacı map exit'te hemen düşer. İçerik ise kapak animasyonu ilerledikçe (`HandleBoxExposure`), kalanlar açılış bitince (`CompleteBoxUnlock`) eklenir. Zincirin içinde değil, sonrasında. |
 | Asansöre giriş | Açılana kadar alana girilemez | `Locked` asansör girişi **engellemez**. Yalnız `Unlocking` sırasında dışarıdan giriş yasak (`RevealAreaCoordinator.CanMovePiece`). |
+| Buzlu parça türü | Yalnız `Ice` türü ima ediliyor | `frozenMoveCount > 0` olan **her tür** donar (`PuzzlePiece.UsesIceCountdown` hep `true` döner). 9 level asset'inde `Ice` olmayan türde sayaç var. |
+| Asansörün değerlendirilme anı | Belirtilmemiş | `ResolveToRest` sonrasına ek olarak her sürükleme adımında ve bırakmada da değerlendirilir (`BoardOccupancyChanged`). Parça alandan çıkınca asansör daha parça eldeyken açılabilir. Aşama 7'de aynı hedefe giden yol bu yüzden sonucu değiştirebilir. |
 | Asansörün açılması | Alanda aktif parça kalmayınca | Yalnız `IsOnBoard` olan ve tahtadan ayrılmayan parçalar sayılır (`c9281d36`, `cb4c8df2`). Açılmamış kutunun alanla kesişen, henüz çıkmamış içeriği de asansörü kapalı tutar. Kontrol `ResolveToRest` bittikten sonra çalışır; içerik `Unlocking` başında eklenir. |
 | Combined block | ADR-008'e dayanıyor | ADR-009 geçerli: kesiciye değen üye tek başına çıkar, bağı kopar, ortak tahtada kalır. |
 | Çıkan parçanın ayak izi | Yok | ADR-011: oyunda gövde ayrılana kadar hücreler `Reserved`. Solver bunu bilerek yok sayar ve hücreyi hemen boş kabul eder. `IsLandingSupportedByShredder` solver'da `false` dönebilir. |
@@ -80,17 +82,14 @@ Bilinen sonuç: oyunda buz ve kutu içeriği zincirden sonra etkili olduğu içi
 
 Solver ayrıca oyuncunun her şey durana kadar beklediğini varsayar. Oyuncu animasyon sürerken de hamle yapabildiği için "çözülemez" sonucu hiçbir level'da kesin kanıt değildir.
 
-## 7. İlk adım: Aşama 5
+## 7. Aşama 5'ten kalanlar
 
-Her adım ayrı commit, önce kırmızı test:
+Kurallar ve sentetik testler yazıldı. Testler ve kampanya karşılaştırması Unity dışında, Unity'nin Mono'su ve gerçek level dosyalarıyla geçti; `Assembly-CSharp` ve `Assembly-CSharp-Editor` derlendi. Şunlar eksik:
 
-1. `HeadlessLevelData` ve onu `GravityLevelDefinition`'dan üreten dönüştürücü. Test: yüklenebilen 98 level'da engel, parça ve joint yerleşimi `LevelBoardSnapshotBuilder` sonucuyla aynı.
-2. `HeadlessBoardRuleQueries`, önce özel mekaniği olmayan level'lar (HUD 1–15, 37, 41, 43, 45, 52, 72, 93, 100). HUD 8, 9 ve 11–15 joint içerir.
-3. Buz (52 level), sonra bomba, kilit/anahtar, ip/makas.
-4. Asansör (16 level), en son kutu (12 level). En riskli parça kutu.
-5. Frozen shredder kampanyada hiç kullanılmıyor; en sona bırak.
+1. **Unity'de EditMode koşusu** (Editor kapalıyken).
+2. **Oyunla hamle paritesi:** en az bir buzlu, bir kilitli, bir kutulu ve bir asansörlü level'da aynı hamle dizisi hem oyunda hem sahnesiz çalıştırılıp son tahta karşılaştırılmalı. Buz ve kutuda yalnız 6. bölümdeki zamanlama farkından doğan sapma beklenir; başka sapmayı hata say.
 
-Bitti ölçütü `SolverPlan.md` Aşama 5'te. Ek olarak en az bir buzlu, bir kilitli, bir kutulu ve bir asansörlü level'da aynı hamle dizisi hem oyunda hem sahnesiz çalıştırılıp son tahta karşılaştırılmalı; yalnız başlangıç durumunu karşılaştırmak kural farklarını yakalamaz. Buz ve kutu testlerinde 6. bölümdeki zamanlama farkından doğan sapma beklenir; testi bunu ayırt edecek şekilde kur, başka sapmaları hata say.
+Aşama 5'te verilen sıra kararı: zincirler arasında önce açılan asansörler tamamlanır, sonra boşalan asansörler açılmaya başlar, en son kilit ve ip çözülür. Oyunda asansör ile anahtar uçuşunun sırası animasyon süresine bağlıdır.
 
 ## 8. Çalışma kuralları
 

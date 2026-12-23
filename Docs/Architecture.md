@@ -189,6 +189,14 @@ on the bottom row, supports pieces above it, and can still be dragged sideways
 onto an open column. Thawing a frozen section immediately calls `WakeUpGravity`
 so waiting pieces exit in the same deterministic resolve step.
 
+Scene-free play (solver foundation): `HeadlessLevelDataBuilder` converts a level
+asset into immutable `HeadlessLevelData` without changing the asset, and
+`HeadlessBoardSimulator` plays it with the same resolvers as the game.
+`HeadlessBoardRuleQueries` and `HeadlessRevealAreas` restate the rules that
+`PrototypeBoard` and `RevealAreaCoordinator` answer from runtime objects, so a
+change to ice, lock, rope, Box, elevator or frozen shredder rules must be made
+in both. Intended timing differences are listed in `Docs/SolverHandoff.md`.
+
 Level outcome evaluation (`Core/Simulation/BoardOutcomeResolver`, ADR-010):
 `PrototypeBoard` delegates Win (`Completed` / `LogicallyWonPendingPresentation`),
 timer-expiry/bomb failure checks, `IsFinalRemainingPiece`, and timer continue
