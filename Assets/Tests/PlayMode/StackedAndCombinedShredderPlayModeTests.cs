@@ -690,5 +690,83 @@ namespace GravityPuzzle.Tests.PlayMode
                 }
             }
         }
+
+        // Samples after every gameplay LateUpdate, i.e. the poses that are really drawn.
+        [DefaultExecutionOrder(10000)]
+        private sealed class RenderedPoseProbe : MonoBehaviour
+        {
+            public Action Sampled;
+
+            private void LateUpdate() => Sampled?.Invoke();
+        }
+
+        // The pair starts high (common fall first) or already on the exit row (dropped there).
+        [UnityTest]
+        public IEnumerator CombinedBlock_LeavingThroughShredder_IsDrawnAsOneBodyUntilCutter(
+            [Values(0, 8)] int startRow,
+            [Values(4, 8)] int lowerHeight)
+        {
+            var sim = CreateMinimalSimulation(4, 8, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 32);
+            var lower = CreateSimulatedBlock(50, 4, startRow, 4, lowerHeight, sim.level, sim.tweenConfig);
+            var upper = CreateSimulatedBlock(51, 4, startRow + lowerHeight, 4, 4, sim.level, sim.tweenConfig);
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { lower.model }), Is.True);
+            Assert.That((bool)tryPlace.Invoke(grid, new[] { upper.model }), Is.True);
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            modelList.Add(lower.model);
+            modelList.Add(upper.model);
+            IList issueList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
+            Array joints = Array.CreateInstance(JointStructType, 1);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 50, 51, Coord(0, 0), Coord(0, 0)), 0);
+            JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { new[] { 50, 51 }, joints });
+
+            Transform lowerTransform = ((Component)lower.piece).transform;
+            Transform upperTransform = ((Component)upper.piece).transform;
+            float jointOffset = upperTransform.position.y - lowerTransform.position.y;
+            float startY = lowerTransform.position.y;
+            float worstGap = 0f;
+            float lowestY = startY;
+            bool lowerReachedCutter = false;
+            string worstPose = string.Empty;
+            RenderedPoseProbe probe = Track(new GameObject("Probe")).AddComponent<RenderedPoseProbe>();
+            probe.Sampled = () =>
+            {
+                string profile = GetProp(lower.piece, "PhysicsProfile").ToString();
+                lowerReachedCutter |= profile == "Shredding";
+                if (lowerReachedCutter)
+                    return;
+
+                lowestY = Mathf.Min(lowestY, lowerTransform.position.y);
+                float gap = Mathf.Abs(upperTransform.position.y - lowerTransform.position.y - jointOffset);
+                if (gap <= worstGap)
+                    return;
+
+                worstGap = gap;
+                worstPose = $"lowerY={lowerTransform.position.y:F3} ({profile}) upperY={upperTransform.position.y:F3} " +
+                            $"upperState={GetProp(upper.model, "State")}";
+            };
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+
+            bool upperLeft = false;
+            float elapsed = 0f;
+            while (elapsed < 3f && !upperLeft)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+                upperLeft = GetProp(upper.piece, "PhysicsProfile").ToString() != "Grid";
+            }
+
+            Assert.That(lowerReachedCutter, Is.True, "The lower member never reached the cutter.");
+            Assert.That(lowestY, Is.LessThan(startY - 0.25f), "No descent was sampled.");
+            Assert.That(worstGap, Is.LessThan(0.02f), $"The joined members were drawn apart: {worstPose}");
+            Assert.That(upperLeft, Is.True, "The partner must still follow through the shredder on its own.");
+        }
     }
 }

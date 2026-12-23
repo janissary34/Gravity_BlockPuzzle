@@ -694,6 +694,8 @@ namespace GravityPuzzle
         private readonly FrozenShredderCoordinator frozenShredderCoordinator =
             new FrozenShredderCoordinator(PuzzleDragController.WakeUpGravity);
         private ExitedFootprintReservations exitedFootprints;
+        private readonly List<DetachedJointPartner> detachedJointPartners = new List<DetachedJointPartner>(4);
+        private readonly List<int> detachingGroupIds = new List<int>(8);
         private readonly List<int> jointGroupMemberIds = new List<int>();
         private readonly List<PieceModel> jointGroupModels = new List<PieceModel>();
         private readonly List<GridCoordinate> jointGroupTargetAnchors = new List<GridCoordinate>();
@@ -2231,6 +2233,12 @@ namespace GravityPuzzle
         }
 
         /// <summary>
+        /// Partners whose joint a map exit of the last <see cref="TryResolveSimulation"/>
+        /// broke, in commit order. Presentation keeps them visibly attached.
+        /// </summary>
+        public IReadOnlyList<DetachedJointPartner> DetachedJointPartners => detachedJointPartners;
+
+        /// <summary>
         /// Settles grid gravity and map-exit admission together to steady state
         /// in the simulation core, appending the committed moves and exits in
         /// deterministic order. Counters update synchronously with each exit;
@@ -2240,6 +2248,7 @@ namespace GravityPuzzle
             List<GridGravityMove> committedMoves,
             List<MapExitEvent> committedExits)
         {
+            detachedJointPartners.Clear();
             if (BoardSnapshot == null || (committedMoves == null && committedExits == null))
                 return false;
 
@@ -2398,6 +2407,31 @@ namespace GravityPuzzle
             PuzzlePiece activePiece = FindActivePiece(piece.Id);
             if (activePiece != null)
                 JointSpringPresenter?.PrepareForShredder(activePiece);
+            RecordDetachingPartners(piece);
+        }
+
+        private void RecordDetachingPartners(PieceModel leavingPiece)
+        {
+            pieceJointGraph.CollectGroupMembers(leavingPiece.Id, detachingGroupIds);
+            for (int index = 0; index < detachingGroupIds.Count; index++)
+            {
+                int partnerId = detachingGroupIds[index];
+                if (partnerId == leavingPiece.Id ||
+                    !BoardSnapshot.TryGetPiece(partnerId, out PieceModel partner) ||
+                    !partner.IsOnBoard)
+                {
+                    continue;
+                }
+
+                int leaderPivotY = leavingPiece.Anchor.Y - leavingPiece.PivotOffset.Y;
+                int partnerPivotY = partner.Anchor.Y - partner.PivotOffset.Y;
+                detachedJointPartners.Add(new DetachedJointPartner(
+                    leavingPiece.Id,
+                    partnerId,
+                    partnerPivotY - leaderPivotY));
+            }
+
+            detachingGroupIds.Clear();
         }
 
         void IBoardRuleQueries.OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)

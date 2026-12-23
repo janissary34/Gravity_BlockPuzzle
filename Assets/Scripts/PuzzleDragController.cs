@@ -65,7 +65,11 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> siblingLookupBuffer = new List<PuzzlePiece>(8);
         private IFallColumnOverlap floorPlanColumns;
         private readonly List<HeldOffBoardVisualEntry> pendingOffBoardSettlingHolds = new List<HeldOffBoardVisualEntry>(8);
+        private readonly List<PuzzlePiece> settlingHoldGroupBuffer = new List<PuzzlePiece>(8);
+        private readonly List<PuzzlePiece> finishFallGroupBuffer = new List<PuzzlePiece>(8);
         private const float MaxOffBoardVisualWaitSeconds = 2.5f;
+        // Former combined partners shown attached to the member leaving the map.
+        private readonly LeavingPartnerRidePresenter leavingPartnerRides = new LeavingPartnerRidePresenter();
         // Release-snap members whose gravity landing differs from their snap
         // target; they fall on from the snap target once the snap ends.
         private readonly List<PuzzlePiece> releaseFollowUpFalls = new List<PuzzlePiece>();
@@ -112,11 +116,12 @@ namespace GravityPuzzle
         public static PuzzleDragController Instance { get; private set; }
         public bool IsInteractingOrSettling =>
             selectedPiece != null || gridFallingPieces.Count > 0 || gridReleasePresentationPiece != null ||
-            pendingOffBoardSettlingHolds.Count > 0;
+            pendingOffBoardSettlingHolds.Count > 0 || leavingPartnerRides.Count > 0;
         public bool IsDraggingMovablePieceOrFalling =>
             (selectedPiece != null && selectedPieceIsMovable) ||
             gridFallingPieces.Count > 0 ||
             pendingOffBoardSettlingHolds.Count > 0 ||
+            leavingPartnerRides.Count > 0 ||
             (gridReleasePresentationPiece != null && releaseFromMovableInteraction);
         public bool IsHoldingImmovablePiece =>
             (selectedPiece != null && !selectedPieceIsMovable) ||
@@ -159,6 +164,7 @@ namespace GravityPuzzle
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
             Instance.pendingVisualMapExits.Remove(piece);
             Instance.RemovePendingOffBoardSettlingHold(piece);
+            Instance.leavingPartnerRides.Remove(piece);
             Instance.pendingSettleAssertions.Remove(piece);
             Instance.CancelGridReleasePresentationIfContains(piece);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
@@ -201,6 +207,7 @@ namespace GravityPuzzle
             bool removedFall = Instance.gridFallingPieces.Remove(piece);
             Instance.pendingVisualMapExits.Remove(piece);
             Instance.RemovePendingOffBoardSettlingHold(piece);
+            Instance.leavingPartnerRides.Remove(piece);
             Instance.pendingSettleAssertions.Remove(piece);
             Instance.CancelGridReleasePresentationIfContains(piece);
             if (removedFall && Instance.pendingSettleAssertions.Count > 0)
@@ -248,6 +255,7 @@ namespace GravityPuzzle
         {
             ClearInputSelection();
             CancelGridReleasePresentation();
+            leavingPartnerRides.Clear();
             BindBoardEvents(null);
             pendingSettleAssertions.Clear();
             settleCheckBlockedColumns.Clear();
@@ -276,6 +284,14 @@ namespace GravityPuzzle
         {
             using (FixedUpdateMarker.Auto())
                 TickFixedUpdate();
+        }
+
+        // After tweens and Rigidbody interpolation, so a rider matches the leaving
+        // body exactly as it is drawn this frame.
+        private void LateUpdate()
+        {
+            if (leavingPartnerRides.Count > 0)
+                AdvanceLeavingPartnerRides();
         }
 
         private void TickUpdate()
@@ -445,6 +461,7 @@ namespace GravityPuzzle
             directMapExitPieces.Clear();
             ClearFloorPlanBodies();
             pendingOffBoardSettlingHolds.Clear();
+            leavingPartnerRides.Clear();
             releaseFollowUpFalls.Clear();
 
             for (int index = 0; index < gridFallingPieces.Count; index++)
@@ -582,6 +599,8 @@ namespace GravityPuzzle
             // Pieces that are not falling but still show above their committed cells are floors too.
             for (int index = 0; index < pendingOffBoardSettlingHolds.Count; index++)
                 TryAddFloorPlanBody(board, snapshot, level, shredder, pendingOffBoardSettlingHolds[index].Piece, isFalling: false);
+            for (int index = 0; index < leavingPartnerRides.Count; index++)
+                TryAddFloorPlanBody(board, snapshot, level, shredder, leavingPartnerRides.GetRider(index), isFalling: false);
             for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
                 TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPieces[index], isFalling: false);
             TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPiece, isFalling: false);
@@ -708,16 +727,36 @@ namespace GravityPuzzle
             }
 
             targetPosition = AnchorToWorld(level, model, model.Anchor);
-            if (!shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY) ||
-                !piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
+            return piece.transform.position.y > targetPosition.y + 0.001f &&
+                   GetGroupLiftAboveOffBoard(board, level, shredder, piece) > 0.001f;
+        }
+
+        // Every member of a combined block is held by the largest lift any member needs,
+        // so the block settles as one body.
+        private float GetGroupLiftAboveOffBoard(
+            PrototypeBoard board,
+            GravityLevelDefinition level,
+            BlockShredder shredder,
+            PuzzlePiece piece)
+        {
+            float lift = 0f;
+            board.CollectJointGroupPieces(piece, settlingHoldGroupBuffer);
+            for (int index = 0; index < settlingHoldGroupBuffer.Count; index++)
             {
-                return false;
+                PuzzlePiece member = settlingHoldGroupBuffer[index];
+                if (!board.TryGetPieceModel(member, out PieceModel model) ||
+                    !shredder.TryGetHighestOffBoardTopYInColumns(level, model, member, out float offBoardTopY) ||
+                    !member.TryGetActiveCellVerticalExtents(out float memberMinY, out _))
+                {
+                    continue;
+                }
+
+                float minCenterY = offBoardTopY + (member.transform.position.y - memberMinY);
+                lift = Mathf.Max(lift, minCenterY - AnchorToWorld(level, model, model.Anchor).y);
             }
 
-            float pivotAboveBottom = piece.transform.position.y - pieceMinY;
-            float minCenterY = offBoardTopY + pivotAboveBottom;
-            return piece.transform.position.y > targetPosition.y + 0.001f &&
-                   minCenterY > targetPosition.y + 0.001f;
+            settlingHoldGroupBuffer.Clear();
+            return lift;
         }
 
         private void AddOrRefreshOffBoardSettlingHold(PuzzlePiece piece, Vector2 targetPosition)
@@ -788,13 +827,9 @@ namespace GravityPuzzle
                     shredder.HasActiveOffBoardPieces &&
                     board != null &&
                     board.BoardSnapshot != null &&
-                    level != null &&
-                    board.TryGetPieceModel(piece, out PieceModel model) &&
-                    shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float offBoardTopY) &&
-                    piece.TryGetActiveCellVerticalExtents(out float pieceMinY, out _))
+                    level != null)
                 {
-                    float pivotAboveBottom = piece.transform.position.y - pieceMinY;
-                    minCenterY = Mathf.Max(entry.TargetPosition.y, offBoardTopY + pivotAboveBottom);
+                    minCenterY = entry.TargetPosition.y + GetGroupLiftAboveOffBoard(board, level, shredder, piece);
                 }
 
                 if (!timedOut && minCenterY > entry.TargetPosition.y + 0.001f)
@@ -963,6 +998,7 @@ namespace GravityPuzzle
                 directMapExitPieces.Add(exitingPiece);
             }
 
+            StartLeavingPartnerRides(level);
             CoalesceResolvedGravityMoves();
             bool playedAny = false;
             bool needsTransformSync = false;
@@ -982,6 +1018,10 @@ namespace GravityPuzzle
                 // A release snap still playing ends at its snap target first;
                 // its completion plays the fall from there.
                 if (gridReleasePresentationPieces.Contains(piece))
+                    continue;
+
+                // The leaving partner carries it down; the ride's end plays what is left.
+                if (leavingPartnerRides.IsDriven(piece))
                     continue;
 
                 Vector2 targetPosition = AnchorToWorld(level, model, move.ToAnchor);
@@ -1038,7 +1078,8 @@ namespace GravityPuzzle
             for (int index = 0; index < directMapExitPieces.Count; index++)
             {
                 PuzzlePiece directPiece = directMapExitPieces[index];
-                if (directPiece == null || gridReleasePresentationPieces.Contains(directPiece))
+                if (directPiece == null || gridReleasePresentationPieces.Contains(directPiece) ||
+                    leavingPartnerRides.Contains(directPiece))
                     continue;
 
                 if (gridFallingPieces.Contains(directPiece) &&
@@ -1075,6 +1116,113 @@ namespace GravityPuzzle
                 Physics2D.SyncTransforms();
             UpdateFallingVisualFloors();
             return playedAny;
+        }
+
+        private void StartLeavingPartnerRides(GravityLevelDefinition level)
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null || level == null)
+                return;
+
+            IReadOnlyList<DetachedJointPartner> detached = board.DetachedJointPartners;
+            for (int index = 0; index < detached.Count; index++)
+            {
+                DetachedJointPartner partner = detached[index];
+                PuzzlePiece rider = FindActivePiece(partner.RiderId);
+                // A partner that left in the same resolve plays its own exit.
+                if (rider == null || pendingVisualMapExits.ContainsKey(rider))
+                    continue;
+
+                leavingPartnerRides.TryStart(
+                    board,
+                    level,
+                    rider,
+                    FindActivePiece(partner.LeaderId),
+                    partner.FineRowsAboveLeader);
+            }
+        }
+
+        // Presentation only: places every rider at its joint distance above the leaving
+        // body, and hands it back to its normal fall or exit when the ride ends.
+        private void AdvanceLeavingPartnerRides()
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            LevelBoardSnapshot snapshot = board != null ? board.BoardSnapshot : null;
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            if (snapshot == null || level == null)
+            {
+                leavingPartnerRides.Clear();
+                return;
+            }
+
+            for (int index = 0; index < leavingPartnerRides.Count; index++)
+            {
+                PuzzlePiece rider = leavingPartnerRides.GetRider(index);
+                // A release snap moves both members to their snap pose first.
+                if (rider != null && gridReleasePresentationPieces.Contains(rider))
+                    continue;
+
+                if (rider == null || !board.TryGetPieceModel(rider, out PieceModel model))
+                {
+                    leavingPartnerRides.RemoveAt(index--);
+                    continue;
+                }
+
+                Vector2 committed = AnchorToWorld(level, model, model.Anchor);
+                LeavingPartnerRideStep step = leavingPartnerRides.Step(
+                    index,
+                    board,
+                    level,
+                    committed.y,
+                    pendingVisualMapExits,
+                    out float shownY);
+                if (step == LeavingPartnerRideStep.Dropped)
+                {
+                    leavingPartnerRides.RemoveAt(index--);
+                    continue;
+                }
+
+                if (leavingPartnerRides.IsDriven(rider))
+                {
+                    RemovePendingOffBoardSettlingHold(rider);
+                    if (gridFallingPieces.Remove(rider))
+                        rider.GridFallView?.Cancel();
+                }
+
+                rider.SetGridPresentationPosition(new Vector2(committed.x, shownY), synchronizeTransforms: false);
+                if (step != LeavingPartnerRideStep.Finished)
+                    continue;
+
+                leavingPartnerRides.RemoveAt(index--);
+                FinishLeavingPartnerRide(rider, snapshot, model, committed);
+            }
+        }
+
+        private void FinishLeavingPartnerRide(
+            PuzzlePiece rider,
+            LevelBoardSnapshot snapshot,
+            PieceModel model,
+            Vector2 committed)
+        {
+            // Its own fall is still running and reaches the committed cells by itself.
+            if (gridFallingPieces.Contains(rider))
+                return;
+
+            if (pendingVisualMapExits.TryGetValue(rider, out MapExitEvent exitEvent))
+            {
+                pendingVisualMapExits.Remove(rider);
+                BeginCommittedOffBoardFreefall(rider, exitEvent, handoffSpeed: 0f);
+                return;
+            }
+
+            if (rider.transform.position.y > committed.y + FallSweepWorldEpsilon &&
+                rider.GridFallView != null && rider.GridFallView.CanPlay)
+            {
+                StartGridFall(rider, snapshot, model, committed);
+                return;
+            }
+
+            rider.SetGridPresentationPosition(committed);
         }
 
         private void CoalesceResolvedGravityMoves()
@@ -1271,7 +1419,8 @@ namespace GravityPuzzle
             LevelBoardSnapshot snapshot,
             GravityLevelDefinition level)
         {
-            if ((gridFallingPieces.Count == 0 && pendingOffBoardSettlingHolds.Count == 0) ||
+            if ((gridFallingPieces.Count == 0 && pendingOffBoardSettlingHolds.Count == 0 &&
+                 leavingPartnerRides.Count == 0) ||
                 snapshot == null || level == null)
                 return;
 
@@ -1292,7 +1441,29 @@ namespace GravityPuzzle
                     ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
                     : 0;
                 if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, fallingModel, extraRows))
-                    fallingPiece.GridFallView.FinishNow();
+                    FinishGroupFallNow(fallingPiece);
+            }
+
+            for (int index = leavingPartnerRides.Count - 1; index >= 0; index--)
+            {
+                PuzzlePiece rider = leavingPartnerRides.GetRider(index);
+                if (rider == null || !leavingPartnerRides.IsDriven(rider) ||
+                    !snapshot.TryGetPiece(rider.SourcePieceId, out PieceModel riderModel))
+                {
+                    continue;
+                }
+
+                Vector2 committed = AnchorToWorld(level, riderModel, riderModel.Anchor);
+                float worldAboveTarget = Mathf.Max(0f, rider.transform.position.y - committed.y);
+                int extraRows = worldAboveTarget > FallSweepWorldEpsilon
+                    ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
+                    : 0;
+                if (extraRows == 0 || !DoesSelectionOverlapVerticalSweep(snapshot, riderModel, extraRows))
+                    continue;
+
+                leavingPartnerRides.RemoveAt(index);
+                rider.SetGridPresentationPosition(committed);
+                FinishLeavingPartnerRide(rider, snapshot, riderModel, committed);
             }
 
             for (int index = pendingOffBoardSettlingHolds.Count - 1; index >= 0; index--)
@@ -1311,10 +1482,45 @@ namespace GravityPuzzle
                     : 0;
                 if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, heldModel, extraRows))
                 {
-                    pendingOffBoardSettlingHolds.RemoveAt(index);
-                    held.Piece.SetGridPresentationPosition(held.TargetPosition);
+                    FinishGroupHoldNow(held.Piece);
+                    // The group may have removed entries on both sides; rescan the rest.
+                    index = pendingOffBoardSettlingHolds.Count;
                 }
             }
+        }
+
+        // Held members of a combined block drop to their committed cells together.
+        private void FinishGroupHoldNow(PuzzlePiece piece)
+        {
+            PrototypeBoard.Active?.CollectJointGroupPieces(piece, finishFallGroupBuffer);
+            for (int index = pendingOffBoardSettlingHolds.Count - 1; index >= 0; index--)
+            {
+                HeldOffBoardVisualEntry held = pendingOffBoardSettlingHolds[index];
+                if (held.Piece != piece && !finishFallGroupBuffer.Contains(held.Piece))
+                    continue;
+
+                pendingOffBoardSettlingHolds.RemoveAt(index);
+                held.Piece?.SetGridPresentationPosition(held.TargetPosition);
+            }
+
+            finishFallGroupBuffer.Clear();
+        }
+
+        // A combined block lands as one body, so its falling members finish together.
+        private void FinishGroupFallNow(PuzzlePiece piece)
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            finishFallGroupBuffer.Clear();
+            board?.CollectJointGroupPieces(piece, finishFallGroupBuffer);
+            piece.GridFallView.FinishNow();
+            for (int index = 0; index < finishFallGroupBuffer.Count; index++)
+            {
+                PuzzlePiece member = finishFallGroupBuffer[index];
+                if (member != null && member != piece && gridFallingPieces.Contains(member))
+                    member.GridFallView?.FinishNow();
+            }
+
+            finishFallGroupBuffer.Clear();
         }
 
         private bool DoesSelectionOverlapVerticalSweep(
@@ -1401,6 +1607,13 @@ namespace GravityPuzzle
                 }
 
                 BeginCommittedOffBoardFreefall(piece, exitEvent, handoffSpeed);
+                AdvanceGridGravityPresentation();
+                return;
+            }
+
+            // It only paused on the leaving partner's exit row; the ride takes it further down.
+            if (leavingPartnerRides.Contains(piece))
+            {
                 AdvanceGridGravityPresentation();
                 return;
             }
@@ -2404,6 +2617,7 @@ namespace GravityPuzzle
             piece.GridFallView?.Cancel();
             bool removedFall = gridFallingPieces.Remove(piece);
             RemovePendingOffBoardSettlingHold(piece);
+            leavingPartnerRides.Remove(piece);
             pendingSettleAssertions.Remove(piece);
             CancelGridReleasePresentationIfContains(piece);
             if (removedFall && pendingSettleAssertions.Count > 0)

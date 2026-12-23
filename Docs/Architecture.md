@@ -75,6 +75,7 @@ pieces and release-snap pieces below them. `FallVisualFloorPlanner` (plain C#,
 `Presentation/Views`) computes those floors in one bottom-up pass per tick and moves
 the falling members of a combined block as one rigid body (the largest offset any
 member needs, no member floors another);
+a combined block above an off-board body is held, and finished early, as one body;
 non-exiting settling holds expire on a visual timeout (`MaxOffBoardVisualWaitSeconds`)
 so presentation queues never deadlock, and dragging across any fall or hold
 clears the clamp and finishes it at once (`FinishFallsCrossingSelection`).
@@ -104,6 +105,16 @@ the cutter line (`JointSpringPresenter.UpdateShredderSprings`, presentation
 only). Partners stay on the grid and fall, rest or exit on their own. A partner
 is not an exit surface: a hanging branch above a partner keeps the member on
 the grid.
+
+The partner is still drawn attached while the leaving member goes down.
+`PrototypeBoard.DetachedJointPartners` lists the joints the last resolve broke;
+`LeavingPartnerRidePresenter` (ticked from `PuzzleDragController.LateUpdate`, after
+tweens and Rigidbody interpolation) then shows the partner at its fixed joint distance
+above the leaving body. It may be drawn below its committed cells, but only as far as
+`LeavingPartnerDropPlanner` says it will fall once the leaving member's reserved cells
+(ADR-011) are free. A ride never changes the grid, joints or lifecycle. It ends when the
+partner cannot drop further, when it left the map too and the cutter feeds the leaving
+member, or when a drag, Hammer or Rocket takes the partner.
 
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer

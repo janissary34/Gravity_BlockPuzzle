@@ -29,5 +29,9 @@ shredded. The partner stays.
 
 * A partner above the leaving member is freed and falls under grid gravity; it
   may reach the exit later and leave on its own.
+* A partner that falls after the leaving member is drawn attached to it until the
+  ride ends (amended 2026-12-23, `LeavingPartnerRidePresenter`). Before, it waited
+  for each freed row, so the pair visibly split and met again at the cutter. The
+  rules above are unchanged.
 * Freefall pieces never carry gameplay joints; only the spring view travels to
   the cutter line.
