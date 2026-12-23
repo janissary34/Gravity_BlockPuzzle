@@ -47,6 +47,8 @@ namespace GravityPuzzle.Config
         [SerializeField, Range(0f, 1f)] private float iceCounterOutlineWidth = .22f;
         [SerializeField] private Vector2 iceCounterOffset = Vector2.zero;
         [SerializeField] private int iceCounterSortingOrder = 50;
+        [Tooltip("Ice shards thrown when a frozen block breaks free. Empty keeps only the particle poof.")]
+        [SerializeField] private IceShatterConfig iceShatterConfig;
 
         [Header("Bomb Presentation")]
         [Tooltip("Sprite rendered above Bomb blocks. Leave empty to keep their normal piece visual.")]
@@ -192,6 +194,7 @@ namespace GravityPuzzle.Config
         public float IceCounterOutlineWidth => Mathf.Clamp01(iceCounterOutlineWidth);
         public Vector2 IceCounterOffset => iceCounterOffset;
         public int IceCounterSortingOrder => iceCounterSortingOrder;
+        public IceShatterConfig IceShatterConfig => iceShatterConfig;
         public Sprite BombOverlaySprite => bombOverlaySprite;
         public ParticleSystem BombFuseParticlePrefab => bombFuseParticlePrefab;
         public Vector2 BombFuseNormalizedOffset => bombFuseNormalizedOffset;

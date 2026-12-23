@@ -265,6 +265,7 @@ namespace GravityPuzzle
         private Material icePresentationMaterial;
         private IIceBlockParticleVfx iceParticleVfx;
         private IIceBlockParticleVfxHandle iceParticleVfxHandle;
+        private readonly List<Bounds> iceBreakCellBounds = new List<Bounds>();
         private IBombFuseParticleVfx bombFuseParticleVfx;
         private IBombFuseParticleVfxHandle bombFuseVfxHandle;
         private IUnlockBurstVfx unlockBurstVfx;
@@ -5950,7 +5951,11 @@ namespace GravityPuzzle
         {
             iceReleaseAnimating = true;
             GetIceEffectPresentation(out Vector3 position, out int sortingLayerId, out int sortingOrder);
-            iceParticleVfxHandle?.PlayBreak(position, sortingLayerId, sortingOrder);
+            if (iceParticleVfxHandle != null)
+            {
+                GetActiveCellBounds(iceBreakCellBounds);
+                iceParticleVfxHandle.PlayBreak(position, sortingLayerId, sortingOrder, iceBreakCellBounds);
+            }
             TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
             if (tweenConfig == null)
             {

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using GravityPuzzle.Config;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.VFX
@@ -12,7 +13,8 @@ namespace GravityPuzzle.Presentation.VFX
     public interface IIceBlockParticleVfxHandle
     {
         void PlayCrack(Vector3 position, int sortingLayerId, int sortingOrder);
-        void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder);
+        /// <param name="cells">World bounds of the broken block's cells; each one throws ice shards.</param>
+        void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder, IReadOnlyList<Bounds> cells);
     }
 
     /// <summary>Bootstrap-owned prewarmed effects for simultaneous ice blocks.</summary>
@@ -20,16 +22,19 @@ namespace GravityPuzzle.Presentation.VFX
     {
         private readonly MonoBehaviour coroutineHost;
         private readonly List<EffectPair> effectPairs;
+        private readonly IceShatterPresentation shatter;
         private int nextPairIndex;
 
         public IceBlockParticleVfxPool(
             MonoBehaviour coroutineHost,
             ParticleSystem crackTemplate,
             ParticleSystem breakTemplate,
+            IceShatterConfig shatterConfig,
             Transform parent,
             int capacity)
         {
             this.coroutineHost = coroutineHost;
+            shatter = new IceShatterPresentation(shatterConfig, breakTemplate, parent);
             effectPairs = Prewarm(crackTemplate, breakTemplate, parent, capacity);
         }
 
@@ -135,8 +140,11 @@ namespace GravityPuzzle.Presentation.VFX
             public void PlayCrack(Vector3 position, int sortingLayerId, int sortingOrder) =>
                 owner.Play(crackEffect, position, sortingLayerId, sortingOrder);
 
-            public void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder) =>
+            public void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder, IReadOnlyList<Bounds> cells)
+            {
                 owner.Play(breakEffect, position, sortingLayerId, sortingOrder);
+                owner.shatter.Play(position, cells, sortingLayerId);
+            }
         }
     }
 }

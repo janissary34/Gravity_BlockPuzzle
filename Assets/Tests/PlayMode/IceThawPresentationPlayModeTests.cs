@@ -85,6 +85,39 @@ namespace GravityPuzzle.Tests.PlayMode
             AssertReleaseLayerMatches(bar, frozenBounds, "one frame later");
         }
 
+        [UnityTest]
+        public IEnumerator IceShards_FlyOnlyWhenTheIceBreaks_NotOnACounterStep()
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            float settle = Time.realtimeSinceStartup + 3f;
+            while (Time.realtimeSinceStartup < settle)
+                yield return null;
+
+            Component frozen = null;
+            int unfreezeCount = 0;
+            foreach (object candidate in (IList)PieceType.GetProperty("ActivePieces", Any).GetValue(null))
+            {
+                unfreezeCount = (int)PieceType.GetField("frozenUntilDestroyedCount", Any).GetValue(candidate);
+                if ((bool)PieceType.GetProperty("IsFrozen", Any).GetValue(candidate) && unfreezeCount > 1)
+                {
+                    frozen = (Component)candidate;
+                    break;
+                }
+            }
+
+            Assert.That(frozen, Is.Not.Null, "HUD Level 22 has no frozen piece with a counter above one.");
+            GameObject shardObject = GameObject.Find("Ice Shatter Shards");
+            Assert.That(shardObject, Is.Not.Null, "The ice shard effect was not prewarmed; check PieceVisualConfig.IceShatterConfig.");
+            ParticleSystem shards = shardObject.GetComponent<ParticleSystem>();
+
+            MethodInfo refresh = PieceType.GetMethod("RefreshFreezeState", Any);
+            refresh.Invoke(frozen, new object[] { unfreezeCount - 1 });
+            Assert.That(shards.particleCount, Is.Zero, "A counter step must not throw ice shards.");
+
+            refresh.Invoke(frozen, new object[] { unfreezeCount });
+            Assert.That(shards.particleCount, Is.GreaterThan(0), "Breaking ice must throw shards.");
+        }
+
         private static void AssertReleaseLayerMatches(Component bar, Bounds frozenBounds, string when)
         {
             var iceRenderers = (List<SpriteRenderer>)PieceType.GetField("iceRenderers", Any).GetValue(bar);

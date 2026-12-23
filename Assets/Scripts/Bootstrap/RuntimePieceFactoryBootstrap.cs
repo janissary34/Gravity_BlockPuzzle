@@ -291,6 +291,7 @@ namespace GravityPuzzle.Bootstrap
                 this,
                 iceCrackParticleSystem,
                 iceBreakParticleSystem,
+                pieceVisualConfig != null ? pieceVisualConfig.IceShatterConfig : null,
                 parent,
                 iceEffectCapacity));
 
