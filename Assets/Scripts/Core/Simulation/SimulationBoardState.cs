@@ -24,6 +24,12 @@ namespace GravityPuzzle.Core.Simulation
         public LevelBoardSnapshot Snapshot { get; }
         public PieceJointGraph Joints { get; } = new PieceJointGraph();
 
+        /// <summary>Pieces that have left through the shredder so far.</summary>
+        public int DestroyedPieceCount { get; internal set; }
+
+        /// <summary>True while a Box or Elevator still hides content, so the level is not won.</summary>
+        public bool HasPendingRevealContent => Level.Boxes.Count > 0 || Level.Elevators.Count > 0;
+
         /// <summary>
         /// Places the opening board. Pieces that do not fit are kept as models
         /// and reported through <see cref="LevelBoardSnapshot.Issues"/>, as the

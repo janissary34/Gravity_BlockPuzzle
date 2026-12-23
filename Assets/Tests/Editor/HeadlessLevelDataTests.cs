@@ -14,13 +14,11 @@ namespace GravityPuzzle.Tests.Editor
     /// </summary>
     public sealed class HeadlessLevelDataTests
     {
-        private const string SequencePath = "Assets/Resources/LevelSequence.asset";
-
         [Test]
         public void EveryCampaignLevel_OpensWithTheSameBoardAsTheSnapshotBuilder()
         {
             int loadedLevels = 0;
-            foreach (GravityLevelDefinition level in LoadCampaignLevels())
+            foreach (GravityLevelDefinition level in HeadlessTestLevels.LoadCampaign())
             {
                 loadedLevels++;
                 GravityLevelDefinition copy = Object.Instantiate(level);
@@ -39,7 +37,7 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void EveryCampaignLevel_IsLeftUnchangedByTheBuilder()
         {
-            foreach (GravityLevelDefinition level in LoadCampaignLevels())
+            foreach (GravityLevelDefinition level in HeadlessTestLevels.LoadCampaign())
             {
                 string before = JsonUtility.ToJson(level);
                 bool wasDirty = EditorUtility.IsDirty(level);
@@ -52,7 +50,7 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void EveryCampaignLevel_KeepsEveryHiddenPieceAndContainedJoint()
         {
-            foreach (GravityLevelDefinition level in LoadCampaignLevels())
+            foreach (GravityLevelDefinition level in HeadlessTestLevels.LoadCampaign())
             {
                 HeadlessLevelData data = HeadlessLevelDataBuilder.Build(level);
                 int authoredPieces = 0;
@@ -70,17 +68,17 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void UnlockedBox_CapturesItsPiecesLikeTheRuntime_WithoutMutatingTheLevel()
         {
-            GravityLevelDefinition level = CreateLevel(4, 4);
-            level.pieces.Add(CreateBlock("outside", 0, 0));
-            level.pieces.Add(CreateBlock("inside-a", 8, 8));
-            level.pieces.Add(CreateBlock("half-inside", 4, 8, 2));
-            level.pieces.Add(CreateBlock("inside-b", 12, 8));
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 4);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("outside", 0, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("inside-a", 8, 8));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("half-inside", 4, 8, 2));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("inside-b", 12, 8));
             level.boxes.Add(new BoxRevealDefinition
             {
                 areaId = "box",
                 bounds = new RevealAreaBounds(8, 8, 8, 8),
                 targetShredCount = 2,
-                hiddenPieces = new List<PieceDefinition> { CreateBlock("hidden", 8, 12) }
+                hiddenPieces = new List<PieceDefinition> { HeadlessTestLevels.CreateBlock("hidden", 8, 12) }
             });
 
             HeadlessLevelData data = HeadlessLevelDataBuilder.Build(level);
@@ -110,21 +108,21 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void Links_ResolveByAuthoredPieceId_AndIceAppliesToEveryBlockType()
         {
-            GravityLevelDefinition level = CreateLevel(6, 4);
-            PieceDefinition key = CreateBlock("key", 0, 0);
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(6, 4);
+            PieceDefinition key = HeadlessTestLevels.CreateBlock("key", 0, 0);
             key.specialBlockType = PieceSpecialBlockType.Key;
             key.frozenMoveCount = 3;
-            PieceDefinition lockPiece = CreateBlock("lock", 4, 0);
+            PieceDefinition lockPiece = HeadlessTestLevels.CreateBlock("lock", 4, 0);
             lockPiece.specialBlockType = PieceSpecialBlockType.Lock;
             lockPiece.lockKeyPieceId = "key";
-            PieceDefinition scissor = CreateBlock("scissor", 8, 0);
+            PieceDefinition scissor = HeadlessTestLevels.CreateBlock("scissor", 8, 0);
             scissor.specialBlockType = PieceSpecialBlockType.Scissor;
-            PieceDefinition rope = CreateBlock("rope", 12, 0);
+            PieceDefinition rope = HeadlessTestLevels.CreateBlock("rope", 12, 0);
             rope.specialBlockType = PieceSpecialBlockType.Rope;
             rope.ropeScissorPieceIds = new List<string> { "scissor", "", "scissor", "key" };
-            PieceDefinition unlinkedLock = CreateBlock("unlinked", 16, 0);
+            PieceDefinition unlinkedLock = HeadlessTestLevels.CreateBlock("unlinked", 16, 0);
             unlinkedLock.specialBlockType = PieceSpecialBlockType.Lock;
-            PieceDefinition plain = CreateBlock("plain", 20, 0);
+            PieceDefinition plain = HeadlessTestLevels.CreateBlock("plain", 20, 0);
             plain.lockKeyPieceId = "key";
             level.pieces.AddRange(new[] { key, lockPiece, scissor, rope, unlinkedLock, plain });
 
@@ -140,18 +138,6 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(pieces[4].LockKeyLink, Is.EqualTo(HeadlessPieceData.NoLink));
             Assert.That(pieces[5].LockKeyLink, Is.EqualTo(HeadlessPieceData.NoLink));
             Object.DestroyImmediate(level);
-        }
-
-        private static IEnumerable<GravityLevelDefinition> LoadCampaignLevels()
-        {
-            GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(SequencePath);
-            Assert.That(sequence, Is.Not.Null, SequencePath);
-            for (int index = 0; index < sequence.levels.Count; index++)
-            {
-                // The sequence still points at deleted assets (HUD 89 and 99).
-                if (sequence.levels[index] != null)
-                    yield return sequence.levels[index];
-            }
         }
 
         private static void AssertSameGrid(string levelName, GravityBoardGrid expected, GravityBoardGrid actual)
@@ -219,24 +205,6 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             Assert.That(actual.JointCount, Is.EqualTo(expectedJoints), level.name);
-        }
-
-        private static GravityLevelDefinition CreateLevel(int columns, int rows)
-        {
-            GravityLevelDefinition level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
-            level.boardColumns = columns;
-            level.boardRows = rows;
-            level.subdivisions = 4;
-            return level;
-        }
-
-        private static PieceDefinition CreateBlock(string id, int x, int y, int columns = 1)
-        {
-            PieceDefinition piece = new PieceDefinition { pieceId = id, name = id, origin = new Vector2Int(x, y) };
-            for (int cellY = 0; cellY < 4; cellY++)
-            for (int cellX = 0; cellX < columns * 4; cellX++)
-                piece.cells.Add(new PieceCellDefinition(new Vector2Int(cellX, cellY), PieceCellType.Block));
-            return piece;
         }
     }
 }
