@@ -19,7 +19,7 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 Planın 6 tasarım kararı kullanıcı tarafından onaylandı (`beedb06e`, 2026-12-15). Sonrasında bugfix, ses, haptic ve performans işine geçildi. Aşama 5 tipleri (`HeadlessLevelData`, `SimulationBoardState`, `HeadlessBoardRuleQueries`, `HeadlessRevealAreas`, `HeadlessBoardSimulator`) var; `SolverState` ve `LevelSolver` henüz yok.
 
-Giriş noktası: `HeadlessLevelDataBuilder.Build(level)` → `new HeadlessBoardSimulator(data)`. Hamle, `simulator.Rules` ile kurulan `DragMoveResolver` ve `ReleaseSnapResolver` üzerinden yapılır; her sürükleme adımından sonra `NotifyBoardChanged()`, bırakınca `Settle()` çağrılır. Tam örnek: `HeadlessBoardSimulatorTests.Run.TryDrag`.
+Giriş noktası: `HeadlessLevelDataBuilder.Build(level)` → `new HeadlessBoardSimulator(data)`. Hamle, `simulator.Rules` ile kurulan `DragMoveResolver` ve `ReleaseSnapResolver` üzerinden yapılır; tahtayı değiştiren her sürükleme adımından sonra ve bırakınca `Settle()` çağrılır. Tam örnek: `HeadlessRun.TryDrag` (`Assets/Tests/Editor`).
 
 ## 2. Okuma sırası
 
@@ -42,6 +42,7 @@ Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer s
 | Asansöre giriş | Açılana kadar alana girilemez | `Locked` asansör girişi **engellemez**. Yalnız `Unlocking` sırasında dışarıdan giriş yasak (`RevealAreaCoordinator.CanMovePiece`). |
 | Buzlu parça türü | Yalnız `Ice` türü ima ediliyor | `frozenMoveCount > 0` olan **her tür** donar (`PuzzlePiece.UsesIceCountdown` hep `true` döner). 9 level asset'inde `Ice` olmayan türde sayaç var. |
 | Asansörün değerlendirilme anı | Belirtilmemiş | `ResolveToRest` sonrasına ek olarak her sürükleme adımında ve bırakmada da değerlendirilir (`BoardOccupancyChanged`). Parça alandan çıkınca asansör daha parça eldeyken açılabilir. Aşama 7'de aynı hedefe giden yol bu yüzden sonucu değiştirebilir. |
+| Sürükleme sırasında yerçekimi | Hamle bırakıldıktan sonra tek `ResolveToRest` | Oyun, tahtayı değiştiren her sürükleme adımında yerçekimini ve çıkışları hemen çözer (`PuzzleDragController.TickUpdate`); üstteki parçalar parça daha eldeyken düşer ve yolu kapatabilir. Aşama 7 hamleyi adım adım çözmeli, yalnız hedefe bakarak değil. |
 | Asansörün açılması | Alanda aktif parça kalmayınca | Yalnız `IsOnBoard` olan ve tahtadan ayrılmayan parçalar sayılır (`c9281d36`, `cb4c8df2`). Açılmamış kutunun alanla kesişen, henüz çıkmamış içeriği de asansörü kapalı tutar. Kontrol `ResolveToRest` bittikten sonra çalışır; içerik `Unlocking` başında eklenir. |
 | Combined block | ADR-008'e dayanıyor | ADR-009 geçerli: kesiciye değen üye tek başına çıkar, bağı kopar, ortak tahtada kalır. |
 | Çıkan parçanın ayak izi | Yok | ADR-011: oyunda gövde ayrılana kadar hücreler `Reserved`. Solver bunu bilerek yok sayar ve hücreyi hemen boş kabul eder. `IsLandingSupportedByShredder` solver'da `false` dönebilir. |

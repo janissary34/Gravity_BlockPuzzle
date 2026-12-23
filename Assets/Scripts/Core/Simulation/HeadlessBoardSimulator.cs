@@ -8,9 +8,10 @@ namespace GravityPuzzle.Core.Simulation
     /// <summary>
     /// Plays one level without a scene. The caller moves pieces with
     /// <see cref="DragMoveResolver"/> and <see cref="ReleaseSnapResolver"/>
-    /// using <see cref="Rules"/>, reports each committed drag step through
-    /// <see cref="NotifyBoardChanged"/>, then calls <see cref="Settle"/>. The
-    /// player is assumed to wait until everything has come to rest.
+    /// using <see cref="Rules"/> and calls <see cref="Settle"/> after every
+    /// committed drag step and after the release, because the game resolves
+    /// gravity while a piece is still held. The player is assumed to wait
+    /// until everything has come to rest.
     /// </summary>
     public sealed class HeadlessBoardSimulator
     {
@@ -48,17 +49,6 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         /// <summary>
-        /// Call after every committed drag step. The game re-evaluates its
-        /// elevators on each occupancy change, so an elevator can open under
-        /// the player's finger before the held piece is released.
-        /// </summary>
-        public void NotifyBoardChanged()
-        {
-            State.RevealAreas.RefreshLeftContent();
-            State.RevealAreas.OpenClearedElevators();
-        }
-
-        /// <summary>
         /// Runs the board until nothing moves any more, appending what happened
         /// in commit order. Between cascades it advances whatever the game ties
         /// to an animation, in a fixed order: opening elevators finish, cleared
@@ -69,7 +59,10 @@ namespace GravityPuzzle.Core.Simulation
             List<MapExitEvent> committedExits,
             out bool hitIterationLimit)
         {
-            NotifyBoardChanged();
+            // The game re-evaluates its elevators on every occupancy change,
+            // before gravity: one can open while the player still holds a piece.
+            State.RevealAreas.RefreshLeftContent();
+            State.RevealAreas.OpenClearedElevators();
             do
             {
                 resolver.ResolveToRest(

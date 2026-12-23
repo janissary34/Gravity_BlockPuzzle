@@ -19,7 +19,7 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("low", 0, 4));
             level.pieces.Add(HeadlessTestLevels.CreateBlock("high", 0, 12));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -36,7 +36,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("stays", 4, 4));
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddJoint(level, "leaves", "stays");
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Simulator.State.Joints.JointCount, Is.EqualTo(1));
 
             run.Settle();
@@ -60,7 +60,7 @@ namespace GravityPuzzle.Tests.Editor
             ice.frozenMoveCount = 1;
             level.pieces.Add(ice);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("last", 8, 0));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Simulator.CanBeginDrag(run.Find("ice")), Is.False);
 
             run.Settle();
@@ -80,7 +80,7 @@ namespace GravityPuzzle.Tests.Editor
             bomb.specialBlockType = PieceSpecialBlockType.Bomb;
             bomb.frozenMoveCount = 2;
             level.pieces.Add(bomb);
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -103,7 +103,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(secondIce);
             HeadlessTestLevels.AddJoint(level, "held", "ice");
             HeadlessTestLevels.AddJoint(level, "at-exit", "second-ice");
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Simulator.CanBeginDrag(run.Find("held")), Is.False, "One frozen member locks the drag.");
 
             run.Settle();
@@ -119,7 +119,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
             level.pieces.Add(CreateLock("lock", 4, 0, "key"));
             level.pieces.Add(HeadlessTestLevels.CreateBlock("last", 8, 0));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Simulator.CanBeginDrag(run.Find("lock")), Is.False);
 
             run.Settle();
@@ -140,7 +140,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(lockedScissor);
             level.pieces.Add(CreateRope("rope", 0, 4, "scissor"));
             level.pieces.Add(CreateSpecial("key", 0, 0, PieceSpecialBlockType.Key));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -155,7 +155,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(CreateRope("rope", 4, 8, "scissor-a", "scissor-b"));
             level.pieces.Add(CreateSpecial("scissor-b", 8, 4, PieceSpecialBlockType.Scissor));
             HeadlessTestLevels.AddWall(level, 2, 0);
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
             Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "scissor-a" }));
@@ -174,7 +174,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("free", 0, 0));
             level.pieces.Add(CreateLock("orphan", 4, 0, "missing"));
             level.pieces.Add(CreateLock("unlinked", 8, 0, ""));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -192,7 +192,7 @@ namespace GravityPuzzle.Tests.Editor
                 HeadlessTestLevels.CreateBlock("inside-low", 4, 4),
                 HeadlessTestLevels.CreateBlock("inside-high", 4, 8));
             HeadlessTestLevels.AddJoint(level, "inside-low", "inside-high");
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
             Assert.That(run.Find("inside-low"), Is.Null, "A piece still covers the elevator.");
@@ -215,7 +215,7 @@ namespace GravityPuzzle.Tests.Editor
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("above", 0, 8));
             AddElevator(level, 0, 0, 1, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -236,7 +236,7 @@ namespace GravityPuzzle.Tests.Editor
             PieceDefinition frozenInside = HeadlessTestLevels.CreateBlock("inside-ice", 4, 4);
             frozenInside.frozenMoveCount = 2;
             AddElevator(level, 0, 1, 2, 2, HeadlessTestLevels.CreateBlock("inside", 0, 4), frozenInside);
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -256,7 +256,7 @@ namespace GravityPuzzle.Tests.Editor
             HeadlessTestLevels.AddWall(level, 1, 0);
             HeadlessTestLevels.AddWall(level, 2, 0);
             AddElevator(level, 1, 1, 2, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             run.Settle();
 
             Assert.That(run.TryDrag("occupant", 4, 0), Is.True);
@@ -275,7 +275,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("blocker", 0, 4));
             HeadlessTestLevels.AddWall(level, 0, 0);
             AddElevator(level, 0, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 0, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             run.Settle();
 
             Assert.That(run.TryDrag("blocker", 0, 4), Is.True);
@@ -294,7 +294,7 @@ namespace GravityPuzzle.Tests.Editor
                 level, 0, 0, 1, 2,
                 HeadlessTestLevels.CreateBlock("fits", 0, 0),
                 HeadlessTestLevels.CreateBlock("in-wall", 0, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -313,7 +313,7 @@ namespace GravityPuzzle.Tests.Editor
                 level, 2, 1, 1, 1, 2,
                 HeadlessTestLevels.CreateBlock("upper", 4, 8),
                 HeadlessTestLevels.CreateBlock("lower", 4, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -333,7 +333,7 @@ namespace GravityPuzzle.Tests.Editor
             level.pieces.Add(HeadlessTestLevels.CreateBlock("covered", 4, 4));
             HeadlessTestLevels.AddWall(level, 0, 0);
             AddBox(level, 1, 1, 0, 1, 2);
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -360,7 +360,7 @@ namespace GravityPuzzle.Tests.Editor
                 HeadlessTestLevels.CreateBlock("pair-high", 4, 8),
                 HeadlessTestLevels.CreateBlock("single", 8, 4));
             HeadlessTestLevels.AddJoint(level, "pair-low", "pair-high");
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -381,7 +381,7 @@ namespace GravityPuzzle.Tests.Editor
                 HeadlessTestLevels.CreateBlock("top", 4, 8),
                 HeadlessTestLevels.CreateBlock("bottom-left", 4, 4),
                 HeadlessTestLevels.CreateBlock("bottom-right", 8, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -401,7 +401,7 @@ namespace GravityPuzzle.Tests.Editor
                 level, 3, 1, 1, 1, 3,
                 HeadlessTestLevels.CreateBlock("on-wall", 4, 4),
                 HeadlessTestLevels.CreateBlock("hidden", 4, 8));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             run.Settle();
 
             Assert.That(run.Find("hidden"), Is.Null);
@@ -420,7 +420,7 @@ namespace GravityPuzzle.Tests.Editor
             PieceDefinition ice = HeadlessTestLevels.CreateBlock("inside-ice", 8, 4);
             ice.frozenMoveCount = 1;
             AddBox(level, 1, 1, 1, 2, 1, CreateLock("inside-lock", 4, 4, "key"), ice);
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -438,7 +438,7 @@ namespace GravityPuzzle.Tests.Editor
             HeadlessTestLevels.AddWall(level, 0, 0);
             AddBox(level, 1, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("boxed", 4, 4));
             AddElevator(level, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("behind", 4, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
             Assert.That(run.Find("behind"), Is.Null);
@@ -454,7 +454,7 @@ namespace GravityPuzzle.Tests.Editor
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             AddBox(level, 0, 1, 1, 1, 1, HeadlessTestLevels.CreateBlock("inside", 4, 4));
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
             Assert.That(run.Find("inside"), Is.Not.Null);
             run.Settle();
             Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.True);
@@ -470,7 +470,7 @@ namespace GravityPuzzle.Tests.Editor
             for (int column = 0; column < 9; column++)
                 content.Add(HeadlessTestLevels.CreateBlock($"{column}-{row}", column * 4, row * 4));
             AddBox(level, 1, 0, 1, 9, 5, content.ToArray());
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -491,7 +491,7 @@ namespace GravityPuzzle.Tests.Editor
                 columnCount = 3,
                 requiredPieceCount = 2
             });
-            Run run = new Run(level);
+            HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
@@ -507,13 +507,13 @@ namespace GravityPuzzle.Tests.Editor
             int plainLevels = 0;
             foreach (GravityLevelDefinition level in HeadlessTestLevels.LoadCampaign())
             {
-                Run run = new Run(level);
+                HeadlessRun run = new HeadlessRun(level);
                 if (!IsPlain(run.Simulator.State.Level))
                     continue;
 
                 plainLevels++;
                 run.Settle();
-                AssertConsistent(level.name, run.Simulator.State);
+                run.AssertConsistent(level.name);
                 int moves = run.Moves.Count;
                 int exits = run.Exits.Count;
                 run.Settle();
@@ -529,8 +529,8 @@ namespace GravityPuzzle.Tests.Editor
         {
             foreach (GravityLevelDefinition level in HeadlessTestLevels.LoadCampaign())
             {
-                Run first = new Run(level);
-                Run second = new Run(level);
+                HeadlessRun first = new HeadlessRun(level);
+                HeadlessRun second = new HeadlessRun(level);
                 first.PlayScript(level.name, 30);
                 second.PlayScript(level.name, 30);
                 Assert.That(second.Describe(), Is.EqualTo(first.Describe()), level.name);
@@ -604,173 +604,6 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             return true;
-        }
-
-        /// <summary>The grid and the piece models must describe the same board.</summary>
-        private static void AssertConsistent(string label, SimulationBoardState state)
-        {
-            int occupiedCells = 0;
-            GravityBoardGrid grid = state.Snapshot.Grid;
-            for (int y = 0; y < grid.Rows; y++)
-            for (int x = 0; x < grid.Columns; x++)
-            {
-                if (grid.GetCellState(new GridCoordinate(x, y)) == GridCellState.Occupied)
-                    occupiedCells++;
-            }
-
-            int modelCells = 0;
-            foreach (PieceModel piece in state.Snapshot.Pieces)
-            {
-                if (!piece.IsOnBoard)
-                    continue;
-
-                Assert.That(piece.State, Is.EqualTo(PieceState.Placed), $"{label}: piece {piece.Id}");
-                modelCells += piece.LocalCells.Count;
-                for (int index = 0; index < piece.LocalCells.Count; index++)
-                {
-                    bool owned = grid.TryGetOccupantId(piece.GetWorldCell(index), out int occupant) && occupant == piece.Id;
-                    if (!owned)
-                        Assert.Fail($"{label}: piece {piece.Id} does not own its cells.");
-                }
-            }
-
-            Assert.That(occupiedCells, Is.EqualTo(modelCells), $"{label}: ghost cells.");
-        }
-
-        /// <summary>One scene-free play-through of a level.</summary>
-        private sealed class Run
-        {
-            private readonly DragMoveResolver drag;
-            private readonly ReleaseSnapResolver release;
-
-            public Run(GravityLevelDefinition level)
-            {
-                Simulator = new HeadlessBoardSimulator(HeadlessLevelDataBuilder.Build(level));
-                drag = new DragMoveResolver(Simulator.Rules);
-                release = new ReleaseSnapResolver(drag, Simulator.Rules);
-            }
-
-            public HeadlessBoardSimulator Simulator { get; }
-            public List<GridGravityMove> Moves { get; } = new List<GridGravityMove>();
-            public List<MapExitEvent> Exits { get; } = new List<MapExitEvent>();
-            private SimulationBoardState State => Simulator.State;
-
-            public void Settle()
-            {
-                Simulator.Settle(Moves, Exits, out bool hitLimit);
-                Assert.That(hitLimit, Is.False, $"{State.Level.Name}: the settle loop hit its limit.");
-            }
-
-            public string[] ExitOrder()
-            {
-                string[] names = new string[Exits.Count];
-                for (int index = 0; index < names.Length; index++)
-                    names[index] = State.GetPieceData(Exits[index].PieceId).Name;
-                return names;
-            }
-
-            public PieceModel Find(string name)
-            {
-                foreach (PieceModel piece in State.Snapshot.Pieces)
-                {
-                    if (State.GetPieceData(piece.Id).Name == name)
-                        return piece;
-                }
-
-                return null;
-            }
-
-            /// <summary>Drags by fine cells and releases, without settling.</summary>
-            public bool TryDrag(string name, int fineX, int fineY)
-            {
-                PieceModel piece = Find(name);
-                return piece != null && TryDrag(piece, fineX, fineY);
-            }
-
-            public bool TryDrag(PieceModel piece, int fineX, int fineY)
-            {
-                if (!Simulator.CanBeginDrag(piece))
-                    return false;
-
-                GridCoordinate start = piece.Anchor;
-                List<int> members = new List<int>();
-                State.Joints.CollectGroupMembers(piece.Id, members);
-                foreach (int member in members)
-                {
-                    Assert.That(State.Snapshot.TryGetPiece(member, out PieceModel model), Is.True);
-                    Assert.That(model.TrySetState(PieceState.Dragging), Is.True);
-                }
-
-                DragSessionState session = default;
-                session.Begin(piece.Id, start, hasStartAnchor: true);
-                int steps = System.Math.Max(System.Math.Abs(fineX), System.Math.Abs(fineY));
-                for (int step = 0; step < steps; step++)
-                {
-                    drag.TryApplyDragDeltaFixed(
-                        State.Snapshot,
-                        State.Joints,
-                        State.Level.Subdivisions,
-                        piece,
-                        System.Math.Sign(fineX) * DragSessionState.FixedScale,
-                        System.Math.Sign(fineY) * DragSessionState.FixedScale,
-                        ref session,
-                        out bool committed);
-                    if (committed)
-                    {
-                        drag.TryRecordCanonicalAnchor(
-                            State.Snapshot, State.Joints, State.Level.Subdivisions, piece, piece.Anchor, ref session);
-                        Simulator.NotifyBoardChanged();
-                    }
-                }
-
-                if (!release.TryCommitCanonicalSnapRelease(
-                        State.Snapshot,
-                        State.Joints,
-                        State.Level.Subdivisions,
-                        piece,
-                        piece.Anchor,
-                        session,
-                        out _))
-                {
-                    Assert.That(
-                        release.TryRestoreDragEndFallback(
-                            State.Snapshot, State.Joints, State.Level.Subdivisions, piece, session, out _),
-                        Is.Not.EqualTo(ReleaseFallbackOutcome.Failed),
-                        $"{State.Level.Name}: piece {piece.Id} could not be released.");
-                }
-
-                return !piece.Anchor.Equals(start);
-            }
-
-            /// <summary>Plays a fixed pseudo-random move script, checking the board after each move.</summary>
-            public void PlayScript(string label, int moveCount)
-            {
-                Settle();
-                uint seed = 17;
-                for (int move = 0; move < moveCount; move++)
-                {
-                    seed = seed * 1664525 + 1013904223;
-                    PieceModel piece = State.Snapshot.Pieces[(int)((seed >> 8) % (uint)State.Snapshot.Pieces.Count)];
-                    int distance = (int)((seed >> 20) % 4 + 1) * State.Level.Subdivisions;
-                    int sign = (seed >> 18 & 1) == 0 ? 1 : -1;
-                    bool horizontal = (seed >> 19 & 1) == 0;
-                    if (piece.IsOnBoard && TryDrag(piece, horizontal ? sign * distance : 0, horizontal ? 0 : sign * distance))
-                    {
-                        Settle();
-                        AssertConsistent($"{label} move {move}", State);
-                    }
-                }
-            }
-
-            public string Describe()
-            {
-                System.Text.StringBuilder text = new System.Text.StringBuilder();
-                foreach (PieceModel piece in State.Snapshot.Pieces)
-                    text.Append($"{piece.Id}:{piece.State}@{piece.Anchor.X},{piece.Anchor.Y} ");
-                foreach (MapExitEvent exit in Exits)
-                    text.Append($"x{exit.PieceId}");
-                return text.ToString();
-            }
         }
     }
 }
