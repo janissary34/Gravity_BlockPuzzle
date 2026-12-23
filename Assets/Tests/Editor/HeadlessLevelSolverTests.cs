@@ -103,6 +103,24 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void HiddenOrFrozenBomb_CountsOnlyFromWhenItStartsTicking()
+        {
+            // The game pauses a bomb inside ice, a Box or an Elevator.
+            GravityLevelDefinition level = CreateShelf(6);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("a", 0, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("b", 4, 4));
+            PieceDefinition bomb = HeadlessTestLevels.CreateSpecial("bomb", 8, 4, PieceSpecialBlockType.Bomb);
+            bomb.bombTimerSeconds = 9;
+            bomb.frozenMoveCount = 2;
+            level.pieces.Add(bomb);
+
+            BombExit exit = SolveAndReplay(level).BombExits.Single();
+
+            Assert.That(exit.MoveNumber, Is.EqualTo(3));
+            Assert.That(exit.MovesWhileTicking, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ImpossibleLevel_IsReportedOnlyAfterEveryBoardWasTried()
         {
             GravityLevelDefinition level = CreateShelf(4);

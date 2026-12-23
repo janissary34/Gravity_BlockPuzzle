@@ -157,13 +157,13 @@ namespace GravityPuzzle.Editor
             for (int index = 0; index < report.BombExits.Count; index++)
             {
                 BombExit bomb = report.BombExits[index];
-                if (bomb.MoveNumber > 0 && bomb.Seconds / bomb.MoveNumber < TightSecondsPerMove)
+                if (bomb.MovesWhileTicking > 0 && bomb.Seconds / bomb.MovesWhileTicking < TightSecondsPerMove)
                 {
                     notes.Add(Format(
-                        "Tight bomb: {0} has {1:0.#} s and leaves with move {2}",
+                        "Tight bomb: {0} has {1:0.#} s for {2} moves",
                         entry.Data.Pieces[bomb.PieceSlot].Name,
                         bomb.Seconds,
-                        bomb.MoveNumber));
+                        bomb.MovesWhileTicking));
                 }
             }
         }

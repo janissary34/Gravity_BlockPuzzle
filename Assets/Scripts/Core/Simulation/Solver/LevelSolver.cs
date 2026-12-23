@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Gameplay.Gravity;
+using GravityPuzzle.Gameplay.Pieces;
 
 namespace GravityPuzzle.Core.Simulation.Solver
 {
@@ -20,6 +21,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
         private const int CancellationCheckInterval = 16;
         private const int Root = -1;
 
+        /// <summary>Moves one piece less on the board is worth, in the simpler guided order.</summary>
+        private const int RemainingPieceWeight = 6;
+
         private readonly SolverOptions options;
         private readonly SolverBoard board;
         private readonly SolverMoveGenerator generator;
@@ -28,6 +32,12 @@ namespace GravityPuzzle.Core.Simulation.Solver
         private readonly List<Entry> entries = new List<Entry>();
         private readonly Dictionary<SolverState, int> entryByState = new Dictionary<SolverState, int>();
         private readonly CancellationToken cancellation;
+
+        // The guided search takes turns between two orders, the way out of
+        // SolverGuide and the plain piece count: each solves levels on which
+        // the other gets stuck. The shortest-first search uses only one.
+        private readonly SolverFrontier[] frontiers = new SolverFrontier[2];
+        private readonly List<bool> isExpanded = new List<bool>();
         private int expandedCount;
         private int deadEndCount;
         private int maxFrontier;
@@ -109,32 +119,66 @@ namespace GravityPuzzle.Core.Simulation.Solver
             maxFrontier = 1;
             distinctSuccessorCount = 0;
             winner = 0;
-            SolverFrontier frontier = new SolverFrontier();
-            entries.Add(new Entry(opening, Root, 0, default, 0));
-            entryByState.Add(opening, 0);
+            isExpanded.Clear();
+            Array.Clear(frontiers, 0, frontiers.Length);
+            for (int index = 0; index < (isGuided ? frontiers.Length : 1); index++)
+                frontiers[index] = new SolverFrontier();
+            AddEntry(new Entry(opening, Root, 0, default, 0), isGuided);
             if (board.IsWon(opening))
                 return SolveStatus.Solved;
 
-            frontier.Push(0, 0);
-            while (frontier.Count > 0)
+            int turn = 0;
+            while (TryTakeNext(isGuided ? turn++ % frontiers.Length : 0, out int current))
             {
                 if (expandedCount % CancellationCheckInterval == 0 && cancellation.IsCancellationRequested)
                     return SolveStatus.Cancelled;
 
-                int current = frontier.Pop();
-                if (TryExpand(current, frontier, isGuided, out winner))
+                if (TryExpand(current, isGuided, out winner))
                     return SolveStatus.Solved;
                 if (entries.Count >= maxBoards)
                     return SolveStatus.BudgetExceeded;
 
-                maxFrontier = Math.Max(maxFrontier, frontier.Count);
+                maxFrontier = Math.Max(maxFrontier, entries.Count - expandedCount);
             }
 
             // A move that hit the loop guard was dropped, so the search was not complete.
             return generator.UnusableSettleCount > 0 ? SolveStatus.BudgetExceeded : SolveStatus.UnsolvableExhausted;
         }
 
-        private bool TryExpand(int current, SolverFrontier frontier, bool isGuided, out int winner)
+        /// <summary>Every board waits in every order in use, so one order without boards left means all were tried.</summary>
+        private bool TryTakeNext(int order, out int entry)
+        {
+            while (frontiers[order].Count > 0)
+            {
+                entry = frontiers[order].Pop();
+                if (isExpanded[entry])
+                    continue;
+
+                isExpanded[entry] = true;
+                return true;
+            }
+
+            entry = Root;
+            return false;
+        }
+
+        private void AddEntry(Entry entry, bool isGuided)
+        {
+            int added = entries.Count;
+            entries.Add(entry);
+            isExpanded.Add(false);
+            entryByState.Add(entry.State, added);
+            if (!isGuided)
+            {
+                frontiers[0].Push(added, entry.Depth);
+                return;
+            }
+
+            frontiers[0].Push(added, entry.Depth * SolverGuide.MoveCost + guide.Estimate(entry.State));
+            frontiers[1].Push(added, entry.Depth + RemainingPieceWeight * board.CountRemainingPieces(entry.State));
+        }
+
+        private bool TryExpand(int current, bool isGuided, out int winner)
         {
             winner = 0;
             successors.Clear();
@@ -159,16 +203,10 @@ namespace GravityPuzzle.Core.Simulation.Solver
                 }
 
                 distinctSuccessorCount++;
-                int added = entries.Count;
-                entries.Add(new Entry(successor.State, current, successor.PieceSlot, successor.Target, depth));
-                entryByState.Add(successor.State, added);
+                winner = entries.Count;
+                AddEntry(new Entry(successor.State, current, successor.PieceSlot, successor.Target, depth), isGuided);
                 if (board.IsWon(successor.State))
-                {
-                    winner = added;
                     return true;
-                }
-
-                frontier.Push(added, isGuided ? depth * SolverGuide.MoveCost + guide.Estimate(successor.State) : depth);
             }
 
             return false;
@@ -232,12 +270,15 @@ namespace GravityPuzzle.Core.Simulation.Solver
             replay.Simulator.Settle(new List<GridGravityMove>(), new List<MapExitEvent>(), out _);
             SolverMovePlayer player = new SolverMovePlayer(replay);
             List<BombExit> bombs = new List<BombExit>();
-            AddBombs(bombs, openingSlots, 0);
+            Dictionary<int, int> tickingSince = new Dictionary<int, int>();
+            AddBombs(bombs, openingSlots, tickingSince, 0);
+            MarkTickingBombs(replay.Simulator.State, tickingSince, 0);
             for (int index = 0; index < moves.Count; index++)
             {
                 if (!player.TryPlay(moves[index]))
                     throw new InvalidOperationException($"{board.Level.Name}: move {index + 1} of the solution cannot be played.");
-                AddBombs(bombs, player.ExitedSlots, index + 1);
+                AddBombs(bombs, player.ExitedSlots, tickingSince, index + 1);
+                MarkTickingBombs(replay.Simulator.State, tickingSince, index + 1);
             }
 
             if (!replay.Simulator.EvaluateOutcome().IsLogicallyWon)
@@ -245,13 +286,33 @@ namespace GravityPuzzle.Core.Simulation.Solver
             return bombs;
         }
 
-        private void AddBombs(List<BombExit> bombs, List<int> exitedSlots, int moveNumber)
+        private static void MarkTickingBombs(SimulationBoardState state, Dictionary<int, int> tickingSince, int moveNumber)
+        {
+            IReadOnlyList<PieceModel> pieces = state.Snapshot.Pieces;
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                int slot = state.GetSlot(pieces[index].Id);
+                HeadlessPieceData piece = state.Level.Pieces[slot];
+                if (piece.BombSeconds > 0f && pieces[index].IsOnBoard &&
+                    state.DestroyedPieceCount >= piece.IceCount && !tickingSince.ContainsKey(slot))
+                {
+                    tickingSince.Add(slot, moveNumber);
+                }
+            }
+        }
+
+        private void AddBombs(
+            List<BombExit> bombs, List<int> exitedSlots, Dictionary<int, int> tickingSince, int moveNumber)
         {
             for (int index = 0; index < exitedSlots.Count; index++)
             {
                 float seconds = board.Level.Pieces[exitedSlots[index]].BombSeconds;
-                if (seconds > 0f)
-                    bombs.Add(new BombExit(exitedSlots[index], seconds, moveNumber));
+                if (seconds <= 0f)
+                    continue;
+
+                // One that appears and leaves within the same move never ticks on the board.
+                int since = tickingSince.TryGetValue(exitedSlots[index], out int marked) ? marked : moveNumber;
+                bombs.Add(new BombExit(exitedSlots[index], seconds, moveNumber, moveNumber - since));
             }
         }
 

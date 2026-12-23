@@ -39,11 +39,12 @@ namespace GravityPuzzle.Core.Simulation.Solver
     /// <summary>When a bomb leaves the board in the reported solution.</summary>
     public readonly struct BombExit
     {
-        public BombExit(int pieceSlot, float seconds, int moveNumber)
+        public BombExit(int pieceSlot, float seconds, int moveNumber, int movesWhileTicking)
         {
             PieceSlot = pieceSlot;
             Seconds = seconds;
             MoveNumber = moveNumber;
+            MovesWhileTicking = movesWhileTicking;
         }
 
         public int PieceSlot { get; }
@@ -53,6 +54,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
 
         /// <summary>1 for the first move; 0 when it leaves before any move.</summary>
         public int MoveNumber { get; }
+
+        /// <summary>Moves the player makes during the countdown, which waits for ice, Boxes and Elevators.</summary>
+        public int MovesWhileTicking { get; }
     }
 
     public sealed class SolveReport
