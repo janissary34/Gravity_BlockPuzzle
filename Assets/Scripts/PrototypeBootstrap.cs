@@ -1224,10 +1224,10 @@ namespace GravityPuzzle
                         !sourceIdByPieceId.TryGetValue(joint.endpointB.pieceId, out int memberB) ||
                         !definitionByPieceId.TryGetValue(joint.endpointA.pieceId, out PieceDefinition definitionA) ||
                         !definitionByPieceId.TryGetValue(joint.endpointB.pieceId, out PieceDefinition definitionB) ||
-                        !BoardSnapshot.TryGetPiece(memberA, out PieceModel modelA) ||
-                        !BoardSnapshot.TryGetPiece(memberB, out PieceModel modelB) ||
-                        !TryResolveJointLocalBlock(definitionA, modelA, joint.endpointA.localBlockOrigin, out GridCoordinate blockA) ||
-                        !TryResolveJointLocalBlock(definitionB, modelB, joint.endpointB.localBlockOrigin, out GridCoordinate blockB) ||
+                        !BoardSnapshot.TryGetPiece(memberA, out _) ||
+                        !BoardSnapshot.TryGetPiece(memberB, out _) ||
+                        !LevelBoardSnapshotBuilder.TryResolveJointLocalBlock(definitionA, joint.endpointA.localBlockOrigin, out GridCoordinate blockA) ||
+                        !LevelBoardSnapshotBuilder.TryResolveJointLocalBlock(definitionB, joint.endpointB.localBlockOrigin, out GridCoordinate blockB) ||
                         memberA == memberB)
                     {
                         continue;
@@ -1681,8 +1681,8 @@ namespace GravityPuzzle
                     !revealBatchIndexByPieceId.TryGetValue(joint.endpointA.pieceId, out int batchA) ||
                     !revealBatchIndexByPieceId.TryGetValue(joint.endpointB.pieceId, out int batchB) ||
                     batchA == batchB ||
-                    !TryResolveJointLocalBlock(batchDefinitions[batchA], batchModels[batchA], joint.endpointA.localBlockOrigin, out GridCoordinate blockA) ||
-                    !TryResolveJointLocalBlock(batchDefinitions[batchB], batchModels[batchB], joint.endpointB.localBlockOrigin, out GridCoordinate blockB))
+                    !LevelBoardSnapshotBuilder.TryResolveJointLocalBlock(batchDefinitions[batchA], joint.endpointA.localBlockOrigin, out GridCoordinate blockA) ||
+                    !LevelBoardSnapshotBuilder.TryResolveJointLocalBlock(batchDefinitions[batchB], joint.endpointB.localBlockOrigin, out GridCoordinate blockB))
                 {
                     continue;
                 }
@@ -2860,42 +2860,6 @@ namespace GravityPuzzle
         {
             return localCell.X >= blockOrigin.X && localCell.X < blockOrigin.X + jointBlockSize &&
                    localCell.Y >= blockOrigin.Y && localCell.Y < blockOrigin.Y + jointBlockSize;
-        }
-
-        private static bool TryResolveJointLocalBlock(
-            PieceDefinition definition,
-            PieceModel model,
-            Vector2Int localBlockOrigin,
-            out GridCoordinate resolvedBlock)
-        {
-            resolvedBlock = default;
-            if (definition == null || definition.cells == null || definition.cells.Count == 0 || model == null)
-                return false;
-
-            Vector2Int pieceMinimum = new Vector2Int(int.MaxValue, int.MaxValue);
-            for (int index = 0; index < definition.cells.Count; index++)
-            {
-                Vector2Int rotated = QuarterTurnUtility.Rotate(
-                    definition.cells[index].localCell,
-                    definition.quarterTurns);
-                pieceMinimum = Vector2Int.Min(pieceMinimum, rotated);
-            }
-
-            Vector2Int blockMinimum = new Vector2Int(int.MaxValue, int.MaxValue);
-            int subdivisions = GravityGridMetrics.FineCellsPerGridCell;
-            for (int y = 0; y < subdivisions; y++)
-            for (int x = 0; x < subdivisions; x++)
-            {
-                Vector2Int rotated = QuarterTurnUtility.Rotate(
-                    localBlockOrigin + new Vector2Int(x, y),
-                    definition.quarterTurns);
-                blockMinimum = Vector2Int.Min(blockMinimum, rotated);
-            }
-
-            resolvedBlock = new GridCoordinate(
-                blockMinimum.x - pieceMinimum.x,
-                blockMinimum.y - pieceMinimum.y);
-            return true;
         }
 
         private bool TryTransitionPieceState(PieceModel model, PieceState nextState)

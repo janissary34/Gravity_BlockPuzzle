@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using GravityPuzzle.Gameplay.Pieces;
 using UnityEngine;
@@ -13,8 +14,7 @@ namespace GravityPuzzle.Core.Grid
             int fineRows = level.FineRows;
             GravityBoardGrid grid = new GravityBoardGrid(fineColumns, fineRows);
             List<LevelBoardSnapshotIssue> issues = new List<LevelBoardSnapshotIssue>();
-            MarkInactiveCells(level, grid, issues);
-            MarkObstacles(level, grid, issues);
+            VisitBlockedCells(level, (cell, source) => MarkBlockedCell(level, grid, issues, cell, source));
 
             List<PieceModel> pieces = new List<PieceModel>(level.pieces.Count);
             for (int pieceIndex = 0; pieceIndex < level.pieces.Count; pieceIndex++)
@@ -37,7 +37,7 @@ namespace GravityPuzzle.Core.Grid
             return new LevelBoardSnapshot(grid, pieces, issues);
         }
 
-        private static bool HasBlockCells(PieceDefinition definition)
+        public static bool HasBlockCells(PieceDefinition definition)
         {
             if (definition == null || definition.cells == null)
                 return false;
@@ -74,8 +74,8 @@ namespace GravityPuzzle.Core.Grid
                 }
 
                 minimum = new Vector2Int(
-                    System.Math.Min(minimum.x, rotated.x),
-                    System.Math.Min(minimum.y, rotated.y));
+                    Math.Min(minimum.x, rotated.x),
+                    Math.Min(minimum.y, rotated.y));
             }
 
             List<GridCoordinate> localCells = new List<GridCoordinate>(rotatedCells.Count);
@@ -93,39 +93,63 @@ namespace GravityPuzzle.Core.Grid
                 localCells);
         }
 
-        private static void MarkInactiveCells(
-            GravityLevelDefinition level,
-            GravityBoardGrid grid,
-            List<LevelBoardSnapshotIssue> issues)
+        /// <summary>
+        /// Resolves an authored joint endpoint to the piece-local fine cell of
+        /// its block module, after the piece's rotation and normalisation.
+        /// </summary>
+        public static bool TryResolveJointLocalBlock(
+            PieceDefinition definition,
+            Vector2Int localBlockOrigin,
+            out GridCoordinate resolvedBlock)
+        {
+            resolvedBlock = default;
+            if (definition == null || definition.cells == null || definition.cells.Count == 0)
+                return false;
+
+            Vector2Int pieceMinimum = new Vector2Int(int.MaxValue, int.MaxValue);
+            for (int index = 0; index < definition.cells.Count; index++)
+            {
+                Vector2Int rotated = QuarterTurnUtility.Rotate(
+                    definition.cells[index].localCell,
+                    definition.quarterTurns);
+                pieceMinimum = Vector2Int.Min(pieceMinimum, rotated);
+            }
+
+            Vector2Int blockMinimum = new Vector2Int(int.MaxValue, int.MaxValue);
+            int subdivisions = GravityGridMetrics.FineCellsPerGridCell;
+            for (int y = 0; y < subdivisions; y++)
+            for (int x = 0; x < subdivisions; x++)
+            {
+                Vector2Int rotated = QuarterTurnUtility.Rotate(
+                    localBlockOrigin + new Vector2Int(x, y),
+                    definition.quarterTurns);
+                blockMinimum = Vector2Int.Min(blockMinimum, rotated);
+            }
+
+            resolvedBlock = new GridCoordinate(
+                blockMinimum.x - pieceMinimum.x,
+                blockMinimum.y - pieceMinimum.y);
+            return true;
+        }
+
+        /// <summary>
+        /// Reports every authored blocked fine cell (map cut-outs, then
+        /// obstacles) with its source. Cells may repeat or lie off the board.
+        /// </summary>
+        public static void VisitBlockedCells(GravityLevelDefinition level, Action<GridCoordinate, string> visit)
         {
             for (int index = 0; index < level.inactiveFineCells.Count; index++)
-                MarkBlockedCell(
-                    level,
-                    grid,
-                    issues,
-                    ToCoordinate(level.inactiveFineCells[index]),
-                    $"inactive fine cell #{index}");
+                visit(ToCoordinate(level.inactiveFineCells[index]), $"inactive fine cell #{index}");
 
             for (int index = 0; index < level.inactiveBoardCells.Count; index++)
             {
-                Vector2Int coarseCell = level.inactiveBoardCells[index];
-                Vector2Int fineOrigin = coarseCell * level.subdivisions;
-                for (int y = 0; y < level.subdivisions; y++)
-                for (int x = 0; x < level.subdivisions; x++)
-                    MarkBlockedCell(
-                        level,
-                        grid,
-                        issues,
-                        new GridCoordinate(fineOrigin.x + x, fineOrigin.y + y),
-                        $"inactive board cell #{index}");
+                VisitRectangle(
+                    level.inactiveBoardCells[index] * level.subdivisions,
+                    Vector2Int.one * level.subdivisions,
+                    $"inactive board cell #{index}",
+                    visit);
             }
-        }
 
-        private static void MarkObstacles(
-            GravityLevelDefinition level,
-            GravityBoardGrid grid,
-            List<LevelBoardSnapshotIssue> issues)
-        {
             for (int index = 0; index < level.obstacles.Count; index++)
             {
                 ObstacleDefinition obstacle = level.obstacles[index];
@@ -134,13 +158,11 @@ namespace GravityPuzzle.Core.Grid
                     Vector2Int size = obstacle.quarterTurns % 2 == 0
                         ? obstacle.sizeInGridCells
                         : new Vector2Int(obstacle.sizeInGridCells.y, obstacle.sizeInGridCells.x);
-                    MarkRectangle(
-                        level,
-                        grid,
-                        issues,
+                    VisitRectangle(
                         obstacle.gridCell * level.subdivisions,
                         size * level.subdivisions,
-                        $"obstacle '{obstacle.name}'");
+                        $"obstacle '{obstacle.name}'",
+                        visit);
                     continue;
                 }
 
@@ -150,32 +172,19 @@ namespace GravityPuzzle.Core.Grid
                 Vector2Int bottomLeft = obstacle.centreCell - new Vector2Int(
                     legacySize.x / 2,
                     legacySize.y / 2);
-                MarkRectangle(
-                    level,
-                    grid,
-                    issues,
-                    bottomLeft,
-                    legacySize,
-                    $"obstacle '{obstacle.name}'");
+                VisitRectangle(bottomLeft, legacySize, $"obstacle '{obstacle.name}'", visit);
             }
         }
 
-        private static void MarkRectangle(
-            GravityLevelDefinition level,
-            GravityBoardGrid grid,
-            List<LevelBoardSnapshotIssue> issues,
+        private static void VisitRectangle(
             Vector2Int bottomLeft,
             Vector2Int size,
-            string source)
+            string source,
+            Action<GridCoordinate, string> visit)
         {
             for (int y = 0; y < size.y; y++)
             for (int x = 0; x < size.x; x++)
-                MarkBlockedCell(
-                    level,
-                    grid,
-                    issues,
-                    new GridCoordinate(bottomLeft.x + x, bottomLeft.y + y),
-                    source);
+                visit(new GridCoordinate(bottomLeft.x + x, bottomLeft.y + y), source);
         }
 
         private static GridCoordinate ToCoordinate(Vector2Int coordinate)
