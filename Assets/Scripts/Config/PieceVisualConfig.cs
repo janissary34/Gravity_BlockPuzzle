@@ -125,6 +125,8 @@ namespace GravityPuzzle.Config
         [SerializeField, Range(.05f, 1f)] private float ropeBandSpacingFraction = .2f;
         [Tooltip("Fraction of the covered piece width that each rope band spans.")]
         [SerializeField, Range(.1f, 1f)] private float ropeBandWidthFill = .94f;
+        [Tooltip("Sparks of an opened Lock and fibers of a cut rope. Leave empty to open them without particles.")]
+        [SerializeField] private UnlockBurstConfig unlockBurstConfig;
         [Tooltip("Colour per Scissor/rope pair, in Scissor order (independent of Key order). A Scissor icon and its rope band share one colour. Keep these mutually distinct; pairs beyond the list reuse it cyclically.")]
         [SerializeField] private Color[] scissorRopePairColors =
         {
@@ -246,6 +248,7 @@ namespace GravityPuzzle.Config
         public float RopeBandThicknessFraction => ropeBandThicknessFraction;
         public float RopeBandSpacingFraction => ropeBandSpacingFraction;
         public float RopeBandWidthFill => ropeBandWidthFill;
+        public UnlockBurstConfig UnlockBurstConfig => unlockBurstConfig;
 
         /// <summary>Colour shared by a Scissor and its rope band; pairs beyond the list reuse it cyclically.</summary>
         public Color GetScissorRopePairColor(int pairIndex)

@@ -282,6 +282,7 @@ MonoBehaviour:
   ropeBandThicknessFraction: 0.1
   ropeBandSpacingFraction: 0.2
   ropeBandWidthFill: 0.94
+  unlockBurstConfig: {fileID: 11400000, guid: df4565f796a8442484f15bb04e1ed7fc, type: 2}
   scissorRopePairColors:
   - {r: 0.9, g: 0.12, b: 0.14, a: 1}
   - {r: 0.1, g: 0.35, b: 0.95, a: 1}

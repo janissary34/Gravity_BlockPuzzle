@@ -267,6 +267,7 @@ namespace GravityPuzzle
         private IIceBlockParticleVfxHandle iceParticleVfxHandle;
         private IBombFuseParticleVfx bombFuseParticleVfx;
         private IBombFuseParticleVfxHandle bombFuseVfxHandle;
+        private IUnlockBurstVfx unlockBurstVfx;
         private bool isBombFusePlaying;
         private bool isBombFuseAudioActive;
         private readonly List<VoxelShard> configuredVoxelShards = new List<VoxelShard>();
@@ -2499,6 +2500,11 @@ namespace GravityPuzzle
             bombFuseParticleVfx = particleVfx;
         }
 
+        public void ConfigureUnlockBurstVfx(IUnlockBurstVfx burstVfx)
+        {
+            unlockBurstVfx = burstVfx;
+        }
+
         private void PrepareForRuntimeSetup()
         {
             ClearIceVisuals();
@@ -3671,6 +3677,9 @@ namespace GravityPuzzle
 
             IsKeyLocked = false;
             keyArrivalHandler = null;
+            if (unlockBurstVfx != null && keyLockBadge != null &&
+                keyLockBadge.TryGetBadgeVisualCenter(out Vector2 lockCenter))
+                unlockBurstVfx.EmitLockSparks(lockCenter);
             TweenConfig tweenConfig = GridFallView != null ? GridFallView.Config : null;
             if (keyTurnedInLock)
             {
@@ -4086,6 +4095,7 @@ namespace GravityPuzzle
             if (index < 0)
                 return false;
 
+            EmitRopeFibers(index);
             activeRopeScissorIds.RemoveAt(index);
             activeRopeColors.RemoveAt(index);
             activeRopeLayoutSlots.RemoveAt(index);
@@ -4105,6 +4115,7 @@ namespace GravityPuzzle
             for (int index = 0; index < activeRopeScissorIds.Count; index++)
             {
                 releasedScissorIds?.Add(activeRopeScissorIds[index]);
+                EmitRopeFibers(index);
                 ropeBadge?.PlayBandCut(activeRopeScissorIds[index], config, PresentationRoot);
             }
 
@@ -4113,6 +4124,14 @@ namespace GravityPuzzle
             activeRopeLayoutSlots.Clear();
             OpenRope();
             return true;
+        }
+
+        /// <summary>Must run before the band's break starts, while it still has its resting size.</summary>
+        private void EmitRopeFibers(int ropeIndex)
+        {
+            if (unlockBurstVfx != null && ropeBadge != null &&
+                ropeBadge.TryGetBandWorldEnds(activeRopeScissorIds[ropeIndex], out Vector2 left, out Vector2 right))
+                unlockBurstVfx.EmitRopeFibers(left, right, activeRopeColors[ropeIndex]);
         }
 
         private void OpenRope()

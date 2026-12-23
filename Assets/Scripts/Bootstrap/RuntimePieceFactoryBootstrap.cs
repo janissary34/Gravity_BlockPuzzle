@@ -302,6 +302,11 @@ namespace GravityPuzzle.Bootstrap
                 fuseTemplate != null && bombFuseCapacity > 0
                     ? new BombFuseParticleVfxPool(fuseTemplate, parent, bombFuseCapacity)
                     : null);
+            UnlockBurstConfig unlockBurstConfig = pieceVisualConfig != null ? pieceVisualConfig.UnlockBurstConfig : null;
+            RuntimePieceFactory.SetUnlockBurstVfx(
+                unlockBurstConfig != null && HasLockOrRopePiece(selectedLevel)
+                    ? new UnlockBurstParticleVfx(unlockBurstConfig, parent)
+                    : null);
             if (activeBombFuseAudioSource == null && bombFuseCapacity > 0 &&
                 soundFeedbackConfig != null && soundFeedbackConfig.BombFuseBurningSourcePrefab != null)
             {
@@ -529,6 +534,19 @@ namespace GravityPuzzle.Bootstrap
         private static bool HasBombPiece(GravityLevelDefinition level)
         {
             return CountBombPieces(level) > 0;
+        }
+
+        private static bool HasLockOrRopePiece(GravityLevelDefinition level)
+        {
+            foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
+            {
+                if (piece != null &&
+                    (piece.specialBlockType == PieceSpecialBlockType.Lock ||
+                     piece.specialBlockType == PieceSpecialBlockType.Rope))
+                    return true;
+            }
+
+            return false;
         }
 
         private static int CountBombPieces(GravityLevelDefinition level)

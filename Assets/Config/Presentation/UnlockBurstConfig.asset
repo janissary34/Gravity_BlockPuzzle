@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64a957a2152f4ac2b16ddab3becd15ab, type: 3}
+  m_Name: UnlockBurstConfig
+  m_EditorClassIdentifier: 
+  particleTemplate: {fileID: 19814870, guid: 0b4ea991852d6984aab98759fa8d4ebb, type: 3}
+  material: {fileID: 2100000, guid: 7c2f5cdfc9c4450a9938e69f3dd6cee1, type: 2}
+  sortingOrder: 60
+  capacity: 96
+  sparkCount: 14
+  sparkSpeed: {x: 2, y: 4.5}
+  sparkSize: {x: 0.035, y: 0.06}
+  sparkLifetime: {x: 0.22, y: 0.42}
+  sparkStretch: 3
+  sparkGravityModifier: 0.8
+  sparkDrag: 2.5
+  sparkColorA: {r: 1, g: 0.97, b: 0.8, a: 1}
+  sparkColorB: {r: 1, g: 0.72, b: 0.2, a: 1}
+  fibersPerUnit: 7
+  fiberSpeed: {x: 0.6, y: 2}
+  fiberLength: {x: 0.1, y: 0.2}
+  fiberThickness: 0.03
+  fiberLifetime: {x: 0.4, y: 0.7}
+  fiberSpin: 360
+  fiberGravityModifier: 0.5
+  fiberDrag: 2
+  fiberLightenMax: 0.45

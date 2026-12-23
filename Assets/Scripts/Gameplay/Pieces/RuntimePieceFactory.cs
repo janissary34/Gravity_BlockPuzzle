@@ -100,6 +100,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         private static PieceVisualConfig pieceVisualConfig;
         private static IIceBlockParticleVfx iceParticleVfx;
         private static IBombFuseParticleVfx bombFuseParticleVfx;
+        private static IUnlockBurstVfx unlockBurstVfx;
         private static bool useVoxelShardGrid = false;
         private static readonly HashSet<string> warnedMissingVisualIds = new HashSet<string>();
         private static readonly HashSet<string> warnedMissingPaletteIds = new HashSet<string>();
@@ -129,6 +130,11 @@ namespace GravityPuzzle.Gameplay.Pieces
         public static void SetBombFuseParticleVfx(IBombFuseParticleVfx particleVfx)
         {
             bombFuseParticleVfx = particleVfx;
+        }
+
+        public static void SetUnlockBurstVfx(IUnlockBurstVfx burstVfx)
+        {
+            unlockBurstVfx = burstVfx;
         }
 
         public static void SetPresentationMode(bool useVoxelGrid)
@@ -346,6 +352,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             pieceVisualConfig = null;
             iceParticleVfx = null;
             bombFuseParticleVfx = null;
+            unlockBurstVfx = null;
             warnedMissingVisualIds.Clear();
             warnedMissingPaletteIds.Clear();
             warnedUnsupportedPaletteIds.Clear();
@@ -726,6 +733,7 @@ namespace GravityPuzzle.Gameplay.Pieces
         {
             puzzlePiece.ConfigureIceParticleVfx(iceParticleVfx);
             puzzlePiece.ConfigureBombFuseParticleVfx(bombFuseParticleVfx);
+            puzzlePiece.ConfigureUnlockBurstVfx(unlockBurstVfx);
             puzzlePiece.ConfigurePresentationMaterials(
                 presentationMaterial,
                 pieceVisualConfig != null ? pieceVisualConfig.IceMaterial : null,

@@ -233,6 +233,20 @@ namespace GravityPuzzle.Presentation.Views
             return true;
         }
 
+        /// <summary>Returns the world-space ends of a visible rope band.</summary>
+        public bool TryGetBandWorldEnds(string scissorId, out Vector2 left, out Vector2 right)
+        {
+            left = right = default;
+            int index = FindBand(scissorId);
+            if (index < 0 || bands[index].Renderer == null || !bands[index].Renderer.enabled)
+                return false;
+
+            Bounds bounds = bands[index].Renderer.bounds;
+            left = new Vector2(bounds.min.x, bounds.center.y);
+            right = new Vector2(bounds.max.x, bounds.center.y);
+            return true;
+        }
+
         /// <summary>
         /// Snaps the band cut by <paramref name="scissorId"/> (and an arrived
         /// Scissor resting on it) and returns their renderers when done. Other
