@@ -67,18 +67,19 @@ Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N
 | 33 | Box reveal | Erişim / reveal |
 | 48 | Elevator reveal | Erişim / reveal |
 | 66 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
-| 81 (ilk görünüş 71) | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
+| 81 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
 ### Mevcut durumun skill'e göre değerlendirmesi (2026-12-24)
 Numaralar oyundaki sıradır (`LevelSequence` sırası + 1). Etiketler ve süreler asset'lerden okundu; oyuncu verisi değildir.
-* **Tanıtım popup'ları uyumlu:** Rope dışında her mekaniğin popup level'ı, oyunda ilk göründüğü level ile aynı.
-* **Rope tanıtımdan önce geliyor:** İlk Rope / Scissor 71. sırada, Ice, Bomb, Box, Elevator ve Key / Lock ile birlikte bir VeryHard level'da; popup ve kolay tanıtım 81'de.
+* **Tanıtım popup'ları uyumlu:** Her mekaniğin popup level'ı, oyunda ilk göründüğü level ile aynı.
+* **Rope zirvesi tanıtımdan sonra:** Rope 81'de tanıtılıyor, ilk Rope zirvesi 87'de, en yoğunu 95'te (Level71). Solver Level71 için henüz çözüm bulamadı (sonuç: bilinmiyor); elle oynanmalı.
+* **Tek mekanikli zirve:** 80'deki Level99 yalnız Combined Block kullanıyor; zirveler bilinen mekaniklerin kombinasyonu olmalı.
 * **Tanıtımdan sonra pekiştirme zayıf:** Box 33'te tek kutuyla tanıtılıyor, 34'te 4 kutu ve 41 parça var. Key / Lock 66'da bir çiftle tanıtılıyor, 67'de 60 saniyede 8 çift var.
 * **Zirveler kümeleniyor:** 36–47 arasındaki 12 level'ın 9'u Hard veya VeryHard. Skill her zirveden sonra rahatlama ister.
-* **Etiketler plandan farklı:** 98 level'ın 17'sinde asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard). CSV'deki "Oyun No" sütunu 49–70 arasında gerçek sıradan 1 geride; o aralıkta "Level No" gerçek sıradır. Level70 planda 71'de, oyunda 85'te.
+* **Etiketler plandan farklı:** 98 level'ın 17'sinde asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard). CSV'deki "Oyun No" sütunu 49–70 arasında gerçek sıradan 1 geride; o aralıkta "Level No" gerçek sıradır. 70–100 arasında yerleri değişen level'lar (70, 71, 80, 85, 95, 100) CSV planına henüz işlenmedi.
 * **Erken Hard etiketi:** 6. sıra Hard; aynı level Hammer'ı tanıtıyor. Skill L1–10'da Hard önermiyor.
 * **Süre dağılımı düzensiz:** Normal etiketli 9 level 60 saniye (15, 22, 32, 67, 68, 69, 83, 91, 93), 21 level 300 saniye. Süre, ölçülen temiz oynamaya göre ayarlanmalı.
-* **Eksik slotlar:** 89 ve 99. sıralar silinmiş asset'e bakıyor.
+* **Eksik slotlar:** 89 ve 99. sıralar silinmiş asset'e bakıyor. Bu yüzden `CampaignLevelRenamer` çalışmaz ve `LevelN` dosya adları 49. sıradan sonra oyun sırasıyla aynı değildir.
 * **Tanıtım sıklığı:** 4 / 6 / 8 / 10'da art arda yeni bir şey geliyor; skill L1–15 için ~3–6 level aralık öneriyor.
 * **Telemetri yok:** Temiz oynama süresi, ilk deneme kazanma ve kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez. Çözülebilirlik kontrolü için `Docs/SolverHandoff.md`.
 
