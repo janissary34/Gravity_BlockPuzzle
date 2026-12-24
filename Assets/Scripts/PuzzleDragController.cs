@@ -63,10 +63,11 @@ namespace GravityPuzzle
         private readonly List<PuzzlePiece> floorPlanGroupBuffer = new List<PuzzlePiece>(8);
         private readonly List<PuzzlePiece> fallGroupBuffer = new List<PuzzlePiece>(8);
         private readonly List<PuzzlePiece> siblingLookupBuffer = new List<PuzzlePiece>(8);
-        private IFallColumnOverlap floorPlanColumns;
+        private FloorPlanStackOrder floorPlanStackOrder;
         private readonly List<HeldOffBoardVisualEntry> pendingOffBoardSettlingHolds = new List<HeldOffBoardVisualEntry>(8);
         private readonly List<PuzzlePiece> settlingHoldGroupBuffer = new List<PuzzlePiece>(8);
         private readonly List<PuzzlePiece> finishFallGroupBuffer = new List<PuzzlePiece>(8);
+        private readonly List<PuzzlePiece> finishFallBatch = new List<PuzzlePiece>(16);
         private const float MaxOffBoardVisualWaitSeconds = 2.5f;
         // Former combined partners shown attached to the member leaving the map.
         private readonly LeavingPartnerRidePresenter leavingPartnerRides = new LeavingPartnerRidePresenter();
@@ -609,12 +610,22 @@ namespace GravityPuzzle
                 TryAddFloorPlanBody(board, snapshot, level, shredder, pendingOffBoardSettlingHolds[index].Piece, isFalling: false);
             for (int index = 0; index < leavingPartnerRides.Count; index++)
                 TryAddFloorPlanBody(board, snapshot, level, shredder, leavingPartnerRides.GetRider(index), isFalling: false);
+            // A release snap may still rise to its target; what falls onto it stops above that pose.
             for (int index = 0; index < gridReleasePresentationPieces.Count; index++)
-                TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPieces[index], isFalling: false);
-            TryAddFloorPlanBody(board, snapshot, level, shredder, gridReleasePresentationPiece, isFalling: false);
+            {
+                TryAddFloorPlanBody(
+                    board,
+                    snapshot,
+                    level,
+                    shredder,
+                    gridReleasePresentationPieces[index],
+                    isFalling: false,
+                    risingToCenterY: gridReleasePresentationTargets[index].y);
+            }
 
-            floorPlanColumns ??= new FloorPlanColumnOverlap(floorPlanModels);
-            floorPlanner.Plan(floorPlanBodies, floorPlanColumns, floorPlanResults);
+            floorPlanStackOrder ??= new FloorPlanStackOrder(floorPlanModels);
+            floorPlanStackOrder.FineCellSize = 1f / Mathf.Max(1, level.subdivisions);
+            floorPlanner.Plan(floorPlanBodies, floorPlanStackOrder, floorPlanResults);
             for (int index = 0; index < floorPlanBodies.Count; index++)
             {
                 if (!floorPlanBodies[index].IsFalling)
@@ -623,7 +634,7 @@ namespace GravityPuzzle
                 PieceGridFallView view = floorPlanPieces[index].GridFallView;
                 FallVisualFloor floor = floorPlanResults[index];
                 if (floor.HasFloor)
-                    view.SetVisualFloorCenterY(floor.CenterY);
+                    view.SetVisualFloorCenterY(floor.CenterY, canEndOnFloor: floor.IsOffBoard);
                 else
                     view.ClearVisualFloor();
             }
@@ -645,20 +656,20 @@ namespace GravityPuzzle
             GravityLevelDefinition level,
             BlockShredder shredder,
             PuzzlePiece piece,
-            bool isFalling)
+            bool isFalling,
+            float risingToCenterY = float.NegativeInfinity)
         {
             if (piece == null || floorPlanPieces.Contains(piece) ||
-                !snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model) ||
-                !piece.TryGetActiveCellVerticalExtents(out float minY, out float maxY))
+                !snapshot.TryGetPiece(piece.SourcePieceId, out PieceModel model))
             {
                 return;
             }
 
-            float offBoardTopY = float.NegativeInfinity;
+            float offBoardLift = float.NegativeInfinity;
             if (isFalling && shredder != null &&
-                shredder.TryGetHighestOffBoardTopYInColumns(level, model, piece, out float highestTopY))
+                shredder.TryGetLiftAboveOffBoard(level, model, piece, out float lift))
             {
-                offBoardTopY = highestTopY;
+                offBoardLift = lift;
             }
 
             board.CollectJointGroupPieces(piece, floorPlanGroupBuffer);
@@ -675,48 +686,35 @@ namespace GravityPuzzle
             {
                 GroupId = groupId,
                 IsFalling = isFalling,
-                CenterY = piece.transform.position.y,
+                CenterY = Mathf.Max(piece.transform.position.y, risingToCenterY),
                 TargetCenterY = AnchorToWorld(level, model, model.Anchor).y,
-                MinY = minY,
-                MaxY = maxY,
                 Speed = isFalling ? piece.GridFallView.CurrentFallSpeed : 0f,
-                OffBoardTopY = offBoardTopY,
+                OffBoardLift = offBoardLift,
             });
             floorPlanPieces.Add(piece);
             floorPlanModels.Add(model);
         }
 
-        private sealed class FloorPlanColumnOverlap : IFallColumnOverlap
+        private sealed class FloorPlanStackOrder : IFallStackOrder
         {
             private readonly List<PieceModel> models;
 
-            public FloorPlanColumnOverlap(List<PieceModel> models)
+            public FloorPlanStackOrder(List<PieceModel> models)
             {
                 this.models = models;
             }
 
-            public bool SharesColumn(int bodyIndexA, int bodyIndexB)
+            public float FineCellSize { get; set; }
+
+            public bool TryGetGapAbove(int upperIndex, int lowerIndex, out float gap)
             {
-                return DoModelsShareAnyColumn(models[bodyIndexA], models[bodyIndexB]);
+                bool isAbove = CommittedColumnOrder.TryGetFreeRows(
+                    models[upperIndex],
+                    models[lowerIndex],
+                    out int freeRows);
+                gap = isAbove ? freeRows * FineCellSize : 0f;
+                return isAbove;
             }
-        }
-
-        private static bool DoModelsShareAnyColumn(PieceModel a, PieceModel b)
-        {
-            if (a == null || b == null)
-                return false;
-
-            for (int i = 0; i < a.LocalCells.Count; i++)
-            {
-                int colA = a.GetWorldCell(i).X;
-                for (int j = 0; j < b.LocalCells.Count; j++)
-                {
-                    if (colA == b.GetWorldCell(j).X)
-                        return true;
-                }
-            }
-
-            return false;
         }
 
         private bool ShouldHoldSettledPieceAboveOffBoard(
@@ -752,15 +750,11 @@ namespace GravityPuzzle
             for (int index = 0; index < settlingHoldGroupBuffer.Count; index++)
             {
                 PuzzlePiece member = settlingHoldGroupBuffer[index];
-                if (!board.TryGetPieceModel(member, out PieceModel model) ||
-                    !shredder.TryGetHighestOffBoardTopYInColumns(level, model, member, out float offBoardTopY) ||
-                    !member.TryGetActiveCellVerticalExtents(out float memberMinY, out _))
+                if (board.TryGetPieceModel(member, out PieceModel model) &&
+                    shredder.TryGetLiftAboveOffBoard(level, model, member, out float memberLift))
                 {
-                    continue;
+                    lift = Mathf.Max(lift, memberLift);
                 }
-
-                float minCenterY = offBoardTopY + (member.transform.position.y - memberMinY);
-                lift = Mathf.Max(lift, minCenterY - AnchorToWorld(level, model, model.Anchor).y);
             }
 
             settlingHoldGroupBuffer.Clear();
@@ -1382,32 +1376,28 @@ namespace GravityPuzzle
                 }
 
                 float otherSpeed = other.GridFallView.CurrentFallSpeed;
-                bool otherIsAbove = piece.TryGetActiveCellVerticalExtents(out float thisMinY, out _) &&
-                                    other.TryGetActiveCellVerticalExtents(out float otherMinY, out _)
-                    ? otherMinY > thisMinY + 0.001f
-                    : HasCellAboveInSharedColumn(otherModel, model);
-                if (otherIsAbove)
+                if (IsAboveInSharedColumn(other, otherModel, piece, model))
                     startSpeedFloor = Mathf.Max(startSpeedFloor, otherSpeed);
                 else
                     startSpeedCap = Mathf.Min(startSpeedCap, otherSpeed);
             }
         }
 
-        // Committed landings keep the vertical order of pieces in a column.
-        private static bool HasCellAboveInSharedColumn(PieceModel other, PieceModel model)
+        // Committed landings keep the vertical order of pieces in a column. Only pieces
+        // hooked into each other are above and below at once; their visuals decide.
+        private static bool IsAboveInSharedColumn(
+            PuzzlePiece other,
+            PieceModel otherModel,
+            PuzzlePiece piece,
+            PieceModel model)
         {
-            for (int otherIndex = 0; otherIndex < other.LocalCells.Count; otherIndex++)
-            {
-                GridCoordinate otherCell = other.GetWorldCell(otherIndex);
-                for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
-                {
-                    GridCoordinate cell = model.GetWorldCell(cellIndex);
-                    if (cell.X == otherCell.X && otherCell.Y > cell.Y)
-                        return true;
-                }
-            }
+            bool isAbove = CommittedColumnOrder.TryGetFreeRows(otherModel, model, out _);
+            if (!isAbove || !CommittedColumnOrder.TryGetFreeRows(model, otherModel, out _))
+                return isAbove;
 
-            return false;
+            return piece.TryGetActiveCellVerticalExtents(out float minY, out _) &&
+                   other.TryGetActiveCellVerticalExtents(out float otherMinY, out _) &&
+                   otherMinY > minY + 0.001f;
         }
 
         private static Vector2 AnchorToWorld(GravityLevelDefinition level, PieceModel model, GridCoordinate anchor)
@@ -1449,7 +1439,7 @@ namespace GravityPuzzle
                     ? Mathf.Max(0, Mathf.CeilToInt(worldAboveTarget * subdivisions - FallSweepRowEpsilon))
                     : 0;
                 if (extraRows > 0 && DoesSelectionOverlapVerticalSweep(snapshot, fallingModel, extraRows))
-                    FinishGroupFallNow(fallingPiece);
+                    FinishGroupFallNow(snapshot, fallingPiece);
             }
 
             for (int index = leavingPartnerRides.Count - 1; index >= 0; index--)
@@ -1514,21 +1504,42 @@ namespace GravityPuzzle
             finishFallGroupBuffer.Clear();
         }
 
-        // A combined block lands as one body, so its falling members finish together.
-        private void FinishGroupFallNow(PuzzlePiece piece)
+        // A combined block lands as one body, so its falling members finish together. So does
+        // every fall it lands on: a piece put on its landing at once would otherwise overtake
+        // the ones still coming down below it.
+        private void FinishGroupFallNow(LevelBoardSnapshot snapshot, PuzzlePiece piece)
         {
             PrototypeBoard board = PrototypeBoard.Active;
-            finishFallGroupBuffer.Clear();
-            board?.CollectJointGroupPieces(piece, finishFallGroupBuffer);
-            piece.GridFallView.FinishNow();
-            for (int index = 0; index < finishFallGroupBuffer.Count; index++)
+            finishFallBatch.Clear();
+            finishFallBatch.Add(piece);
+            for (int index = 0; index < finishFallBatch.Count; index++)
             {
-                PuzzlePiece member = finishFallGroupBuffer[index];
-                if (member != null && member != piece && gridFallingPieces.Contains(member))
-                    member.GridFallView?.FinishNow();
+                PuzzlePiece upper = finishFallBatch[index];
+                board?.CollectJointGroupPieces(upper, finishFallGroupBuffer);
+                snapshot.TryGetPiece(upper.SourcePieceId, out PieceModel upperModel);
+                for (int fallIndex = 0; fallIndex < gridFallingPieces.Count; fallIndex++)
+                {
+                    PuzzlePiece other = gridFallingPieces[fallIndex];
+                    if (other == null || finishFallBatch.Contains(other))
+                        continue;
+
+                    if (finishFallGroupBuffer.Contains(other) ||
+                        (snapshot.TryGetPiece(other.SourcePieceId, out PieceModel otherModel) &&
+                         CommittedColumnOrder.TryGetFreeRows(upperModel, otherModel, out _)))
+                    {
+                        finishFallBatch.Add(other);
+                    }
+                }
             }
 
             finishFallGroupBuffer.Clear();
+            for (int index = finishFallBatch.Count - 1; index >= 0; index--)
+            {
+                if (gridFallingPieces.Contains(finishFallBatch[index]))
+                    finishFallBatch[index].GridFallView?.FinishNow();
+            }
+
+            finishFallBatch.Clear();
         }
 
         private bool DoesSelectionOverlapVerticalSweep(

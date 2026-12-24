@@ -945,21 +945,21 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Presentation-only query returning the highest world Y of any active
-        /// off-board freefall or unclipped feed cell whose horizontal footprint
-        /// overlaps any cell column of <paramref name="model"/>.
+        /// Presentation-only query: how far above its committed cells
+        /// <paramref name="model"/> must be shown to rest on the active off-board
+        /// freefall and unclipped feed cells in its columns. Negative while there
+        /// is still room below the committed cells. Measured column by column, so a
+        /// piece hooked over a queued body is not lifted by its whole height.
         /// </summary>
-        public bool TryGetHighestOffBoardTopYInColumns(
+        public bool TryGetLiftAboveOffBoard(
             GravityLevelDefinition level,
             PieceModel model,
             PuzzlePiece ignoredPiece,
-            out float highestTopY)
+            out float lift)
         {
-            highestTopY = float.NegativeInfinity;
+            lift = float.NegativeInfinity;
             if (!HasActiveOffBoardPieces || level == null || model == null || model.LocalCells.Count == 0)
                 return false;
-
-            float halfFineCell = 0.5f / Mathf.Max(1, level.subdivisions);
 
             for (int i = 0; i < activeFeedPieces.Count; i++)
             {
@@ -968,16 +968,7 @@ namespace GravityPuzzle
                 if (feed == null || feed == ignoredPiece || feed.PhysicsProfile != PiecePhysicsProfile.Shredding)
                     continue;
 
-                feed.GetActiveCellBounds(queryOffBoardCellsBuffer);
-                for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
-                {
-                    Bounds under = queryOffBoardCellsBuffer[c];
-                    if (under.max.y <= feedEntry.ClippingSeamY + FeedCeilingSeamEpsilon)
-                        continue;
-
-                    if (DoesBoundsOverlapModelColumns(level, model, halfFineCell, under))
-                        highestTopY = Mathf.Max(highestTopY, under.max.y);
-                }
+                lift = Mathf.Max(lift, GetLiftAboveBody(level, model, feed, feedEntry.ClippingSeamY + FeedCeilingSeamEpsilon));
             }
 
             for (int i = 0; i < activeFreefallPieces.Count; i++)
@@ -986,36 +977,41 @@ namespace GravityPuzzle
                 if (freefall == null || freefall == ignoredPiece || !freefall.IsInOpenFreefall)
                     continue;
 
-                freefall.GetActiveCellBounds(queryOffBoardCellsBuffer);
+                lift = Mathf.Max(lift, GetLiftAboveBody(level, model, freefall, float.NegativeInfinity));
+            }
+
+            return lift > float.NegativeInfinity;
+        }
+
+        // The map exit only admits a piece whose columns are clear down to the shredder, so
+        // every committed cell sharing a column with an off-board body belongs above it.
+        private float GetLiftAboveBody(
+            GravityLevelDefinition level,
+            PieceModel model,
+            PuzzlePiece body,
+            float hiddenBelowY)
+        {
+            float halfFineCell = 0.5f / Mathf.Max(1, level.subdivisions);
+            float lift = float.NegativeInfinity;
+            body.GetActiveCellBounds(queryOffBoardCellsBuffer);
+            for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
+            {
+                Vector2 center = GravityLevelGridCoordinates.FineCellToWorld(level, model.GetWorldCell(cellIndex));
+                float cellMinX = center.x - halfFineCell;
+                float cellMaxX = center.x + halfFineCell;
+                float cellMinY = center.y - halfFineCell;
                 for (int c = 0; c < queryOffBoardCellsBuffer.Count; c++)
                 {
                     Bounds under = queryOffBoardCellsBuffer[c];
-                    if (DoesBoundsOverlapModelColumns(level, model, halfFineCell, under))
-                        highestTopY = Mathf.Max(highestTopY, under.max.y);
+                    if (under.max.y > hiddenBelowY &&
+                        Mathf.Min(cellMaxX, under.max.x) - Mathf.Max(cellMinX, under.min.x) > OffBoardBoardOverlapX)
+                    {
+                        lift = Mathf.Max(lift, under.max.y - cellMinY);
+                    }
                 }
             }
 
-            return highestTopY > float.NegativeInfinity;
-        }
-
-        private bool DoesBoundsOverlapModelColumns(
-            GravityLevelDefinition level,
-            PieceModel model,
-            float halfFineCell,
-            Bounds under)
-        {
-            for (int cellIndex = 0; cellIndex < model.LocalCells.Count; cellIndex++)
-            {
-                float centerX = GravityLevelGridCoordinates.FineCellToWorld(
-                    level,
-                    model.GetWorldCell(cellIndex)).x;
-                float cellMinX = centerX - halfFineCell;
-                float cellMaxX = centerX + halfFineCell;
-                if (Mathf.Min(cellMaxX, under.max.x) - Mathf.Max(cellMinX, under.min.x) > OffBoardBoardOverlapX)
-                    return true;
-            }
-
-            return false;
+            return lift;
         }
 
         public bool HasActiveOffBoardPieces => activeFreefallPieces.Count > 0 || activeFeedPieces.Count > 0;

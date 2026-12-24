@@ -352,9 +352,9 @@ namespace GravityPuzzle.Tests.Editor
                 Is.True,
                 "Grid movement rules do not depend on off-board shredder visual bodies.");
             Assert.That(
-                shredder.TryGetHighestOffBoardTopYInColumns(level, followerModel, null, out float offBoardTopY),
+                shredder.TryGetLiftAboveOffBoard(level, followerModel, null, out _),
                 Is.True,
-                "Presentation queries still report the off-board visual ceiling for visual clamping.");
+                "Presentation queries still report how far off-board bodies hold a piece up.");
         }
 
         [Test]

@@ -3,17 +3,20 @@ using System.Collections.Generic;
 
 namespace GravityPuzzle.Presentation.Views
 {
-    /// <summary>Answers whether two planned bodies fall through a shared board column.</summary>
-    public interface IFallColumnOverlap
+    /// <summary>Answers how two planned bodies are stacked at their committed landings.</summary>
+    public interface IFallStackOrder
     {
-        bool SharesColumn(int bodyIndexA, int bodyIndexB);
+        /// <summary>
+        /// True when the upper body has a cell above the lower body in a shared column.
+        /// <paramref name="gap"/> is the smallest committed free height between such cells.
+        /// </summary>
+        bool TryGetGapAbove(int upperIndex, int lowerIndex, out float gap);
     }
 
     /// <summary>
-    /// One piece as the visual floor planner sees it. Extents are the current
-    /// world-space vertical extents of the piece's active cells; centres are the
-    /// piece transform's Y. Static bodies (held or snapping pieces) are floors
-    /// only; falling bodies receive one.
+    /// One piece as the visual floor planner sees it. Centres are the piece
+    /// transform's Y. Static bodies (held or snapping pieces) are floors only;
+    /// falling bodies receive one.
     /// </summary>
     public struct FallVisualBody
     {
@@ -22,33 +25,39 @@ namespace GravityPuzzle.Presentation.Views
         public bool IsFalling;
         public float CenterY;
         public float TargetCenterY;
-        public float MinY;
-        public float MaxY;
         public float Speed;
-        /// <summary>Top of the highest off-board body under this piece, or negative infinity.</summary>
-        public float OffBoardTopY;
+        /// <summary>Height above the committed landing at which off-board bodies hold this piece, or negative infinity.</summary>
+        public float OffBoardLift;
     }
 
     public struct FallVisualFloor
     {
         public bool HasFloor;
         public float CenterY;
+        /// <summary>
+        /// True when an off-board body holds the piece: its fall may end on that floor and
+        /// the settling hold takes over. A floor made of other board visuals only delays it.
+        /// </summary>
+        public bool IsOffBoard;
     }
 
     /// <summary>
     /// Presentation-only. Decides the lowest visual centre each falling piece may
     /// show so falls never pass through a lower fall, a held piece, a snapping
     /// piece or an off-board body, and a combined block moves as one rigid body.
+    /// Which piece is the lower one comes from the committed landings, never from
+    /// the momentary visuals: interlocking pieces overlap in height, so a one-frame
+    /// difference between their falls would otherwise turn the stack over.
     /// Plain C# with preallocated buffers; it never reads or writes game rules.
     /// </summary>
     public sealed class FallVisualFloorPlanner
     {
-        private const float OrderEpsilon = .01f;
         private const float TargetEpsilon = .001f;
         private const float SpeedEpsilon = .001f;
-        private const int PassCount = 2;
+        private const float NoGap = float.PositiveInfinity;
 
-        private readonly List<int> order = new List<int>(16);
+        private readonly List<bool> planned = new List<bool>(16);
+        private float[] gaps = new float[16 * 16];
 
         /// <summary>
         /// Fills <paramref name="floors"/> (same indexing as <paramref name="bodies"/>)
@@ -56,134 +65,159 @@ namespace GravityPuzzle.Presentation.Views
         /// </summary>
         public void Plan(
             IReadOnlyList<FallVisualBody> bodies,
-            IFallColumnOverlap columns,
+            IFallStackOrder stackOrder,
             List<FallVisualFloor> floors)
         {
             int count = bodies.Count;
             floors.Clear();
+            planned.Clear();
             for (int index = 0; index < count; index++)
+            {
                 floors.Add(default);
+                planned.Add(!bodies[index].IsFalling);
+            }
 
             if (count == 0)
                 return;
 
-            SortByMinY(bodies);
+            CacheGaps(bodies, stackOrder);
 
-            // The second pass lets a lower body's group-rigid lift reach the bodies above it.
-            for (int pass = 0; pass < PassCount; pass++)
+            // Bottom-up, one combined block at a time: every fall a block rests on is planned
+            // before it. Blocks hooked into each other would wait for one another forever, so
+            // the lowest of them ignores the ones that are not planned yet.
+            while (TryFindNext(bodies, out int next))
+                PlanGroup(bodies, floors, bodies[next].GroupId);
+        }
+
+        private bool TryFindNext(IReadOnlyList<FallVisualBody> bodies, out int next)
+        {
+            next = -1;
+            bool isNextFree = false;
+            for (int index = 0; index < bodies.Count; index++)
             {
-                for (int rank = 0; rank < count; rank++)
-                {
-                    int index = order[rank];
-                    if (bodies[index].IsFalling)
-                        floors[index] = PlanFloor(bodies, columns, floors, index, rank);
-                }
+                if (planned[index])
+                    continue;
 
-                ApplyRigidGroupOffsets(bodies, floors);
+                bool isFree = !RestsOnUnplannedFall(bodies, bodies[index].GroupId);
+                bool isBetter = next < 0 || (isFree && !isNextFree) ||
+                                (isFree == isNextFree && bodies[index].TargetCenterY < bodies[next].TargetCenterY);
+                if (!isBetter)
+                    continue;
+
+                next = index;
+                isNextFree = isFree;
+            }
+
+            return next >= 0;
+        }
+
+        private bool RestsOnUnplannedFall(IReadOnlyList<FallVisualBody> bodies, int groupId)
+        {
+            int count = bodies.Count;
+            for (int member = 0; member < count; member++)
+            {
+                if (bodies[member].GroupId != groupId)
+                    continue;
+
+                for (int lower = 0; lower < count; lower++)
+                {
+                    if (!planned[lower] && !float.IsPositiveInfinity(gaps[member * count + lower]))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Members of one combined block move as a single rigid body: every falling member
+        // is held up by the largest offset any member needs above its committed spot.
+        private void PlanGroup(
+            IReadOnlyList<FallVisualBody> bodies,
+            List<FallVisualFloor> floors,
+            int groupId)
+        {
+            float offBoardOffset = float.NegativeInfinity;
+            float boardOffset = float.NegativeInfinity;
+            for (int index = 0; index < bodies.Count; index++)
+            {
+                if (bodies[index].GroupId != groupId || !bodies[index].IsFalling)
+                    continue;
+
+                offBoardOffset = Math.Max(offBoardOffset, bodies[index].OffBoardLift);
+                boardOffset = Math.Max(boardOffset, GetBoardOffset(bodies, floors, index));
+            }
+
+            float offset = Math.Max(offBoardOffset, boardOffset);
+            for (int index = 0; index < bodies.Count; index++)
+            {
+                if (bodies[index].GroupId != groupId || !bodies[index].IsFalling)
+                    continue;
+
+                planned[index] = true;
+                if (offset > TargetEpsilon)
+                {
+                    floors[index] = new FallVisualFloor
+                    {
+                        HasFloor = true,
+                        CenterY = bodies[index].TargetCenterY + offset,
+                        IsOffBoard = offBoardOffset >= boardOffset,
+                    };
+                }
             }
         }
 
-        private FallVisualFloor PlanFloor(
+        /// <summary>How far above its committed landing the board visuals below hold this one.</summary>
+        private float GetBoardOffset(
             IReadOnlyList<FallVisualBody> bodies,
-            IFallColumnOverlap columns,
             List<FallVisualFloor> floors,
-            int index,
-            int rank)
+            int index)
         {
+            int count = bodies.Count;
             FallVisualBody body = bodies[index];
-            float floorBottomY = body.OffBoardTopY;
-            for (int lowerRank = 0; lowerRank < rank; lowerRank++)
+            float offset = float.NegativeInfinity;
+            for (int lowerIndex = 0; lowerIndex < count; lowerIndex++)
             {
-                int lowerIndex = order[lowerRank];
-                FallVisualBody lower = bodies[lowerIndex];
-                if (lower.GroupId == body.GroupId ||
-                    lower.MinY >= body.MinY - OrderEpsilon ||
-                    !columns.SharesColumn(index, lowerIndex))
-                {
+                float gap = gaps[index * count + lowerIndex];
+                if (float.IsPositiveInfinity(gap) || !planned[lowerIndex])
                     continue;
-                }
 
                 // Falls share one acceleration curve, so an unclamped lower fall at least as
-                // fast as this one can never be caught. Its top is sampled at the fixed step
+                // fast as this one can never be caught. Its pose is sampled at the fixed step
                 // while tweens advance every frame; flooring on it would hold this piece one
                 // step behind and open a mid-air gap.
+                FallVisualBody lower = bodies[lowerIndex];
                 if (lower.IsFalling && !floors[lowerIndex].HasFloor &&
                     lower.Speed >= body.Speed - SpeedEpsilon)
                 {
                     continue;
                 }
 
-                floorBottomY = Math.Max(floorBottomY, LiftedMaxY(lower, floors[lowerIndex]));
+                offset = Math.Max(offset, GetShownOffset(lower, floors[lowerIndex]) - gap);
             }
 
-            if (floorBottomY <= float.NegativeInfinity)
-                return default;
-
-            float minCenterY = floorBottomY + (body.CenterY - body.MinY);
-            return minCenterY > body.TargetCenterY + TargetEpsilon
-                ? new FallVisualFloor { HasFloor = true, CenterY = minCenterY }
-                : default;
+            return offset;
         }
 
-        // The tween clamps a body up to its floor at once, so the body above stacks on that lifted top.
-        private static float LiftedMaxY(FallVisualBody body, FallVisualFloor floor)
+        // The tween clamps a body up to its floor at once, so the body above stacks on that lifted pose.
+        private static float GetShownOffset(FallVisualBody body, FallVisualFloor floor)
         {
-            float lift = floor.HasFloor ? Math.Max(0f, floor.CenterY - body.CenterY) : 0f;
-            return body.MaxY + lift;
+            float centerY = floor.HasFloor ? Math.Max(floor.CenterY, body.CenterY) : body.CenterY;
+            return centerY - body.TargetCenterY;
         }
 
-        // Members of one combined block move as a single rigid body: every falling member
-        // is held up by the largest offset any member needs above its committed spot.
-        private static void ApplyRigidGroupOffsets(
-            IReadOnlyList<FallVisualBody> bodies,
-            List<FallVisualFloor> floors)
+        private void CacheGaps(IReadOnlyList<FallVisualBody> bodies, IFallStackOrder stackOrder)
         {
-            for (int index = 0; index < bodies.Count; index++)
+            int count = bodies.Count;
+            if (gaps.Length < count * count)
+                gaps = new float[Math.Max(count * count, gaps.Length * 2)];
+
+            for (int upper = 0; upper < count; upper++)
+            for (int lower = 0; lower < count; lower++)
             {
-                FallVisualBody body = bodies[index];
-                if (!body.IsFalling)
-                    continue;
-
-                float groupOffset = 0f;
-                bool hasPeer = false;
-                for (int other = 0; other < bodies.Count; other++)
-                {
-                    FallVisualBody peer = bodies[other];
-                    if (!peer.IsFalling || peer.GroupId != body.GroupId)
-                        continue;
-
-                    if (other != index)
-                        hasPeer = true;
-                    if (floors[other].HasFloor)
-                        groupOffset = Math.Max(groupOffset, floors[other].CenterY - peer.TargetCenterY);
-                }
-
-                if (!hasPeer || groupOffset <= TargetEpsilon)
-                    continue;
-
-                floors[index] = new FallVisualFloor
-                {
-                    HasFloor = true,
-                    CenterY = body.TargetCenterY + groupOffset,
-                };
-            }
-        }
-
-        private void SortByMinY(IReadOnlyList<FallVisualBody> bodies)
-        {
-            order.Clear();
-            for (int index = 0; index < bodies.Count; index++)
-            {
-                float minY = bodies[index].MinY;
-                int position = order.Count;
-                order.Add(index);
-                while (position > 0 && bodies[order[position - 1]].MinY > minY)
-                {
-                    order[position] = order[position - 1];
-                    position--;
-                }
-
-                order[position] = index;
+                bool canHold = upper != lower && bodies[upper].IsFalling &&
+                               bodies[upper].GroupId != bodies[lower].GroupId;
+                gaps[upper * count + lower] =
+                    canHold && stackOrder.TryGetGapAbove(upper, lower, out float gap) ? gap : NoGap;
             }
         }
     }

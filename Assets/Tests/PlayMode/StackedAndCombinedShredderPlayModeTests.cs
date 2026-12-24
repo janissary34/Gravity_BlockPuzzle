@@ -290,6 +290,50 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FallHeldByAnotherBoardVisual_ContinuesFromThere_InsteadOfDroppingToItsHiddenProgress()
+        {
+            ScriptableObject tweenConfig = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/TweenConfig.asset");
+            float maxSpeed = (float)TweenConfigType.GetField("gridFallMaxUnitsPerSecond", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(tweenConfig);
+            GameObject go = Track(new GameObject("HeldFall"));
+            go.SetActive(false);
+            object view = go.AddComponent(FallViewType);
+            SetField(view, "tweenConfig", tweenConfig);
+            go.SetActive(true);
+            go.transform.position = new Vector3(0f, 6f, 0f);
+
+            bool completed = false;
+            Action onComplete = () => completed = true;
+            FallViewType.GetMethod("PlayFallTo").Invoke(
+                view, new object[] { Vector2.zero, onComplete, float.PositiveInfinity, 0f });
+
+            // Far longer than the whole unhindered fall takes.
+            const float floorY = 2f;
+            float heldUntil = Time.time + 1.5f;
+            while (Time.time < heldUntil)
+            {
+                FallViewType.GetMethod("SetVisualFloorCenterY").Invoke(view, new object[] { floorY, false });
+                yield return new WaitForFixedUpdate();
+                Assert.That(completed, Is.False, "A fall held by another board visual must not land.");
+                Assert.That(go.transform.position.y, Is.GreaterThanOrEqualTo(floorY - .001f));
+            }
+
+            FallViewType.GetMethod("ClearVisualFloor").Invoke(view, null);
+            float previousY = go.transform.position.y;
+            float deadline = Time.time + 2f;
+            while (!completed && Time.time < deadline)
+            {
+                yield return null;
+                float y = go.transform.position.y;
+                Assert.That(previousY - y, Is.LessThanOrEqualTo(maxSpeed * Time.deltaTime + .01f), "The piece must not jump down.");
+                previousY = y;
+            }
+
+            Assert.That(completed, Is.True);
+            Assert.That(go.transform.position.y, Is.EqualTo(0f).Within(.001f));
+        }
+
+        [UnityTest]
         public IEnumerator StackedVerticalPieces_IntoSlowShredder_NeverInterpenetrateOrInvert()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);

@@ -74,11 +74,17 @@ overlapping active off-board freefall/feed bodies, slower falls, held settling
 pieces and release-snap pieces below them. `FallVisualFloorPlanner` (plain C#,
 `Presentation/Views`) computes those floors in one bottom-up pass per tick and moves
 the falling members of a combined block as one rigid body (the largest offset any
-member needs, no member floors another);
+member needs, no member floors another). Which piece is the lower one is read cell by
+cell from the committed landings (`CommittedColumnOrder`), never from whole-piece visual
+extents: interlocking shapes overlap in height, so extents would let a stacked pair swap.
+A fall held by another board visual waits at that height (its hidden progress does not
+run on), so it never drops into or past the piece below when the floor moves; only a
+floor made by an off-board body lets the fall end there, as a settling hold;
 a combined block above an off-board body is held, and finished early, as one body;
 non-exiting settling holds expire on a visual timeout (`MaxOffBoardVisualWaitSeconds`)
 so presentation queues never deadlock, and dragging across any fall or hold
-clears the clamp and finishes it at once (`FinishFallsCrossingSelection`).
+clears the clamp and finishes it at once, together with the falls it lands on
+(`FinishFallsCrossingSelection`).
 `FixedUpdate` runs zero rule polling while idle.
 
 A runtime map exit also reserves the exited block's footprint in the grid
@@ -147,8 +153,8 @@ reservation or an off-board `OpenFreefall`/`Shredding` cell protruding above the
 bottom (traversing across both grid support links and `PieceJointGraph` edges for
 cantilevered combined blocks), and otherwise trims non-shredder falls to canonical coarse
 rows; coarse Box partial-exposure row gates (`RevealAreaCoordinator`) likewise quantize
-to whole `subdivisions` rows. `BlockShredder` exposes off-board visual cell
-heights (`TryGetHighestOffBoardTopYInColumns`) solely for visual fall clamping
+to whole `subdivisions` rows. `BlockShredder` exposes how far off-board cells hold a
+piece above its landing, column by column (`TryGetLiftAboveOffBoard`), solely for visual fall clamping
 (`PieceGridFallView.SetVisualFloorCenterY`) and never gates board rules or
 wakes grid gravity for off-board transform movement. Gravity resolves immediately
 while a drag is active (on committed fine-grid drag

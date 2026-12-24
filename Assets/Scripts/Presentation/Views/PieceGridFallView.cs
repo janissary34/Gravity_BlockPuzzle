@@ -27,6 +27,7 @@ namespace GravityPuzzle.Presentation.Views
         private int cancelledFrame = -1;
         private bool hasVisualFloor;
         private float visualFloorCenterY;
+        private bool isWaitingOnFloor;
 
         private DOGetter<float> elapsedGetter;
         private DOSetter<float> elapsedSetter;
@@ -146,14 +147,36 @@ namespace GravityPuzzle.Presentation.Views
             return Mathf.Min(Mathf.Max(configuredSpeed, floor), cap);
         }
 
-        public void SetVisualFloorCenterY(float minCenterY)
+        /// <summary>
+        /// Holds this fall above a lower visual. A fall held by another board visual
+        /// waits there: its hidden progress must not run ahead, or the piece would drop
+        /// into (or past) the one below as soon as the floor moves. With
+        /// <paramref name="canEndOnFloor"/> the fall keeps its schedule and ends on the
+        /// floor, where the owner's settling hold takes over.
+        /// </summary>
+        public void SetVisualFloorCenterY(float minCenterY, bool canEndOnFloor)
         {
             hasVisualFloor = true;
             visualFloorCenterY = minCenterY;
-            if (IsAnimating && transform.position.y < minCenterY)
+            isWaitingOnFloor = !canEndOnFloor;
+            if (!IsAnimating)
+                return;
+
+            float reach = isWaitingOnFloor ? CurrentFallSpeed * Time.fixedDeltaTime : 0f;
+            bool isOnFloor = transform.position.y <= minCenterY + reach;
+            if (isWaitingOnFloor && isOnFloor && fallTarget.y < minCenterY)
+            {
+                // Applies the pose as well, clamped to the floor.
+                activeFallTween.Goto(GetElapsedAtHeight(minCenterY));
+                return;
+            }
+
+            if (!activeFallTween.IsPlaying())
+                activeFallTween.Play();
+            if (isOnFloor)
             {
                 Vector3 position = transform.position;
-                position.y = minCenterY;
+                position.y = Mathf.Max(position.y, minCenterY);
                 transform.position = position;
             }
         }
@@ -162,6 +185,18 @@ namespace GravityPuzzle.Presentation.Views
         {
             hasVisualFloor = false;
             visualFloorCenterY = 0f;
+            isWaitingOnFloor = false;
+            if (IsAnimating && !activeFallTween.IsPlaying())
+                activeFallTween.Play();
+        }
+
+        private float GetElapsedAtHeight(float centerY)
+        {
+            if (fallDirection.y >= 0f)
+                return fallElapsed;
+
+            float travelled = Mathf.Clamp((centerY - fallStart.y) / fallDirection.y, 0f, fallDistance);
+            return tweenConfig.GetGridFallDuration(travelled, fallStartSpeed);
         }
 
         /// <summary>
@@ -211,6 +246,7 @@ namespace GravityPuzzle.Presentation.Views
             cancelledFrame = -1;
             hasVisualFloor = false;
             visualFloorCenterY = 0f;
+            isWaitingOnFloor = false;
 
             float duration = tweenConfig.GetGridFallDuration(fallDistance, startSpeed);
             activeFallTween = DOTween.To(elapsedGetter, elapsedSetter, duration, duration)
@@ -238,6 +274,12 @@ namespace GravityPuzzle.Presentation.Views
 
         private void CompleteFall()
         {
+            if (hasVisualFloor && isWaitingOnFloor && fallTarget.y < visualFloorCenterY)
+            {
+                WaitOnFloor();
+                return;
+            }
+
             arrivalSpeed = tweenConfig.GetGridFallSpeed(fallElapsed, fallStartSpeed) * Mathf.Max(0f, -fallDirection.y);
             arrivalFrame = Time.frameCount;
             Vector3 finalPosition = hasVisualFloor && fallTarget.y < visualFloorCenterY
@@ -251,6 +293,20 @@ namespace GravityPuzzle.Presentation.Views
             Action onComplete = pendingOnComplete;
             pendingOnComplete = null;
             onComplete?.Invoke();
+        }
+
+        // A long frame let the hidden progress reach the end while a board visual still holds
+        // this piece up. The finished tween cannot be resumed, so the rest is played anew.
+        private void WaitOnFloor()
+        {
+            float floorCenterY = visualFloorCenterY;
+            Vector3 position = transform.position;
+            position.y = floorCenterY;
+            transform.position = position;
+            // DOTween is already retiring the completed tween; killing it again is not safe.
+            activeFallTween = null;
+            PlayTo(fallTarget, tweenConfig.GetGridFallSpeed(GetElapsedAtHeight(floorCenterY), fallStartSpeed), pendingOnComplete);
+            SetVisualFloorCenterY(floorCenterY, canEndOnFloor: false);
         }
 
         /// <summary>

@@ -178,7 +178,7 @@ namespace GravityPuzzle.Presentation.Views
                     shownY = Mathf.Max(shownY, committedY - extraRows / (float)Mathf.Max(1, level.subdivisions));
             }
 
-            shownY = Mathf.Max(shownY, GetOtherOffBoardFloorY(board, level, rider, leader, currentY));
+            shownY = Mathf.Max(shownY, GetOtherOffBoardFloorY(board, level, rider, leader, currentY, committedY));
             if (leader.PhysicsProfile == PiecePhysicsProfile.Grid)
                 return LeavingPartnerRideStep.Riding;
 
@@ -195,17 +195,17 @@ namespace GravityPuzzle.Presentation.Views
             GravityLevelDefinition level,
             PuzzlePiece rider,
             PuzzlePiece leader,
-            float currentY)
+            float currentY,
+            float committedY)
         {
             BlockShredder shredder = BlockShredder.Instance;
             if (shredder == null || !board.TryGetPieceModel(rider, out PieceModel model) ||
-                !shredder.TryGetHighestOffBoardTopYInColumns(level, model, leader, out float topY) ||
-                !rider.TryGetActiveCellVerticalExtents(out float riderMinY, out _))
+                !shredder.TryGetLiftAboveOffBoard(level, model, leader, out float lift))
             {
                 return float.NegativeInfinity;
             }
 
-            return Mathf.Min(currentY, topY + (currentY - riderMinY));
+            return Mathf.Min(currentY, committedY + lift);
         }
 
         private bool TryPlanDrop(
