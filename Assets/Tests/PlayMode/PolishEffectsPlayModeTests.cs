@@ -79,13 +79,11 @@ namespace GravityPuzzle.Tests.PlayMode
         public IEnumerator BoosterEffects_EmitShardsAndSmoke_AndOverlappingShakesKeepTheCameraInPlace()
         {
             yield return LoadLevel(LockLevelIndex);
-            object hammer = UnityEngine.Object.FindObjectOfType(GameType("HammerBooster"), true);
-            object shards = hammer.GetType().GetField("shardVfx", Any).GetValue(hammer);
+            object shards = ActiveBoosterEffect("HammerBooster", "shardVfx");
             Call(shards, "Emit", Vector2.zero, Vector2.one, Color.red);
             Assert.That(ParticleCount("Hammer Shards"), Is.GreaterThan(0));
 
-            object rocket = UnityEngine.Object.FindObjectOfType(GameType("RocketBooster"), true);
-            object smoke = rocket.GetType().GetField("smokeVfx", Any).GetValue(rocket);
+            object smoke = ActiveBoosterEffect("RocketBooster", "smokeVfx");
             Call(smoke, "Begin", Vector2.zero);
             Call(smoke, "Follow", new Vector2(0f, 3f));
             Assert.That(ParticleCount("Rocket Smoke"), Is.GreaterThan(5));
@@ -166,6 +164,15 @@ namespace GravityPuzzle.Tests.PlayMode
         private static object Call(object target, string method, params object[] arguments)
         {
             return target.GetType().GetMethod(method, Any).Invoke(target, arguments);
+        }
+
+        private static object ActiveBoosterEffect(string boosterName, string effectField)
+        {
+            UnityEngine.Object booster = UnityEngine.Object.FindObjectOfType(GameType(boosterName));
+            Assert.That(booster != null, Is.True, $"The level has no active {boosterName}.");
+            object effect = booster.GetType().GetField(effectField, Any).GetValue(booster);
+            Assert.That(effect, Is.Not.Null, $"{boosterName} did not prewarm {effectField}.");
+            return effect;
         }
 
         private static object FindPiece(string stateProperty)
