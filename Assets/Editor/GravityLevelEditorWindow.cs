@@ -30,24 +30,6 @@ namespace GravityPuzzle.Editor
         private const string PieceVisualConfigPath = "Assets/PieceVisualConfig.asset";
 
         // Editor-only source of truth for the palette preview and generated pieces.
-        private static readonly CommonPieceTemplate[] CommonPieceTemplates =
-        {
-            new CommonPieceTemplate("Single", new[] { new Vector2Int(0, 0) }),
-            new CommonPieceTemplate("Double", new[] { new Vector2Int(0, 0), new Vector2Int(1, 0) }),
-            new CommonPieceTemplate("Double Vertical", new[] { new Vector2Int(0, 0), new Vector2Int(0, 1) }),
-            new CommonPieceTemplate("Triple", new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0) }),
-            new CommonPieceTemplate("Triple Vertical", new[] { new Vector2Int(0, 0), new Vector2Int(0, 1), new Vector2Int(0, 2) }),
-            new CommonPieceTemplate("L", CreateLCells(2, false, false)),
-            new CommonPieceTemplate("L Mirrored", CreateLCells(2, true, false)),
-            new CommonPieceTemplate("L Top", CreateLCells(2, false, true)),
-            new CommonPieceTemplate("L Top Mirrored", CreateLCells(2, true, true)),
-            new CommonPieceTemplate("Square", new[]
-            {
-                new Vector2Int(0, 0), new Vector2Int(1, 0),
-                new Vector2Int(0, 1), new Vector2Int(1, 1)
-            })
-        };
-
         private GravityLevelDefinition level;
         private EditTool tool = EditTool.Select;
         private int selectedPiece = -1;
@@ -79,6 +61,13 @@ namespace GravityPuzzle.Editor
         private static void Open()
         {
             GetWindow<GravityLevelEditorWindow>("Gravity Level Editor");
+        }
+
+        public static void Open(GravityLevelDefinition levelToEdit)
+        {
+            GravityLevelEditorWindow window = GetWindow<GravityLevelEditorWindow>("Gravity Level Editor");
+            window.level = levelToEdit;
+            window.ClearSelection();
         }
 
         [MenuItem("Gravity Puzzle/Level Authoring/Capture Covered Pieces Into Open Editor Boxes")]
@@ -680,12 +669,12 @@ namespace GravityPuzzle.Editor
             GUILayout.Label("Common Pieces", EditorStyles.boldLabel);
             GUILayout.Label("Click to add at the board centre", EditorStyles.miniLabel);
 
-            for (int index = 0; index < CommonPieceTemplates.Length; index += 2)
+            for (int index = 0; index < CommonPieceTemplate.All.Length; index += 2)
             {
                 GUILayout.BeginHorizontal();
-                DrawCommonPieceButton(CommonPieceTemplates[index]);
-                if (index + 1 < CommonPieceTemplates.Length)
-                    DrawCommonPieceButton(CommonPieceTemplates[index + 1]);
+                DrawCommonPieceButton(CommonPieceTemplate.All[index]);
+                if (index + 1 < CommonPieceTemplate.All.Length)
+                    DrawCommonPieceButton(CommonPieceTemplate.All[index + 1]);
                 else
                     GUILayout.Space(138f);
                 GUILayout.EndHorizontal();
@@ -3506,13 +3495,7 @@ namespace GravityPuzzle.Editor
                 color = Color.HSVToRGB((level.pieces.Count * .19f) % 1f, .7f, 1f)
             };
             piece.paletteId = PiecePaletteMigration.ResolvePaletteId(piece.color);
-            foreach (Vector2Int boardCell in template.Cells)
-            {
-                Vector2Int fineOrigin = boardCell * subdivisions;
-                for (int y = 0; y < subdivisions; y++)
-                for (int x = 0; x < subdivisions; x++)
-                    piece.cells.Add(new PieceCellDefinition(fineOrigin + new Vector2Int(x, y), PieceCellType.Block));
-            }
+            piece.cells = template.CreateCells(subdivisions);
 
             Undo.RecordObject(level, "Add common puzzle piece");
             level.pieces.Add(piece);
@@ -4340,46 +4323,6 @@ namespace GravityPuzzle.Editor
 
             public Vector2Int LocalOrigin { get; }
             public Vector2Int GridCell { get; }
-        }
-
-        // Corner flags pick which bounding-box corner joins the two arms (y up).
-        private static Vector2Int[] CreateLCells(int armLength, bool cornerRight, bool cornerTop)
-        {
-            int last = armLength - 1;
-            int cornerX = cornerRight ? last : 0;
-            int cornerY = cornerTop ? last : 0;
-            List<Vector2Int> cells = new List<Vector2Int>(armLength * 2 - 1);
-            for (int y = 0; y < armLength; y++)
-                cells.Add(new Vector2Int(cornerX, y));
-            for (int x = 0; x < armLength; x++)
-            {
-                if (x != cornerX)
-                    cells.Add(new Vector2Int(x, cornerY));
-            }
-            return cells.ToArray();
-        }
-
-        private sealed class CommonPieceTemplate
-        {
-            public readonly string Name;
-            public readonly Vector2Int[] Cells;
-
-            public CommonPieceTemplate(string name, Vector2Int[] cells)
-            {
-                Name = name;
-                Cells = cells;
-            }
-
-            public void GetBounds(out Vector2Int minimum, out Vector2Int maximum)
-            {
-                minimum = Cells[0];
-                maximum = Cells[0];
-                for (int index = 1; index < Cells.Length; index++)
-                {
-                    minimum = Vector2Int.Min(minimum, Cells[index]);
-                    maximum = Vector2Int.Max(maximum, Cells[index]);
-                }
-            }
         }
 
         private void MarkDirty()
