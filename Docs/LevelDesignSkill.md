@@ -75,7 +75,7 @@ Numaralar oyundaki sıradır (`LevelSequence` sırası + 1). Etiketler ve sürel
 * **Rope tanıtımdan önce geliyor:** İlk Rope / Scissor 71. sırada, Ice, Bomb, Box, Elevator ve Key / Lock ile birlikte bir VeryHard level'da; popup ve kolay tanıtım 81'de.
 * **Tanıtımdan sonra pekiştirme zayıf:** Box 33'te tek kutuyla tanıtılıyor, 34'te 4 kutu ve 41 parça var. Key / Lock 66'da bir çiftle tanıtılıyor, 67'de 60 saniyede 8 çift var.
 * **Zirveler kümeleniyor:** 36–47 arasındaki 12 level'ın 9'u Hard veya VeryHard. Skill her zirveden sonra rahatlama ister.
-* **Etiketler plandan farklı:** 98 level'ın 26'sında asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard; 50 planda Super Hard, asset'te Normal).
+* **Etiketler plandan farklı:** 98 level'ın 17'sinde asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard). CSV'deki "Oyun No" sütunu 49–70 arasında gerçek sıradan 1 geride; o aralıkta "Level No" gerçek sıradır. Level70 planda 71'de, oyunda 85'te.
 * **Erken Hard etiketi:** 6. sıra Hard; aynı level Hammer'ı tanıtıyor. Skill L1–10'da Hard önermiyor.
 * **Süre dağılımı düzensiz:** Normal etiketli 9 level 60 saniye (15, 22, 32, 67, 68, 69, 83, 91, 93), 21 level 300 saniye. Süre, ölçülen temiz oynamaya göre ayarlanmalı.
 * **Eksik slotlar:** 89 ve 99. sıralar silinmiş asset'e bakıyor.
