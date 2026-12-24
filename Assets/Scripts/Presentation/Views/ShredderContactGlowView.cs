@@ -127,48 +127,6 @@ namespace GravityPuzzle.Presentation.Views
                 .OnComplete(flashCompleteCallback);
         }
 
-        /// <summary>
-        /// Breathes over the shredder mouth until <see cref="StopInvite"/>; it
-        /// invites the last piece in. The caller keeps ownership meanwhile.
-        /// </summary>
-        public void PlayInvite(Vector2 center, float width, ShredderConfig config)
-        {
-            StopFlash();
-            if (spriteRenderer == null || config == null)
-                return;
-
-            transform.position = new Vector3(center.x, center.y, 0f);
-            transform.localScale = new Vector3(
-                width / nativeSpriteSize.x,
-                config.FinalPieceInviteHeight / nativeSpriteSize.y,
-                1f);
-            Color color = config.FinalPieceInviteColor;
-            float peakAlpha = color.a;
-            color.a = 0f;
-            spriteRenderer.color = color;
-            spriteRenderer.enabled = true;
-            flashTween = spriteRenderer.DOFade(peakAlpha, config.FinalPieceInvitePulseHalfDuration)
-                .SetEase(Ease.InOutSine)
-                .SetLoops(-1, LoopType.Yoyo)
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable);
-        }
-
-        /// <summary>Fades the invite out, then hands the view to <paramref name="onFinished"/> (normally the pool).</summary>
-        public void StopInvite(ShredderConfig config, Action<ShredderContactGlowView> onFinished)
-        {
-            StopFlash();
-            if (spriteRenderer == null || config == null)
-            {
-                onFinished?.Invoke(this);
-                return;
-            }
-
-            flashFinished = onFinished;
-            flashTween = spriteRenderer.DOFade(0f, config.FinalPieceInviteFadeOutDuration)
-                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
-                .OnComplete(flashCompleteCallback);
-        }
-
         private void ApplyFlash(float progress)
         {
             flashProgress = progress;

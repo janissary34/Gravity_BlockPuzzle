@@ -5,7 +5,7 @@ using GravityPuzzle.Gameplay.Pieces;
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// Watches the board and lights the shredder mouth while exactly one piece
+    /// Watches the board and lights the shredder wheels while exactly one piece
     /// is left on it. A pure observer: it reads board state on board events and
     /// never changes it. A level that starts with a single piece gets no invite.
     /// </summary>

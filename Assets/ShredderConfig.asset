@@ -119,4 +119,8 @@ MonoBehaviour:
   mouthShadeColor: {r: 0, g: 0, b: 0, a: 0.85}
   mouthShadeHeightAboveMouth: 0.6
   mouthShadeSortingOrder: 24
+  finalPieceInviteWheelMaterial: {fileID: 2100000, guid: c1b8f2d5bcbd4e528f9cbde1e1c10743, type: 2}
+  finalPieceInviteColor: {r: 1, g: 0.86, b: 0.45, a: 0.5}
+  finalPieceInvitePulseHalfDuration: 0.7
+  finalPieceInviteFadeOutDuration: 0.2
   finalPieceTimerGraceSeconds: 1.8

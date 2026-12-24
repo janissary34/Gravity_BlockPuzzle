@@ -81,15 +81,10 @@ namespace GravityPuzzle
         /// </summary>
         public void ShowMouthShade(float leftEdge, float rightEdge, float wheelTopY, float wheelCenterY)
         {
-            if (shredderConfig == null)
+            if (mouthShadeView == null || shredderConfig == null)
                 return;
 
             float mouthY = wheelTopY - shredderConfig.FeedMaskMouthInset;
-            mouthCenter = new Vector2((leftEdge + rightEdge) * .5f, mouthY);
-            mouthWidth = rightEdge - leftEdge;
-            if (mouthShadeView == null)
-                return;
-
             mouthShadeView.Show(
                 leftEdge,
                 rightEdge,
@@ -99,28 +94,23 @@ namespace GravityPuzzle
                 shredderConfig.MouthShadeSortingOrder);
         }
 
-        /// <summary>Breathing glow over the mouth while a single piece is left on the board.</summary>
+        /// <summary>Breathing light on the wheels while a single piece is left on the board.</summary>
         public void SetFinalPieceInvite(bool active)
         {
-            if (active == (finalPieceInviteView != null))
-                return;
-
-            if (!active)
+            if (wheelHighlight == null)
             {
-                finalPieceInviteView.StopInvite(shredderConfig, returnContactGlowToPool);
-                finalPieceInviteView = null;
-                return;
+                if (!active || shredderConfig == null || shredderConfig.FinalPieceInviteWheelMaterial == null)
+                    return;
+
+                wheelHighlight = new ShredderWheelHighlight(gameObject, shredderConfig);
             }
 
-            if (mouthWidth > 0f && ShredderContactGlowPool.TryRent(out finalPieceInviteView))
-                finalPieceInviteView.PlayInvite(mouthCenter, mouthWidth, shredderConfig);
+            wheelHighlight.SetActive(active);
         }
 
         private static readonly Action<ShredderContactGlowView> returnContactGlowToPool = ShredderContactGlowPool.Return;
 
-        private Vector2 mouthCenter;
-        private float mouthWidth;
-        private ShredderContactGlowView finalPieceInviteView;
+        private ShredderWheelHighlight wheelHighlight;
 
         private ShredderFeedMask activeFeedMask;
         private int activeFeedCount;

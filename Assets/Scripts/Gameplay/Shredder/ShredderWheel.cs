@@ -21,6 +21,8 @@ namespace GravityPuzzle
         private bool isFrozen;
         private Color frozenTint = Color.white;
         private Color[] authoredColors;
+        private Material[] authoredMaterials;
+        private Material highlightMaterial;
         private Vector3 initialLocalScale = Vector3.one;
         private Vector3 basePosition;
         private CircleCollider2D trigger;
@@ -39,8 +41,13 @@ namespace GravityPuzzle
             visualRenderers = GetComponentsInChildren<SpriteRenderer>(true);
             hasAuthoredHierarchy = trigger != null && visualRenderers.Length > 0;
             authoredColors = new Color[visualRenderers.Length];
+            authoredMaterials = new Material[visualRenderers.Length];
             for (int index = 0; index < visualRenderers.Length; index++)
+            {
                 authoredColors[index] = visualRenderers[index].color;
+                authoredMaterials[index] = visualRenderers[index].sharedMaterial;
+            }
+
             basePosition = transform.position;
             initialLocalScale = transform.localScale;
         }
@@ -124,6 +131,27 @@ namespace GravityPuzzle
             }
 
             ApplyFrozenTint();
+            ApplyMaterials();
+        }
+
+        /// <summary>
+        /// Draws the wheel with a highlight material; null restores the authored
+        /// one. A frozen wheel keeps its ice look until it thaws.
+        /// </summary>
+        public void SetHighlightMaterial(Material material)
+        {
+            highlightMaterial = material;
+            ApplyMaterials();
+        }
+
+        private void ApplyMaterials()
+        {
+            if (visualRenderers == null || authoredMaterials == null)
+                return;
+
+            bool isHighlighted = highlightMaterial != null && !isFrozen;
+            for (int index = 0; index < visualRenderers.Length; index++)
+                visualRenderers[index].sharedMaterial = isHighlighted ? highlightMaterial : authoredMaterials[index];
         }
 
         public void SetFrozen(bool frozen)
@@ -220,6 +248,7 @@ namespace GravityPuzzle
             isFrozen = false;
             frozenTint = Color.white;
             ApplyFrozenTint();
+            SetHighlightMaterial(null);
         }
 
         private void RestoreAuthoredVisuals()

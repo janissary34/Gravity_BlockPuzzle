@@ -235,7 +235,7 @@ While a Key or Scissor flies, `KeyLockBadgePresentation` / `RopeBadgePresentatio
 ## Opening Dust, Last-Piece Invite and Ambient Motes
 
 * `PrototypeBoard.RevealAreaOpening` reports the world rectangle of a Box or Elevator that starts opening (`RevealAreaDefinition.GetWorldRect`); `PuzzleDragController` answers with `LandingDustParticleSystem.EmitAreaOpening` along its sides and bottom.
-* `FinalPieceInvitePresenter` (created by `RuntimePieceFactoryBootstrap`) only observes board events. While exactly one piece is left on the board and no Box or Elevator is pending, `BlockShredder.SetFinalPieceInvite` breathes one pooled `ShredderContactGlowView` over the mouth (`ShredderConfig` Final Piece Invite). A level that starts with one piece gets no invite.
+* `FinalPieceInvitePresenter` (created by `RuntimePieceFactoryBootstrap`) only observes board events. While exactly one piece is left on the board and no Box or Elevator is pending, `BlockShredder.SetFinalPieceInvite` lights up the wheels themselves: `ShredderWheelHighlight` swaps in a highlight material and breathes one global strength (`ShredderConfig` Final Piece Invite). Frozen wheels keep their ice look. A level that starts with one piece gets no invite.
 * `AmbientBackgroundParticles` (`AmbientParticleConfig`, referenced by `BoardPresentationConfig`) loops faint motes sized to the camera view. They sort between the environment backdrop and the board, so they never cover play.
 * The HUD coin balance counts to its new value: `WinCoinRewardPresentation` rolls it on each claimed coin and, through `PrototypeBoard.TryPresentCoinSpend`, on a spend. Keep `CounterRollDuration` at or below `HoldAfterLastArrival`, or the next level loads mid-count.
 

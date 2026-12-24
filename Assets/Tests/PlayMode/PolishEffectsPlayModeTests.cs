@@ -99,21 +99,23 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return LoadLevel(LockLevelIndex);
             object shredder = ShredderType.GetProperty("Instance", Any).GetValue(null);
             Call(shredder, "SetFinalPieceInvite", true);
-            var view = (Component)ShredderType.GetField("finalPieceInviteView", Any).GetValue(shredder);
-            Assert.That(view, Is.Not.Null, "No contact glow was free for the invite.");
-            var glow = view.GetComponent<SpriteRenderer>();
+            var wheels = (IList)GameType("ShredderWheel").GetProperty("ActiveWheels", Any).GetValue(null);
+            Assert.That(wheels.Count, Is.GreaterThan(0));
+            var wheel = ((Component)wheels[0]).GetComponentInChildren<SpriteRenderer>();
+            int highlight = Shader.PropertyToID("_ShredderWheelHighlight");
 
             object board = BoardType.GetProperty("Active", Any).GetValue(null);
             Assert.That(Call(board, "TryPresentCoinSpend", 100, 60), Is.True);
             yield return Wait(.5f);
-            Assert.That(glow.enabled && glow.color.a > .05f, Is.True, "The invite glow is not visible.");
+            Assert.That(wheel.sharedMaterial.name, Is.EqualTo("ShredderWheelHighlight"));
+            Assert.That(Shader.GetGlobalVector(highlight).w, Is.GreaterThan(.05f), "The wheels are not lit.");
             object coins = BoardType.GetField("winCoinRewardPresentation", Any).GetValue(board);
             object text = coins.GetType().GetField("hudAmountText", Any).GetValue(coins);
             Assert.That(text.GetType().GetProperty("text").GetValue(text), Is.EqualTo("60"));
 
             Call(shredder, "SetFinalPieceInvite", false);
             yield return Wait(.5f);
-            Assert.That(glow.enabled, Is.False, "The invite glow did not fade out.");
+            Assert.That(wheel.sharedMaterial.name, Is.Not.EqualTo("ShredderWheelHighlight"), "The wheels kept the highlight.");
         }
 
         private static IEnumerator LoadLevel(int levelIndex)
