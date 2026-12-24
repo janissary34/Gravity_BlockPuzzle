@@ -1127,20 +1127,27 @@ namespace GravityPuzzle
                 return;
 
             IReadOnlyList<DetachedJointPartner> detached = board.DetachedJointPartners;
+            leavingPartnerRides.RecordDetached(detached);
             for (int index = 0; index < detached.Count; index++)
             {
                 DetachedJointPartner partner = detached[index];
                 PuzzlePiece rider = FindActivePiece(partner.RiderId);
-                // A partner that left in the same resolve plays its own exit.
-                if (rider == null || pendingVisualMapExits.ContainsKey(rider))
+                PuzzlePiece leader = FindActivePiece(partner.LeaderId);
+                if (rider == null || leader == null)
                     continue;
 
+                BlockShredder.Instance?.KeepPartnersTogether(
+                    leader,
+                    rider,
+                    new Vector2(partner.OffsetFromLeader.X, partner.OffsetFromLeader.Y) /
+                    Mathf.Max(1, level.subdivisions));
                 leavingPartnerRides.TryStart(
                     board,
                     level,
                     rider,
-                    FindActivePiece(partner.LeaderId),
-                    partner.FineRowsAboveLeader);
+                    leader,
+                    partner.OffsetFromLeader.Y,
+                    pendingVisualMapExits.ContainsKey(rider));
             }
         }
 

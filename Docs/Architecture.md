@@ -125,6 +125,11 @@ above the leaving body. It may be drawn below its committed cells, but only as f
 partner cannot drop further, when it left the map too and the cutter feeds the leaving
 member, or when a drag, Hammer or Rocket takes the partner.
 
+Below the board `BlockShredder` takes over: `OffBoardPartnerBonds` holds the same broken
+joints, and the freefall speed of a member is capped so it never passes its joint distance
+to a member the cutter is feeding, or to one falling ahead of it. Without that cap a member
+beside the fed one overtakes it, because the feed is far slower than the fall.
+
 `PieceModel` is the sole gameplay lifecycle authority. `PuzzlePiece` is the sole
 Unity-side writer of normal-piece Rigidbody2D, collider, material, and layer
 profiles, applying a full profile only after that lifecycle changes. `Grid` is

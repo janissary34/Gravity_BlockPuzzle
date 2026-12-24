@@ -8,20 +8,20 @@ namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
     /// A joint a map exit just broke: the member that stays was held to the leaving one
-    /// at this fixed vertical distance.
+    /// at this fixed distance, in fine cells.
     /// </summary>
     public readonly struct DetachedJointPartner
     {
-        public DetachedJointPartner(int leaderId, int riderId, int fineRowsAboveLeader)
+        public DetachedJointPartner(int leaderId, int riderId, GridCoordinate offsetFromLeader)
         {
             LeaderId = leaderId;
             RiderId = riderId;
-            FineRowsAboveLeader = fineRowsAboveLeader;
+            OffsetFromLeader = offsetFromLeader;
         }
 
         public int LeaderId { get; }
         public int RiderId { get; }
-        public int FineRowsAboveLeader { get; }
+        public GridCoordinate OffsetFromLeader { get; }
     }
 
     public enum LeavingPartnerRideStep
@@ -57,6 +57,9 @@ namespace GravityPuzzle.Presentation.Views
         private readonly LeavingPartnerDropPlanner planner = new LeavingPartnerDropPlanner();
         private readonly List<PuzzlePiece> groupPieces = new List<PuzzlePiece>(8);
         private readonly List<PieceModel> groupModels = new List<PieceModel>(8);
+        // The joints broken since the first running ride started.
+        private readonly List<DetachedJointPartner> formerPartners = new List<DetachedJointPartner>(8);
+        private readonly List<int> leaverIds = new List<int>(4);
 
         public int Count => rides.Count;
 
@@ -84,21 +87,36 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
-        /// Starts the ride when the leaving member is all that holds the rider up. A ride
-        /// already running moves over to the new leader, and goes on if this one fails.
+        /// Takes the joints one resolve broke, before any ride of that resolve starts: a rider
+        /// may rest on members that left with its leader.
+        /// </summary>
+        public void RecordDetached(IReadOnlyList<DetachedJointPartner> detached)
+        {
+            if (rides.Count == 0)
+                formerPartners.Clear();
+            for (int index = 0; index < detached.Count; index++)
+                formerPartners.Add(detached[index]);
+        }
+
+        /// <summary>
+        /// Starts the ride when the rider leaves the map too, or when the leaving member is all
+        /// that holds it up. A ride already running moves over to the new leader, and goes on if
+        /// this one fails.
         /// </summary>
         public bool TryStart(
             PrototypeBoard board,
             GravityLevelDefinition level,
             PuzzlePiece rider,
             PuzzlePiece leader,
-            int fineRowsAboveLeader)
+            int fineRowsAboveLeader,
+            bool isRiderExitPending)
         {
             if (board == null || level == null || rider == null || leader == null)
                 return false;
 
-            if (!TryPlanDrop(board, rider, leader.SourcePieceId, out int extraRows, out bool leavesMap) ||
-                (extraRows == 0 && !leavesMap))
+            if (!isRiderExitPending &&
+                (!TryPlanDrop(board, rider, out int extraRows, out bool leavesMap) ||
+                 (extraRows == 0 && !leavesMap)))
             {
                 return false;
             }
@@ -130,6 +148,7 @@ namespace GravityPuzzle.Presentation.Views
         public void Clear()
         {
             rides.Clear();
+            formerPartners.Clear();
         }
 
         /// <param name="committedY">World Y of the rider's committed cells.</param>
@@ -170,7 +189,7 @@ namespace GravityPuzzle.Presentation.Views
             bool canDropFurther = true;
             if (!isRiderExitPending)
             {
-                if (!TryPlanDrop(board, rider, ride.LeaderId, out int extraRows, out bool leavesMap))
+                if (!TryPlanDrop(board, rider, out int extraRows, out bool leavesMap))
                     return LeavingPartnerRideStep.Dropped;
 
                 canDropFurther = leavesMap || extraRows > 0;
@@ -182,7 +201,8 @@ namespace GravityPuzzle.Presentation.Views
             if (leader.PhysicsProfile == PiecePhysicsProfile.Grid)
                 return LeavingPartnerRideStep.Riding;
 
-            // Once the cutter feeds the leader, a rider that may leave has its own way down.
+            // Once the cutter feeds the leader, a rider that may leave comes down through the
+            // shredder's own fall, which keeps it at its joint distance (OffBoardPartnerBonds).
             bool isRiderReleased = isRiderExitPending && leader.PhysicsProfile == PiecePhysicsProfile.Shredding;
             return isRiderReleased || !canDropFurther
                 ? LeavingPartnerRideStep.Finished
@@ -211,7 +231,6 @@ namespace GravityPuzzle.Presentation.Views
         private bool TryPlanDrop(
             PrototypeBoard board,
             PuzzlePiece rider,
-            int leaderId,
             out int extraRows,
             out bool leavesMap)
         {
@@ -230,16 +249,42 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             groupPieces.Clear();
+            CollectLeavers(board, rider.SourcePieceId);
             planner.Plan(
                 snapshot.Grid,
                 board,
                 riderModel,
                 groupModels,
-                leaderId,
+                leaverIds,
                 out extraRows,
                 out leavesMap);
             groupModels.Clear();
             return true;
+        }
+
+        // The rider's own leaders, and the members those leaders held that left as well: a member
+        // joined to the rider only through its leader has no broken joint of its own with it.
+        private void CollectLeavers(PrototypeBoard board, int riderId)
+        {
+            leaverIds.Clear();
+            for (int index = 0; index < formerPartners.Count; index++)
+            {
+                if (formerPartners[index].RiderId == riderId)
+                    leaverIds.Add(formerPartners[index].LeaderId);
+            }
+
+            int leaderCount = leaverIds.Count;
+            for (int index = 0; index < formerPartners.Count; index++)
+            {
+                DetachedJointPartner partner = formerPartners[index];
+                if (partner.RiderId != riderId &&
+                    leaverIds.IndexOf(partner.LeaderId, 0, leaderCount) >= 0 &&
+                    board.BoardSnapshot.TryGetPiece(partner.RiderId, out PieceModel member) &&
+                    !member.IsOnBoard)
+                {
+                    leaverIds.Add(partner.RiderId);
+                }
+            }
         }
 
         private int IndexOf(PuzzlePiece rider)

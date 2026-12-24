@@ -815,5 +815,94 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(worstGap, Is.LessThan(0.02f), $"The joined members were drawn apart: {worstPose}");
             Assert.That(upperLeft, Is.True, "The partner must still follow through the shredder on its own.");
         }
+
+        // Level 9: a tall member with partners beside it. Each one has a free way down, so
+        // nothing but the joint keeps it from overtaking the member the cutter feeds slowly.
+        [UnityTest]
+        public IEnumerator CombinedBlock_SideBySide_StaysTogetherWhileTheCutterFeedsIt(
+            [Values(0, 8)] int startRow,
+            [Values(false, true)] bool hasLowerPartner)
+        {
+            var sim = CreateMinimalSimulation(4, 8, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 32);
+            var members = new List<(object model, object piece)>
+            {
+                CreateSimulatedBlock(50, 0, startRow, 4, 12, sim.level, sim.tweenConfig),
+                CreateSimulatedBlock(51, 4, startRow + 8, 8, 4, sim.level, sim.tweenConfig),
+            };
+            if (hasLowerPartner)
+                members.Add(CreateSimulatedBlock(52, 4, startRow, 4, 4, sim.level, sim.tweenConfig));
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            for (int index = 0; index < members.Count; index++)
+            {
+                Assert.That((bool)tryPlace.Invoke(grid, new[] { members[index].model }), Is.True);
+                modelList.Add(members[index].model);
+            }
+
+            IList issueList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
+            Array joints = Array.CreateInstance(JointStructType, members.Count - 1);
+            int[] ids = new int[members.Count];
+            ids[0] = 50;
+            for (int index = 1; index < members.Count; index++)
+            {
+                ids[index] = 50 + index;
+                joints.SetValue(Activator.CreateInstance(JointStructType, index, 50, ids[index], Coord(0, 0), Coord(0, 0)), index - 1);
+            }
+            JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { ids, joints });
+
+            Component tall = (Component)members[0].piece;
+            float[] offsets = new float[members.Count];
+            for (int index = 1; index < members.Count; index++)
+                offsets[index] = ((Component)members[index].piece).transform.position.y - tall.transform.position.y;
+
+            float worstGap = 0f;
+            int samplesAtCutter = 0;
+            string worstPose = string.Empty;
+            RenderedPoseProbe probe = Track(new GameObject("Probe")).AddComponent<RenderedPoseProbe>();
+            probe.Sampled = () =>
+            {
+                if (!tall.gameObject.activeInHierarchy)
+                    return;
+
+                string tallProfile = GetProp(tall, "PhysicsProfile").ToString();
+                for (int index = 1; index < members.Count; index++)
+                {
+                    Component partner = (Component)members[index].piece;
+                    if (!partner.gameObject.activeInHierarchy)
+                        continue;
+
+                    if (tallProfile == "Shredding")
+                        samplesAtCutter++;
+                    float gap = Mathf.Abs(partner.transform.position.y - tall.transform.position.y - offsets[index]);
+                    if (gap <= worstGap)
+                        continue;
+
+                    worstGap = gap;
+                    worstPose = $"tallY={tall.transform.position.y:F3} ({tallProfile}) partner{ids[index]}Y=" +
+                                $"{partner.transform.position.y:F3} ({GetProp(partner, "PhysicsProfile")})";
+                }
+            };
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+            float elapsed = 0f;
+            while (elapsed < 8f && members.Exists(member => ((Component)member.piece).gameObject.activeInHierarchy))
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+
+            Assert.That(samplesAtCutter, Is.GreaterThan(5), "The pair was never seen together at the cutter.");
+            // One fixed step of feed: the freefall body is drawn interpolated, the fed one is not.
+            float feedStep = (float)ShredderConfigType.GetProperty("FeedSpeed").GetValue(sim.shredderConfig) * Time.fixedDeltaTime;
+            Assert.That(worstGap, Is.LessThan(feedStep + 0.01f), $"The joined members were drawn apart: {worstPose}");
+            Assert.That(members.Exists(member => ((Component)member.piece).gameObject.activeInHierarchy), Is.False,
+                "Every member must still be shredded.");
+        }
     }
 }

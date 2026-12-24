@@ -10,6 +10,8 @@ namespace GravityPuzzle.Tests.Editor
     public sealed class LeavingPartnerDropPlannerTests
     {
         private const int LeaderId = 1;
+        private const int SecondLeaverId = 5;
+        private static readonly int[] LeaverIds = { LeaderId, SecondLeaverId };
 
         [Test]
         public void RiderOverOpenLane_FollowsTheLeaderOffTheMap()
@@ -58,6 +60,18 @@ namespace GravityPuzzle.Tests.Editor
 
             Assert.That(extraRows, Is.EqualTo(2));
             Assert.That(leavesMap, Is.False);
+        }
+
+        [Test]
+        public void EveryFormerPartner_FreesItsCells()
+        {
+            GravityBoardGrid grid = CreateGridWithLeavingPiece();
+            Reserve(grid, SecondLeaverId, 4, 0, 4, 4);
+            PieceModel rider = Place(grid, 2, 0, 8, 8, 4);
+
+            Plan(grid, new Rules(), rider, out _, out bool leavesMap, rider);
+
+            Assert.That(leavesMap, Is.True);
         }
 
         [Test]
@@ -122,7 +136,7 @@ namespace GravityPuzzle.Tests.Editor
             params PieceModel[] group)
         {
             new LeavingPartnerDropPlanner().Plan(
-                grid, rules, rider, group, LeaderId, out extraRows, out leavesMap);
+                grid, rules, rider, group, LeaverIds, out extraRows, out leavesMap);
         }
 
         private sealed class Rules : IBoardRuleQueries

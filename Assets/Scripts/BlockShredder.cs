@@ -31,6 +31,8 @@ namespace GravityPuzzle
         // while keeping AlignShreddingFootprintToCutter snap-up negligible (~0.005u).
         private const float CutterSeamOvershootSpeedMargin = 0.25f;
         private const float FreefallLateralDriftEpsilon = 0.0005f;
+        // Feed steps a member can lag its fed partner by when the cutter takes it.
+        private const float MaxPartnerAlignSteps = 3f;
 
         private struct ActiveFeedEntry
         {
@@ -116,6 +118,7 @@ namespace GravityPuzzle
         private int activeFeedCount;
         private float nextParticleShredSoundTime;
         private readonly List<ExitHandoff> activeFreefallPieces = new List<ExitHandoff>();
+        private readonly OffBoardPartnerBonds partnerBonds = new OffBoardPartnerBonds();
 
         private sealed class ExitHandoff
         {
@@ -727,8 +730,79 @@ namespace GravityPuzzle
                     desiredSpeed = Mathf.Max(targetFeedSpeed, seamArrivalSpeed);
             }
 
+            desiredSpeed = LimitSpeedToJoinedPartners(piece, freefallIndex, desiredSpeed);
             body.velocity = new Vector2(0f, -desiredSpeed);
             body.angularVelocity = 0f;
+        }
+
+        // Presentation only: a former combined partner never overtakes the member it was joined to.
+        private float LimitSpeedToJoinedPartners(PuzzlePiece piece, int freefallIndex, float desiredSpeed)
+        {
+            for (int index = 0; index < partnerBonds.Count; index++)
+            {
+                if (!partnerBonds.TryGetJoinedY(index, piece, out PuzzlePiece other, out float joinedY))
+                    continue;
+
+                // A fed body already moved this step; a falling one moves after its velocity is set,
+                // so only those that come before this piece in the order can be followed.
+                float otherSpeed = 0f;
+                if (other.PhysicsProfile != PiecePhysicsProfile.Shredding)
+                {
+                    if (!IsFreefallBefore(other, freefallIndex) || other.Body == null)
+                        continue;
+
+                    otherSpeed = -other.Body.velocity.y;
+                }
+
+                float distanceToJoined = piece.transform.position.y - joinedY;
+                desiredSpeed = Mathf.Min(
+                    desiredSpeed,
+                    Mathf.Max(0f, otherSpeed + distanceToJoined / Time.fixedDeltaTime));
+            }
+
+            return desiredSpeed;
+        }
+
+        // Presentation only: the seam alignment lifts a captured member by its last fall step.
+        // Joined to one already being fed, it keeps its distance to that one instead.
+        private void AlignToFedPartner(PuzzlePiece piece, float feedSpeed)
+        {
+            float maxCorrection = feedSpeed * Time.fixedDeltaTime * MaxPartnerAlignSteps;
+            for (int index = 0; index < partnerBonds.Count; index++)
+            {
+                if (!partnerBonds.TryGetJoinedY(index, piece, out PuzzlePiece other, out float joinedY) ||
+                    other.PhysicsProfile != PiecePhysicsProfile.Shredding)
+                {
+                    continue;
+                }
+
+                float distanceToJoined = piece.transform.position.y - joinedY;
+                if (distanceToJoined <= 0f || distanceToJoined > maxCorrection)
+                    continue;
+
+                piece.MoveShreddingPresentation(distanceToJoined);
+                return;
+            }
+        }
+
+        private bool IsFreefallBefore(PuzzlePiece piece, int freefallIndex)
+        {
+            for (int index = 0; index < freefallIndex; index++)
+            {
+                if (activeFreefallPieces[index].Piece == piece)
+                    return piece.IsInOpenFreefall;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Presentation only: keeps two members of a combined block together below the board
+        /// after the map exit broke their joint.
+        /// </summary>
+        public void KeepPartnersTogether(PuzzlePiece leader, PuzzlePiece partner, Vector2 partnerOffset)
+        {
+            partnerBonds.Add(leader, partner, partnerOffset);
         }
 
         /// <summary>
@@ -851,6 +925,7 @@ namespace GravityPuzzle
 
             // Joints already broke at map exit in the simulation core.
             float feedSpeed = shredderConfig.FeedSpeed > 0f ? shredderConfig.FeedSpeed : 3.8f;
+            AlignToFedPartner(piece, feedSpeed);
             EnsureActiveFeedEntry(piece, cutterSeamY, feedSpeed);
             UpdateMaxActiveOffBoardTopY();
             PuzzleDragController.WakeUpGravity();
@@ -878,6 +953,7 @@ namespace GravityPuzzle
             activeShredSoundCount = 0;
             activeFeedPieces.Clear();
             activeFreefallPieces.Clear();
+            partnerBonds.Clear();
             sortedFreefallBuffer.Clear();
             sortCellBoundsBuffer.Clear();
             queryOffBoardCellsBuffer.Clear();

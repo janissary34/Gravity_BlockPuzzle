@@ -2433,12 +2433,12 @@ namespace GravityPuzzle
                     continue;
                 }
 
-                int leaderPivotY = leavingPiece.Anchor.Y - leavingPiece.PivotOffset.Y;
-                int partnerPivotY = partner.Anchor.Y - partner.PivotOffset.Y;
                 detachedJointPartners.Add(new DetachedJointPartner(
                     leavingPiece.Id,
                     partnerId,
-                    partnerPivotY - leaderPivotY));
+                    new GridCoordinate(
+                        partner.Anchor.X - partner.PivotOffset.X - (leavingPiece.Anchor.X - leavingPiece.PivotOffset.X),
+                        partner.Anchor.Y - partner.PivotOffset.Y - (leavingPiece.Anchor.Y - leavingPiece.PivotOffset.Y))));
             }
 
             detachingGroupIds.Clear();

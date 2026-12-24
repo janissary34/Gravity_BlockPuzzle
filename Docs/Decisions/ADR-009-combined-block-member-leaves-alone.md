@@ -33,5 +33,8 @@ shredded. The partner stays.
   ride ends (amended 2026-12-23, `LeavingPartnerRidePresenter`). Before, it waited
   for each freed row, so the pair visibly split and met again at the cutter. The
   rules above are unchanged.
+* Members that both left keep their distance while the cutter feeds one of them
+  (amended 2026-12-24, `OffBoardPartnerBonds`), so a member beside a taller one is
+  shredded slightly later than its own free fall would allow.
 * Freefall pieces never carry gameplay joints; only the spring view travels to
   the cutter line.

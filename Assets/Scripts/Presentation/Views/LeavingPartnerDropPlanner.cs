@@ -17,6 +17,7 @@ namespace GravityPuzzle.Presentation.Views
         private readonly List<int> vacatingIds = new List<int>(8);
 
         /// <param name="group">The rider's current joint group, the rider included.</param>
+        /// <param name="leaverIds">Former partners of the rider that already left the map.</param>
         /// <param name="extraRows">Fine rows the rider can still drop below its committed anchor.</param>
         /// <param name="leavesMap">True when the rider will follow the leaving member off the map.</param>
         public void Plan(
@@ -24,7 +25,7 @@ namespace GravityPuzzle.Presentation.Views
             IBoardRuleQueries rules,
             PieceModel rider,
             IReadOnlyList<PieceModel> group,
-            int leaderId,
+            IReadOnlyList<int> leaverIds,
             out int extraRows,
             out bool leavesMap)
         {
@@ -44,7 +45,8 @@ namespace GravityPuzzle.Presentation.Views
                 remaining.Add(member);
             }
 
-            vacatingIds.Add(leaderId);
+            for (int index = 0; index < leaverIds.Count; index++)
+                vacatingIds.Add(leaverIds[index]);
             // Members leave one by one (ADR-009); each one that does frees its cells for the rest.
             while (remaining.Count > 0)
             {
