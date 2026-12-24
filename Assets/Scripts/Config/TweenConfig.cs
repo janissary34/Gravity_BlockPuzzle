@@ -178,6 +178,9 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float keepOnPlayingSlideDuration = .42f;
         [Min(0f)] [SerializeField] private float keepOnPlayingTopOffset = 1200f;
         [SerializeField] private Ease keepOnPlayingSlideEase = Ease.OutCubic;
+        [Tooltip("Seconds a panel takes to shrink away when it closes back to the board. 0 closes it at once.")]
+        [Min(0f)] [SerializeField] private float modalPanelExitDuration = .18f;
+        [SerializeField] private Ease modalPanelExitEase = Ease.InBack;
 
         [Header("Timer Freeze Presentation")]
         [Min(0f)] [SerializeField] private float timerCenterPauseDuration = 1f;
@@ -207,6 +210,38 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float timerUrgencyTextPulseWaitDuration = .5f;
         [Min(1f)] [SerializeField] private float timerUrgencyTextPulseScale = 1.1f;
         [SerializeField] private Ease timerUrgencyTextPulseEase = Ease.InOutSine;
+
+        [Header("Time Expired Moment")]
+        [Tooltip("Seconds between the timer reaching zero and the continue panel, while the wheels stop and the board darkens.")]
+        [Min(0f)] [SerializeField] private float timeExpiredHoldSeconds = .9f;
+        [Tooltip("Seconds the shredder wheels take to run down.")]
+        [Min(.01f)] [SerializeField] private float timeExpiredWheelStopSeconds = .7f;
+        [Range(0f, 1f)] [SerializeField] private float timeExpiredBoardDimAlpha = .4f;
+        [Min(.01f)] [SerializeField] private float timeExpiredBoardDimSeconds = .5f;
+
+        [Header("Added Time Presentation")]
+        [Tooltip("Delay before the counter rolls up, so the closing panel is out of the way.")]
+        [Min(0f)] [SerializeField] private float addedTimeDelay = .15f;
+        [Min(.01f)] [SerializeField] private float addedTimeRollDuration = .8f;
+        [Tooltip("Where the '+60' label starts, relative to the timer text (canvas units).")]
+        [SerializeField] private Vector2 addedTimeLabelStartOffset = new Vector2(0f, -120f);
+        [SerializeField] private Color addedTimeLabelColor = new Color(.2f, .85f, .3f, 1f);
+        [Min(1f)] [SerializeField] private float addedTimeTextPunchScale = 1.25f;
+
+        [Header("Booster Count Presentation")]
+        [Tooltip("Extra scale of the punch the booster count plays when it changes.")]
+        [Min(0f)] [SerializeField] private float boosterCountPunchScale = .45f;
+        [Min(.01f)] [SerializeField] private float boosterCountPunchDuration = .3f;
+
+        [Header("Difficulty Tag Presentation")]
+        [Tooltip("Delay after the level is built, so the loading circle has opened.")]
+        [Min(0f)] [SerializeField] private float difficultyTagDelay = .55f;
+        [Min(.01f)] [SerializeField] private float difficultyTagPopDuration = .4f;
+        [SerializeField] private Ease difficultyTagPopEase = Ease.OutBack;
+        [Tooltip("UI material that draws the light sweep across the tag. No sweep when empty.")]
+        [SerializeField] private Material difficultyTagShineMaterial;
+        [Min(.01f)] [SerializeField] private float difficultyTagShineDuration = .55f;
+        [Range(0f, 1f)] [SerializeField] private float difficultyTagShineStrength = .75f;
 
         [Header("Level Entrance Presentation")]
         [Tooltip("Delay step (seconds) between consecutive bottom-to-top pieces when a level opens.")]
@@ -416,6 +451,25 @@ namespace GravityPuzzle.Config
         public float ModalPanelRevealStartScale => modalPanelRevealStartScale;
         public Ease ModalPanelRevealEase => modalPanelRevealEase;
         public float ModalPanelSequenceDelay => modalPanelSequenceDelay;
+        public float ModalPanelExitDuration => Mathf.Max(0f, modalPanelExitDuration);
+        public Ease ModalPanelExitEase => modalPanelExitEase;
+        public float TimeExpiredHoldSeconds => Mathf.Max(0f, timeExpiredHoldSeconds);
+        public float TimeExpiredWheelStopSeconds => Mathf.Max(.01f, timeExpiredWheelStopSeconds);
+        public float TimeExpiredBoardDimAlpha => Mathf.Clamp01(timeExpiredBoardDimAlpha);
+        public float TimeExpiredBoardDimSeconds => Mathf.Max(.01f, timeExpiredBoardDimSeconds);
+        public float AddedTimeDelay => Mathf.Max(0f, addedTimeDelay);
+        public float AddedTimeRollDuration => Mathf.Max(.01f, addedTimeRollDuration);
+        public Vector2 AddedTimeLabelStartOffset => addedTimeLabelStartOffset;
+        public Color AddedTimeLabelColor => addedTimeLabelColor;
+        public float AddedTimeTextPunchScale => Mathf.Max(1f, addedTimeTextPunchScale);
+        public float BoosterCountPunchScale => Mathf.Max(0f, boosterCountPunchScale);
+        public float BoosterCountPunchDuration => Mathf.Max(.01f, boosterCountPunchDuration);
+        public float DifficultyTagDelay => Mathf.Max(0f, difficultyTagDelay);
+        public float DifficultyTagPopDuration => Mathf.Max(.01f, difficultyTagPopDuration);
+        public Ease DifficultyTagPopEase => difficultyTagPopEase;
+        public Material DifficultyTagShineMaterial => difficultyTagShineMaterial;
+        public float DifficultyTagShineDuration => Mathf.Max(.01f, difficultyTagShineDuration);
+        public float DifficultyTagShineStrength => Mathf.Clamp01(difficultyTagShineStrength);
         public float KeepOnPlayingSlideDuration => keepOnPlayingSlideDuration;
         public float KeepOnPlayingTopOffset => keepOnPlayingTopOffset;
         public Ease KeepOnPlayingSlideEase => keepOnPlayingSlideEase;

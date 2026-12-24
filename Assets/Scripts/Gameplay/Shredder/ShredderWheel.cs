@@ -19,6 +19,8 @@ namespace GravityPuzzle
         private bool isContactVibrating;
         // Presentation of a frozen shredder section: no rotation, no tremor.
         private bool isFrozen;
+        private bool isStopped;
+        private float stopDeceleration;
         private Color frozenTint = Color.white;
         private Color[] authoredColors;
         private Material[] authoredMaterials;
@@ -109,6 +111,13 @@ namespace GravityPuzzle
                 transform.position = basePosition;
                 transform.localScale = initialLocalScale;
             }
+        }
+
+        /// <summary>Runs the wheel down to a standstill, or lets it spin up again.</summary>
+        public void SetStopped(bool stopped, float duration = 0f)
+        {
+            isStopped = stopped;
+            stopDeceleration = currentSpeed / Mathf.Max(.01f, duration);
         }
 
         /// <summary>
@@ -222,7 +231,9 @@ namespace GravityPuzzle
                 return;
 
             float targetSpeed = isShredding ? shredSpeed * shredSpeedMultiplier : idleSpeed;
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, 1200f * Time.deltaTime);
+            currentSpeed = isStopped
+                ? Mathf.MoveTowards(currentSpeed, 0f, stopDeceleration * Time.deltaTime)
+                : Mathf.MoveTowards(currentSpeed, targetSpeed, 1200f * Time.deltaTime);
 
             transform.Rotate(0f, 0f, currentSpeed * baseDirection * Time.deltaTime);
 
@@ -246,6 +257,7 @@ namespace GravityPuzzle
         private void ResetFrozenState()
         {
             isFrozen = false;
+            isStopped = false;
             frozenTint = Color.white;
             ApplyFrozenTint();
             SetHighlightMaterial(null);

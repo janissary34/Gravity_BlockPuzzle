@@ -54,6 +54,7 @@ namespace GravityPuzzle
 
         [SerializeField, Tooltip("Owns timer-booster tween timing and easing.")]
         private TweenConfig tweenConfig;
+        internal TweenConfig TweenConfig => tweenConfig;
 
         [Header("Visual Effects (VFX)")]
         [Tooltip("Scene-authored blue particle explosion triggered when the clock arrives at timer_txt. Assign an active-scene instance, not a prefab asset.")]

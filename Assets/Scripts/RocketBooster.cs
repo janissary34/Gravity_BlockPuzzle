@@ -58,6 +58,7 @@ namespace GravityPuzzle
         [Tooltip("Optional authored rocket visual prefab. Add BoosterVisualView to its root to enable pooled presentation.")]
         [SerializeField] private GameObject rocketVisualPrefab;
         [SerializeField] private TweenConfig tweenConfig;
+        internal TweenConfig TweenConfig => tweenConfig;
         [SerializeField, Tooltip("Gameplay camera used for rocket presentation. Defaults to the camera supplied by Runtime Piece Factory Bootstrap.")]
         private Camera gameplayCamera;
 

@@ -1,6 +1,7 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
 using GravityPuzzle.Infrastructure.Services;
+using GravityPuzzle.Presentation.Views;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -131,6 +132,10 @@ namespace GravityPuzzle
         private Button timerExpiryConfirmCloseButton;
         private int uiCoinOriginalSiblingIndex = -1;
         private bool uiCoinRaised;
+        private PanelEntrancePresentation keepOnPlayingMotion;
+        private PanelEntrancePresentation timerExpiryConfirmationMotion;
+        private PanelEntrancePresentation retryConfirmationMotion;
+        private AddedTimePresentation addedTime;
         private PrototypeBoard retryConfirmationPausedBoard;
         private PrototypeBoard retryConfirmationIdleHintPausedBoard;
 
@@ -155,10 +160,16 @@ namespace GravityPuzzle
                 failPopupPanel.SetActive(false);
 
             if (keepOnPlayingPanel != null)
+            {
                 keepOnPlayingPanel.SetActive(false);
+                keepOnPlayingMotion = keepOnPlayingPanel.GetComponent<PanelEntrancePresentation>();
+            }
 
             if (timerExpiryConfirmationPanel != null)
+            {
                 timerExpiryConfirmationPanel.SetActive(false);
+                timerExpiryConfirmationMotion = timerExpiryConfirmationPanel.GetComponent<PanelEntrancePresentation>();
+            }
 
             if (timerUrgencyFrame != null && timerUrgencyCanvasGroup == null)
                 timerUrgencyCanvasGroup = timerUrgencyFrame.GetComponent<CanvasGroup>();
@@ -170,13 +181,18 @@ namespace GravityPuzzle
             {
                 timerTextRect = timerText.rectTransform;
                 timerTextInitialScale = timerTextRect.localScale;
+                if (timerUrgencyTweenConfig != null)
+                    addedTime = new AddedTimePresentation(timerText, timerUrgencyTweenConfig);
             }
 
             timerUrgencyFrameVisible = true;
             SetTimerUrgencyFrameVisible(false);
 
             if (retryConfirmationPanel != null)
+            {
                 retryConfirmationPanel.SetActive(false);
+                retryConfirmationMotion = retryConfirmationPanel.GetComponent<PanelEntrancePresentation>();
+            }
         }
 
         private void OnEnable()
@@ -197,6 +213,7 @@ namespace GravityPuzzle
             timerTextUrgencyPulseTween?.Kill();
             timerTextUrgencyPulseTween = null;
             timerTextUrgencyPulseVisible = false;
+            addedTime?.Stop();
             BindBoard(null);
 
             if (Active == this)
@@ -269,8 +286,10 @@ namespace GravityPuzzle
             if (!timerVisible)
                 return;
 
-            UpdateTimerDisplay(board.TimeRemaining);
-            UpdateTimerSlider(board.TimeRemaining);
+            // While added seconds roll in, the HUD trails the real time.
+            float shownTime = Mathf.Max(0f, board.TimeRemaining - (addedTime != null ? addedTime.SecondsNotShown : 0f));
+            UpdateTimerDisplay(shownTime);
+            UpdateTimerSlider(shownTime);
         }
 
         private void BindBoard(PrototypeBoard nextBoard)
@@ -890,12 +909,17 @@ namespace GravityPuzzle
             SetTimerUrgencyFrameVisible(false);
             SetTimerTextUrgencyPulseVisible(false);
             RestoreUiCoinSiblingOrder();
+            ClosePanel(keepOnPlayingPanel, keepOnPlayingMotion);
+            ClosePanel(timerExpiryConfirmationPanel, timerExpiryConfirmationMotion);
+            addedTime?.Play(currentContinueTimeSeconds);
+        }
 
-            if (keepOnPlayingPanel != null)
-                keepOnPlayingPanel.SetActive(false);
-
-            if (timerExpiryConfirmationPanel != null)
-                timerExpiryConfirmationPanel.SetActive(false);
+        private static void ClosePanel(GameObject panel, PanelEntrancePresentation motion)
+        {
+            if (motion != null)
+                motion.Close();
+            else if (panel != null)
+                panel.SetActive(false);
         }
 
         /// <summary>
@@ -931,9 +955,8 @@ namespace GravityPuzzle
             lastDisplayedSecond = -1;
             SetTimerUrgencyFrameVisible(false);
             SetTimerTextUrgencyPulseVisible(false);
-
-            if (keepOnPlayingPanel != null)
-                keepOnPlayingPanel.SetActive(false);
+            ClosePanel(keepOnPlayingPanel, keepOnPlayingMotion);
+            addedTime?.Play(currentContinueTimeSeconds);
         }
 
         private void OnKeepOnPlayingClosed()
@@ -982,7 +1005,10 @@ namespace GravityPuzzle
                 if (retryChild != null)
                     retryChild.gameObject.SetActive(true);
 
-                retryConfirmationPanel.SetActive(true);
+                if (retryConfirmationMotion != null)
+                    retryConfirmationMotion.Open();
+                else
+                    retryConfirmationPanel.SetActive(true);
                 PauseTimerForRetryConfirmation();
             }
         }
@@ -990,9 +1016,7 @@ namespace GravityPuzzle
         public void CloseRetryConfirmation()
         {
             ResumeTimerForRetryConfirmation();
-
-            if (retryConfirmationPanel != null)
-                retryConfirmationPanel.SetActive(false);
+            ClosePanel(retryConfirmationPanel, retryConfirmationMotion);
         }
 
         // Hook this up to your "Retry" button's OnClick event in the inspector

@@ -24,6 +24,7 @@ namespace GravityPuzzle
         private PrototypeBoard pausedBoard;
         private PrototypeBoard idleHintPausedBoard;
         private SettingsPopupView settingsPopupView;
+        private PanelEntrancePresentation settingsPanelMotion;
 
         private void Awake()
         {
@@ -37,6 +38,7 @@ namespace GravityPuzzle
             {
                 settingsPanel.SetActive(false);
                 settingsPopupView = settingsPanel.GetComponent<SettingsPopupView>();
+                settingsPanelMotion = settingsPanel.GetComponent<PanelEntrancePresentation>();
             }
 
             BindListeners();
@@ -163,13 +165,19 @@ namespace GravityPuzzle
 
             if (visible)
             {
-                settingsPanel.SetActive(true);
+                if (settingsPanelMotion != null)
+                    settingsPanelMotion.Open();
+                else
+                    settingsPanel.SetActive(true);
                 PauseTimer();
                 return;
             }
 
             ResumeTimer();
-            settingsPanel.SetActive(false);
+            if (settingsPanelMotion != null)
+                settingsPanelMotion.Close();
+            else
+                settingsPanel.SetActive(false);
         }
 
         private void PauseTimer()

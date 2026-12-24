@@ -112,6 +112,7 @@ namespace GravityPuzzle.Presentation.Views
         private BoosterRewardType? lastAppliedSelectionGlow;
         private Mode activeTargetingMode;
         private bool isTargetingVisible;
+        private bool isBoardDimHeld;
         private PuzzlePiece hoveredPiece;
         private HammerTargetCellOutlineView hoveredOutline;
         private Tween dimFadeTween;
@@ -517,6 +518,38 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
+        /// <summary>
+        /// Darkens the board without targeting (time expired), or clears that dim.
+        /// Targeting that is already open keeps its own dimmer.
+        /// </summary>
+        public void SetBoardDim(bool active, float alpha, float duration)
+        {
+            if (isBoardDimHeld == active || boardDimBackdrop == null || boardDimRenderer == null)
+                return;
+
+            isBoardDimHeld = active;
+            if (isTargetingVisible)
+                return;
+
+            KillDimFadeTween(restoreAlpha: false);
+            if (active)
+            {
+                Color color = boardDimRenderer.color;
+                color.a = boardDimBackdrop.activeSelf ? color.a : 0f;
+                boardDimRenderer.color = color;
+                boardDimBackdrop.SetActive(true);
+            }
+
+            Tween fade = boardDimRenderer
+                .DOFade(active ? alpha : 0f, duration)
+                .SetEase(Ease.OutQuad)
+                .SetLink(boardDimBackdrop, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+            if (!active)
+                fade.OnComplete(dimFadeOutCompletedCallback);
+            dimFadeTween = fade;
+        }
+
         private void SetVisible(bool visible)
         {
             if (visible)
@@ -536,7 +569,11 @@ namespace GravityPuzzle.Presentation.Views
                 targetingUi.SetActive(false);
 
             float fadeDuration = tweenConfig != null ? tweenConfig.BoosterDimFadeOutDuration : .14f;
-            if (boardDimBackdrop != null && boardDimBackdrop.activeSelf && boardDimRenderer != null && fadeDuration > 0f)
+            if (isBoardDimHeld)
+            {
+                // The time-expired dim outlives targeting that closes meanwhile.
+            }
+            else if (boardDimBackdrop != null && boardDimBackdrop.activeSelf && boardDimRenderer != null && fadeDuration > 0f)
             {
                 KillDimFadeTween(restoreAlpha: false);
                 dimFadeTween = boardDimRenderer

@@ -72,6 +72,10 @@ namespace GravityPuzzle
         private BoosterRewardType boosterType;
         private bool hasBoosterType;
         private int lastDispatchFrame = -1;
+        private TweenConfig countTweenConfig;
+        private Transform countTransform;
+        private Vector3 countRestingScale;
+        private Tween countPunchTween;
 
         public int RemainingCount
         {
@@ -238,6 +242,7 @@ namespace GravityPuzzle
             FindCountTextReferences();
             FindSelectionGlowReferences();
             FindLockReferences();
+            CacheCountPunch();
         }
 
         private void OnEnable()
@@ -283,6 +288,7 @@ namespace GravityPuzzle
             if (hasBoosterType)
                 BoosterInventoryRuntime.Current.CountChanged -= HandleInventoryCountChanged;
             SetIdleHintHighlighted(false);
+            StopCountPunch();
         }
 
         private void OnDestroy()
@@ -746,6 +752,47 @@ namespace GravityPuzzle
 
             UpdateCountUI();
             RefreshButtonState();
+            PunchCount();
+        }
+
+        private void CacheCountPunch()
+        {
+            if (rocketBooster != null)
+                countTweenConfig = rocketBooster.TweenConfig;
+            else if (hammerBooster != null)
+                countTweenConfig = hammerBooster.TweenConfig;
+            else if (timerBooster != null)
+                countTweenConfig = timerBooster.TweenConfig;
+
+            countTransform = countTmpText != null
+                ? countTmpText.transform
+                : countUiText != null ? countUiText.transform : null;
+            if (countTransform != null)
+                countRestingScale = countTransform.localScale;
+        }
+
+        private void PunchCount()
+        {
+            if (countTransform == null || countTweenConfig == null || !countTransform.gameObject.activeInHierarchy)
+                return;
+
+            StopCountPunch();
+            countPunchTween = countTransform
+                .DOPunchScale(
+                    countRestingScale * countTweenConfig.BoosterCountPunchScale,
+                    countTweenConfig.BoosterCountPunchDuration,
+                    vibrato: 1,
+                    elasticity: 0f)
+                .SetLink(countTransform.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private void StopCountPunch()
+        {
+            countPunchTween?.Kill();
+            countPunchTween = null;
+            if (countTransform != null && countTweenConfig != null)
+                countTransform.localScale = countRestingScale;
         }
 
         private bool TryResolveBoosterType(out BoosterRewardType resolvedType)

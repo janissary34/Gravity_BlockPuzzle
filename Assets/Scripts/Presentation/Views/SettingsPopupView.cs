@@ -38,6 +38,7 @@ namespace GravityPuzzle.Presentation.Views
         private bool soundEnabled;
         private bool musicEnabled;
         private bool vibrationEnabled;
+        private PanelEntrancePresentation panelMotion;
         private PrototypeBoard pausedBoard;
         private PrototypeBoard idleHintPausedBoard;
 
@@ -48,6 +49,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void Awake()
         {
+            panelMotion = GetComponent<PanelEntrancePresentation>();
             soundEnabled = SoundFeedbackRuntime.IsSoundEnabled;
             musicEnabled = SoundFeedbackRuntime.IsMusicEnabled;
             vibrationEnabled = HapticFeedbackRuntime.IsVibrationEnabled;
@@ -129,7 +131,10 @@ namespace GravityPuzzle.Presentation.Views
         private void Close()
         {
             Closed?.Invoke();
-            gameObject.SetActive(false);
+            if (panelMotion != null)
+                panelMotion.Close();
+            else
+                gameObject.SetActive(false);
         }
 
         private void ToggleSoundVisual()

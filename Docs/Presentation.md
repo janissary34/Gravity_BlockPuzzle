@@ -61,6 +61,22 @@ Content`. Those controls keep their authored scale while the modal enters. The
 Fullscreen Success Claim and x2 action buttons use this path so modal entry
 does not look like a button press or collapse their button artwork.
 
+Settings, the retry confirmation and the continue panels close to the board through
+`PanelEntrancePresentation.Close()`: buttons stop at once, the content shrinks and the
+backdrop fades, then the GameObject is disabled. Gameplay resumes without waiting for it.
+A panel that can reopen quickly must be shown with `Open()`, because `SetActive(true)` on a
+closing panel does nothing. Panels that swap into another panel still switch at once.
+
+## Time Expired, Added Time and HUD Accents
+
+* On timer expiry `PrototypeBoard` delays the result by `TweenConfig.TimeExpiredHoldSeconds`;
+  `TimeExpiredPresenter` only observes the board, runs the wheels down and holds the board
+  dimmer (`BoosterTargetingPresentation.SetBoardDim`), and undoes both when play continues.
+* `AddedTimePresentation` rolls bought seconds into the timer. The board owns the full time at
+  once; `LevelTimerUI` only shows it reduced by `SecondsNotShown` until the roll ends.
+* `DifficultyTagEntrance` pops the Hard / Very Hard tag after the loading circle opens and
+  sweeps one light over it (`UIShineSweep` material, assigned only during the sweep).
+
 ## Piece renderer ownership
 
 Every piece visual (part slot sprites, `Ice Presentation Slots`, counters, outline

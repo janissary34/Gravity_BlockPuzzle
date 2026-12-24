@@ -54,6 +54,7 @@ MonoBehaviour:
   timerFlyToTargetDuration: 0.5
   timerFlyToTargetEase: 5
   boosterVfxConfig: {fileID: 11400000, guid: 37e390ebe77543caafade3489bff858d, type: 2}
+  difficultyTagShineMaterial: {fileID: 2100000, guid: a91804ffa5e54c24a430b4e3fced5567, type: 2}
   hammerEntranceDuration: 0.35
   hammerEntranceMoveEase: 13
   hammerEntranceScaleEase: 6

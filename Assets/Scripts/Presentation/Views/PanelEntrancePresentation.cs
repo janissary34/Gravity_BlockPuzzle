@@ -1,11 +1,13 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// Plays one authored modal's entry motion when its owning panel is enabled.
+    /// Plays one authored modal's entry motion when its owning panel is enabled,
+    /// and its exit motion when the owner closes it through <see cref="Close"/>.
     /// It controls presentation only; panel visibility remains owned by gameplay UI.
     /// </summary>
     [DisallowMultipleComponent]
@@ -38,6 +40,12 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3[] revealedChildRestingLocalPositions;
         private Vector3[] sequentialContentRestingScales;
         private Tween entranceTween;
+        private Tween exitTween;
+        private Graphic rootGraphic;
+        private Graphic backdropGraphic;
+        private Button[] buttons;
+        private bool[] buttonWasEnabled;
+        private bool isClosing;
 
         private void Awake()
         {
@@ -53,6 +61,88 @@ namespace GravityPuzzle.Presentation.Views
             restingAnchoredPosition = panelRect.anchoredPosition;
             CacheRevealedChildren();
             CacheSequentialContentScales();
+            rootGraphic = GetComponent<Graphic>();
+            backdropGraphic = immediateBackdrop != null ? immediateBackdrop.GetComponent<Graphic>() : null;
+            buttons = GetComponentsInChildren<Button>(true);
+            buttonWasEnabled = new bool[buttons.Length];
+        }
+
+        /// <summary>Shows the panel; one that is still closing opens again.</summary>
+        public void Open()
+        {
+            if (isClosing)
+                gameObject.SetActive(false);
+            gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// Shrinks the panel away and then disables it. Its buttons stop at once,
+        /// so the owner may resume the game without waiting for the motion.
+        /// </summary>
+        public void Close()
+        {
+            if (isClosing)
+                return;
+
+            if (!isActiveAndEnabled || revealedChildren == null || tweenConfig == null ||
+                tweenConfig.ModalPanelExitDuration <= 0f)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            isClosing = true;
+            entranceTween?.Kill();
+            entranceTween = null;
+            StopPulseComponents();
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                if (buttons[index] == null)
+                    continue;
+
+                buttonWasEnabled[index] = buttons[index].enabled;
+                buttons[index].enabled = false;
+            }
+
+            float duration = tweenConfig.ModalPanelExitDuration;
+            Sequence sequence = DOTween.Sequence()
+                .SetUpdate(true)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true)
+                .Join(DOVirtual.Float(1f, 0f, duration, SetBackdropAlpha).SetEase(Ease.InQuad));
+            for (int index = 0; index < revealedChildren.Length; index++)
+            {
+                if (revealedChildren[index] != null)
+                    sequence.Join(revealedChildren[index]
+                        .DOScale(Vector3.zero, duration)
+                        .SetEase(tweenConfig.ModalPanelExitEase));
+            }
+
+            exitTween = sequence.OnComplete(() => gameObject.SetActive(false));
+        }
+
+        private void SetBackdropAlpha(float alpha)
+        {
+            if (rootGraphic != null)
+                rootGraphic.canvasRenderer.SetAlpha(alpha);
+            if (backdropGraphic != null)
+                backdropGraphic.canvasRenderer.SetAlpha(alpha);
+        }
+
+        private void FinishClosing()
+        {
+            exitTween?.Kill();
+            exitTween = null;
+            if (!isClosing)
+                return;
+
+            isClosing = false;
+            SetBackdropAlpha(1f);
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                if (buttons[index] != null)
+                    buttons[index].enabled = buttonWasEnabled[index];
+            }
         }
 
         private void OnEnable()
@@ -64,6 +154,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             entranceTween?.Kill();
             entranceTween = null;
+            FinishClosing();
             RestoreRestingTransform();
         }
 

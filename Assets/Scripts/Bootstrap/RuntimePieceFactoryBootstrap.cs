@@ -145,6 +145,7 @@ namespace GravityPuzzle.Bootstrap
         private AudioSource activeFreezeTimerSequenceAudioSource;
         private AmbientBackgroundParticles ambientParticles;
         private FinalPieceInvitePresenter finalPieceInvitePresenter;
+        private TimeExpiredPresenter timeExpiredPresenter;
         private int shownCoinAmount;
         private bool isReady;
 
@@ -358,6 +359,8 @@ namespace GravityPuzzle.Bootstrap
             GravityLevelRuntime.PlayerCoinAmountChanged -= HandlePlayerCoinAmountChanged;
             finalPieceInvitePresenter?.Dispose();
             finalPieceInvitePresenter = null;
+            timeExpiredPresenter?.Dispose();
+            timeExpiredPresenter = null;
             HapticFeedbackRuntime.StopAll();
             HammerTargetCellOutlineView.ReleaseDefaultOutlineMaterial();
             SoundFeedbackRuntime.Release(
@@ -579,7 +582,13 @@ namespace GravityPuzzle.Bootstrap
 
             if (prototypeBoard != null && BlockShredder.Instance != null)
                 finalPieceInvitePresenter = new FinalPieceInvitePresenter(prototypeBoard, BlockShredder.Instance);
+            TweenConfig tweenConfig = blockPiecePrefab.GetComponent<PieceGridFallView>().Config;
+            if (prototypeBoard != null)
+                timeExpiredPresenter = new TimeExpiredPresenter(
+                    prototypeBoard, BoosterTargetingPresentation.Active, tweenConfig);
             PrototypeBootstrap.StartForActiveScene();
+            if (difficultyTagRoot != null && difficultyTagRoot.activeInHierarchy)
+                new DifficultyTagEntrance(difficultyTagRoot, difficultyTagImage, tweenConfig).Play();
             ambientParticles?.Play(gameplayCamera);
         }
 

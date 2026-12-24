@@ -3574,7 +3574,11 @@ namespace GravityPuzzle
 
             if (outcome.ShouldFailLevel && outcome.FailureReason == BoardFailureReason.TimeExpired)
             {
-                FailLevel(wasTimerExpiry: true);
+                FailLevel(
+                    wasTimerExpiry: true,
+                    resultRevealDelay: cachedEntranceTweenConfig != null
+                        ? cachedEntranceTweenConfig.TimeExpiredHoldSeconds
+                        : 0f);
             }
         }
 

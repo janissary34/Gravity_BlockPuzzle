@@ -141,6 +141,54 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(wheel.sharedMaterial.name, Is.Not.EqualTo("ShredderWheelHighlight"), "The wheels kept the highlight.");
         }
 
+        [UnityTest]
+        public IEnumerator TimeExpiry_StopsTheWheels_AndContinuingRollsTheAddedTimeIn()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            object timerUi = GameType("LevelTimerUI").GetProperty("Active", Any).GetValue(null);
+            var wheel = (Component)((IList)GameType("ShredderWheel").GetProperty("ActiveWheels", Any).GetValue(null))[0];
+            var continuePanel = (GameObject)timerUi.GetType().GetField("keepOnPlayingPanel", Any).GetValue(timerUi);
+            FieldInfo wheelSpeed = wheel.GetType().GetField("currentSpeed", Any);
+
+            Call(board, "FailLevel", true, .9f);
+            yield return Wait(.3f);
+            Assert.That(continuePanel.activeSelf, Is.False, "The continue panel did not wait.");
+            yield return Wait(1f);
+            Assert.That(wheelSpeed.GetValue(wheel), Is.EqualTo(0f));
+            Assert.That(continuePanel.activeSelf, Is.True);
+
+            BoardType.GetProperty("TimeRemaining", Any).SetValue(board, 0f);
+            Call(timerUi, "OnLiveAddsClicked");
+            object addedTime = timerUi.GetType().GetField("addedTime", Any).GetValue(timerUi);
+            PropertyInfo notShown = addedTime.GetType().GetProperty("SecondsNotShown");
+            Assert.That(notShown.GetValue(addedTime), Is.GreaterThan(0f));
+            Assert.That(continuePanel.activeSelf, Is.True, "The panel vanished without its exit.");
+            yield return Wait(2f);
+            Assert.That(continuePanel.activeSelf, Is.False);
+            Assert.That(continuePanel.transform.GetChild(0).localScale.x, Is.GreaterThan(.1f), "The closed panel stayed shrunk.");
+            Assert.That(notShown.GetValue(addedTime), Is.EqualTo(0f));
+            Assert.That(wheelSpeed.GetValue(wheel), Is.GreaterThan(0f), "The wheels did not start again.");
+        }
+
+        [UnityTest]
+        public IEnumerator RetryPanel_ShrinksAway_AndReopeningWhileClosingKeepsItOpen()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            object timerUi = GameType("LevelTimerUI").GetProperty("Active", Any).GetValue(null);
+            var panel = (GameObject)timerUi.GetType().GetField("retryConfirmationPanel", Any).GetValue(timerUi);
+            Call(timerUi, "OpenRetryConfirmation");
+            yield return Wait(.4f);
+            Call(timerUi, "CloseRetryConfirmation");
+            Assert.That(panel.activeSelf, Is.True, "The panel vanished without its exit.");
+            Call(timerUi, "OpenRetryConfirmation");
+            yield return Wait(.5f);
+            Assert.That(panel.activeSelf, Is.True);
+            Call(timerUi, "CloseRetryConfirmation");
+            yield return Wait(.5f);
+            Assert.That(panel.activeSelf, Is.False);
+        }
+
         private static IEnumerator LoadLevel(int levelIndex)
         {
             PlayerPrefs.SetInt(LevelIndexKey, levelIndex);

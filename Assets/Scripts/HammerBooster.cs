@@ -46,6 +46,7 @@ namespace GravityPuzzle
         [Tooltip("Optional authored hammer visual prefab. Add BoosterVisualView to its root to enable pooled presentation.")]
         [SerializeField] private GameObject hammerVisualPrefab;
         [SerializeField] private TweenConfig tweenConfig;
+        internal TweenConfig TweenConfig => tweenConfig;
         [SerializeField, Tooltip("Gameplay camera used for hammer presentation. Defaults to the camera supplied by Runtime Piece Factory Bootstrap.")]
         private Camera gameplayCamera;
 
