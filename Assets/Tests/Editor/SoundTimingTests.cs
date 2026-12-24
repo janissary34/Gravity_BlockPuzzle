@@ -35,5 +35,16 @@ namespace GravityPuzzle.Tests.Editor
                     $"Rocket launches before the latch cue '{clips[index].name}' finishes.");
             }
         }
+
+        [Test]
+        public void RocketSpringBreak_StartsBeforeTheLaunchCue()
+        {
+            TweenConfig tween = AssetDatabase.LoadAssetAtPath<TweenConfig>(TweenConfigPath);
+            Assert.That(tween, Is.Not.Null, TweenConfigPath);
+
+            // The snap is audible about .15 s into its clip and the louder launch cue starts at take-off.
+            Assert.That(tween.RocketSpringBreakLead, Is.GreaterThanOrEqualTo(.2f));
+            Assert.That(tween.RocketSpringBreakLead, Is.LessThan(tween.RocketTargetPauseDuration));
+        }
     }
 }

@@ -645,8 +645,10 @@ namespace GravityPuzzle
                 SoundFeedbackRuntime.RocketEntrance();
                 yield return new WaitForSeconds(tweenConfig.RocketEntranceDuration);
                 SoundFeedbackRuntime.RocketLatch();
-                yield return new WaitForSeconds(tweenConfig.RocketTargetPauseDuration);
+                yield return new WaitForSeconds(
+                    tweenConfig.RocketTargetPauseDuration - tweenConfig.RocketSpringBreakLead);
                 BreakTargetJointsForLaunch(piece);
+                yield return new WaitForSeconds(tweenConfig.RocketSpringBreakLead);
                 SoundFeedbackRuntime.RocketLaunch();
                 yield return new WaitForSeconds(tweenConfig.RocketLaunchDuration);
                 CompleteRocketImpact(piece, piecePos, camY + camOrtho + 7f);
@@ -685,13 +687,23 @@ namespace GravityPuzzle
             // above the board; its Key/Lock icons and outline sit one step
             // higher, and the rocket one step above those.
             SetPieceSortingOrder(piece, rocketSortingOrder - 2);
+            PrototypeBoard.Active?.JointSpringPresenter?.SetSpringSortingOrder(piece, rocketSortingOrder - 1);
 
-            // 5. Pause at piece center for target-pause duration (with engine ignition micro-rumble)
+            // 5. Pause at piece center for target-pause duration (with engine ignition micro-rumble).
+            // The joints hold while the rocket locks on and snap just before
+            // take-off, so the snap is heard before the launch cue covers it.
             Vector3 initialPos = rocket.transform.position;
+            float jointBreakTime = tweenConfig.RocketTargetPauseDuration - tweenConfig.RocketSpringBreakLead;
+            bool jointsBroken = false;
             float elapsed = 0f;
             while (piece != null && rocket != null && elapsed < tweenConfig.RocketTargetPauseDuration)
             {
                 elapsed += Time.deltaTime;
+                if (!jointsBroken && elapsed >= jointBreakTime)
+                {
+                    jointsBroken = true;
+                    BreakTargetJointsForLaunch(piece);
+                }
                 rocket.transform.position = initialPos + new Vector3(Random.Range(-0.06f, 0.06f), Random.Range(-0.03f, 0.03f), 0f);
                 yield return null;
             }
@@ -704,9 +716,8 @@ namespace GravityPuzzle
                 yield break;
             }
 
-            // The piece remains connected while the rocket approaches and
-            // locks on. Its joints break only when the rocket takes it away.
-            BreakTargetJointsForLaunch(piece);
+            if (!jointsBroken)
+                BreakTargetJointsForLaunch(piece);
 
             // 6. BLAST OFF! Launch rocket + piece into the sky
             float targetY = camY + camOrtho + 7f;
@@ -730,7 +741,13 @@ namespace GravityPuzzle
             if (piece == null)
                 return;
 
-            if (PrototypeBoard.Active?.BreakJointsForPiece(piece) > 0)
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board == null)
+                return;
+
+            ShredderConfig shredderConfig = BlockShredder.Instance != null ? BlockShredder.Instance.Config : null;
+            board.JointSpringPresenter?.ReleaseSprings(piece, shredderConfig);
+            if (board.BreakJointsForPiece(piece) > 0)
             {
                 SoundFeedbackRuntime.SpringBroken();
                 PuzzleDragController.WakeUpGravity();

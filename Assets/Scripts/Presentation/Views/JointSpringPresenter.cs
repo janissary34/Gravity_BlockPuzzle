@@ -166,21 +166,14 @@ namespace GravityPuzzle.Presentation.Views
         // cutter line, both in freefall and in the feed.
         public void PrepareForShredder(PuzzlePiece piece)
         {
-            if (piece == null || boardState == null || !boardState.TryGetPieceModel(piece, out var model))
-                return;
-
-            springKeysToRemove.Clear();
-            foreach (var entry in activeSpringViews)
+            CollectSpringKeys(piece, springKeysToRemove);
+            for (int i = 0; i < springKeysToRemove.Count; i++)
             {
-                JointSpringView view = entry.Value;
-                if (view == null || (view.MemberA != model.Id && view.MemberB != model.Id))
-                    continue;
+                JointSpringView view = activeSpringViews[springKeysToRemove[i]];
+                activeSpringViews.Remove(springKeysToRemove[i]);
                 view.DetachToPieceForShredder(piece.transform);
                 feedingSprings.Add(new FeedingSpring { Piece = piece, View = view });
-                springKeysToRemove.Add(entry.Key);
             }
-            for (int i = 0; i < springKeysToRemove.Count; i++)
-                activeSpringViews.Remove(springKeysToRemove[i]);
         }
 
         public void UpdateShredderSprings(PuzzlePiece piece, float seamY, ShredderConfig config)
@@ -206,6 +199,46 @@ namespace GravityPuzzle.Presentation.Views
                 feedingSprings.RemoveAt(i);
                 if (view != null)
                     view.Despawn();
+            }
+        }
+
+        /// <summary>
+        /// Draws the piece's springs at the given order, so they stay visible
+        /// on a piece the Rocket lifts above the board.
+        /// </summary>
+        public void SetSpringSortingOrder(PuzzlePiece piece, int order)
+        {
+            CollectSpringKeys(piece, springKeysToRemove);
+            for (int i = 0; i < springKeysToRemove.Count; i++)
+                activeSpringViews[springKeysToRemove[i]].SetSorting(piece.PrimarySortingLayerID, order);
+        }
+
+        /// <summary>
+        /// Snaps every spring of the piece in place with the shredder's release
+        /// effect. Call it before the joints are removed from the graph.
+        /// </summary>
+        public void ReleaseSprings(PuzzlePiece piece, ShredderConfig config)
+        {
+            CollectSpringKeys(piece, springKeysToRemove);
+            for (int i = 0; i < springKeysToRemove.Count; i++)
+            {
+                JointSpringView view = activeSpringViews[springKeysToRemove[i]];
+                activeSpringViews.Remove(springKeysToRemove[i]);
+                ReleaseSpring(view, config);
+            }
+        }
+
+        private void CollectSpringKeys(PuzzlePiece piece, List<int> results)
+        {
+            results.Clear();
+            if (piece == null || boardState == null || !boardState.TryGetPieceModel(piece, out PieceModel model))
+                return;
+
+            foreach (KeyValuePair<int, JointSpringView> entry in activeSpringViews)
+            {
+                JointSpringView view = entry.Value;
+                if (view != null && (view.MemberA == model.Id || view.MemberB == model.Id))
+                    results.Add(entry.Key);
             }
         }
 

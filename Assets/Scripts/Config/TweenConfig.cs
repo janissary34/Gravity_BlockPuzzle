@@ -166,6 +166,8 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float rocketEntranceDuration = .75f;
         [SerializeField] private Ease rocketEntranceEase = Ease.OutCubic;
         [Min(0f)] [SerializeField] private float rocketTargetPauseDuration = 1f;
+        [Tooltip("Seconds before take-off at which a combined block's springs snap. The launch cue drowns the much quieter snap cue when they start together.")]
+        [Min(0f)] [SerializeField] private float rocketSpringBreakLead = .25f;
         [Min(.001f)] [SerializeField] private float rocketLaunchDuration = .55f;
         [SerializeField] private Ease rocketLaunchEase = Ease.InQuad;
 
@@ -448,6 +450,7 @@ namespace GravityPuzzle.Config
         public float RocketEntranceDuration => rocketEntranceDuration;
         public Ease RocketEntranceEase => rocketEntranceEase;
         public float RocketTargetPauseDuration => rocketTargetPauseDuration;
+        public float RocketSpringBreakLead => Mathf.Min(rocketSpringBreakLead, rocketTargetPauseDuration);
         public float RocketLaunchDuration => rocketLaunchDuration;
         public Ease RocketLaunchEase => rocketLaunchEase;
         public float ButtonPressDuration => buttonPressDuration;

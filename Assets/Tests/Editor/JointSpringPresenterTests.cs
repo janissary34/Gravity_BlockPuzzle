@@ -132,6 +132,87 @@ public sealed class JointSpringPresenterTests
         }
     }
 
+    [Test]
+    public void ReleaseSprings_SnapsOnlyTheCarriedPiecesSpringsAndSurvivesJointRemoval()
+    {
+        var springPrefab = AssetDatabase.LoadAssetAtPath<JointSpringView>("Assets/MainPrefabs/JointSpringView.prefab");
+        var root = new GameObject("RocketSpringReleaseTestRoot");
+        var level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
+        level.boardColumns = 4;
+        level.boardRows = 4;
+        level.subdivisions = 4;
+        try
+        {
+            var board = root.AddComponent<PrototypeBoard>();
+            var presenter = root.AddComponent<JointSpringPresenter>();
+            SetPrivateField(presenter, "springPrefab", springPrefab);
+
+            var origin = new GridCoordinate(0, 0);
+            var models = new List<PieceModel>();
+            PuzzlePiece carried = null;
+            for (int id = 0; id < 3; id++)
+            {
+                var go = new GameObject($"Piece_{id}");
+                go.transform.SetParent(root.transform, false);
+                go.transform.position = new Vector3(id, 0f, 0f);
+                var piece = go.AddComponent<PuzzlePiece>();
+                InvokeLifecycle(piece, "Awake");
+                InvokeLifecycle(piece, "OnEnable");
+                piece.ConfigureSourcePieceId(id);
+                carried = carried != null ? carried : piece;
+                models.Add(new PieceModel(id, new GridCoordinate(id * 4, 0), origin, new List<GridCoordinate> { origin }));
+            }
+
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(
+                new GravityBoardGrid(16, 16), models, new List<LevelBoardSnapshotIssue>()));
+            var graph = new PieceJointGraph();
+            presenter.Configure(board, graph, level, root.transform);
+            graph.Configure(new[] { 0, 1, 2 }, new[]
+            {
+                new PieceJointGraph.Joint(0, 0, 1, origin, origin),
+                new PieceJointGraph.Joint(1, 1, 2, origin, origin)
+            });
+
+            var active = GetPresenterField<Dictionary<int, JointSpringView>>(presenter, "activeSpringViews");
+            var releasing = GetPresenterField<List<JointSpringView>>(presenter, "releasingSprings");
+            Assert.That(active.Count, Is.EqualTo(4));
+            JointSpringView carriedSpring = active[0];
+            JointSpringView otherSpring = active[2];
+            int otherOrder = otherSpring.GetComponent<SpriteRenderer>().sortingOrder;
+
+            presenter.SetSpringSortingOrder(carried, 29999);
+            Assert.That(carriedSpring.GetComponent<SpriteRenderer>().sortingOrder, Is.EqualTo(29999));
+            Assert.That(otherSpring.GetComponent<SpriteRenderer>().sortingOrder, Is.EqualTo(otherOrder));
+
+            presenter.ReleaseSprings(carried, null);
+            graph.RemoveJointsForMember(0);
+
+            Assert.That(releasing, Has.Count.EqualTo(2));
+            Assert.That(releasing, Has.Member(carriedSpring));
+            Assert.That(carriedSpring.GetComponent<SpriteRenderer>().enabled, Is.True);
+            Assert.That(carriedSpring.transform.parent, Is.EqualTo(root.transform), "A snapped spring must not ride along.");
+            Assert.That(active.Keys, Is.EquivalentTo(new[] { 2, 3 }), "The other joint keeps its springs.");
+        }
+        finally
+        {
+            InvokeLifecycle(root.GetComponent<JointSpringPresenter>(), "ClearAll");
+            JointSpringPool.ResetPool();
+            foreach (var p in root.GetComponentsInChildren<PuzzlePiece>(true))
+                InvokeLifecycle(p, "OnDisable");
+            foreach (var b in root.GetComponentsInChildren<PrototypeBoard>(true))
+                InvokeLifecycle(b, "OnDisable");
+            Object.DestroyImmediate(level);
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    private static T GetPresenterField<T>(JointSpringPresenter presenter, string fieldName)
+    {
+        return (T)typeof(JointSpringPresenter)
+            .GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(presenter);
+    }
+
     private static void InvokeLifecycle(Component target, string methodName)
     {
         if (target == null)
