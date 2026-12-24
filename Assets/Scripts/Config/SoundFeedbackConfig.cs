@@ -96,6 +96,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when an Elevator block opens to reveal its hidden pieces.")]
         [SerializeField] private AudioClip[] elevatorOpenClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float elevatorOpenVolume = 1f;
+        [Tooltip("Played when the continue panel opens after time runs out. Uses the elevator sound while empty.")]
+        [SerializeField] private AudioClip[] continueOfferClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float continueOfferVolume = 1f;
         [Tooltip("Played once each time a Box block's remaining counter decrements by one.")]
         [SerializeField] private AudioClip[] boxCounterStepClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float boxCounterStepVolume = 1f;
@@ -245,6 +248,8 @@ namespace GravityPuzzle.Config
         public float RocketLaunchVolume => rocketLaunchVolume;
         public AudioClip[] ElevatorOpenClips => elevatorOpenClips;
         public float ElevatorOpenVolume => elevatorOpenVolume;
+        public AudioClip[] ContinueOfferClips => continueOfferClips;
+        public float ContinueOfferVolume => continueOfferVolume;
         public AudioClip[] BoxCounterStepClips => boxCounterStepClips;
         public float BoxCounterStepVolume => boxCounterStepVolume;
         public AudioClip[] BoxBreakClips => boxBreakClips;

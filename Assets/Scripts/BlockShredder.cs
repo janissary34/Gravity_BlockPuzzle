@@ -110,6 +110,21 @@ namespace GravityPuzzle
             wheelHighlight.SetActive(active);
         }
 
+        // Presentation only: the board is already won, and the win panel waits in real time.
+        private void PlayFinalPieceSlowMotion()
+        {
+            float duration = shredderConfig.FinalPieceSlowMotionDuration;
+            if (duration <= 0f || shredderConfig.FinalPieceSlowMotionScale >= 1f)
+                return;
+
+            DOVirtual.Float(shredderConfig.FinalPieceSlowMotionScale, 1f, duration, value => Time.timeScale = value)
+                .SetEase(Ease.InCubic)
+                .SetUpdate(true)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true)
+                .OnKill(() => Time.timeScale = 1f);
+        }
+
         private static readonly Action<ShredderContactGlowView> returnContactGlowToPool = ShredderContactGlowPool.Return;
 
         private ShredderWheelHighlight wheelHighlight;
@@ -1592,6 +1607,7 @@ namespace GravityPuzzle
                             new Vector3(shakeStrength, shakeStrength, 0f),
                             shredderConfig.FinalPieceCameraShakeVibrato,
                             shredderConfig.FinalPieceCameraShakeRandomness);
+                        PlayFinalPieceSlowMotion();
                     }
                     if (activeGlowView != null)
                     {

@@ -23,6 +23,7 @@ MonoBehaviour:
   bombDefused: {enabled: 1, type: 1, useCurve: 0, curveDurationMilliseconds: 60, curveIntensity: 1, curveSharpness: 0.6}
   rocketImpact: {enabled: 1, type: 6, useCurve: 0, curveDurationMilliseconds: 60, curveIntensity: 1, curveSharpness: 0.6}
   freezeActivated: {enabled: 1, type: 6, useCurve: 0, curveDurationMilliseconds: 90, curveIntensity: 1, curveSharpness: 0.5}
+  bombExploded: {enabled: 1, type: 6, useCurve: 1, curveDurationMilliseconds: 220, curveIntensity: 1, curveSharpness: 0.3}
   impactCooldownMilliseconds: 0
   impactPriority: 3
   shredderTick: {enabled: 1, type: 0, useCurve: 1, curveDurationMilliseconds: 45, curveIntensity: 0.55, curveSharpness: 0.8}

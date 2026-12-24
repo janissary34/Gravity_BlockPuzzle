@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a55e4265d7f246cd8c8c4d626762ce1d, type: 3}
+  m_Name: FailPanelConfig
+  m_EditorClassIdentifier: 
+  bombTitle: Boom!
+  bombSprite: {fileID: 21300000, guid: 0055f32440cd446adb05ef4e4b9aafd7, type: 3}
+  maxBlocksShownAsCount: 3
+  oneBlockLeftText: Only 1 block left!
+  blocksLeftFormat: Only {0} blocks left!
+  percentFormat: '{0}% completed'
+  minimumPercentShown: 30
+  progressColor: {r: 1, g: 0.85, b: 0.25, a: 1}

@@ -189,6 +189,41 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(panel.activeSelf, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator BombFailure_NamesTheBomb_AndTellsHowCloseThePlayerWas()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            object timerUi = GameType("LevelTimerUI").GetProperty("Active", Any).GetValue(null);
+            object progress = GameType("LevelProgressManager").GetProperty("Instance", Any).GetValue(null);
+            float total = Convert.ToSingle(progress.GetType().GetProperty("TotalBlockUnits").GetValue(progress));
+            progress.GetType().GetField("currentShreddedUnits", Any).SetValue(progress, total * .505f);
+
+            Call(board, "FailLevel", false, 0f);
+            yield return Wait(.6f);
+            var panel = (GameObject)timerUi.GetType().GetField("failPopupPanel", Any).GetValue(timerUi);
+            Assert.That(panel.activeSelf, Is.True);
+            Assert.That(PanelText(panel, "Time'sUp_txt"), Is.EqualTo("Boom!"));
+            Assert.That(PanelText(panel, "LevelFailText"), Does.Contain("50% completed"));
+        }
+
+        [UnityTest]
+        public IEnumerator FinalPieceSlowMotion_ReturnsToNormalSpeed()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            Call(ShredderType.GetProperty("Instance", Any).GetValue(null), "PlayFinalPieceSlowMotion");
+            yield return Wait(.1f);
+            Assert.That(Time.timeScale, Is.LessThan(.6f));
+            yield return Wait(.7f);
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        private static string PanelText(GameObject panel, string childName)
+        {
+            Component text = panel.transform.Find(childName).GetComponent("TextMeshProUGUI");
+            return (string)text.GetType().GetProperty("text").GetValue(text);
+        }
+
         private static IEnumerator LoadLevel(int levelIndex)
         {
             PlayerPrefs.SetInt(LevelIndexKey, levelIndex);

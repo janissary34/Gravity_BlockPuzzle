@@ -72,6 +72,7 @@ namespace GravityPuzzle.Presentation.VFX
             {
                 hideBomb?.Invoke();
                 SoundFeedbackRuntime.BombExploded();
+                HapticFeedbackRuntime.BombExploded();
                 return 0f;
             }
 
@@ -107,6 +108,7 @@ namespace GravityPuzzle.Presentation.VFX
             hideBomb?.Invoke();
 
             SoundFeedbackRuntime.BombExploded();
+            HapticFeedbackRuntime.BombExploded();
             EmitSmoke(pendingBurstCenter);
             EmitFlash(pendingBurstCenter);
             EmitDebris(pendingBurstCenter, pendingBombColor);

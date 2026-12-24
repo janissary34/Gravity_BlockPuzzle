@@ -54,6 +54,8 @@ namespace GravityPuzzle.Config
         [Range(0f, 1f)] [SerializeField] private float progressMilestoneShineStrength = .85f;
         [Tooltip("Longest time the win panel waits for the final progress flights and slider fill after the board is cleared. It opens earlier when that presentation finishes first.")]
         [Min(0f)] [SerializeField] private float levelCompleteRevealMaxDelay = .3f;
+        [Tooltip("Shortest time the cleared board stays in view before the win panel opens.")]
+        [Min(0f)] [SerializeField] private float levelCompleteHoldSeconds = .75f;
 
         [Header("Timer Booster Presentation")]
         [Min(.001f)] [SerializeField] private float timerEntranceDuration = .75f;
@@ -66,6 +68,9 @@ namespace GravityPuzzle.Config
         [Header("Booster Particles")]
         [Tooltip("Hammer shards and Rocket smoke. Leave empty to play the boosters without them.")]
         [SerializeField] private BoosterVfxConfig boosterVfxConfig;
+
+        [Header("Fail Panel")]
+        [SerializeField] private FailPanelConfig failPanelConfig;
 
         [Header("Hammer Booster Presentation")]
         [Min(.001f)] [SerializeField] private float hammerEntranceDuration = .35f;
@@ -379,6 +384,7 @@ namespace GravityPuzzle.Config
         public float ProgressMilestoneShineWidth => progressMilestoneShineWidth;
         public float ProgressMilestoneShineStrength => progressMilestoneShineStrength;
         public float LevelCompleteRevealMaxDelay => levelCompleteRevealMaxDelay;
+        public float LevelCompleteHoldSeconds => Mathf.Max(0f, levelCompleteHoldSeconds);
         public float TimerEntranceDuration => timerEntranceDuration;
         public Ease TimerEntranceEase => timerEntranceEase;
         public float TimerFreezeFillDuration => timerFreezeFillDuration;
@@ -386,6 +392,7 @@ namespace GravityPuzzle.Config
         public float TimerFlyToTargetDuration => timerFlyToTargetDuration;
         public Ease TimerFlyToTargetEase => timerFlyToTargetEase;
         public BoosterVfxConfig BoosterVfxConfig => boosterVfxConfig;
+        public FailPanelConfig FailPanelConfig => failPanelConfig;
         public float HammerEntranceDuration => hammerEntranceDuration;
         public Ease HammerEntranceMoveEase => hammerEntranceMoveEase;
         public Ease HammerEntranceScaleEase => hammerEntranceScaleEase;

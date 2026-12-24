@@ -136,6 +136,7 @@ namespace GravityPuzzle
         private PanelEntrancePresentation timerExpiryConfirmationMotion;
         private PanelEntrancePresentation retryConfirmationMotion;
         private AddedTimePresentation addedTime;
+        private FailPanelContent failPanelContent;
         private PrototypeBoard retryConfirmationPausedBoard;
         private PrototypeBoard retryConfirmationIdleHintPausedBoard;
 
@@ -157,7 +158,11 @@ namespace GravityPuzzle
             // frame in which its full-panel Image can reject a booster target
             // tap, depending on Unity's component update order.
             if (failPopupPanel != null)
+            {
                 failPopupPanel.SetActive(false);
+                if (timerUrgencyTweenConfig != null && timerUrgencyTweenConfig.FailPanelConfig != null)
+                    failPanelContent = new FailPanelContent(failPopupPanel, timerUrgencyTweenConfig.FailPanelConfig);
+            }
 
             if (keepOnPlayingPanel != null)
             {
@@ -543,6 +548,7 @@ namespace GravityPuzzle
             {
                 if (!failPopupPanel.activeSelf)
                     SoundFeedbackRuntime.LevelFailed();
+                failPanelContent?.Apply(board, LevelProgressManager.Instance);
                 failPopupPanel.SetActive(true);
             }
             else
@@ -578,7 +584,7 @@ namespace GravityPuzzle
                 keepOnPlayingPanel.SetActive(true);
 
             BringUiCoinAboveRevivePanel();
-            SoundFeedbackRuntime.ElevatorOpened();
+            SoundFeedbackRuntime.ContinueOfferOpened();
         }
 
         public float GetContinueSecondsForStage(int stageIndex)

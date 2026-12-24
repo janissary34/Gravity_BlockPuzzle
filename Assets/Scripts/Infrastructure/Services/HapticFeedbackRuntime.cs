@@ -68,6 +68,7 @@ namespace GravityPuzzle.Infrastructure.Services
         }
         public static void RocketImpact() { if (config != null) TryPlay(config.RocketImpact, config.ImpactPriority, config.ImpactCooldownMilliseconds, ref lastImpactTime); }
         public static void FreezeActivated() { if (config != null) TryPlay(config.FreezeActivated, config.ImpactPriority, config.ImpactCooldownMilliseconds, ref lastImpactTime); }
+        public static void BombExploded() { if (config != null) TryPlay(config.BombExploded, config.ImpactPriority, config.ImpactCooldownMilliseconds, ref lastImpactTime); }
         public static void LevelCompleted() { if (config != null) TryPlay(config.LevelCompleted, config.ResultPriority, config.ResultCooldownMilliseconds, ref lastResultTime); }
         public static void LevelFailed() { if (config != null) TryPlay(config.LevelFailed, config.ResultPriority, config.ResultCooldownMilliseconds, ref lastResultTime); }
 

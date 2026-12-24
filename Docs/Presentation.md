@@ -76,6 +76,13 @@ closing panel does nothing. Panels that swap into another panel still switch at 
   once; `LevelTimerUI` only shows it reduced by `SecondsNotShown` until the roll ends.
 * `DifficultyTagEntrance` pops the Hard / Very Hard tag after the loading circle opens and
   sweeps one light over it (`UIShineSweep` material, assigned only during the sweep).
+* The win panel opens no earlier than `TweenConfig.LevelCompleteHoldSeconds` after board clear.
+  When the shredder finishes the last piece, `BlockShredder` lowers `Time.timeScale` for a moment
+  (`ShredderConfig` Final Piece Slow Motion) and always restores 1. Camera shakes, panels and the
+  hold run in real time.
+* `FailPanelContent` fills the fail panel from `FailPanelConfig`: a bomb loss gets its own title and
+  art, and the level line shows the blocks left or the shredded percentage. It finds the title,
+  level text and icon by name once at scene load, so renaming them in `Fail_Panel` needs a code change.
 
 ## Piece renderer ownership
 

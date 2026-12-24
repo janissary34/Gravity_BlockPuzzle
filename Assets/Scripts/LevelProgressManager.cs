@@ -154,6 +154,7 @@ namespace GravityPuzzle
                                                       pendingVfxProgressArrivalCount > 0 ||
                                                       (sliderFillTween != null && sliderFillTween.IsActive());
         public bool IsCompletionPresentationFinished => completionPresentationFinished;
+        public float CompletionHoldSeconds => hasTweenConfig ? tweenConfig.LevelCompleteHoldSeconds : 0f;
         public float CompletionRevealMaxDelay => hasTweenConfig ? tweenConfig.LevelCompleteRevealMaxDelay : 0f;
         private bool HasInFlightProgressPresentation => HasActiveFlyingVoxels || pendingVfxProgressArrivalCount > 0;
 

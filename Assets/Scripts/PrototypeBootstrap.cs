@@ -666,6 +666,7 @@ namespace GravityPuzzle
         private bool boardCleared;
         private bool winPanelRevealPending;
         private float winPanelRevealDeadline;
+        private float winPanelEarliestReveal;
         private RectTransform nextLevelButtonRect;
         private Vector2 nextLevelButtonDefaultAnchoredPos;
         private bool hasNextLevelButtonDefaultAnchoredPos;
@@ -3616,6 +3617,7 @@ namespace GravityPuzzle
             AwardLevelCoinReward();
             TryTransitionGameState(GameState.LevelComplete);
             winPanelRevealPending = true;
+            winPanelEarliestReveal = Time.unscaledTime + (progress != null ? progress.CompletionHoldSeconds : 0f);
             winPanelRevealDeadline = Time.unscaledTime + (progress != null ? progress.CompletionRevealMaxDelay : 0f);
             TryRevealPendingWinPanel();
 
@@ -3789,10 +3791,14 @@ namespace GravityPuzzle
 
         /// <summary>
         /// Opens the win presentation once the final progress presentation has
-        /// finished, or when its configured maximum wait has elapsed.
+        /// finished, or when its configured maximum wait has elapsed, but never
+        /// before the cleared board has been in view for its hold time.
         /// </summary>
         private void TryRevealPendingWinPanel()
         {
+            if (Time.unscaledTime < winPanelEarliestReveal)
+                return;
+
             LevelProgressManager progress = LevelProgressManager.Instance;
             bool presentationFinished = progress == null || progress.IsCompletionPresentationFinished;
             if (!presentationFinished && Time.unscaledTime < winPanelRevealDeadline)

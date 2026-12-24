@@ -51,6 +51,8 @@ namespace GravityPuzzle.Config
         [SerializeField] private Cue bombDefused = new Cue();
         [SerializeField] private Cue rocketImpact = new Cue();
         [SerializeField] private Cue freezeActivated = new Cue();
+        [Tooltip("Played when an expired bomb explodes.")]
+        [SerializeField] private Cue bombExploded = new Cue();
         [Min(0)] [SerializeField] private int impactCooldownMilliseconds = 0;
         [SerializeField] private int impactPriority = 3;
 
@@ -87,6 +89,7 @@ namespace GravityPuzzle.Config
         public Cue BombDefused => bombDefused;
         public Cue RocketImpact => rocketImpact;
         public Cue FreezeActivated => freezeActivated;
+        public Cue BombExploded => bombExploded;
         public int ImpactCooldownMilliseconds => impactCooldownMilliseconds;
         public int ImpactPriority => impactPriority;
         public Cue ShredderTick => shredderTick;
