@@ -81,12 +81,12 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return LoadLevel(LockLevelIndex);
             object shards = ActiveBoosterEffect("HammerBooster", "shardVfx");
             Call(shards, "Emit", Vector2.zero, Vector2.one, Color.red);
-            Assert.That(ParticleCount("Hammer Shards"), Is.GreaterThan(0));
+            Assert.That(ParticleCount(shards), Is.GreaterThan(0));
 
             object smoke = ActiveBoosterEffect("RocketBooster", "smokeVfx");
             Call(smoke, "Begin", Vector2.zero);
             Call(smoke, "Follow", new Vector2(0f, 3f));
-            Assert.That(ParticleCount("Rocket Smoke"), Is.GreaterThan(5));
+            Assert.That(ParticleCount(smoke), Is.GreaterThan(5));
 
             Camera camera = Camera.main;
             Vector3 home = camera.transform.position;
@@ -234,6 +234,13 @@ namespace GravityPuzzle.Tests.PlayMode
 
             Assert.Fail($"The level has no piece with {stateProperty}.");
             return null;
+        }
+
+        // Every booster button prewarms its own effect under the same name, so
+        // count on the effect that was triggered instead of finding it by name.
+        private static int ParticleCount(object boosterEffect)
+        {
+            return ((ParticleSystem)boosterEffect.GetType().GetField("effect", Any).GetValue(boosterEffect)).particleCount;
         }
 
         private static int ParticleCount(string objectName)
