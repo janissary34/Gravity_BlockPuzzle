@@ -13,6 +13,7 @@ namespace GravityPuzzle.Editor
         public LevelSolverEntry(int number, GravityLevelDefinition level)
         {
             Number = number;
+            Level = level;
             Name = level != null ? level.name : "(missing asset)";
             TimeLimit = level != null ? level.timeLimit : 0f;
             if (level == null)
@@ -31,6 +32,9 @@ namespace GravityPuzzle.Editor
         /// <summary>Place in the play order, from 1; 0 for a level solved on its own.</summary>
         public int Number { get; }
         public string Name { get; }
+
+        /// <summary>The asset itself, for drawing; null when it is missing. The search only reads <see cref="Data"/>.</summary>
+        public GravityLevelDefinition Level { get; }
 
         /// <summary>Seconds the player has; 0 when the level is not timed.</summary>
         public float TimeLimit { get; }

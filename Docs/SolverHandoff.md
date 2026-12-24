@@ -19,7 +19,7 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 ### Kullanım
 
-`Gravity Puzzle > Level Authoring > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
+`Gravity Puzzle > Level Authoring > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca level'ın açılış tahtası ve hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
 
 ### Varyasyon üretici
 

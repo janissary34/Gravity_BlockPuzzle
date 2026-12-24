@@ -17,6 +17,7 @@ namespace GravityPuzzle.Editor
         private const float NameWidth = 130f;
         private const float StatusWidth = 90f;
         private const float MovesWidth = 50f;
+        private const float DetailHeight = 220f;
 
         [SerializeField] private GravityLevelSequence sequence;
         [SerializeField] private GravityLevelDefinition singleLevel;
@@ -33,7 +34,7 @@ namespace GravityPuzzle.Editor
         [MenuItem("Gravity Puzzle/Level Authoring/Level Solver")]
         private static void Open()
         {
-            GetWindow<LevelSolverWindow>("Level Solver").minSize = new Vector2(620f, 360f);
+            GetWindow<LevelSolverWindow>("Level Solver").minSize = new Vector2(620f, 460f);
         }
 
         private void OnEnable()
@@ -184,18 +185,23 @@ namespace GravityPuzzle.Editor
                 return;
 
             SolveReport report = result.Report;
+            LevelSolverEntry entry = batch.GetEntry(selectedIndex);
             EditorGUILayout.LabelField(
-                batch.GetEntry(selectedIndex).Name,
+                entry.Name,
                 $"{report.VisitedCount} boards, {report.AverageBranching:0.0} moves per board, " +
                 $"{report.DeadEndRatio:P1} dead ends, {result.Seconds:0.0} s");
-            if (report.Moves.Count == 0)
-                return;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                Rect preview = GUILayoutUtility.GetRect(DetailHeight, DetailHeight, GUILayout.Width(DetailHeight));
+                if (entry.Level != null && Event.current.type == EventType.Repaint)
+                    LevelPreviewDrawer.Draw(preview, entry.Level);
 
-            detailScroll = EditorGUILayout.BeginScrollView(detailScroll, GUILayout.Height(160f));
-            List<string> lines = LevelSolverReportText.DescribeMoves(batch.GetEntry(selectedIndex).Data, report);
-            for (int index = 0; index < lines.Count; index++)
-                EditorGUILayout.LabelField(lines[index]);
-            EditorGUILayout.EndScrollView();
+                detailScroll = EditorGUILayout.BeginScrollView(detailScroll, GUILayout.Height(DetailHeight));
+                List<string> lines = LevelSolverReportText.DescribeMoves(entry.Data, report);
+                for (int index = 0; index < lines.Count; index++)
+                    EditorGUILayout.LabelField(lines[index]);
+                EditorGUILayout.EndScrollView();
+            }
         }
     }
 }
