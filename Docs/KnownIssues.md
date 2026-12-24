@@ -53,11 +53,3 @@ sprites in both atlases, not code.
 longer match any asset; the campaign `.meta` GUIDs were regenerated in commit
 `6744f2f80`. `Level88.asset` and `Level91.asset` exist but are not in the sequence.
 Reassign the two slots in the LevelSequence inspector to the intended levels.
-
-## Level97 cannot be won without boosters (HUD 96)
-
-"Piece 1", the horizontal 3x1 bar at column 5, row 13, never reaches the shredder:
-the bottom row of the board has walls everywhere except a two-column gap and a
-one-column gap, and pieces do not rotate. The level needs a wider opening or a
-narrower piece. Found by the level solver (`SolverEscapeCheck`), which reports it as
-certain because it follows from the walls alone.

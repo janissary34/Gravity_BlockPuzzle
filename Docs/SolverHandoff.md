@@ -64,12 +64,14 @@ Varsayılan bütçelerle, commit'lenmemiş 13 level düzenlemesi dahil, 5 thread
 | Sonuç | Level sayısı |
 |---|---|
 | Çözüldü, en kısa çözüm kesin | 28 |
-| Çözüldü, daha kısası olabilir | 57 |
+| Çözüldü, daha kısası olabilir | 58 |
 | Bilinmiyor | 12: Level28, 39, 42, 55, 57, 58, 60, 61, 67, 71, 75, 76 |
-| Kesin çözümsüz | 1: Level97 (`Docs/KnownIssues.md`) |
+| Kesin çözümsüz | 0 |
 | Asset yok | HUD 89 ve 99 |
 
-Çözülenlerin 43'ü buz veya kutu yüzünden "Not certain" notu taşır. Level28 başka bir ayarla 15 saniyede çözülmüştü; "bilinmiyor" listesi level'ların kötü olduğunu göstermez.
+Level97 ilk taramada kesin çözümsüzdü: 3 blok genişliğindeki bir parça duvarların arasından geçemiyordu. Parça 2 bloğa indirildi, level 20 hamlede çözülüyor.
+
+Çözülenlerin 44'ü buz veya kutu yüzünden "Not certain" notu taşır. Level28 başka bir ayarla 15 saniyede çözülmüştü; "bilinmiyor" listesi level'ların kötü olduğunu göstermez.
 
 ## 2. Okuma sırası
 
@@ -157,6 +159,6 @@ Aşama 5'te verilen sıra kararı: zincirler arasında önce açılan asansörle
 ## 8. Çalışma kuralları
 
 - `main` dalına dokunma. `git add -A` kullanma. `.unity` ve `.prefab` dosyalarını elle düzenleme.
-- **Commit'lenmemiş 13 level dosyası kullanıcınındır** (`Campaign/Level51, 57, 59, 73, 74, 82, 88, 89, 91, 92, 97, 99` ve `CampaignUnused/Level96`). Yalnız biçim farkı değil: hepsine parça ve joint eklenmiş. Commit etme, geri alma. Test sonuçları bu dosyalara göre değişebilir.
+- **Commit'lenmemiş level dosyaları kullanıcınındır** (`Campaign/Level10, 51, 57, 59, 73, 74, 80, 82, 88, 89, 91, 92, 99` ve `CampaignUnused/Level96`). Yalnız biçim farkı değil: çoğuna parça ve joint eklenmiş. Commit etme, geri alma. Test sonuçları bu dosyalara göre değişebilir.
 - Test: `env -u USERPROFILE ./Tools/run_unity_tests.sh [EditMode|PlayMode] [filtre]`. Unity Editor kapalı olmalı. Yalnız ilgili testleri çalıştır, tam paketi iş grubunun sonunda bir kez.
 - Bilinen kırık testler `Tools/known_failures.txt` içinde tutulur; 2026-12-24 itibarıyla liste boş.
