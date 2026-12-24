@@ -609,6 +609,55 @@ public sealed class BombPresentationTests
         return counter;
     }
 
+    private static IEnumerable<TestCaseData> RocketGrabCases()
+    {
+        yield return new TestCaseData(
+                new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) },
+                new Vector2(.5f, .5f))
+            .SetName("RocketGrab_SquarePiece_UsesExactCentre");
+        yield return new TestCaseData(
+                new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(2f, 0f), new Vector2(3f, 0f) },
+                new Vector2(1.5f, 0f))
+            .SetName("RocketGrab_WidePiece_UsesExactCentre");
+        yield return new TestCaseData(
+                new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f) },
+                new Vector2(1f / 3f, 1f / 3f))
+            .SetName("RocketGrab_LPiece_UsesCellCentroid");
+        yield return new TestCaseData(
+                new[]
+                {
+                    new Vector2(0f, 2f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(1f, 0f),
+                    new Vector2(2f, 0f), new Vector2(2f, 1f), new Vector2(2f, 2f)
+                },
+                new Vector2(1f, 0f))
+            .SetName("RocketGrab_DeepUPiece_StaysOnAnOccupiedCell");
+    }
+
+    [TestCaseSource(nameof(RocketGrabCases))]
+    public void RocketGrabPoint_IsPieceCentre(Vector2[] cellCentres, Vector2 expected)
+    {
+        var root = new GameObject("Rocket grab test");
+        var texture = new Texture2D(16, 16);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(.5f, .5f), 16f);
+
+        try
+        {
+            var piece = root.AddComponent<PuzzlePiece>();
+            ConfigureBombPresentation(piece, root.transform, sprite, cellCentres);
+
+            Vector2 grabPoint = piece.GetPreferredRocketAttachmentPoint();
+
+            Assert.That(grabPoint.x, Is.EqualTo(expected.x).Within(.001f));
+            Assert.That(grabPoint.y, Is.EqualTo(expected.y).Within(.001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+    }
+
     private static SpriteRenderer ConfigureBombPresentation(
         PuzzlePiece piece,
         Transform root,

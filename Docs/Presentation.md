@@ -246,7 +246,7 @@ A fall of at least `HeavyLandingMinFallDistance` by a piece or whole combined bl
 
 ## Booster Particles
 
-`BoosterVfxConfig` (referenced by `TweenConfig`) tunes both effects, and each booster prewarms its own. `HammerShardVfx` throws block-coloured shards from the cell a Hammer removes; ice, Lock, Rope, Box and frozen-shredder hits keep their own effects. `RocketSmokeVfx` leaves distance-spaced puffs at `BoosterVisualView.TailWorldPosition` while the Rocket flies in and out, plus a cloud at take-off, sorted behind the Rocket and its cargo.
+`BoosterVfxConfig` (referenced by `TweenConfig`) tunes both effects, and each booster prewarms its own. `HammerShardVfx` throws block-coloured shards from the cell a Hammer removes; ice, Lock, Rope, Box and frozen-shredder hits keep their own effects. `RocketSmokeVfx` leaves distance-spaced puffs at `BoosterVisualView.TailWorldPosition` while the Rocket flies in and out, plus a cloud at take-off, sorted behind the Rocket and its cargo. The Rocket grabs a piece at the average centre of its visible cells (`PuzzlePiece.GetPreferredRocketAttachmentPoint`), or at the closest visible cell when that point is empty; the first-use tutorial hand points at the same spot.
 
 ## Lock and Rope Opening Particles
 

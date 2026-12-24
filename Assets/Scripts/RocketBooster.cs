@@ -676,9 +676,8 @@ namespace GravityPuzzle
                 yield break;
             }
 
-            // 3. The rocket reached a real occupied cell, not the bounding-box
-            // centre (which can be empty for an L-shaped piece). Parenting at
-            // this point makes the carrier feel physically attached to it.
+            // 3. The rocket reached the piece centre. Parenting at this point
+            // makes the carrier feel physically attached to it.
             piece.transform.SetParent(rocket.transform, true);
             SoundFeedbackRuntime.RocketLatch();
             // The carrier must remain visibly in front of the carried piece
