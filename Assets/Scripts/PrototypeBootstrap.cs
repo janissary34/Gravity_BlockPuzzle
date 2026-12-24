@@ -994,6 +994,7 @@ namespace GravityPuzzle
             {
                 BlockShredded -= revealAreaCoordinator.NotifyPieceShredded;
                 BoardOccupancyChanged -= revealAreaCoordinator.NotifyBoardChanged;
+                PieceStateChanged -= revealAreaCoordinator.NotifyPieceStateChanged;
                 revealAreaCoordinator.AreaUnlockStarted -= HandleRevealAreaUnlockStarted;
             }
 
@@ -1002,6 +1003,7 @@ namespace GravityPuzzle
             {
                 BlockShredded += revealAreaCoordinator.NotifyPieceShredded;
                 BoardOccupancyChanged += revealAreaCoordinator.NotifyBoardChanged;
+                PieceStateChanged += revealAreaCoordinator.NotifyPieceStateChanged;
                 revealAreaCoordinator.AreaUnlockStarted += HandleRevealAreaUnlockStarted;
             }
             foreach (KeyValuePair<string, IRevealAreaPresentation> entry in revealPresentations)

@@ -102,7 +102,10 @@ them. While lifted, the piece's sprites are raised by
 `PieceLiftPresentationConfig.LiftedSortingOrderOffset` (captured and restored on
 drop or reset), so the grown piece and its shadow draw over resting neighbours
 (5..12) and stay under the shredder mouth shade (24); every combined-group member
-is lifted, and springs already render at 20. Deselection drops it back; spawn, despawn and fragment reset restore it
+is lifted, and springs already render at 20. Boxes normally render at 194..201; while
+any piece is `Dragging`, `RevealAreaCoordinator.NotifyPieceStateChanged` shifts every
+still-present Box view down as one unit to `boxSortingOrderWhileDragging` (6..13), so the
+held piece also draws over the Box. Deselection drops the piece back; spawn, despawn and fragment reset restore it
 immediately. A rejected drop (the release could not commit and the piece is
 restored) plays a short side-to-side shake on `Visual Root` for every group member,
 composed with the lift; it fades to zero so the piece always ends at rest. The same
@@ -371,6 +374,7 @@ Run `Gravity Puzzle/Level Authoring/Rebuild Level Runtime Root` after changing m
 * **Progress Grain Budget**: `ShredderConfig.ProgressVoxelMultiplier` is the direct number of Canvas grains per authored board block. It must not be combined with an implicit per-block multiplier. `TweenConfig.ProgressVoxelUiBurstCount` is only the renderer's per-burst safety cap; it does not define the shredder reward value.
 * **Visual Layering**:
   * Puzzle Pieces: sorting orders 5..12 (held piece: +`LiftedSortingOrderOffset`, default 15..22; its lift shadow one below)
+  * Box while a piece is dragged: sorting orders 6..13 (otherwise 194..201)
   * Joint springs and selected outline: sorting order 20
   * Mouth Shade: sorting order 24
   * Shredder Wheels (disc, teeth, hub): sorting orders 25..27

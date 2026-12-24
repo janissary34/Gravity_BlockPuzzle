@@ -45,6 +45,12 @@ namespace GravityPuzzle.Gameplay.Reveal
         void EndRocketCarry();
     }
 
+    /// <summary>Optional Box extension that lets a dragged piece draw over the Box cover.</summary>
+    public interface IBoxDragLayeringPresentation
+    {
+        void SetPieceDragActive(bool isActive);
+    }
+
     /// <summary>
     /// Optional presentation extension for Boxes that can display the content
     /// which will be activated when their existing opening contract completes.
@@ -120,6 +126,7 @@ namespace GravityPuzzle.Gameplay.Reveal
             new Dictionary<int, BoxContentRuntime>();
         private readonly Dictionary<int, BoxRuntime> activatedBoxByPieceId =
             new Dictionary<int, BoxRuntime>();
+        private readonly HashSet<int> draggingPieceIds = new HashSet<int>();
         private readonly List<PieceDefinition> remainingBoxContent = new List<PieceDefinition>();
         private readonly List<PuzzlePiece> activatedPieceBuffer = new List<PuzzlePiece>();
         private readonly List<BoxContentRuntime> exposureGroupContents = new List<BoxContentRuntime>();
@@ -184,6 +191,7 @@ namespace GravityPuzzle.Gameplay.Reveal
             elevators.Clear();
             activatedBoxContentByPieceId.Clear();
             activatedBoxByPieceId.Clear();
+            draggingPieceIds.Clear();
 
             if (level == null)
                 return;
@@ -488,6 +496,34 @@ namespace GravityPuzzle.Gameplay.Reveal
             }
 
             ReleaseContentPresentation(box, content, board.FindActivePiece(pieceId));
+        }
+
+        /// <summary>
+        /// Boxes render above every resting piece, so they step behind the
+        /// grown held piece for as long as any piece is being dragged.
+        /// </summary>
+        public void NotifyPieceStateChanged(int pieceId, PieceState previousState, PieceState nextState)
+        {
+            bool wasDragActive = draggingPieceIds.Count > 0;
+            if (nextState == PieceState.Dragging)
+                draggingPieceIds.Add(pieceId);
+            else
+                draggingPieceIds.Remove(pieceId);
+
+            bool isDragActive = draggingPieceIds.Count > 0;
+            if (isDragActive == wasDragActive)
+                return;
+
+            for (int index = 0; index < boxes.Count; index++)
+            {
+                // An unlocked Box view is already back in its pool.
+                if (boxes[index].State != RevealAreaState.Unlocked &&
+                    presentations.TryGetValue(boxes[index].Definition.areaId, out IRevealAreaPresentation presentation) &&
+                    presentation is IBoxDragLayeringPresentation layeringPresentation)
+                {
+                    layeringPresentation.SetPieceDragActive(isDragActive);
+                }
+            }
         }
 
         /// <summary>Called after every authoritative occupancy or lifecycle commit.</summary>

@@ -130,5 +130,7 @@ namespace GravityPuzzle.Config
         public int elevatorDoorSortingOrder = 60;
         [Tooltip("Box cover layer. Keep this higher than Elevator so overlapping Boxes remain in front.")]
         public int boxSortingOrder = 200;
+        [Tooltip("Box cover layer while a piece is dragged, so the grown held piece draws over the Box. The Box uses six orders below and one above it: keep that range under the held piece's shadow (resting order 5 + PieceLiftPresentationConfig offset - 1 = 14).")]
+        public int boxSortingOrderWhileDragging = 12;
     }
 }

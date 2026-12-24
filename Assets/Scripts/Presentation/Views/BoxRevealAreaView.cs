@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace GravityPuzzle.Presentation.Views
 {
-    public sealed class BoxRevealAreaView : MonoBehaviour, IRevealAreaPresentation, IBoxRevealExposurePresentation, IBoxRocketCarryPresentation, IPoolable, IPoolReturnReceiver<BoxRevealAreaView>
+    public sealed class BoxRevealAreaView : MonoBehaviour, IRevealAreaPresentation, IBoxRevealExposurePresentation, IBoxRocketCarryPresentation, IBoxDragLayeringPresentation, IPoolable, IPoolReturnReceiver<BoxRevealAreaView>
     {
         private const int BoxBurstTopCount = 6;
         private const int BoxBurstFragmentCount = 12;
@@ -65,8 +65,12 @@ namespace GravityPuzzle.Presentation.Views
         private float previewShadowBurstAlpha = 1f;
         private Action<float> exposureChanged;
         private int lastReportedRemaining = -1;
+        private int dragSortingOffset;
 
         public string AreaId { get; private set; }
+
+        private int BoxSortingOrder => config.boxSortingOrder + dragSortingOffset;
+
         private readonly struct PreviewContentRange
         {
             public PreviewContentRange(int firstSlot, int count)
@@ -129,6 +133,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             AreaId = areaId;
             config = presentationConfig;
+            dragSortingOffset = 0;
             authoredSize = size;
             currentHeight = Mathf.Max(0f, size.y);
             previewShadowBurstAlpha = 1f;
@@ -173,7 +178,7 @@ namespace GravityPuzzle.Presentation.Views
                 }
 
                 if (config != null)
-                    boxCoverRenderer.sortingOrder = config.boxSortingOrder;
+                    boxCoverRenderer.sortingOrder = BoxSortingOrder;
             }
 
             ConfigureLayers(size);
@@ -193,7 +198,7 @@ namespace GravityPuzzle.Presentation.Views
                     boxCounter.outlineColor = config.boxCounterOutlineColor;
                     boxCounter.outlineWidth = config.boxCounterOutlineWidth;
                     if (counterRenderer != null)
-                        counterRenderer.sortingOrder = config.boxCounterSortingOrder;
+                        counterRenderer.sortingOrder = config.boxCounterSortingOrder + dragSortingOffset;
                 }
             }
 
@@ -279,7 +284,7 @@ namespace GravityPuzzle.Presentation.Views
                 if (renderer == null)
                     continue;
 
-                int baseSortingOrder = config != null ? config.boxSortingOrder - 4 : 196;
+                int baseSortingOrder = config != null ? BoxSortingOrder - 4 : 196;
                 RuntimePiecePreviewVisual visual = previewVisuals[index];
                 renderer.sprite = visual.Sprite;
                 renderer.sharedMaterial = visual.Material;
@@ -312,7 +317,7 @@ namespace GravityPuzzle.Presentation.Views
                             shadowRenderer.size = visual.Size;
                             shadowRenderer.flipX = visual.FlipX;
                             shadowRenderer.flipY = false;
-                            shadowRenderer.sortingOrder = config != null ? config.boxSortingOrder - 5 : 195;
+                            shadowRenderer.sortingOrder = config != null ? BoxSortingOrder - 5 : 195;
                             shadowRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
                             shadowRenderer.transform.localPosition = visual.LocalPosition;
                             shadowRenderer.transform.localScale = visual.LocalScale;
@@ -423,6 +428,55 @@ namespace GravityPuzzle.Presentation.Views
                 boxCounter.transform.localScale = counterBaseScale;
         }
 
+        /// <summary>
+        /// Shifts every Box layer together, so their relative order (and the
+        /// preview mask range) is unchanged while a piece is dragged.
+        /// </summary>
+        public void SetPieceDragActive(bool isActive)
+        {
+            if (config == null)
+                return;
+
+            int offset = isActive ? config.boxSortingOrderWhileDragging - config.boxSortingOrder : 0;
+            int delta = offset - dragSortingOffset;
+            if (delta == 0)
+                return;
+
+            dragSortingOffset = offset;
+            ShiftSorting(boxCoverRenderer, delta);
+            ShiftSorting(boxBackingRenderer, delta);
+            ShiftSorting(boxPanelRenderer, delta);
+            ShiftSorting(counterRenderer, delta);
+            ShiftSorting(boxPreviewShadowRenderers, delta);
+            ShiftSorting(boxPreviewRenderers, delta);
+            ShiftSorting(boxBurstRenderers, delta);
+            ApplyPreviewMaskRange();
+        }
+
+        private static void ShiftSorting(Renderer[] renderers, int delta)
+        {
+            if (renderers == null)
+                return;
+
+            for (int index = 0; index < renderers.Length; index++)
+                ShiftSorting(renderers[index], delta);
+        }
+
+        private static void ShiftSorting(Renderer renderer, int delta)
+        {
+            if (renderer != null)
+                renderer.sortingOrder += delta;
+        }
+
+        private void ApplyPreviewMaskRange()
+        {
+            if (previewMask == null)
+                return;
+
+            previewMask.backSortingOrder = BoxSortingOrder - 6;
+            previewMask.frontSortingOrder = BoxSortingOrder - 1;
+        }
+
         public Transform BeginRocketCarry()
         {
             progressTween?.Kill();
@@ -523,7 +577,7 @@ namespace GravityPuzzle.Presentation.Views
             Vector2 backingSize = boxBackingRenderer.sprite.bounds.size;
             boxBackingRenderer.transform.localScale = new Vector3(panelSize.x / backingSize.x, panelSize.y / backingSize.y, 1f);
             boxBackingRenderer.color = config.boxBackingColor;
-            boxBackingRenderer.sortingOrder = config.boxSortingOrder - 6;
+            boxBackingRenderer.sortingOrder = BoxSortingOrder - 6;
             boxBackingRenderer.gameObject.SetActive(true);
 
             boxPanelRenderer.transform.localPosition = panelPosition;
@@ -533,7 +587,7 @@ namespace GravityPuzzle.Presentation.Views
                 panelSize.x / sourcePanelSize.x,
                 panelSize.y / sourcePanelSize.y,
                 1f);
-            boxPanelRenderer.sortingOrder = config.boxSortingOrder - 1;
+            boxPanelRenderer.sortingOrder = BoxSortingOrder - 1;
             boxPanelRenderer.gameObject.SetActive(true);
 
             if (previewMask != null)
@@ -547,8 +601,7 @@ namespace GravityPuzzle.Presentation.Views
                 // and ice-overlay sorting orders. A collapsed range rejects
                 // renderers using Shader Graph materials on some URP versions,
                 // leaving only the backing visible through an opened shutter.
-                previewMask.backSortingOrder = config.boxSortingOrder - 6;
-                previewMask.frontSortingOrder = config.boxSortingOrder - 1;
+                ApplyPreviewMaskRange();
                 previewMask.gameObject.SetActive(true);
             }
         }
@@ -693,7 +746,7 @@ namespace GravityPuzzle.Presentation.Views
                 fragment.localPosition = coverClosedPosition + (Vector3)position;
                 float edgeScale = IsEdgeFragment(index) ? config.boxBurstEdgeFragmentScale : 1f;
                 renderer.size = fragmentSize * sizeVariation * edgeScale;
-                renderer.sortingOrder = config.boxSortingOrder + 1;
+                renderer.sortingOrder = BoxSortingOrder + 1;
                 ConfigureFragmentArtwork(renderer, sourceRegion);
             }
         }
@@ -848,6 +901,7 @@ namespace GravityPuzzle.Presentation.Views
             ResetVisualState();
             AreaId = null;
             config = null;
+            dragSortingOffset = 0;
         }
 
         public void Despawn()
