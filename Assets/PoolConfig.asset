@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   blockPieceSpareCapacity: 10
   shredVoxelCapacity: 256
-  progressVoxelCapacity: 1024
+  progressVoxelCapacity: 512
   useVoxelShardGrid: 1
   voxelSubdivisions: 8
