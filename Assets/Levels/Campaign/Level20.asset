@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Level20
   m_EditorClassIdentifier: 
   levelName: New Level
-  difficulty: 2
+  difficulty: 1
   timeLimit: 150
   boardColumns: 6
   boardRows: 9

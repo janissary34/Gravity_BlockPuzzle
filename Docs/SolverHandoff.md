@@ -67,7 +67,7 @@ Varsayılan bütçelerle, commit'lenmemiş 13 level düzenlemesi dahil, 5 thread
 | Çözüldü, daha kısası olabilir | 58 |
 | Bilinmiyor | 12: Level28, 39, 42, 55, 57, 58, 60, 61, 67, 71, 75, 76 |
 | Kesin çözümsüz | 0 |
-| Asset yok | HUD 89 ve 99 |
+| Asset yok | HUD 89 ve 99 (sonradan kampanya 101 level'la yeniden dizildi, boş sıra kalmadı) |
 
 Level97 ilk taramada kesin çözümsüzdü: 3 blok genişliğindeki bir parça duvarların arasından geçemiyordu. Parça 2 bloğa indirildi, level 20 hamlede çözülüyor.
 
@@ -108,7 +108,7 @@ Buz ve kutu satırlarında solver **planı** izler (karar: 6. bölüm). Diğer s
 - **Parça id'si sonucu etkiler.** Eşitlikte küçük id önce işlenir. Kutu ve asansör parçaları id'yi tahtaya girerken `NextPieceId` ile alır, yani id açılış sırasına bağlıdır. `SolverState` bu yüzden id'lerin sırasını da saklar; slot numarasını id yerine kullanma.
 - **Grup kilidi:** Buz, kilit veya ip altındaki tek üye bütün combined grubun sürüklenmesini ve düşmesini engeller. Map exit ise üye bazında kontrol edilir (`CanAdmitToMapExit`): ortağı kilitli olsa bile kendisi kilitsiz olan üye kesiciye tek başına çıkabilir.
 - **`CorePurityTests` metin tarar.** Yasaklı kelimeler (`UnityEngine`, `Stopwatch`, `DateTime` vb.) yorumda geçse bile test düşer.
-- **HUD numarası dosya adı değildir.** Sıra için `Assets/Resources/LevelSequence.asset` esas; HUD 49 `elevator_intro2`, sonrası kayık. HUD 89 ve 99 silinmiş asset'e bakıyor; toplu tarama bunları `Invalid level` olarak gösterir.
+- **HUD numarası dosya adı değildir.** Sıra için `Assets/Resources/LevelSequence.asset` esas; kampanya 2026-12-24'te yeniden dizildi, güncel eşleşme `Docs/GBP_Level_Design.xlsx` dosyasında. Silinmiş asset'e bakan bir sıra olursa toplu tarama onu `Invalid level` olarak gösterir.
 
 ## 5. Hız
 

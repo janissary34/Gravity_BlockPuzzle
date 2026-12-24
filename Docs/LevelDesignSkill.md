@@ -53,7 +53,7 @@ Yeni bir özellik tanıtılırken kural:
 
 ### Tanıtım seviyeleri (kaynak: `BoosterEconomyConfig` booster'lar için, `LevelSequence` ilk görünüm engel/mekanikler için; `Assets/Config/Boosters/*RewardConfig.asset` senkron tutulur)
 Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil. `NewBoosterPanelView.GetFeatureTargetNameForLevel` aktif `LevelSequence` üzerinden her engel/mekaniğin ilk göründüğü seviyeyi ve `BoosterEconomyRuntime` üzerinden booster kilit açılışlarını dinamik çözer.
-Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N` oyundaki sıradır (`LevelSequence` sırası + 1). Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu veya `Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order` menüsü (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Plan Excel'indeki Level No tasarlanmamış slotları da sayar; eşleşme "Oyun No" sütunundadır.
+Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; oyundaki sıra için yalnız `LevelSequence` esastır. Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu veya `Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order` menüsü (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Güncel eşleşme `Docs/GBP_Level_Design.xlsx` dosyasındadır.
 
 | Seviye (Oyun No) | Özellik | Tür |
 | :--- | :--- | :--- |
@@ -70,18 +70,15 @@ Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N
 | 81 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
 ### Mevcut durumun skill'e göre değerlendirmesi (2026-12-24)
-Numaralar oyundaki sıradır (`LevelSequence` sırası + 1). Etiketler ve süreler asset'lerden okundu; oyuncu verisi değildir.
-* **Tanıtım popup'ları uyumlu:** Her mekaniğin popup level'ı, oyunda ilk göründüğü level ile aynı.
-* **Rope zirvesi tanıtımdan sonra:** Rope 81'de tanıtılıyor, ilk Rope zirvesi 87'de, en yoğunu 95'te (Level71). Solver Level71 için henüz çözüm bulamadı (sonuç: bilinmiyor); elle oynanmalı.
-* **Tek mekanikli zirve:** 80'deki Level99 yalnız Combined Block kullanıyor; zirveler bilinen mekaniklerin kombinasyonu olmalı.
-* **Tanıtımdan sonra pekiştirme zayıf:** Box 33'te tek kutuyla tanıtılıyor, 34'te 4 kutu ve 41 parça var. Key / Lock 66'da bir çiftle tanıtılıyor, 67'de 60 saniyede 8 çift var.
-* **Zirveler kümeleniyor:** 36–47 arasındaki 12 level'ın 9'u Hard veya VeryHard. Skill her zirveden sonra rahatlama ister.
-* **Etiketler plandan farklı:** 98 level'ın 17'sinde asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard). CSV'deki "Oyun No" sütunu 49–70 arasında gerçek sıradan 1 geride; o aralıkta "Level No" gerçek sıradır. 70–100 arasında yerleri değişen level'lar (70, 71, 80, 85, 95, 100) CSV planına henüz işlenmedi.
-* **Erken Hard etiketi:** 6. sıra Hard; aynı level Hammer'ı tanıtıyor. Skill L1–10'da Hard önermiyor.
-* **Süre dağılımı düzensiz:** Normal etiketli 9 level 60 saniye (15, 22, 32, 67, 68, 69, 83, 91, 93), 21 level 300 saniye. Süre, ölçülen temiz oynamaya göre ayarlanmalı.
-* **Eksik slotlar:** 89 ve 99. sıralar silinmiş asset'e bakıyor. Bu yüzden `CampaignLevelRenamer` çalışmaz ve `LevelN` dosya adları 49. sıradan sonra oyun sırasıyla aynı değildir.
-* **Tanıtım sıklığı:** 4 / 6 / 8 / 10'da art arda yeni bir şey geliyor; skill L1–15 için ~3–6 level aralık öneriyor.
-* **Telemetri yok:** Temiz oynama süresi, ilk deneme kazanma ve kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez. Çözülebilirlik kontrolü için `Docs/SolverHandoff.md`.
+Kampanya 101 level'dır ve bu skill'e göre dizilmiştir. Level listesi, roller ve zorluklar: `Docs/GBP_Level_Design.xlsx`. Zorluklar solver hamlesi, süre ve parça sayısından çıkarılmış öneridir, oyuncu verisi değildir. `GBP_Eslesme_*` dosyaları eski sırayı gösterir.
+* **Tanıtımlar:** Hiçbir mekanik tanıtımından önce görünmez; popup level'ları ilk görünüşle aynıdır.
+* **Zirveler:** 10 Hard, 8 VeryHard. Aralarında en az 2 level vardır ve son level hariç her zirveden sonra kolay bir level gelir. İlk Hard 14. sıradadır; x2 ödül butonu da ilk Hard ile açılır (`FirstHardLevelNumber`).
+* **Dosya adı sıra değildir:** `LevelN` adları eski sıradan kalmadır. `CampaignRebalanceTests`, `CampaignLevelDataTests` ve `HeadlessGameParityPlayModeTests` level'lara yolla eriştiği için `CampaignLevelRenamer` çalıştırılmadan önce bu testler GUID'e geçirilmelidir.
+* **Eksik pekiştirme:** Box (33) ve Elevator (48) tanıtımlarından sonra yalnız o mekaniği tekrar eden kolay level yok.
+* **Tek mekanikli zirve:** 14. sıradaki Level14 yalnız Combined Block kullanıyor.
+* **Kısa süreler:** Solver hamlesi başına 4 saniyeden az: 31 (Level32), 42 (Level36), 93 (Level90), 97 (Level96), 99 (Level93), 101 (Level95).
+* **Çözümü doğrulanmayanlar:** Excel'in Not sütununda işaretli 15 level elle oynanmalı veya solver'dan geçmeli.
+* **Telemetri yok:** Temiz oynama süresi, ilk deneme kazanma ve kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez.
 
 ### Rope Block tanıtımı (Level 81)
 * **Mekanik:** Rope bloğu, bağlı olduğu tüm Scissor blokları yok edilene kadar hareket etmez (sürüklenemez, düşmez, shredder'a girmez, Rocket hedefi olamaz). Her Scissor yalnız kendi rengindeki ipi keser; Hammer tüm ipleri birden keser (buz varsa önce buzu kırar).

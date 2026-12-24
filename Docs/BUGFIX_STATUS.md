@@ -53,5 +53,6 @@ Durumlar: `yapıldı` · `açık` · `onay bekliyor` · `kullanıcı doğrulamas
 ## Raporlanan veri sorunları
 
 * `LevelSequence.asset`: HUD 89 (`2875ae192fd2c4ab2814d71d56c0a574`) ve HUD 99
-  (`fe03ea92ed24640f5837500aeda67f52`) silinmiş asset GUID'lerine işaret ediyor
-  (yükleme `null`).
+  (`fe03ea92ed24640f5837500aeda67f52`) silinmiş asset GUID'lerine işaret ediyordu
+  (yükleme `null`). **Giderildi (2026-12-24):** kampanya 101 level'la yeniden
+  dizildi, boş sıra yok.
