@@ -21,10 +21,24 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private CanvasGroup fadeCanvasGroup;
         [SerializeField, Min(0f)] private float fadeDurationSeconds = .15f;
 
+        [Header("Circle Transition")]
+        [Tooltip("UIScreenIris material. When set, in-game transitions close and open as a circle instead of fading.")]
+        [SerializeField] private Material irisMaterial;
+        [SerializeField, Min(.01f)] private float irisCloseSeconds = .32f;
+        [SerializeField, Min(.01f)] private float irisOpenSeconds = .38f;
+
         [Header("Scene Handoff")]
         [SerializeField] private string destinationSceneName = "Scene1";
         [SerializeField, Min(0f)] private float minimumDisplaySeconds = 0f;
 
+        // Fully open: just past the screen corners, soft edge included.
+        private const float IrisOpenRadius = 1.06f;
+        // The first frames after a load are long; without a cap the circle would jump open.
+        private const float MaxIrisFrameSeconds = 1f / 30f;
+        private static readonly int IrisRadiusId = Shader.PropertyToID("_ScreenIrisRadius");
+
+        private Graphic[] uncutGraphics;
+        private float irisRadius;
         private Coroutine activeTransitionRoutine;
         private bool isLevelReady;
 
@@ -55,7 +69,29 @@ namespace GravityPuzzle.Presentation.Views
                 fadeCanvasGroup.blocksRaycasts = true;
             }
 
+            PrepareIris();
             SetProgress(0f);
+        }
+
+        private void PrepareIris()
+        {
+            if (irisMaterial == null)
+                return;
+
+            // Text has its own shader and cannot be cut; it only shows while
+            // the cover is fully closed.
+            Graphic[] graphics = GetComponentsInChildren<Graphic>(true);
+            var uncut = new System.Collections.Generic.List<Graphic>();
+            for (int index = 0; index < graphics.Length; index++)
+            {
+                if (graphics[index] is Image image)
+                    image.material = irisMaterial;
+                else
+                    uncut.Add(graphics[index]);
+            }
+
+            uncutGraphics = uncut.ToArray();
+            SetIrisRadius(0f);
         }
 
         private IEnumerator Start()
@@ -105,6 +141,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             isLevelReady = false;
             SetProgress(0f);
+            bool coverWasVisible = rootCanvas != null && rootCanvas.enabled;
 
             if (rootCanvas != null)
             {
@@ -115,7 +152,15 @@ namespace GravityPuzzle.Presentation.Views
             if (fadeCanvasGroup != null)
             {
                 fadeCanvasGroup.blocksRaycasts = true;
-                if (fadeIn && fadeDurationSeconds > 0f)
+                if (fadeIn && irisMaterial != null)
+                {
+                    // An interrupted opening closes from where it was.
+                    if (!coverWasVisible)
+                        SetIrisRadius(IrisOpenRadius);
+                    fadeCanvasGroup.alpha = 1f;
+                    yield return AnimateIris(0f, irisCloseSeconds);
+                }
+                else if (fadeIn && fadeDurationSeconds > 0f)
                 {
                     yield return FadeCanvasGroup(0f, 1f, fadeDurationSeconds);
                 }
@@ -171,10 +216,11 @@ namespace GravityPuzzle.Presentation.Views
 
             if (fadeCanvasGroup != null)
             {
-                if (fadeDurationSeconds > 0f)
+                if (irisMaterial != null)
+                    yield return AnimateIris(IrisOpenRadius, irisOpenSeconds);
+                else if (fadeDurationSeconds > 0f)
                     yield return FadeCanvasGroup(fadeCanvasGroup.alpha, 0f, fadeDurationSeconds);
-                else
-                    fadeCanvasGroup.alpha = 0f;
+                fadeCanvasGroup.alpha = 0f;
                 fadeCanvasGroup.blocksRaycasts = false;
             }
 
@@ -182,6 +228,33 @@ namespace GravityPuzzle.Presentation.Views
                 rootCanvas.enabled = false;
 
             activeTransitionRoutine = null;
+        }
+
+        private IEnumerator AnimateIris(float targetRadius, float duration)
+        {
+            float startRadius = irisRadius;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Mathf.Min(Time.unscaledDeltaTime, MaxIrisFrameSeconds);
+                float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                SetIrisRadius(Mathf.Lerp(startRadius, targetRadius, progress));
+                yield return null;
+            }
+
+            SetIrisRadius(targetRadius);
+        }
+
+        private void SetIrisRadius(float radius)
+        {
+            irisRadius = radius;
+            Shader.SetGlobalFloat(IrisRadiusId, radius);
+            bool isClosed = radius <= 0f;
+            for (int index = 0; index < uncutGraphics.Length; index++)
+            {
+                if (uncutGraphics[index].enabled != isClosed)
+                    uncutGraphics[index].enabled = isClosed;
+            }
         }
 
         private IEnumerator FadeCanvasGroup(float fromAlpha, float toAlpha, float duration)
