@@ -1,0 +1,102 @@
+﻿Sıra,Level,Önceki sıra,Zorluk,Rol,Yeni tanıtılan,Mekanikler,Tahta,Parça,Süre (sn),Çözüm (hamle),Not
+1,Level1,1,Easy,Tanıtım,Sürükleme ve kesici,—,4 x 4,2,300,2,
+2,Level2,2,Easy,Temel,,—,4 x 5,3,300,3,
+3,Level3,3,Easy,Temel,,—,6 x 5,4,240,4,
+4,Level4,4,Easy,Booster tanıtımı,Freeze Timer,—,7 x 5,2,240,2,
+5,Level5,5,Easy,Temel,,—,5 x 7,5,210,7,
+6,Level6,6,Easy,Booster tanıtımı,Hammer,—,7 x 8,6,210,7,
+7,Level7,7,Easy,Temel,,—,6 x 11,6,110,6,
+8,Level8,8,Easy,Tanıtım,Combined,Combined,6 x 6,6,240,4,
+9,Level9,9,Easy,Pekiştirme,,Combined,7 x 7,9,135,6,
+10,Level10,10,Easy,Booster tanıtımı,Rocket,—,6 x 9,8,210,9,
+11,Level11,11,Easy,Pekiştirme,,Combined,6 x 7,11,180,7,
+12,Level12,12,Medium,Pekiştirme,,Combined,7 x 7,9,180,6,
+13,Level13,13,Medium,Pekiştirme,,Combined,9 x 9,14,180,19,
+14,Level14,14,Hard,Zirve,,Combined,9 x 9,23,180,20,
+15,Level15,15,Easy,Rahatlama,,Combined,6 x 9,12,60,6,
+16,Level16,16,Easy,Tanıtım,Ice,Ice,6 x 7,6,210,6,
+17,Level17,17,Easy,Pekiştirme,,Ice,6 x 7,4,210,4,
+18,Level19,19,Medium,Birleştirme,,Combined + Ice,9 x 9,16,180,6,
+19,Level40,40,Medium,Pekiştirme,,Ice,6 x 9,6,225,9,
+20,Level18,18,Medium,Birleştirme,,Combined + Ice,7 x 7,13,300,21,
+21,Level20,20,Hard,Zirve,,Combined + Ice,6 x 9,11,150,15,
+22,Level22,22,Easy,Rahatlama,,Ice,6 x 8,14,60,12,
+23,Level23,23,Easy,Tanıtım,Bomb,Bomb,5 x 5,10,150,10,
+24,Level30,30,Easy,Pekiştirme,,Bomb,8 x 9,8,195,10,
+25,Level24,24,Easy,Pekiştirme,,Combined + Bomb,4 x 11,8,180,10,
+26,Level25,25,Medium,Pekiştirme,,Combined + Bomb,7 x 9,9,150,11,
+27,Level26,26,Medium,Birleştirme,,Ice + Bomb,9 x 9,11,150,11,
+28,Level27,27,Hard,Zirve,,Ice + Bomb,8 x 8,11,150,23,
+29,Level31,31,Easy,Rahatlama,,Bomb,5 x 9,12,195,12,
+30,Level29,29,Medium,Birleştirme,,Combined + Bomb,9 x 11,16,180,20,
+31,Level32,32,Super Hard,Zirve,,Combined + Ice + Bomb,7 x 11,29,60,21,"Süre kısa: hamle başına 2,9 sn"
+32,Level43,43,Easy,Rahatlama,,—,6 x 9,7,150,9,
+33,Level33,33,Easy,Tanıtım,Box,Box,5 x 7,8,150,8,
+34,Level35,35,Medium,Birleştirme,,Combined + Ice + Bomb + Box,7 x 9,17,150,11,
+35,Level37,37,Easy,Rahatlama,,—,6 x 6,8,210,11,
+36,Level47,47,Medium,Birleştirme,,Ice + Box,7 x 10,16,210,21,
+37,Level38,38,Medium,Pekiştirme,,Bomb,8 x 8,14,180,15,
+38,Level42,42,Hard,Zirve,,Ice + Box,9 x 12,20,120,,"Çözüm doğrulanmadı, elle oyna"
+39,Level54,55,Easy,Rahatlama,,Ice,10 x 9,14,180,11,
+40,Level28,28,Medium,Birleştirme,,Combined + Ice + Bomb,6 x 13,23,180,,"Çözüm doğrulanmadı, elle oyna"
+41,Level34,34,Medium,Birleştirme,,Combined + Ice + Box,9 x 12,41,300,24,
+42,Level36,36,Super Hard,Zirve,,Combined + Ice + Bomb + Box,9 x 12,44,60,33,"Süre kısa: hamle başına 1,8 sn"
+43,Level72,72,Easy,Rahatlama,,—,8 x 10,7,195,14,
+44,Level44,44,Medium,Pekiştirme,,Bomb,6 x 7,7,120,20,
+45,Level45,45,Medium,Pekiştirme,,Combined,9 x 12,20,270,21,
+46,Level39,39,Hard,Zirve,,Combined + Ice + Bomb + Box,9 x 9,22,240,,"Çözüm doğrulanmadı, elle oyna"
+47,Level52,53,Easy,Rahatlama,,Combined + Ice,7 x 8,17,195,10,
+48,Level48,48,Easy,Tanıtım,Elevator,Combined + Elevator,7 x 9,12,180,11,
+49,Level49,50,Medium,Birleştirme,,Box + Elevator,6 x 9,24,150,27,
+50,Level55,56,Medium,Pekiştirme,,Ice,7 x 11,17,180,,"Çözüm doğrulanmadı, elle oyna"
+51,elevator_intro2,49,Medium,Birleştirme,,Ice + Elevator,6 x 9,39,180,42,
+52,Level46,46,Medium,Birleştirme,,Combined + Bomb,9 x 12,20,240,21,
+53,Level64,65,Hard,Zirve,,Ice + Elevator,9 x 12,33,180,38,
+54,Level62,63,Easy,Rahatlama,,Bomb,9 x 9,18,180,18,
+55,Level57,58,Medium,Birleştirme,,Combined + Ice,9 x 12,23,180,,"Çözüm doğrulanmadı, elle oyna"
+56,Level53,54,Hard,Zirve,,Ice + Bomb + Elevator,9 x 10,28,300,47,
+57,Level94,94,Easy,Rahatlama,,Ice,12 x 10,20,300,15,
+58,Level59,60,Medium,Birleştirme,,Combined + Ice,8 x 9,15,180,35,
+59,Level92,92,Medium,Birleştirme,,Combined + Bomb,10 x 11,27,180,28,
+60,Level50,51,Super Hard,Zirve,,Combined + Ice + Bomb + Elevator,10 x 11,43,180,40,
+61,Level51,52,Easy,Rahatlama,,Combined,10 x 11,18,180,17,
+62,Level60,61,Medium,Pekiştirme,,Ice,9 x 12,16,300,,"Çözüm doğrulanmadı, elle oyna"
+63,Level98,98,Medium,Pekiştirme,,Ice,9 x 12,34,180,24,
+64,Level61,62,Super Hard,Zirve,,Ice + Bomb + Elevator,9 x 12,61,300,,"Çözüm doğrulanmadı, elle oyna"
+65,Level56,57,Easy,Rahatlama,,Ice,8 x 8,10,180,14,
+66,Level65,66,Easy,Tanıtım,Key/Lock,Key/Lock,6 x 9,7,180,6,
+67,Level68,69,Easy,Pekiştirme,,Bomb + Box + Key/Lock,9 x 12,21,60,6,
+68,Level77,77,Medium,Birleştirme,,Ice + Bomb + Key/Lock,6 x 12,12,150,21,
+69,Level66,67,Medium,Birleştirme,,Ice + Key/Lock,7 x 12,16,60,14,
+70,Level99,80,Medium,Pekiştirme,,Combined,10 x 11,17,180,23,
+71,Level70,70,Medium,Birleştirme,,Combined + Bomb + Elevator + Key/Lock,6 x 10,18,240,22,
+72,Level69,85,Medium,Birleştirme,,Ice + Box + Key/Lock,7 x 12,21,300,32,
+73,Level80,71,Hard,Zirve,,Ice + Bomb + Elevator + Key/Lock,8 x 12,26,180,34,
+74,Level74,74,Easy,Rahatlama,,Combined + Ice + Bomb,6 x 12,18,300,16,
+75,Level67,68,Medium,Birleştirme,,Bomb + Key/Lock,7 x 13,28,60,,"Çözüm doğrulanmadı, elle oyna"
+76,Level79,79,Medium,Birleştirme,,Ice + Key/Lock,9 x 12,27,180,30,
+77,Level76,76,Super Hard,Zirve,,Ice + Bomb + Elevator + Key/Lock,6 x 10,32,300,,"Çözüm doğrulanmadı, elle oyna"
+78,Level89,90,Easy,Rahatlama,,Combined + Ice,7 x 11,19,300,16,
+79,Level78,78,Medium,Birleştirme,,Ice + Bomb + Elevator + Key/Lock,8 x 9,22,300,23,
+80,Level75,75,Medium,Birleştirme,,Ice + Key/Lock,9 x 12,18,180,,"Çözüm doğrulanmadı, elle oyna"
+81,Level81,81,Easy,Tanıtım,Rope,Rope,6 x 9,8,210,9,
+82,Level82,82,Medium,Pekiştirme,,Combined + Rope,9 x 11,16,180,18,
+83,Level83,83,Medium,Birleştirme,,Ice + Rope,5 x 8,13,60,11,
+84,Level84,84,Medium,Birleştirme,,Combined + Ice + Bomb + Rope,7 x 7,14,300,16,
+85,Level73,73,Medium,Birleştirme,,Combined + Ice + Bomb + Key/Lock,6 x 9,24,300,20,
+86,Level85,86,Medium,Birleştirme,,Ice + Bomb + Elevator + Rope,9 x 12,31,300,39,
+87,Level86,87,Super Hard,Zirve,,Ice + Bomb + Box + Elevator + Key/Lock + Rope,9 x 12,37,300,48,
+88,Level87,88,Easy,Rahatlama,,Ice + Key/Lock + Rope,7 x 10,28,300,24,
+89,Level88,,Medium,Birleştirme,,Combined + Ice,9 x 11,24,180,,"Oyuna yeni eklendi; Çözüm doğrulanmadı, elle oyna"
+90,Level91,,Medium,Birleştirme,,Combined + Ice + Bomb,8 x 12,31,195,,"Oyuna yeni eklendi; Çözüm doğrulanmadı, elle oyna"
+91,Level21,21,Hard,Zirve,,Combined + Ice,9 x 12,32,180,25,
+92,Level41,41,Easy,Rahatlama,,Combined,8 x 6,7,255,11,
+93,Level90,91,Medium,Birleştirme,,Ice + Bomb,6 x 8,19,60,16,"Süre kısa: hamle başına 3,8 sn"
+94,Level71,95,Super Hard,Zirve,,Ice + Bomb + Box + Elevator + Key/Lock + Rope,9 x 13,44,300,,"Çözüm doğrulanmadı, elle oyna"
+95,Level97,96,Easy,Rahatlama,,Combined + Ice,7 x 13,22,300,20,
+96,Level96 (Unused),,Medium,Birleştirme,,Combined + Ice,6 x 13,35,180,,"Oyuna yeni eklendi; Çözüm doğrulanmadı, elle oyna"
+97,Level96,97,Hard,Zirve,,Combined + Bomb + Elevator,9 x 12,65,120,57,"Süre kısa: hamle başına 2,1 sn"
+98,Level63,64,Easy,Rahatlama,,Bomb,6 x 8,11,210,16,
+99,Level93,93,Medium,Pekiştirme,,Combined,9 x 10,35,60,24,"Süre kısa: hamle başına 2,5 sn"
+100,Level58,59,Medium,Pekiştirme,,Ice,8 x 15,21,360,,"Çözüm doğrulanmadı, elle oyna"
+101,Level95,100,Super Hard,Zirve,,Bomb + Elevator + Key/Lock,9 x 12,51,300,89,"Süre kısa: hamle başına 3,4 sn"
