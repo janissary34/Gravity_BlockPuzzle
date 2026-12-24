@@ -1511,23 +1511,15 @@ namespace GravityPuzzle
                     int comboStep = SoundFeedbackRuntime.ShredderPieceCompleted();
                     PrototypeBoard finishBoard = PrototypeBoard.Active;
                     bool isFinalPiece = finishBoard != null && finishBoard.IsFinalRemainingPiece(piece);
-                    if (isFinalPiece && shredderConfig != null &&
-                        shredderConfig.FinalPieceCameraShakeDuration > 0f &&
-                        shredderConfig.FinalPieceCameraShakeStrength > 0f)
+                    if (isFinalPiece && shredderConfig != null)
                     {
-                        Camera sceneCamera = PrototypeBootstrap.SceneCamera;
-                        if (sceneCamera != null)
-                        {
-                            sceneCamera.transform.DOShakePosition(
-                                    shredderConfig.FinalPieceCameraShakeDuration,
-                                    shredderConfig.FinalPieceCameraShakeStrength,
-                                    shredderConfig.FinalPieceCameraShakeVibrato,
-                                    shredderConfig.FinalPieceCameraShakeRandomness,
-                                    false,
-                                    true)
-                                .SetLink(sceneCamera.gameObject, LinkBehaviour.KillOnDisable)
-                                .SetAutoKill(true);
-                        }
+                        float shakeStrength = shredderConfig.FinalPieceCameraShakeStrength;
+                        CameraShake.Play(
+                            PrototypeBootstrap.SceneCamera,
+                            shredderConfig.FinalPieceCameraShakeDuration,
+                            new Vector3(shakeStrength, shakeStrength, 0f),
+                            shredderConfig.FinalPieceCameraShakeVibrato,
+                            shredderConfig.FinalPieceCameraShakeRandomness);
                     }
                     if (activeGlowView != null)
                     {

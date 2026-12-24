@@ -4,7 +4,7 @@ namespace GravityPuzzle.Config
 {
     /// <summary>
     /// Tuning for the small dust puff along a piece's bottom edge when it lands
-    /// after a long grid fall. Which falls count is set by
+    /// after a long grid fall, and for the camera shake of a heavy one. Which dust falls count is set by
     /// PieceLiftPresentationConfig.LandingMinFallDistance.
     /// </summary>
     [CreateAssetMenu(fileName = "LandingDustConfig", menuName = "Gravity Puzzle/Config/Landing Dust")]
@@ -30,6 +30,21 @@ namespace GravityPuzzle.Config
         [Tooltip("Above the board, below pieces' badges.")]
         [SerializeField] private int sortingOrder = 12;
 
+        [Header("Heavy Landing Shake")]
+        [Tooltip("Fewest cells of a landing piece, or of a whole combined block, that shake the camera.")]
+        [Min(1)] [SerializeField] private int heavyLandingMinCells = 3;
+        [Tooltip("Shortest fall that shakes the camera (world units).")]
+        [Min(0f)] [SerializeField] private float heavyLandingMinFallDistance = 4f;
+        [Tooltip("Vertical shake strength (world units). 0 turns the shake off.")]
+        [Min(0f)] [SerializeField] private float heavyLandingShakeStrength = .05f;
+        [Min(0f)] [SerializeField] private float heavyLandingShakeDuration = .14f;
+        [Min(1)] [SerializeField] private int heavyLandingShakeVibrato = 14;
+
+        public int HeavyLandingMinCells => heavyLandingMinCells;
+        public float HeavyLandingMinFallDistance => heavyLandingMinFallDistance;
+        public float HeavyLandingShakeStrength => heavyLandingShakeStrength;
+        public float HeavyLandingShakeDuration => heavyLandingShakeDuration;
+        public int HeavyLandingShakeVibrato => heavyLandingShakeVibrato;
         public int Capacity => capacity;
         public float ParticlesPerUnit => particlesPerUnit;
         public int ParticlesPerCorner => particlesPerCorner;

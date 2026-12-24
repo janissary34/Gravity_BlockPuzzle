@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fe6254f9e94469ea8b1ee47527fc0cc, type: 3}
+  m_Name: BoosterVfxConfig
+  m_EditorClassIdentifier: 
+  particleTemplate: {fileID: 19814870, guid: 0b4ea991852d6984aab98759fa8d4ebb, type: 3}
+  shardMaterial: {fileID: 2100000, guid: 7c2f5cdfc9c4450a9938e69f3dd6cee1, type: 2}
+  shardSortingOrder: 45
+  shardCount: 16
+  shardSizeInCells: {x: 0.1, y: 0.26}
+  shardSpeed: {x: 1.6, y: 4.6}
+  shardUpwardKick: 1.8
+  shardGravity: 1.5
+  shardLifetime: {x: 0.4, y: 0.75}
+  shardLightenMax: 0.35
+  smokeMaterial: {fileID: 2100000, guid: 68257b3845f814518b0b51e18b18d248, type: 2}
+  smokeSortingOrder: 29990
+  smokeCapacity: 240
+  smokeSpacing: 0.2
+  smokeLaunchBurst: 14
+  smokeSize: {x: 0.35, y: 0.6}
+  smokeEndScale: 1.8
+  smokeLifetime: {x: 0.45, y: 0.8}
+  smokeDrift: 0.5
+  smokeColor: {r: 0.93, g: 0.93, b: 0.97, a: 0.5}

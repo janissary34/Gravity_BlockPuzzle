@@ -200,18 +200,12 @@ namespace GravityPuzzle.Presentation.VFX
 
         private void ShakeCamera()
         {
-            if (gameplayCamera == null || config.CameraShakeDuration <= 0f || config.CameraShakeStrength <= 0f)
-                return;
-
-            gameplayCamera.transform.DOShakePosition(
-                    config.CameraShakeDuration,
-                    config.CameraShakeStrength,
-                    config.CameraShakeVibrato,
-                    config.CameraShakeRandomness,
-                    false,
-                    true)
-                .SetLink(gameplayCamera.gameObject, LinkBehaviour.KillOnDisable)
-                .SetAutoKill(true);
+            CameraShake.Play(
+                gameplayCamera,
+                config.CameraShakeDuration,
+                new Vector3(config.CameraShakeStrength, config.CameraShakeStrength, 0f),
+                config.CameraShakeVibrato,
+                config.CameraShakeRandomness);
         }
 
         private static ParticleSystem CreateEffect(ParticleSystem template, Transform parent, string effectName, Material material)

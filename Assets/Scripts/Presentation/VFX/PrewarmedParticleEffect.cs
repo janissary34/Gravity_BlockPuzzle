@@ -67,7 +67,8 @@ namespace GravityPuzzle.Presentation.VFX
             colorOverLifetime.color = fade;
         }
 
-        public static void SetShrinkOverLifetime(ParticleSystem effect, float endScale)
+        /// <summary>Scales a particle from its start size to <paramref name="endScale"/> times that.</summary>
+        public static void SetScaleOverLifetime(ParticleSystem effect, float endScale)
         {
             ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = effect.sizeOverLifetime;
             sizeOverLifetime.enabled = true;

@@ -17,6 +17,7 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3 authoredScale;
         private Quaternion authoredRotation;
         private Vector3 impactPointLocalPosition;
+        private SpriteRenderer bodyRenderer;
 
         private void Awake()
         {
@@ -25,6 +26,7 @@ namespace GravityPuzzle.Presentation.Views
                 : Vector3.one;
 
             authoredRotation = transform.localRotation;
+            bodyRenderer = GetComponentInChildren<SpriteRenderer>(true);
 
             if (impactPoint == null)
                 impactPoint = transform.Find(ImpactPointChildName);
@@ -37,6 +39,19 @@ namespace GravityPuzzle.Presentation.Views
         public Quaternion AuthoredRotation => authoredRotation;
         public bool HasImpactPoint => impactPoint != null;
         public Vector3 ImpactPointLocalPosition => impactPointLocalPosition;
+
+        /// <summary>Bottom centre of the visual in world space, where an upward-flying Rocket smokes.</summary>
+        public Vector2 TailWorldPosition
+        {
+            get
+            {
+                if (bodyRenderer == null)
+                    return transform.position;
+
+                Bounds bounds = bodyRenderer.bounds;
+                return new Vector2(bounds.center.x, bounds.min.y);
+            }
+        }
 
         public void OnSpawn()
         {

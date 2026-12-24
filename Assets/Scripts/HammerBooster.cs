@@ -9,6 +9,7 @@ using GravityPuzzle.Gameplay.Input;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Infrastructure.Pooling;
+using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
 
 namespace GravityPuzzle
@@ -63,6 +64,7 @@ namespace GravityPuzzle
         public bool HasBeenUsedThisLevel => false;
 
         private static HammerBooster activeBooster;
+        private HammerShardVfx shardVfx;
         private static int suppressGameplayThroughFrame = -1;
         private static int activeImpactCount;
         private static float cooldownUntilUnscaledTime;
@@ -123,6 +125,8 @@ namespace GravityPuzzle
 
             remainingCount = initialCount;
             InitializeHammerVisualPool();
+            if (tweenConfig != null)
+                shardVfx = new HammerShardVfx(tweenConfig.BoosterVfxConfig, null);
         }
 
         private void Start()
@@ -708,17 +712,12 @@ namespace GravityPuzzle
                 ApplyHammerCellRemoval(piece, impactPosition, board);
             }
 
-            Camera camera = gameplayCamera;
-            if (camera != null)
-                camera.transform.DOShakePosition(
-                        tweenConfig.HammerCameraShakeDuration,
-                        tweenConfig.HammerCameraShakeStrength,
-                        tweenConfig.HammerCameraShakeVibrato,
-                        tweenConfig.HammerCameraShakeRandomness,
-                        false,
-                        true)
-                    .SetLink(camera.gameObject, LinkBehaviour.KillOnDisable)
-                    .SetAutoKill(true);
+            CameraShake.Play(
+                gameplayCamera,
+                tweenConfig.HammerCameraShakeDuration,
+                new Vector3(tweenConfig.HammerCameraShakeStrength, tweenConfig.HammerCameraShakeStrength, 0f),
+                tweenConfig.HammerCameraShakeVibrato,
+                tweenConfig.HammerCameraShakeRandomness);
         }
 
         private void ApplyHammerCellRemoval(PuzzlePiece piece, Vector2 impactPosition, PrototypeBoard board)
@@ -735,6 +734,7 @@ namespace GravityPuzzle
             else
                 SoundFeedbackRuntime.HammerBreak();
             HapticFeedbackRuntime.HammerImpact(defusedBomb);
+            shardVfx?.Emit(cell.worldPosition, cell.size, cell.color);
             if (cell.progressUnits <= 0f)
                 return;
 

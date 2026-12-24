@@ -54,7 +54,7 @@ namespace GravityPuzzle.Presentation.VFX
 
             trailEffect = PrewarmedParticleEffect.Create(
                 config.ParticleTemplate, parent, "Unlock Flight Trail", config.TrailMaterial, config.SortingOrder, config.Capacity);
-            PrewarmedParticleEffect.SetShrinkOverLifetime(trailEffect, 0f);
+            PrewarmedParticleEffect.SetScaleOverLifetime(trailEffect, 0f);
             PrewarmedParticleEffect.SetAlphaOverLifetime(
                 trailEffect, new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f));
             trailRenderer = trailEffect.GetComponent<ParticleSystemRenderer>();
@@ -150,7 +150,7 @@ namespace GravityPuzzle.Presentation.VFX
             limitVelocity.multiplyDragByParticleSize = false;
             limitVelocity.multiplyDragByParticleVelocity = false;
 
-            PrewarmedParticleEffect.SetShrinkOverLifetime(effect, .3f);
+            PrewarmedParticleEffect.SetScaleOverLifetime(effect, .3f);
             PrewarmedParticleEffect.SetAlphaOverLifetime(
                 effect,
                 new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .55f), new GradientAlphaKey(0f, 1f));

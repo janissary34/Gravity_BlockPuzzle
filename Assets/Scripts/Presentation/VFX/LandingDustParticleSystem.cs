@@ -18,6 +18,8 @@ namespace GravityPuzzle.Presentation.VFX
 
         private ParticleSystem dustSystem;
 
+        public LandingDustConfig Config => config;
+
         private void Awake()
         {
             dustSystem = GetComponent<ParticleSystem>();

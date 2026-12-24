@@ -1703,6 +1703,7 @@ namespace GravityPuzzle
             if (hasFallingPartner)
                 return;
 
+            ShakeForHeavyLanding(groupCellCount, fallDrop);
             bool playedIceHit = landedOnFrozenIce &&
                                 SoundFeedbackRuntime.TryPlayIceBlockHit(groupCellCount, fallDrop);
 
@@ -1729,6 +1730,25 @@ namespace GravityPuzzle
 
             if (piece.TryGetLandingEdge(fallDrop, out Vector2 bottomLeft, out Vector2 bottomRight))
                 landingDust.EmitLanding(bottomLeft, bottomRight);
+        }
+
+        // Never during a drag: the finger's world position comes from the camera.
+        // Never over another shake: a stronger impact keeps the screen.
+        private void ShakeForHeavyLanding(int cellCount, float fallDrop)
+        {
+            LandingDustConfig config = landingDust != null ? landingDust.Config : null;
+            if (config == null || selectedPiece != null ||
+                cellCount < config.HeavyLandingMinCells ||
+                fallDrop < config.HeavyLandingMinFallDistance ||
+                CameraShake.IsPlaying(gameCamera))
+                return;
+
+            CameraShake.Play(
+                gameCamera,
+                config.HeavyLandingShakeDuration,
+                new Vector3(0f, config.HeavyLandingShakeStrength, 0f),
+                config.HeavyLandingShakeVibrato,
+                0f);
         }
 
         /// <summary>

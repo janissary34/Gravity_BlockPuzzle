@@ -22,3 +22,8 @@ MonoBehaviour:
   size: {x: 0.08, y: 0.16}
   color: {r: 1, g: 1, b: 1, a: 0.55}
   sortingOrder: 12
+  heavyLandingMinCells: 3
+  heavyLandingMinFallDistance: 4
+  heavyLandingShakeStrength: 0.05
+  heavyLandingShakeDuration: 0.14
+  heavyLandingShakeVibrato: 14

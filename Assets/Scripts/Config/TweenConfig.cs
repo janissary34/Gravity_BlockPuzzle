@@ -63,6 +63,10 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float timerFlyToTargetDuration = .5f;
         [SerializeField] private Ease timerFlyToTargetEase = Ease.InQuad;
 
+        [Header("Booster Particles")]
+        [Tooltip("Hammer shards and Rocket smoke. Leave empty to play the boosters without them.")]
+        [SerializeField] private BoosterVfxConfig boosterVfxConfig;
+
         [Header("Hammer Booster Presentation")]
         [Min(.001f)] [SerializeField] private float hammerEntranceDuration = .35f;
         [SerializeField] private Ease hammerEntranceMoveEase = Ease.OutQuart;
@@ -346,6 +350,7 @@ namespace GravityPuzzle.Config
         public Ease TimerFreezeFillEase => timerFreezeFillEase;
         public float TimerFlyToTargetDuration => timerFlyToTargetDuration;
         public Ease TimerFlyToTargetEase => timerFlyToTargetEase;
+        public BoosterVfxConfig BoosterVfxConfig => boosterVfxConfig;
         public float HammerEntranceDuration => hammerEntranceDuration;
         public Ease HammerEntranceMoveEase => hammerEntranceMoveEase;
         public Ease HammerEntranceScaleEase => hammerEntranceScaleEase;

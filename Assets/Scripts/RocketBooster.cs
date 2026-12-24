@@ -11,6 +11,7 @@ using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Pooling;
 using GravityPuzzle.Infrastructure.Services;
+using GravityPuzzle.Presentation.VFX;
 using GravityPuzzle.Presentation.Views;
 
 namespace GravityPuzzle
@@ -72,6 +73,7 @@ namespace GravityPuzzle
         private static float cooldownUntilUnscaledTime;
         private PrototypeBoard boundBoard;
         private bool launchInProgress;
+        private RocketSmokeVfx smokeVfx;
         private int remainingCount = 3;
         private int lastActivationFrame = -1;
         private BoosterVisualView rocketVisualPrefabView;
@@ -96,6 +98,8 @@ namespace GravityPuzzle
             EnsureReferences();
             SetSelectionGlowVisible(false);
             InitializeRocketVisualPool();
+            if (tweenConfig != null)
+                smokeVfx = new RocketSmokeVfx(tweenConfig.BoosterVfxConfig, null);
         }
 
         private void Start()
@@ -526,9 +530,11 @@ namespace GravityPuzzle
             SetSortingOrder(rocket, rocketSortingOrder);
 
             SoundFeedbackRuntime.RocketEntrance();
+            smokeVfx?.Begin(rocketView.TailWorldPosition);
             Tween entranceTween = rocket.transform.DOMove(centerPos, tweenConfig.RocketEntranceDuration)
                 .SetEase(tweenConfig.RocketEntranceEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
+                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
                 .SetAutoKill(true);
             yield return entranceTween.WaitForCompletion();
 
@@ -557,9 +563,11 @@ namespace GravityPuzzle
             }
 
             SoundFeedbackRuntime.RocketLaunch();
+            smokeVfx?.Launch(rocketView.TailWorldPosition);
             Tween launchTween = rocket.transform.DOMoveY(targetY, tweenConfig.RocketLaunchDuration)
                 .SetEase(tweenConfig.RocketLaunchEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
+                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
                 .SetAutoKill(true);
             yield return launchTween.WaitForCompletion();
 
@@ -652,9 +660,11 @@ namespace GravityPuzzle
 
             // 2. Animate rocket from screen bottom up to piece center.
             SoundFeedbackRuntime.RocketEntrance();
+            smokeVfx?.Begin(rocketView.TailWorldPosition);
             Tween entranceTween = rocket.transform.DOMove(centerPos, tweenConfig.RocketEntranceDuration)
                 .SetEase(tweenConfig.RocketEntranceEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
+                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
                 .SetAutoKill(true);
             yield return entranceTween.WaitForCompletion();
 
@@ -702,9 +712,11 @@ namespace GravityPuzzle
             float targetY = camY + camOrtho + 7f;
             SoundFeedbackRuntime.RocketLaunch();
 
+            smokeVfx?.Launch(rocketView.TailWorldPosition);
             Tween launchTween = rocket.transform.DOMoveY(targetY, tweenConfig.RocketLaunchDuration)
                 .SetEase(tweenConfig.RocketLaunchEase)
                 .SetLink(rocket, LinkBehaviour.KillOnDisable)
+                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
                 .SetAutoKill(true);
             yield return launchTween.WaitForCompletion();
 

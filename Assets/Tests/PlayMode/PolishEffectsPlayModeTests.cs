@@ -76,6 +76,31 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BoosterEffects_EmitShardsAndSmoke_AndOverlappingShakesKeepTheCameraInPlace()
+        {
+            yield return LoadLevel(LockLevelIndex);
+            object hammer = UnityEngine.Object.FindObjectOfType(GameType("HammerBooster"), true);
+            object shards = hammer.GetType().GetField("shardVfx", Any).GetValue(hammer);
+            Call(shards, "Emit", Vector2.zero, Vector2.one, Color.red);
+            Assert.That(ParticleCount("Hammer Shards"), Is.GreaterThan(0));
+
+            object rocket = UnityEngine.Object.FindObjectOfType(GameType("RocketBooster"), true);
+            object smoke = rocket.GetType().GetField("smokeVfx", Any).GetValue(rocket);
+            Call(smoke, "Begin", Vector2.zero);
+            Call(smoke, "Follow", new Vector2(0f, 3f));
+            Assert.That(ParticleCount("Rocket Smoke"), Is.GreaterThan(5));
+
+            Camera camera = Camera.main;
+            Vector3 home = camera.transform.position;
+            MethodInfo shake = Type.GetType("GravityPuzzle.Presentation.VFX.CameraShake, Assembly-CSharp", true).GetMethod("Play");
+            shake.Invoke(null, new object[] { camera, .2f, new Vector3(0f, .5f, 0f), 14, 0f });
+            yield return Wait(.05f);
+            shake.Invoke(null, new object[] { camera, .2f, new Vector3(.5f, .5f, 0f), 14, 90f });
+            yield return Wait(.4f);
+            Assert.That(Vector3.Distance(camera.transform.position, home), Is.LessThan(.001f));
+        }
+
+        [UnityTest]
         public IEnumerator RevealAreaOpening_PuffsDust()
         {
             yield return LoadLevel(RevealAreaLevelIndex);
