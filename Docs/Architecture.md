@@ -218,6 +218,10 @@ before it is reported. `SolverSupportGraph` and `SolverGuide` are shortcuts for
 speed and search order only. `Assets/Editor/LevelSolverBatch` owns threads and
 the time limit, because the core uses no clock; `LevelSolverWindow` shows the
 results. Level assets are read on the main thread and never changed.
+`LevelVariationSearch` (Editor only) builds on the same batch: it owns changed
+copies made by `LevelVariationMutator`, has them solved, and starts the next round
+from the best. Only `LevelVariationWindow.Save` writes an asset, into
+`Assets/Levels/Generated`; the source and the play order stay untouched.
 `GravityResolver`, `PieceModel` and `StateMachine` are shared with the game, so
 a change made there for solver speed must keep the game parity tests green.
 

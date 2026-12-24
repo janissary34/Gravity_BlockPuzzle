@@ -21,6 +21,16 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 `Gravity Puzzle > Level Authoring > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
 
+### Varyasyon üretici
+
+`Gravity Puzzle > Level Authoring > Level Variations`. Bir kaynak level ve istenen hamle aralığı seçilir; araç kaynağın değiştirilmiş kopyalarını çıkarır, booster'sız çözülemeyenleri atar, kalanları hamle aralığına uygunluğa göre sıralar. **Save as new level** seçileni `Assets/Levels/Generated` klasörüne kaydeder. Kampanyaya eklemek için asset'i `LevelSequence`'a koyup `Rebuild Level Runtime Root` çalıştırılır.
+
+- Değişenler: parçaların ve combined block'ların yeri, tek parçaların şekli, farklı tür parçaların yer değişimi, buz ve kutu sayıları, en fazla 3 düz parça ekleme veya çıkarma. Duvar oynatma tahta düzenini bozduğu için kapalı gelir.
+- Değişmeyenler: tahta boyutu, özel parçaların sayısı, süre ve bomba saniyeleri. Süre yeni hamle sayısına göre elle ayarlanmalı.
+- Her aday durağan bir açılış tahtasıdır: üst üste binme yoktur, ilk hamleden önce hiçbir parça düşmez, çıkmaz, hiçbir alan açılmaz.
+- Her tur en iyi 6 adaydan devam eder, bu yüzden hamle sayısı kaynaktan adım adım uzaklaşır. Hedefi kaynağın birkaç hamle üstünde tut; daha uzağı için yakın bir sonucu kaydedip yeni kaynak yap. Örnek: Level8 (4 hamle) 8 hamleye çıktı, Level26 ise 11 hamlenin üstüne çıkamadı.
+- Eşit adaylarda çözümü bulmak için daha çok tahta gerekeni öne alır. Bu yalnız kaba bir zorluk tahminidir; level'ın eğlenceli olduğunu göstermez.
+
 ### Sonuçların anlamı
 
 | Sonuç | Anlamı |
