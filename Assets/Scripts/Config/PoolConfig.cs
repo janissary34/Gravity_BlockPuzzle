@@ -5,7 +5,8 @@ namespace GravityPuzzle.Config
     [CreateAssetMenu(fileName = "PoolConfig", menuName = "Gravity Puzzle/Config/Pool")]
     public sealed class PoolConfig : ScriptableObject
     {
-        [Min(0)] [SerializeField] private int blockPieceCapacity = 32;
+        [Tooltip("BlockPiece roots prewarmed on top of the level's own pieces. Hammer splits rent these.")]
+        [Min(0)] [SerializeField] private int blockPieceSpareCapacity = 10;
         [Min(0)] [SerializeField] private int shredVoxelCapacity = 128;
         [Min(0)] [SerializeField] private int progressVoxelCapacity = 256;
 
@@ -14,7 +15,7 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool useVoxelShardGrid = true;
         [Range(1, 20)] [SerializeField] private int voxelSubdivisions = 3;
 
-        public int BlockPieceCapacity => blockPieceCapacity;
+        public int BlockPieceSpareCapacity => blockPieceSpareCapacity;
         public int ShredVoxelCapacity => shredVoxelCapacity;
         public int ProgressVoxelCapacity => progressVoxelCapacity;
         public int VoxelSubdivisions => voxelSubdivisions;

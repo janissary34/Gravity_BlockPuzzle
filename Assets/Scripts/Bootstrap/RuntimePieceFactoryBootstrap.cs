@@ -251,7 +251,6 @@ namespace GravityPuzzle.Bootstrap
 
             string pieceValidationError = "BlockPiece prefab or PoolConfig is not assigned.";
             if (blockPiecePrefab == null || poolConfig == null ||
-                poolConfig.BlockPieceCapacity <= 0 ||
                 !TryValidateBlockPiecePrefab(blockPiecePrefab, selectedLevel, out pieceValidationError))
             {
                 Debug.LogError(
@@ -262,14 +261,9 @@ namespace GravityPuzzle.Bootstrap
 
             Transform parent = poolParent != null ? poolParent : transform;
             poolService = new PoolService();
-            int requiredPieceCapacity = CountRuntimePieceRoots(selectedLevel);
-            int pieceCapacity = Mathf.Max(poolConfig.BlockPieceCapacity, requiredPieceCapacity);
-            if (pieceCapacity > poolConfig.BlockPieceCapacity)
-            {
-                Debug.LogWarning(
-                    $"[PiecePool] PoolConfig capacity {poolConfig.BlockPieceCapacity} was below this level's requirement {requiredPieceCapacity}. Prewarming {pieceCapacity} BlockPiece roots.",
-                    this);
-            }
+            // Every prewarmed root costs load time, so the pool follows the level
+            // instead of a fixed size. The spare roots cover Hammer splits.
+            int pieceCapacity = CountRuntimePieceRoots(selectedLevel) + poolConfig.BlockPieceSpareCapacity;
 
             GameObjectPool<PuzzlePiece> piecePool = new GameObjectPool<PuzzlePiece>(
                 blockPiecePrefab,
@@ -682,7 +676,7 @@ namespace GravityPuzzle.Bootstrap
             foreach (PieceDefinition piece in level.EnumerateAllPieceDefinitions())
             {
                 if (piece != null && piece.cells != null)
-                    maximum = Mathf.Max(maximum, piece.cells.Count);
+                    maximum = Mathf.Max(maximum, RuntimePieceFactory.GetRequiredPartSlots(level, piece));
             }
 
             return maximum;

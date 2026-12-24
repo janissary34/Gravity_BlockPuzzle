@@ -59,6 +59,7 @@ namespace GravityPuzzle
         private const float RuntimeIceCounterFontScale = .32f;
         private const float MinimumBombCounterFontScale = .18f;
         private const float MaximumBombCounterFontScale = .32f;
+        private const string IceSlotsRootName = "Ice Presentation Slots";
         private const string IceCounterPresentationName = "Ice Counter Presentation";
         private const string BombCounterPresentationName = "Bomb Counter Presentation";
         private static readonly List<PuzzlePiece> activePieces = new List<PuzzlePiece>();
@@ -496,20 +497,8 @@ namespace GravityPuzzle
             PiecePartSlot[] cachedPartSlots = GetComponentsInChildren<PiecePartSlot>(true);
             for (int index = 0; index < cachedPartSlots.Length; index++)
                 partSlots.Add(cachedPartSlots[index]);
-            SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>(true);
-            boxRevealRenderers = renderers;
-            for (int index = 0; index < renderers.Length; index++)
-            {
-                SpriteRenderer renderer = renderers[index];
-                if (renderer.transform.parent != null &&
-                    renderer.transform.parent.name == "Ice Presentation Slots")
-                {
-                    iceSlotsRoot = renderer.transform.parent;
-                    iceSlots.Add(renderer);
-                    renderer.sharedMaterial = null;
-                    renderer.SetPropertyBlock(null);
-                }
-            }
+            boxRevealRenderers = GetComponentsInChildren<SpriteRenderer>(true);
+            CacheIceSlots();
 
             TextMeshPro[] textComponents = GetComponentsInChildren<TextMeshPro>(true);
             for (int index = 0; index < textComponents.Length; index++)
@@ -538,6 +527,25 @@ namespace GravityPuzzle
             scissorArrivedCallback = HandleScissorArrived;
             if (Body != null && !hasAppliedPhysicsProfile)
                 ApplyLifecyclePhysicsProfile(PieceState.Spawned);
+        }
+
+        // Transform.Find compares names natively. Reading name and parent of every
+        // renderer instead allocated about 1 MB per level load across the pool.
+        private void CacheIceSlots()
+        {
+            iceSlotsRoot = PresentationRoot.Find(IceSlotsRootName);
+            if (iceSlotsRoot == null)
+                iceSlotsRoot = transform.Find(IceSlotsRootName);
+            if (iceSlotsRoot == null)
+                return;
+
+            iceSlotsRoot.GetComponentsInChildren(true, iceSlots);
+            for (int index = 0; index < iceSlots.Count; index++)
+            {
+                SpriteRenderer slot = iceSlots[index];
+                slot.sharedMaterial = null;
+                slot.SetPropertyBlock(null);
+            }
         }
 
         public int PartSlotCount => partSlots.Count;

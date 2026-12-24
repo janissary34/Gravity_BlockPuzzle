@@ -19,7 +19,7 @@ namespace GravityPuzzle.Gameplay.Pieces
                 !pool.TryRent(out PuzzlePiece piece))
             {
                 throw new System.InvalidOperationException(
-                    "[PiecePool] Pool exhausted. Increase PoolConfig BlockPieceCapacity before starting the level.");
+                    "[PiecePool] Pool exhausted. Increase PoolConfig BlockPieceSpareCapacity before starting the level.");
             }
 
             piece.gameObject.name = pieceName;

@@ -955,6 +955,12 @@ namespace GravityPuzzle.Gameplay.Pieces
         }
 
 
+        /// <summary>Part slots a piece rents: one per whole block, one per loose fine cell.</summary>
+        public static int GetRequiredPartSlots(GravityLevelDefinition level, PieceDefinition definition)
+        {
+            return BuildPartGeometry(level, definition, 1f / level.subdivisions, out _).Count;
+        }
+
         private static List<PiecePartGeometry> BuildPartGeometry(
             GravityLevelDefinition level,
             PieceDefinition definition,
