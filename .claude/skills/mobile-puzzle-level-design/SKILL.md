@@ -15,7 +15,7 @@ description: >-
 **Intended use:** Internal game design and AI-assisted level planning.
 **Core principle:** A level is a unit of experience (teach, master, challenge, recover, reward), not merely an arrangement of objects.
 
-> **Gravity BlockPuzzle:** Bu skill'i bu projeye uygularken önce `Docs/LevelDesignSkill.md` dosyasını oku; projenin gerçek mekanikleri, tanıtım seviyeleri ve mevcut sapmalar orada. Proje kuralları (AGENTS.md, CLAUDE.md) bu dokümanın genel önerilerinin önüne geçer. Kaynak yapıştırma bölüm 6'daki "Boosters Overview" listesinde kesik geldi; eksik kısım yok sayılmalı.
+> **Gravity BlockPuzzle:** Bu skill'i bu projeye uygularken önce `Docs/LevelDesignSkill.md` dosyasını oku; projenin gerçek mekanikleri, tanıtım seviyeleri ve mevcut sapmalar orada. Proje kuralları (AGENTS.md, CLAUDE.md) bu dokümanın genel önerilerinin önüne geçer.
 
 ## 0. Operating contract for an AI using this skill
 
@@ -552,4 +552,225 @@ First interstitial level varied by tester in the Playliner workbook. The next co
 
 **Pixel Flow — Boosters Overview:**
 
-- **L7 — Extra Tray Slot:** Increases the maximum number *(kaynak metin burada kesik geldi)*
+- **L7 — Extra Tray Slot:** Increases the maximum number of shooters that can circulate on the conveyor at the same time. This directly expands short term capacity and reduces early fail pressure caused by conveyor overflow. Introduced early to teach capacity as a solvable constraint rather than a fixed rule.
+- **L12 — Select Tool:** Allows the player to select any shooter or item from the queue manually. This breaks strict queue order dependency and introduces controlled intervention. It shifts the puzzle from pure sequencing into tactical correction.
+- **L15 — Shuffle:** Randomly shuffles the order of shooters in the queue. Designed as a recovery mechanic for bad sequencing rather than an optimization tool. Introduces uncertainty but within bounded outcomes, avoiding true randomness.
+- **L18 — Super Shooter:** A powerful shooter that allows the player to select a color and eliminate matching voxels regardless of standard line of sight rules. This acts as a rule breaker mechanic and marks the transition from strict constraint puzzles into exception based problem solving.
+
+**Playliner observed introductory examples:**
+
+- **Car Match:** Tunnel first appears L6, with 1 counted feature object in first appearance; L7 records 4 tunnel objects, L8 5 — a good example of reinforcement/quantity variation. Box L10; Curtains L30.
+- **Goods Puzzle:** Closed boxes L3; One-Item Box L8; Dropping Box L12; 3-item box flow L14; Secret Item L32.
+- **Magic Sort:** Unknown Water Color appears L7; Curtains L20; both recur and combine later.
+- **Knit Out:** Pipe L7, Hidden bobbin L14, Hidden fabric L30, with many intermittent FTUE and booster labels.
+- **Hole People:** Boxes L12, Hidden Stickman L13, Tunnel L25, Frozen Stickman L36.
+- **Block Jam:** a two-stage level begins as early as L2 and a three-stage level L3; Pipe appears within L3; Barrel L7; Pin L21. A stage is not a whole level.
+- **Screw studies:** the data tabs describe differing early access to boosters, colors, staged objects, hidden pieces and part-dependent unlocking. Examples are Woodle Screw Jam's Hidden tiles at L5 and Screwdom's Magnet booster at L5, Broom booster L7, Hammer booster L10; these are in the source testers' feature/description columns. A feature label may be repeated at multiple levels and does not itself prove a new rule is being taught every time.
+
+### 7. Case-study insights and evidence class
+
+- **Page 5, Hexa Sort case study:** proposes and illustrates multi-stage levels to introduce layout variety earlier. This is a proposal, not outcome measurement for these 12 games.
+- **Page 8:** emphasizes a helpful first move, readable affordances, simultaneous hints/feedback, and controlled slot/color counts.
+- **Pages 9–10:** argues for a roller-coaster of onboarding, hard, long, rest, feature and bonus levels, with lower difficulty during feature introduction.
+- **Page 13:** advocates personal testing, blind teammate testing, and A/B testing.
+- **Pages 17–18:** distinguishes early fail churn, boredom churn, and interstitial churn; recommends correlating failure, revive/powerup use, duration, and exit, while noting interpretation risks.
+- **Page 19:** proposes economy/monetization options, including a coin-first spend loop; do not generalize these proposed revenue effects without testing.
+
+### 8. Evidence-quality red flags
+
+- Observational deconstruction is not a population sample. No experiment randomly assigned every player to independent levels, and later-level survivors introduce selection bias.
+- Scripted RV/no-RV test rules distort natural revenue/booster activity in screw titles. Use observations to map placement and UX, not to estimate a monetization conversion rate.
+- Duration definitions differ. Keep clean-run time and total level dwell distinct; avoid comparing raw Block Jam stage rows to single-level games.
+- Labels are not outcomes. A level marked Hard is not necessarily a high-fail level; verify using first-attempt win and abandon metrics.
+- Progress at defeat differs by game goal. Never translate raw progress percentages directly to a universal UX objective.
+- Spreadsheets cannot establish continuous session lengths. A summed journey over 5 days is not a one-hour session. Implement `session_start`/`session_end` telemetry to answer this question.
+- Match Factory tab unavailable. No made-up values. Add the exported tab to complete the comparison.
+- Data-quality exceptions: the imported sheets contain `#VALUE!` placeholders in some screenshot/formula fields. Numeric analysis above uses the duration/fail/flag columns, not these errored cells.
+
+### Source inventory
+
+| Filename | Inspected tabs / sections |
+|---|---|
+| Pixel Flow Deconstruction (2)(1).xlsx | Introduction; Level Design Deconstruction (300 levels); Level Blockers Overview; Boosters Overview; Block Colors |
+| Playliner_Puzzle_Games_iOS(1).xlsx | Readme; StoreValues and Offers; Losses; Games_overview (all 6 titles, including Block Jam substage rows) |
+| Screw Puzzle Analysis(1).xlsx | Readme; Ads; StoreValues; Losses; InformationTable; five data_ tabs (Screw Away 3D, Screw Master 3D, ScrewSort 3D, Woodle Screw Jam, Screwdom 3D); Monetization_interactions; Boxes colors |
+| HaleTurer_CaseStudy_LevelDesigner(1).pdf | 20-page Hexa Sort case study; progression, visual clarity, staged levels, boosters, churn and monetization analysis |
+
+**Maintenance instruction:** do not update SKILL.md default target values just because one new title differs. First add its source protocol, number of levels/players, comparable metric definition, duration bands, feature unlock mapping, hard labels, and losses in this evidence section.
+
+---
+
+# Appendix: Full AI level record template
+
+```yaml
+# Template for ONE playable numbered level. Replace examples and nulls with real values.
+# A null measurement is unverified; never report as zero.
+identity:
+  game_id: new_puzzle_game
+  level_id: 24
+  level_version: 1
+  content_seed: 10242
+  author: null
+  experiment_id: null
+  source_evidence: HYPOTHESIS # OBSERVED | INTERNAL | HYPOTHESIS | VALIDATED
+
+product:
+  architecture: FAST # FAST | STAGED | LONG | HYBRID
+  timer_enabled: false
+  primary_monetization: IAA # IAA | IAP | BLENDED
+  level_class: Hard # Tutorial | Easy | Medium | Hard | SuperHard
+  sequence_role: Test # Introduce | Practice | Vary | Combine | Test | Relief | Reward
+  special_override: true
+  override_reason: First hard tied-spool mastery test after lessons at L21-23
+
+intent:
+  learning_objective: Plan ordering within a tied group without losing bench space
+  signature_moment: One group unlocks a cascade that frees the bench
+  expected_player_feeling: Tension then earned mastery
+  prior_knowledge: [color_match, queue_order, tied_spool_pairs]
+  new_rules_introduced: []
+  mastered_rules_reused: [color_match, queue_order, tied_spool_pairs]
+
+content:
+  level_goal: Clear all required boxes
+  stages: 1
+  volume_units: null # number of spools/knots/screws/matches, defined by engine
+  color_count: null
+  object_id: null
+  object_layers: null
+  queue_length: null
+  hidden_queue_items: null
+  tied_groups:
+    - size: 2
+      count: null
+      accessible_from_start: true
+      release_rule: all_group_members_sorted
+  timed_goal: null
+  params: {} # namespaced game-specific parameters; never overload canonical fields
+
+constraints:
+  bench_capacity: null
+  empty_slots_at_start: null
+  peak_expected_capacity_pressure: null
+  hidden_information_scope: none
+  dependency_depth_estimate: null
+  ordering_rigidity: null
+  valid_blocker_combinations: []
+  forbidden_blocker_combinations: []
+  randomization_policy: deterministic_seed
+
+arc:
+  opening:
+    progress_fraction: [0, 0.2]
+    first_safe_action: null
+    legibility_check: null
+  development:
+    progress_fraction: [0.2, 0.65]
+    first_interesting_dependency: null
+  climax:
+    progress_fraction: [0.65, 0.9]
+    required_decision: null
+    potential_failure_cause: null
+  closure:
+    progress_fraction: [0.9, 1.0]
+    gratifying_payoff: null
+
+experience_targets: # HYPOTHESES; NOT forced outcomes
+  clean_run_p50_sec: 95
+  total_dwell_p75_sec: 180
+  first_attempt_clear_rate: 0.65
+  loss_progress_diagnostic_window: [0.6, 0.9]
+  max_confusion_events_first_play: null
+  expected_attempt_count: null
+
+recovery:
+  wins_without_booster_or_purchase: true
+  allowed_earned_boosters: []
+  revive_available: true
+  revive_effect: null
+  optional_rewarded_offer: null
+  player_visible_failure_reason: null
+  attempt_checkpoint: null
+
+session:
+  opportunity_clock_minute_target: null
+  checkpoint_after_level: true
+  interstitial_eligible_at_completion: false # actual policy engine owns eligibility
+  reward_payout_at_completion: true
+  natural_stop_beat: Hard-clear followed by relief level and visible next objective
+  no_ads_entitlement_respected: true
+
+validation:
+  solver_status: untested # untested | passed | failed
+  solver_witness: null
+  verified_seed_count: 0
+  seed_win_rate: null
+  no_deadlock_in_guaranteed_path: null
+  tutorial_readable: null
+  blind_playtesters: 0
+  telemetry_ready: false
+  approved_for_live_test: false
+
+metadata:
+  review_owner: null
+  last_reviewed_at: null
+  next_review_trigger: new_live_data_or_mechanic_change
+```
+
+# Appendix: Mechanic introduction card template
+
+```yaml
+# Design one new obstacle or feature across multiple levels, not just the reveal level.
+mechanic_id: tied_spools
+family: ordering_dependency
+rule: Spools in a linked group only release the tie when every member has been sorted
+introduction_level: 21
+prerequisites:
+  - basic_spool_sort
+  - bench_capacity
+parameter_limits:
+  tied_group_size: [2, 5]
+  fraction_of_visible_spools_tied_intro: [0.70, 0.90]
+  fraction_of_visible_spools_tied_later: [0.15, 0.60]
+  intro_color_count: [2, 3]
+  intro_extra_free_bench_slots: 2 # above solved minimum; tune per engine
+teaching_sequence:
+  introduce:
+    level: 21
+    feature_dominance: high
+    independent_pressure: low
+    should_show: tie clears only once group members complete
+  practice:
+    level: 22
+    change: queue arrangement, not rule
+  vary:
+    level: 23
+    change: one 3-spool group, still safe
+  rest:
+    level: 25
+    change: very little or no tied-spool pressure
+  combine:
+    level_range: [26, 28]
+    only_with_previously_known: [hidden_queue]
+  first_hard_test:
+    level: 24
+    constraints: one_legible_tie_dependency_with_tighter_bench_slack
+    proven_winnable_without_booster: false # verification required
+  first_superhard_test:
+    level: 29
+    constraints: mastered_tied_groups_combined_with_known_queue_rule
+    proven_winnable_without_booster: false # verification required
+solver_checks:
+  - no_group_requires_inaccessible_color_while_all_slots_full
+  - every_tested_seed_has_winning_path
+  - first_player_move_is_safely_productive
+  - no_hidden_reveal_creates_unavoidable_deadlock
+telemetry:
+  - mechanic_first_seen
+  - time_to_first_correct_use
+  - invalid_tie_interactions
+  - hint_viewed
+  - cleared_without_hint
+  - first_failure_attributable_to_tie
+status: hypothesis_not_tested
+```

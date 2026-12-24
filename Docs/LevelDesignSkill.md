@@ -65,22 +65,26 @@ Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; `N
 | 16 | Ice Block (`frozenMoveCount > 0`) | Engel / dayanıklılık |
 | 23 | Bomb Block (`PieceSpecialBlockType.Bomb`) | Aciliyet kısıtı |
 | 33 | Box reveal | Erişim / reveal |
-| 47 | Elevator reveal | Erişim / reveal |
-| 64 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
-| 79 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
+| 48 | Elevator reveal | Erişim / reveal |
+| 66 | Key / Lock (`PieceSpecialBlockType.Key` / `Lock`) | Erişim kilidi |
+| 81 (ilk görünüş 71) | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
-### Mevcut durumun skill'e göre değerlendirmesi (2026-11 itibarıyla)
-* **Reveal sıralama uyumsuzluğu:** `elevator_level` sekansta 17. sırada, `box_level` 23. sırada; ödül/tanıtım popup'ları ise 25 ve 40'ta. Oyuncu mekaniği tanıtımından 8–17 level önce görüyor. Ya level'lar taşınmalı ya `presentationLevel` düzeltilmeli.
-* **Test level'ı sekansta:** `visual_test_level` 31. sırada (ice+bomb+box birlikte). Oyuncu akışından çıkarılmalı.
-* **Zorluk eğrisi yok:** Hiçbir level `Hard`/`VeryHard` etiketli değil. Skill önerisi: ilk Hard ~20–25, ilk VeryHard ~29–30, sonrasında 10 level'da ~1 Hard + 1 VeryHard, her zirveden sonra rahatlama level'ı.
-* **Timer baskısı yok:** Tüm level'lar 300s. Kısa FAST level için bu süre pratikte kısıt üretmiyor; Freeze Timer booster'ının öğrettiği sorun oyunda hissedilmiyor. Süre, hedef clean-run'ın ~1.5–2.5 katına göre level bazında ayarlanmalı (önce ölç).
-* **Tanıtım sıklığı:** 4/6/8/10 aralığı çok sık (iki level'da bir yeni şey); skill L1–15 için ~3–6 level öneriyor ve booster tanıtımından sonra bir booster'sız pekiştirme level'ı istiyor.
-* **Bomb (15) sonrası:** 16, 17, 19'da tekrar var, iyi. Ice (8) sonrası yalnız 9'da tekrar edip 29'a kadar kayboluyor; arada pekiştirme yok.
-* **Telemetri yok:** clean_run_sec, ilk deneme kazanma, kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez.
+### Mevcut durumun skill'e göre değerlendirmesi (2026-12-24)
+Numaralar oyundaki sıradır (`LevelSequence` sırası + 1). Etiketler ve süreler asset'lerden okundu; oyuncu verisi değildir.
+* **Tanıtım popup'ları uyumlu:** Rope dışında her mekaniğin popup level'ı, oyunda ilk göründüğü level ile aynı.
+* **Rope tanıtımdan önce geliyor:** İlk Rope / Scissor 71. sırada, Ice, Bomb, Box, Elevator ve Key / Lock ile birlikte bir VeryHard level'da; popup ve kolay tanıtım 81'de.
+* **Tanıtımdan sonra pekiştirme zayıf:** Box 33'te tek kutuyla tanıtılıyor, 34'te 4 kutu ve 41 parça var. Key / Lock 66'da bir çiftle tanıtılıyor, 67'de 60 saniyede 8 çift var.
+* **Zirveler kümeleniyor:** 36–47 arasındaki 12 level'ın 9'u Hard veya VeryHard. Skill her zirveden sonra rahatlama ister.
+* **Etiketler plandan farklı:** 98 level'ın 26'sında asset etiketi `Docs/GBP_Eslesme_100Levels.csv` planıyla uyuşmuyor (ör. 40 ve 41 planda Medium, asset'te VeryHard; 50 planda Super Hard, asset'te Normal).
+* **Erken Hard etiketi:** 6. sıra Hard; aynı level Hammer'ı tanıtıyor. Skill L1–10'da Hard önermiyor.
+* **Süre dağılımı düzensiz:** Normal etiketli 9 level 60 saniye (15, 22, 32, 67, 68, 69, 83, 91, 93), 21 level 300 saniye. Süre, ölçülen temiz oynamaya göre ayarlanmalı.
+* **Eksik slotlar:** 89 ve 99. sıralar silinmiş asset'e bakıyor.
+* **Tanıtım sıklığı:** 4 / 6 / 8 / 10'da art arda yeni bir şey geliyor; skill L1–15 için ~3–6 level aralık öneriyor.
+* **Telemetri yok:** Temiz oynama süresi, ilk deneme kazanma ve kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez. Çözülebilirlik kontrolü için `Docs/SolverHandoff.md`.
 
-### Rope Block tanıtımı (Level 60)
+### Rope Block tanıtımı (Level 81)
 * **Mekanik:** Rope bloğu, bağlı olduğu tüm Scissor blokları yok edilene kadar hareket etmez (sürüklenemez, düşmez, shredder'a girmez, Rocket hedefi olamaz). Her Scissor yalnız kendi rengindeki ipi keser; Hammer tüm ipleri birden keser (buz varsa önce buzu kırar).
-* **Tanıt (L60):** Tek Rope, 1–2 Scissor; Scissor'lar doğrudan shredder'a ulaşabilir, Rope'un altı açık ki son ip kesilince hemen düşsün. Süre cömert, başka yeni kısıt yok (Key/Lock ile birleştirme yok).
+* **Tanıt (L81):** Tek Rope, 1–2 Scissor; Scissor'lar doğrudan shredder'a ulaşabilir, Rope'un altı açık ki son ip kesilince hemen düşsün. Süre cömert, başka yeni kısıt yok (Key/Lock ile birleştirme yok).
 * **Pratik / Varyasyon:** 3–4 Scissor'lu Rope; bir Scissor'ı başka bir parçanın altına koyarak sıralama gerektir; Scissor'ı Box içine koy (Rope önceden kesilmiş iple doğar).
 * **Kombinasyon:** Ice + Rope / Ice + Scissor, aynı levelda Key/Lock ile birlikte. Rope'u başka parçaların taşıyıcısı (sabit destek) olarak kullan.
 * **Sınır:** Rope başına en fazla 10 ip; ilk tanıtımda 3'ü geçme (renkler ayırt edilebilir kalsın).
