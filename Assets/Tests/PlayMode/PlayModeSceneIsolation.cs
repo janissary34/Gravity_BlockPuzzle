@@ -30,6 +30,8 @@ namespace GravityPuzzle.Tests.PlayMode
             }
 
             yield return null;
+            // Scene1 caps the frame rate for the whole process.
+            Application.targetFrameRate = -1;
             ResetSubsystemStatics();
         }
 

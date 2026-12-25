@@ -40,10 +40,20 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private readonly List<UnityEngine.Object> cleanupObjects = new List<UnityEngine.Object>();
         private Sprite cachedUnitSprite;
+        private int savedTargetFrameRate;
+
+        // The game runs at 60 FPS; an uncapped test run hides what one frame of lag looks like.
+        [SetUp]
+        public void SetUp()
+        {
+            savedTargetFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+        }
 
         [TearDown]
         public void TearDown()
         {
+            Application.targetFrameRate = savedTargetFrameRate;
             if (BootstrapType != null)
             {
                 BootstrapType.GetMethod("ConfigureSceneCamera", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
@@ -318,6 +328,8 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(go.transform.position.y, Is.GreaterThanOrEqualTo(floorY - .001f));
             }
 
+            // The loop ends before this frame's tween update; measure whole frames from here.
+            yield return null;
             FallViewType.GetMethod("ClearVisualFloor").Invoke(view, null);
             float previousY = go.transform.position.y;
             float deadline = Time.time + 2f;

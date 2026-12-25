@@ -63,12 +63,3 @@ debris runs with the settings authored in the scene (measured in the Editor: mat
 `Sprites-Default`, 1000 particles, local space) instead of `DebrisMaterial`,
 `DebrisLifetime`, `DebrisGravityModifier` and the rest. Fixing the order changes how the
 debris looks, so it needs a visual check.
-
-## StackedAndCombinedShredder tests fail after other PlayMode classes
-
-`CombinedBlock_SideBySide_StaysTogetherWhileTheCutterFeedsIt(8, *)` and
-`FallHeldByAnotherBoardVisual_ContinuesFromThere_InsteadOfDroppingToItsHiddenProgress`
-pass when their class runs alone and fail when it runs after `AreYouSureHeartbeat`,
-`FailPanelButtonVisibility`, `FineGridDragStepper`, `FrozenShredder`, `IceThawPresentation`
-and `RopeBlock` in one session. State left behind by one of those classes is the likely
-cause; which one is not known yet.

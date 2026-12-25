@@ -128,7 +128,9 @@ The partner is still drawn attached while the leaving member goes down.
 tweens and Rigidbody interpolation) then shows the partner at its fixed joint distance
 above the leaving body. It may be drawn below its committed cells, but only as far as
 `LeavingPartnerDropPlanner` says it will fall once the leaving member's reserved cells
-(ADR-011) are free. A ride never changes the grid, joints or lifecycle. It ends when the
+(ADR-011) are free. A ride never lifts the partner above the height it was last drawn at;
+the partner's live transform is not that height, because its own fall may already have moved
+it this frame. A ride never changes the grid, joints or lifecycle. It ends when the
 partner cannot drop further, when it left the map too and the cutter feeds the leaving
 member, or when a drag, Hammer or Rocket takes the partner.
 

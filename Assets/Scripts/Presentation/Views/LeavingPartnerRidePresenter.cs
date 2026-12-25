@@ -50,6 +50,8 @@ namespace GravityPuzzle.Presentation.Views
             public int RiderId;
             public int LeaderId;
             public float HeightAboveLeader;
+            public float LastShownY;
+            public int LastShownFrame;
         }
 
         // In start order, so a chained leader is always placed before its own rider.
@@ -129,6 +131,8 @@ namespace GravityPuzzle.Presentation.Views
                 RiderId = rider.SourcePieceId,
                 LeaderId = leader.SourcePieceId,
                 HeightAboveLeader = fineRowsAboveLeader / (float)Mathf.Max(1, level.subdivisions),
+                LastShownY = rider.transform.position.y,
+                LastShownFrame = Time.frameCount,
             });
             return true;
         }
@@ -162,7 +166,22 @@ namespace GravityPuzzle.Presentation.Views
             IReadOnlyDictionary<PuzzlePiece, MapExitEvent> pendingExits,
             out float shownY)
         {
+            LeavingPartnerRideStep step = ResolveStep(rides[index], board, level, committedY, pendingExits, out shownY);
             Ride ride = rides[index];
+            ride.LastShownY = shownY;
+            ride.LastShownFrame = Time.frameCount;
+            rides[index] = ride;
+            return step;
+        }
+
+        private LeavingPartnerRideStep ResolveStep(
+            in Ride ride,
+            PrototypeBoard board,
+            GravityLevelDefinition level,
+            float committedY,
+            IReadOnlyDictionary<PuzzlePiece, MapExitEvent> pendingExits,
+            out float shownY)
+        {
             PuzzlePiece rider = ride.Rider;
             shownY = committedY;
             if (rider == null || !rider.gameObject.activeInHierarchy || rider.IsSelected ||
@@ -183,6 +202,10 @@ namespace GravityPuzzle.Presentation.Views
                 return LeavingPartnerRideStep.Finished;
             }
 
+            // In the frame the leader stops on the exit row, the rider's own fall has already
+            // carried it past the joint distance. Only a height that was drawn may hold it down.
+            if (Time.frameCount - ride.LastShownFrame <= 1)
+                currentY = ride.LastShownY;
             float attachedY = leader.transform.position.y + ride.HeightAboveLeader;
             // A leader pushed back up by the shredder queue must not lift the rider into the board.
             shownY = Mathf.Min(attachedY, Mathf.Max(currentY, committedY));
