@@ -85,6 +85,9 @@ MonoBehaviour:
   elevatorOpenClips:
   - {fileID: 8300000, guid: dd5d648f991fc495e970bc317cf6bb3c, type: 3}
   elevatorOpenVolume: 1
+  continueOfferClips:
+  - {fileID: 8300000, guid: 7aed3b7270e7943b99263d80984ef6c0, type: 3}
+  continueOfferVolume: 1
   boxCounterStepClips:
   - {fileID: 8300000, guid: d4dd7fe0698d54ff9b679629f6e127a9, type: 3}
   boxCounterStepVolume: 1
