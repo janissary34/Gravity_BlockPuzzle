@@ -9,7 +9,8 @@ namespace GravityPuzzle.Core.Simulation
     /// Evaluates deterministic map-exit eligibility from the committed grid.
     /// A placed piece is admitted when at least one cell rests on row 0 inside
     /// an unfrozen shredder lane and every hanging branch above row 0 has an
-    /// unobstructed empty column down to an unfrozen shredder lane.
+    /// unobstructed column down to an unfrozen shredder lane. Cells reserved for
+    /// an exited body (ADR-011) do not obstruct it: that body leaves first.
     /// Combined members evaluate individually; leaving breaks their joints.
     /// </summary>
     public sealed class MapExitResolver
@@ -37,12 +38,11 @@ namespace GravityPuzzle.Core.Simulation
                 return false;
 
             int selectedPieceId = int.MaxValue;
-            GravityBoardGrid grid = snapshot.Grid;
             IReadOnlyList<PieceModel> pieces = snapshot.Pieces;
             for (int index = 0; index < pieces.Count; index++)
             {
                 PieceModel candidate = pieces[index];
-                if (!CanPieceExit(grid, candidate))
+                if (!CanPieceExit(snapshot, candidate))
                     continue;
 
                 int lowestCellY = candidate.GetLowestWorldCellY();
@@ -72,10 +72,10 @@ namespace GravityPuzzle.Core.Simulation
                    piece != null &&
                    piece.IsOnBoard &&
                    rules.CanAdmitToMapExit(piece) &&
-                   IsFootprintClearToExit(snapshot.Grid, piece);
+                   IsFootprintClearToExit(snapshot, piece);
         }
 
-        private bool CanPieceExit(GravityBoardGrid grid, PieceModel piece)
+        private bool CanPieceExit(LevelBoardSnapshot snapshot, PieceModel piece)
         {
             if (piece == null ||
                 !piece.IsOnBoard ||
@@ -85,11 +85,12 @@ namespace GravityPuzzle.Core.Simulation
                 return false;
             }
 
-            return IsFootprintClearToExit(grid, piece);
+            return IsFootprintClearToExit(snapshot, piece);
         }
 
-        private bool IsFootprintClearToExit(GravityBoardGrid grid, PieceModel piece)
+        private bool IsFootprintClearToExit(LevelBoardSnapshot snapshot, PieceModel piece)
         {
+            GravityBoardGrid grid = snapshot.Grid;
             bool hasShredderEntryCell = false;
             IReadOnlyList<GridCoordinate> localCells = piece.LocalCells;
             for (int index = 0; index < localCells.Count; index++)
@@ -108,7 +109,7 @@ namespace GravityPuzzle.Core.Simulation
                     continue;
                 }
 
-                if (!IsHangingBranchDropClear(grid, piece.Id, cell))
+                if (!IsHangingBranchDropClear(snapshot, piece.Id, cell))
                     return false;
             }
 
@@ -116,22 +117,34 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         private bool IsHangingBranchDropClear(
-            GravityBoardGrid grid,
+            LevelBoardSnapshot snapshot,
             int pieceId,
             GridCoordinate branchCell)
         {
+            GravityBoardGrid grid = snapshot.Grid;
             for (int y = branchCell.Y - 1; y >= 0; y--)
             {
                 GridCoordinate probe = new GridCoordinate(branchCell.X, y);
                 if (grid.TryGetOccupantId(probe, out int occupantId) && occupantId == pieceId)
                     return true;
 
-                if (grid.GetCellState(probe) != GridCellState.Empty)
+                GridCellState state = grid.GetCellState(probe);
+                if (state != GridCellState.Empty &&
+                    (state != GridCellState.Reserved || !IsExitedPiece(snapshot, occupantId)))
+                {
                     return false;
+                }
             }
 
             return rules.IsInsideShredderLane(branchCell.X) &&
                    !rules.IsShredderFineColumnFrozen(branchCell.X);
+        }
+
+        // A piece the Rocket carries is reserved too, but stays on board and does not
+        // descend into the shredder, so it still blocks.
+        private static bool IsExitedPiece(LevelBoardSnapshot snapshot, int pieceId)
+        {
+            return snapshot.TryGetPiece(pieceId, out PieceModel piece) && !piece.IsOnBoard;
         }
     }
 }

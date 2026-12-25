@@ -28,6 +28,11 @@ block into the queue body and it overlapped visually (BUGFIX_STATUS A2).
   body is gone or after `ShredderConfig.ExitedFootprintMaxSeconds`. Every
   release wakes gravity. A release is a monotonic "cell cleared" event in the
   same family as ADR-006's key arrival.
+* The map exit itself ignores these reservations: a hanging branch above them does
+  not hold its piece back (`MapExitResolver`), because the exited body leaves first
+  and the freefall order keeps the follower above it. Otherwise a nested L hung on
+  the exit row until the body below was fed (Level 5). A reservation of a piece still
+  on board (Rocket) keeps blocking.
 * `ShredderConfig.ReserveExitedFootprint` switches the whole behaviour off.
 
 ## Consequences

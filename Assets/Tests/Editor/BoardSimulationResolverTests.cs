@@ -55,6 +55,53 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void HangingBranchOverExitedBodyReservation_ExitsAtOnce_InsteadOfWaitingForTheBody()
+        {
+            Assert.That(ResolveHookAboveReservedBlock(hasBlockExited: true), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HangingBranchOverReservationOfAPieceStillOnBoard_BlocksExit()
+        {
+            Assert.That(ResolveHookAboveReservedBlock(hasBlockExited: false), Is.EqualTo(0));
+        }
+
+        // An L with its foot on the exit row and its arm above a reserved 4x4 block.
+        private static int ResolveHookAboveReservedBlock(bool hasBlockExited)
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(8, 12);
+            PieceModel reserved = new PieceModel(1, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            List<GridCoordinate> hookCells = CreateBoxCells(4, 8);
+            foreach (GridCoordinate cell in CreateBoxCells(4, 4))
+                hookCells.Add(new GridCoordinate(cell.X + 4, cell.Y + 4));
+            PieceModel hook = new PieceModel(2, new GridCoordinate(0, 0), new GridCoordinate(0, 0), hookCells);
+            Assert.That(grid.TryPlace(reserved), Is.True);
+            Assert.That(grid.TryPlace(hook), Is.True);
+            Assert.That(reserved.TrySetState(PieceState.HandoffToPhysics), Is.True);
+            if (hasBlockExited)
+            {
+                Assert.That(reserved.TrySetState(PieceState.OpenFreefall), Is.True);
+                grid.ClearPiece(reserved);
+                Assert.That(grid.TryReserveExitedFootprint(reserved), Is.True);
+            }
+            else
+            {
+                Assert.That(grid.TryReserve(reserved), Is.True);
+            }
+
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid,
+                new List<PieceModel> { reserved, hook },
+                new List<LevelBoardSnapshotIssue>());
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+            new BoardSimulationResolver(new FakeSimulationRules(grid.Columns)).ResolveToRest(
+                snapshot, null, alignmentStride: 4, new List<GridGravityMove>(), exits, out bool hitLimit);
+
+            Assert.That(hitLimit, Is.False);
+            return exits.Count;
+        }
+
+        [Test]
         public void ExitingPiece_ThawsIceAndFrozenShredder_CascadingUpperPiecesInDeterministicOrder()
         {
             GravityBoardGrid grid = new GravityBoardGrid(12, 20);
