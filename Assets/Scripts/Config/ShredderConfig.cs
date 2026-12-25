@@ -104,10 +104,6 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float finalPieceCameraShakeStrength = .08f;
         [Min(1)] [SerializeField] private int finalPieceCameraShakeVibrato = 16;
         [Min(0f)] [SerializeField] private float finalPieceCameraShakeRandomness = 90f;
-        [Tooltip("Game speed right after the last piece is shredded; it eases back to normal. 1 = no slow motion.")]
-        [Range(.05f, 1f)] [SerializeField] private float finalPieceSlowMotionScale = .3f;
-        [Tooltip("Real seconds until the game runs at normal speed again.")]
-        [Min(0f)] [SerializeField] private float finalPieceSlowMotionDuration = .5f;
 
         [Header("Combo Intensity")]
         [Tooltip("Per shredder combo step, a feeding piece's contact glow gets this much brighter (0.15 = +15% per step).")]
@@ -283,8 +279,6 @@ namespace GravityPuzzle.Config
         public float PieceFinishFlashWidthScale => pieceFinishFlashWidthScale;
         public float PieceFinishFlashHeightScale => pieceFinishFlashHeightScale;
         public float PieceFinishFlashComboScalePerStep => pieceFinishFlashComboScalePerStep;
-        public float FinalPieceSlowMotionScale => Mathf.Clamp(finalPieceSlowMotionScale, .05f, 1f);
-        public float FinalPieceSlowMotionDuration => Mathf.Max(0f, finalPieceSlowMotionDuration);
         public float FinalPieceFlashScale => finalPieceFlashScale;
         public float FinalPieceFlashDurationScale => finalPieceFlashDurationScale;
         public float FinalPieceCameraShakeDuration => finalPieceCameraShakeDuration;

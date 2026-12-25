@@ -18,7 +18,6 @@ namespace GravityPuzzle.Presentation.VFX
             Transform cameraTransform = camera.transform;
             cameraTransform.DOComplete();
             cameraTransform.DOShakePosition(duration, strength, vibrato, randomness, false, true)
-                .SetUpdate(true)
                 .SetLink(camera.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
         }

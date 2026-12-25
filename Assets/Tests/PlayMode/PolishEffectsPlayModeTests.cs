@@ -207,17 +207,6 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(PanelText(panel, "LevelFailText"), Does.Contain("50% completed"));
         }
 
-        [UnityTest]
-        public IEnumerator FinalPieceSlowMotion_ReturnsToNormalSpeed()
-        {
-            yield return LoadLevel(LockLevelIndex);
-            Call(ShredderType.GetProperty("Instance", Any).GetValue(null), "PlayFinalPieceSlowMotion");
-            yield return Wait(.1f);
-            Assert.That(Time.timeScale, Is.LessThan(.6f));
-            yield return Wait(.7f);
-            Assert.That(Time.timeScale, Is.EqualTo(1f));
-        }
-
         private static string PanelText(GameObject panel, string childName)
         {
             Component text = panel.transform.Find(childName).GetComponent("TextMeshProUGUI");
