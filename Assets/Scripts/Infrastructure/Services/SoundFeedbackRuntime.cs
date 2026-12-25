@@ -47,7 +47,6 @@ namespace GravityPuzzle.Infrastructure.Services
         private static bool clockTickingRequested;
         private static FreezeTimerAudioStage freezeTimerAudioStage;
         private static bool bombFuseBurningPaused;
-        private static bool bombFuseBurningStartedPlayback;
         private static readonly Dictionary<int, float> urgentBurningBombUrgencies = new Dictionary<int, float>(8);
         private static int lastElevatorOpenFrame = -1;
         private static int lastBoxCounterStepFrame = -1;
@@ -139,7 +138,6 @@ namespace GravityPuzzle.Infrastructure.Services
             clockTickingRequested = false;
             freezeTimerAudioStage = FreezeTimerAudioStage.None;
             bombFuseBurningPaused = false;
-            bombFuseBurningStartedPlayback = false;
             urgentBurningBombUrgencies.Clear();
             nextPieceLandingSoundTime = 0f;
             nextIceBlockHitSoundTime = 0f;
@@ -262,7 +260,6 @@ namespace GravityPuzzle.Infrastructure.Services
             clockTickingRequested = false;
             freezeTimerAudioStage = FreezeTimerAudioStage.None;
             bombFuseBurningPaused = false;
-            bombFuseBurningStartedPlayback = false;
             urgentBurningBombUrgencies.Clear();
             lastElevatorOpenFrame = -1;
             lastBoxCounterStepFrame = -1;
@@ -469,7 +466,6 @@ namespace GravityPuzzle.Infrastructure.Services
                     bombFuseBurningSource.Stop();
                 bombFuseBurningSource = null;
                 bombFuseBurningPaused = false;
-                bombFuseBurningStartedPlayback = false;
                 urgentBurningBombUrgencies.Clear();
             }
         }
@@ -1144,26 +1140,7 @@ namespace GravityPuzzle.Infrastructure.Services
         {
             urgentBurningBombUrgencies.Clear();
             bombFuseBurningPaused = false;
-            bombFuseBurningStartedPlayback = false;
             UpdateBombFuseBurningPlayback();
-        }
-
-        /// <summary>
-        /// Keeps the looping fuse-burning clip inside its continuous active window
-        /// so trailing/leading silence on the authored asset does not cause drops.
-        /// </summary>
-        public static void TickBombFuseLoop()
-        {
-            if (bombFuseBurningSource == null || !bombFuseBurningSource.isPlaying ||
-                bombFuseBurningPaused || urgentBurningBombUrgencies.Count == 0 ||
-                config == null || config.BombFuseBurningClip == null)
-            {
-                return;
-            }
-
-            AudioClip clip = config.BombFuseBurningClip;
-            if (clip.length > 3f && bombFuseBurningSource.time >= clip.length - .65f)
-                bombFuseBurningSource.time = .42f;
         }
 
         private static void EnsurePreferenceLoaded()
@@ -1500,7 +1477,6 @@ namespace GravityPuzzle.Infrastructure.Services
 
             if (urgentBurningBombUrgencies.Count == 0 || !enabled || config == null || config.BombFuseBurningClip == null)
             {
-                bombFuseBurningStartedPlayback = false;
                 if (bombFuseBurningSource.isPlaying)
                     bombFuseBurningSource.Stop();
                 UpdateClockTickingVolumeIfPlaying();
@@ -1523,13 +1499,7 @@ namespace GravityPuzzle.Infrastructure.Services
             bombFuseBurningSource.loop = true;
 
             if (!bombFuseBurningSource.isPlaying)
-            {
-                if (!bombFuseBurningStartedPlayback && config.BombFuseBurningClip.length > 3f)
-                    bombFuseBurningSource.time = .35f;
-
                 bombFuseBurningSource.Play();
-                bombFuseBurningStartedPlayback = true;
-            }
 
             UpdateClockTickingVolumeIfPlaying();
         }
@@ -1547,7 +1517,10 @@ namespace GravityPuzzle.Infrastructure.Services
                     maxUrgency = urgency;
             }
 
-            return peak * Mathf.Lerp(config.BombFuseBurningStartVolumeScale, 1f, Mathf.Clamp01(maxUrgency)) * SoundVolume;
+            // Even loudness steps (constant dB per second) keep the rise audible right up to the explosion;
+            // a linear amplitude ramp flattens out perceptually in the last seconds.
+            float startScale = Mathf.Max(.01f, config.BombFuseBurningStartVolumeScale);
+            return peak * Mathf.Pow(startScale, 1f - Mathf.Clamp01(maxUrgency)) * SoundVolume;
         }
 
         private static void Play(AudioClip clip, float volume)

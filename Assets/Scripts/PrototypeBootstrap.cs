@@ -3514,7 +3514,6 @@ namespace GravityPuzzle
                 bombElapsedSeconds += Time.deltaTime;
                 if (UpdateBombTimers(pieces))
                     return;
-                SoundFeedbackRuntime.TickBombFuseLoop();
             }
 
             for (int i = 0; i < pieces.Count; i++)

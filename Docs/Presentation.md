@@ -169,9 +169,10 @@ tracking the burning fuse tip smoothly from tip to collar (`BombFuseScale`). Opt
 Urgency never starts before `PrototypeBoard.StartTimer()`, scales pulse/VFX speed via whole-second counter ticks,
 advances continuous fuse burn inside `TickBombTimer`, pauses/resumes with `PrototypeBoard` timer pauses, and clears on freeze, defuse,
 Box hide, shredder handoff, explosion, level end, and pool despawn. `SoundFeedbackRuntime`
-tracks active urgent bombs (`SetBombUrgencyBurning`, `TickBombFuseLoop`) to loop `SoundFeedbackConfig.BombFuseBurningClip`
-continuously across the final-10-second window without silent gaps, ramping volume smoothly from
+tracks active urgent bombs (`SetBombUrgencyBurning`) to loop `SoundFeedbackConfig.BombFuseBurningClip`
+continuously across the final-10-second window, ramping volume in even loudness steps from
 `BombFuseBurningStartVolumeScale` up to `BombFuseBurningVolume` as detonation approaches, and pauses it alongside `PrototypeBoard` timer pauses.
+The clip must be a seamless loop with constant loudness (no fade-in/out): the rise comes only from this volume ramp.
 
 ### Level Entrance, Idle Hint & Win Panel Presentation
 
