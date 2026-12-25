@@ -124,6 +124,44 @@ namespace GravityPuzzle.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator FirstCutEffects_AreDrawnOnceWhileTheLevelLoads_AndGoBackToTheirPools()
+        {
+            PlayerPrefs.SetInt(LevelIndexKey, LockLevelIndex);
+            GameType("GravityLevelRuntime").GetMethod("ResetCampaignState", Any).Invoke(null, null);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+
+            Type debrisType = Type.GetType("GravityPuzzle.Presentation.VFX.ShredderDebrisParticleSystem, Assembly-CSharp", true);
+            Type glowType = Type.GetType("GravityPuzzle.Presentation.Views.ShredderContactGlowView, Assembly-CSharp", true);
+            Type maskType = GameType("ShredderFeedMask");
+            bool maskDrawn = false, glowDrawn = false, debrisDrawn = false;
+            for (int frame = 0; frame < 5; frame++)
+            {
+                Camera.main.Render();
+                maskDrawn |= IsAnyDrawn(maskType);
+                glowDrawn |= IsAnyDrawn(glowType);
+                debrisDrawn |= IsAnyDrawn(debrisType);
+                yield return null;
+            }
+
+            Assert.That(maskDrawn, Is.True, "The feed mask is first drawn in the first cut.");
+            Assert.That(glowDrawn, Is.True, "The contact glow is first drawn in the first cut.");
+            Assert.That(debrisDrawn, Is.True, "The debris is first drawn in the first cut.");
+            Assert.That(UnityEngine.Object.FindObjectOfType(maskType), Is.Null, "The warm-up kept the only feed mask.");
+            Assert.That(UnityEngine.Object.FindObjectOfType(glowType), Is.Null, "The warm-up kept a contact glow.");
+        }
+
+        private static bool IsAnyDrawn(Type viewType)
+        {
+            foreach (UnityEngine.Object view in UnityEngine.Object.FindObjectsOfType(viewType))
+            {
+                if (((Component)view).GetComponent<Renderer>().isVisible)
+                    return true;
+            }
+
+            return false;
+        }
+
         private static object SceneTimerBooster()
         {
             FieldInfo impact = GameType("TimerBooster").GetField("timerImpactParticles", Any);

@@ -65,12 +65,16 @@ namespace GravityPuzzle.Presentation.VFX
         /// loading screen covers the level moves the stall there. The effect must be
         /// inside the camera view, or nothing is drawn.
         /// </summary>
-        public static void WarmUpRendering(ParticleSystem effect)
+        public static void WarmUpRendering(ParticleSystem effect) =>
+            WarmUpRendering(effect, effect.transform.position);
+
+        /// <summary>For an effect whose own transform is outside the camera view.</summary>
+        public static void WarmUpRendering(ParticleSystem effect, Vector3 visiblePoint)
         {
             bool isWorldSpace = effect.main.simulationSpace == ParticleSystemSimulationSpace.World;
             ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
             {
-                position = isWorldSpace ? effect.transform.position : Vector3.zero,
+                position = isWorldSpace ? visiblePoint : effect.transform.InverseTransformPoint(visiblePoint),
                 velocity = Vector3.zero,
                 startSize = WarmUpParticleSize,
                 startLifetime = WarmUpParticleLifetime,

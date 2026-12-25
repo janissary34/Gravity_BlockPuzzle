@@ -114,6 +114,8 @@ namespace GravityPuzzle
 
         private ShredderWheelHighlight wheelHighlight;
 
+        private ShredderFeedWarmUp feedWarmUp;
+
         private ShredderFeedMask activeFeedMask;
         private int activeFeedCount;
         private float nextParticleShredSoundTime;
@@ -249,6 +251,14 @@ namespace GravityPuzzle
                     transform,
                     shredderConfig.ContactGlowPoolCapacity);
             PrewarmFeedScratchPool(4);
+        }
+
+        // Start runs behind the loading screen, before the first frame of the level is drawn.
+        private void Start()
+        {
+            bool showsDebris = shredderConfig != null && shredderConfig.EnableContactDebrisPresentation;
+            feedWarmUp = new ShredderFeedWarmUp(showsDebris ? debrisParticleSystem : null);
+            StartCoroutine(feedWarmUp.Run());
         }
 
         private void PrewarmFeedScratchPool(int count)
@@ -1183,6 +1193,8 @@ namespace GravityPuzzle
             float gearClippingRatio = shredderConfig != null ? shredderConfig.GearClippingRatio : 0.45f;
             float clippingSeamY = shredderY - (wheelRadius * gearClippingRatio);
 
+            // The mask pool holds a single mask, so a running warm-up must give it back.
+            feedWarmUp?.Finish();
             AcquireFeedMask(clippingSeamY);
 
             // 1. Release the piece into physics with its full collision geometry

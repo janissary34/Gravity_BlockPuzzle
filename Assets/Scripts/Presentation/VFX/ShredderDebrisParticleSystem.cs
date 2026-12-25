@@ -178,6 +178,17 @@ namespace GravityPuzzle.Presentation.VFX
             }
         }
 
+        /// <summary>
+        /// Draws one invisible chip and spark behind the loading screen, so the first
+        /// cut does not stall. <paramref name="visiblePoint"/> must be inside the camera view.
+        /// </summary>
+        public void WarmUpRendering(Vector2 visiblePoint)
+        {
+            PrewarmedParticleEffect.WarmUpRendering(particleSystemComponent, visiblePoint);
+            if (sparksParticleSystem != null)
+                PrewarmedParticleEffect.WarmUpRendering(sparksParticleSystem, visiblePoint);
+        }
+
         public void EmitAtCutter(Vector2 cutterPosition, float width, Color color, int count)
         {
             if (particleSystemComponent == null || config == null || count <= 0)
