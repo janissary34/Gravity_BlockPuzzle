@@ -347,6 +347,10 @@ namespace GravityPuzzle.Gameplay.Tutorial
             if (boosterType != BoosterRewardType.FreezeTimer)
                 board?.ResumeTimer(this);
             activeConfig = null;
+
+            // The use was consumed while the lesson still reported a minimum of
+            // one, so the label must be redrawn from the real inventory count.
+            BoosterFirstUseTutorialRuntime.RefreshButtons(boosterType);
         }
 
         private void StartPending(BoosterRewardConfig config)

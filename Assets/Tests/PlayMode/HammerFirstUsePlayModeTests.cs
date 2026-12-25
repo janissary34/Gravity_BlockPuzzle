@@ -132,6 +132,33 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Level6_LessonSpendsTheLastHammer_CountLabelShowsZero()
+        {
+            PlayerPrefs.SetInt("GravityPuzzle.BoosterInventory.Hammer.Unlocked", 1);
+            PlayerPrefs.SetInt("GravityPuzzle.BoosterFirstUse.hammer_first_use.Hammer", 5);
+            PlayerPrefs.SetInt("GravityPuzzle.BoosterFirstUse.InventoryRepair.hammer_first_use.Hammer", 1);
+            PlayerPrefs.SetInt("GravityPuzzle.BoosterEconomy.InitialUnlock.Hammer", 1);
+            PlayerPrefs.SetInt("GravityPuzzle.BoosterEconomy.LevelReward.6", 1);
+            PlayerPrefs.Save();
+            yield return RunLevel6Lesson();
+
+            // Same order as HammerBooster.ConsumeHammerUse: the use is spent
+            // while the lesson is active, then the lesson completes.
+            Component hammerButton = FindButton(2);
+            object gate = TutorialRuntimeType.GetProperty("Gate").GetValue(null);
+            MethodInfo consume = ButtonType.GetMethod("TryConsumeUse");
+            while ((bool)consume.Invoke(hammerButton, null)) { }
+            gate.GetType().GetMethod("NotifyEffectApplied")
+                .Invoke(gate, new[] { Enum.ToObject(RewardType, 2) });
+
+            object label = ButtonType.GetField("countTmpText", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(hammerButton);
+            Assert.That((int)ButtonType.GetProperty("RemainingCount").GetValue(hammerButton), Is.Zero);
+            Assert.That(label, Is.Not.Null, "The Hammer button has no count label.");
+            Assert.That(label.GetType().GetProperty("text").GetValue(label), Is.EqualTo("0"));
+        }
+
+        [UnityTest]
         public IEnumerator Level6_PiecesEnterOnlyAfterTheFeaturePanelCloses()
         {
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
