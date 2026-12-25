@@ -9,6 +9,10 @@ namespace GravityPuzzle.Presentation.VFX
     /// </summary>
     internal static class PrewarmedParticleEffect
     {
+        private const float WarmUpParticleSize = .001f;
+        // Outlives the long first frame after a scene load, so it is really drawn.
+        private const float WarmUpParticleLifetime = 1f;
+
         public static ParticleSystem Create(
             ParticleSystem template,
             Transform parent,
@@ -53,6 +57,26 @@ namespace GravityPuzzle.Presentation.VFX
                 renderer.sharedMaterial = material;
             renderer.sortingOrder = sortingOrder;
             return effect;
+        }
+
+        /// <summary>
+        /// Draws one invisible particle. The GPU builds a material's render pipeline
+        /// the first time it is drawn, which stalls that frame; calling this while the
+        /// loading screen covers the level moves the stall there. The effect must be
+        /// inside the camera view, or nothing is drawn.
+        /// </summary>
+        public static void WarmUpRendering(ParticleSystem effect)
+        {
+            bool isWorldSpace = effect.main.simulationSpace == ParticleSystemSimulationSpace.World;
+            ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
+            {
+                position = isWorldSpace ? effect.transform.position : Vector3.zero,
+                velocity = Vector3.zero,
+                startSize = WarmUpParticleSize,
+                startLifetime = WarmUpParticleLifetime,
+                startColor = Color.clear,
+            };
+            effect.Emit(emit, 1);
         }
 
         /// <summary>White fade over the particle's life through the given alpha keys.</summary>

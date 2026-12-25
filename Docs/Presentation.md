@@ -210,6 +210,11 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `SequentialScale` mode (`LevelText (TMP)` -> `GoodJob` -> `Coin` -> `Claim_btn` -> optional
   `x2_add_btn`), staggering active entries by `ModalPanelSequenceDelay` without dead intervals and enabling button pulse
   upon completion while `PrototypeBoard.RestartWinParticleEffects` fires `WinVFX` confetti at reveal.
+  Their first draw would stall the winning frame, so `WinPresentationWarmUp` (started by the composition
+  root through `PrototypeBoard.WarmUpWinPresentation` before the cover is told the level is ready) draws the
+  panel and one speck per confetti system for two frames behind the loading cover, then hides them. The
+  entrance motion is off meanwhile, because content at zero scale is not drawn, and the panel is almost but
+  not fully transparent, because a fully transparent graphic is culled.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 

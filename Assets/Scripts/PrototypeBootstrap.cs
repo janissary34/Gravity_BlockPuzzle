@@ -63,6 +63,8 @@ namespace GravityPuzzle
                 if (waitsForCover)
                     board.HoldLevelEntranceForCover();
                 StartAuthoredLevel(authoredLevel);
+                if (board != null)
+                    board.WarmUpWinPresentation();
                 if (cover != null)
                     cover.NotifyLevelReady(waitsForCover ? board.ReleaseLevelEntranceFromCover : (System.Action)null);
                 return;
@@ -796,6 +798,7 @@ namespace GravityPuzzle
         [SerializeField] private BoosterRewardConfig[] boosterRewardConfigs;
         [SerializeField] private GameObject winVfx;
         private ParticleSystem[] winVfxParticleSystems;
+        private WinPresentationWarmUp winPresentationWarmUp;
 
         [Header("Level Clear Effects")]
         [Tooltip("Scene instance of the first one-shot particle effect to play when the level is cleared.")]
@@ -1079,6 +1082,8 @@ namespace GravityPuzzle
                 StopParticleEffects(winVfxParticleSystems);
                 winVfx.SetActive(false);
             }
+
+            winPresentationWarmUp = new WinPresentationWarmUp(winPanel, winVfx, winVfxParticleSystems);
 
             if (nextLevelButton != null)
                 nextLevelButton.onClick.AddListener(LoadNextLevelFromWinPanel);
@@ -3850,8 +3855,20 @@ namespace GravityPuzzle
             PlayLevelClearParticleEffects();
         }
 
+        /// <summary>
+        /// Draws the win panel and confetti once behind the loading screen, so
+        /// their first-draw cost does not stall the frame the level is won in.
+        /// </summary>
+        public void WarmUpWinPresentation()
+        {
+            // The level decides which buttons the panel shows.
+            RefreshWinPanelActionButtonsLayout();
+            StartCoroutine(winPresentationWarmUp.Run());
+        }
+
         private void ShowWinPanel()
         {
+            winPresentationWarmUp.Finish();
             if (winPanel == null)
                 return;
 
