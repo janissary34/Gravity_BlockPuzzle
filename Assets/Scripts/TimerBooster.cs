@@ -4,6 +4,7 @@ using TMPro;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Tutorial;
 using GravityPuzzle.Infrastructure.Services;
+using GravityPuzzle.Presentation.VFX;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -445,6 +446,23 @@ namespace GravityPuzzle
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
             if (level != null)
                 GetTimerBoosterButton()?.ConfigureLevelUseCount(level.timerBoosterCount);
+
+            WarmUpFreezeImpactParticles();
+        }
+
+        // Start runs behind the loading screen, before the first frame of the level is drawn.
+        private void WarmUpFreezeImpactParticles()
+        {
+            WarmUpParticle(timerImpactParticles);
+            WarmUpParticle(impactShardLong);
+            WarmUpParticle(impactShardDiamond);
+            WarmUpParticle(impactShardChunk);
+        }
+
+        private static void WarmUpParticle(ParticleSystem particle)
+        {
+            if (particle != null && particle.gameObject.activeInHierarchy)
+                PrewarmedParticleEffect.WarmUpRendering(particle);
         }
 
         private void OnEnable()

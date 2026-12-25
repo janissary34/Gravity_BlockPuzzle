@@ -32,6 +32,10 @@ namespace GravityPuzzle.Presentation.VFX
         private const float GeometryEpsilon = .0001f;
         // Rows along each streak used to sample the alpha fade curve.
         private const int FadeRows = 12;
+        // The first draw of a material stalls its frame. An invisible speck drawn while
+        // the loading screen covers the level keeps that out of the first fall.
+        private const float WarmUpSeconds = 1f;
+        private const float WarmUpSpeckSize = .001f;
 
         [SerializeField] private FallTrailConfig config;
 
@@ -165,7 +169,22 @@ namespace GravityPuzzle.Presentation.VFX
             }
 
             ReturnStaleHistories();
+            if (Time.timeSinceLevelLoad < WarmUpSeconds)
+                AppendWarmUpSpeck();
             UploadMesh();
+        }
+
+        private void AppendWarmUpSpeck()
+        {
+            int baseVertex = vertices.Count;
+            vertices.Add(Vector3.zero);
+            vertices.Add(new Vector3(0f, WarmUpSpeckSize));
+            vertices.Add(new Vector3(WarmUpSpeckSize, 0f));
+            for (int corner = 0; corner < 3; corner++)
+            {
+                colors.Add(Color.clear);
+                triangles.Add(baseVertex + corner);
+            }
         }
 
         /// <summary>

@@ -98,6 +98,45 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(Vector3.Distance(camera.transform.position, home), Is.LessThan(.001f));
         }
 
+        /// <summary>The first draw of a material stalls its frame, so it must happen behind the loading screen.</summary>
+        [UnityTest]
+        public IEnumerator HammerFreezeAndFallEffects_AreDrawnOnceWhileTheLevelLoads()
+        {
+            PlayerPrefs.SetInt(LevelIndexKey, LockLevelIndex);
+            GameType("GravityLevelRuntime").GetMethod("ResetCampaignState", Any).Invoke(null, null);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            yield return null;
+            Camera.main.Render();
+
+            Assert.That(ParticleCount(ActiveBoosterEffect("HammerBooster", "shardVfx")), Is.EqualTo(1));
+            var fallTrail = (Component)UnityEngine.Object.FindObjectOfType(
+                Type.GetType("GravityPuzzle.Presentation.VFX.FallTrailPresentation, Assembly-CSharp", true));
+            Assert.That(fallTrail.GetComponent<Renderer>().isVisible, Is.True, "The fall trail is first drawn in the first fall.");
+            object timer = SceneTimerBooster();
+            string[] freezeEffects = { "timerImpactParticles", "impactShardLong", "impactShardDiamond", "impactShardChunk" };
+            foreach (string field in freezeEffects)
+            {
+                var effect = (ParticleSystem)timer.GetType().GetField(field, Any).GetValue(timer);
+                Assert.That(effect.particleCount, Is.EqualTo(1), $"{field} is first drawn when the freeze bursts.");
+                Assert.That(effect.GetComponent<Renderer>().isVisible, Is.True, $"{field} was warmed up outside the camera view.");
+            }
+        }
+
+        private static object SceneTimerBooster()
+        {
+            FieldInfo impact = GameType("TimerBooster").GetField("timerImpactParticles", Any);
+            foreach (UnityEngine.Object timer in UnityEngine.Object.FindObjectsOfType(GameType("TimerBooster")))
+            {
+                if ((ParticleSystem)impact.GetValue(timer) != null)
+                    return timer;
+            }
+
+            Assert.Fail("Scene1 has no Freeze Timer booster with impact particles.");
+            return null;
+        }
+
         [UnityTest]
         public IEnumerator RevealAreaOpening_PuffsDust()
         {

@@ -27,6 +27,7 @@ namespace GravityPuzzle.Presentation.VFX
             PrewarmedParticleEffect.SetScaleOverLifetime(effect, .4f);
             PrewarmedParticleEffect.SetAlphaOverLifetime(
                 effect, new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .7f), new GradientAlphaKey(0f, 1f));
+            PrewarmedParticleEffect.WarmUpRendering(effect);
         }
 
         public void Emit(Vector2 cellCenter, Vector2 cellSize, Color blockColor)
