@@ -120,7 +120,7 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Prefab template prewarmed once per possible ice block. A separate instance plays at every ice block.")]
         [SerializeField] private ParticleSystem iceCrackParticleSystem;
 
-        [Tooltip("Higher-emission prefab template prewarmed once per possible ice block.")]
+        [Tooltip("Template for the shared ice shard effect thrown when ice breaks. Its look comes from IceShatterConfig.")]
         [SerializeField] private ParticleSystem iceBreakParticleSystem;
 
         [Header("Bomb Explosion")]

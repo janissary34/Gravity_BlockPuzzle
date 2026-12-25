@@ -86,7 +86,7 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator IceShards_FlyOnlyWhenTheIceBreaks_NotOnACounterStep()
+        public IEnumerator CounterStepPlaysOnlyCrackParticles_AndTheBreakPlaysOnlyShards()
         {
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             float settle = Time.realtimeSinceStartup + 3f;
@@ -113,9 +113,24 @@ namespace GravityPuzzle.Tests.PlayMode
             MethodInfo refresh = PieceType.GetMethod("RefreshFreezeState", Any);
             refresh.Invoke(frozen, new object[] { unfreezeCount - 1 });
             Assert.That(shards.particleCount, Is.Zero, "A counter step must not throw ice shards.");
+            Assert.That(CountPlayingEffects("Ice Crack Effect"), Is.EqualTo(1),
+                "The counted-down ice block must play its crack particles.");
 
             refresh.Invoke(frozen, new object[] { unfreezeCount });
             Assert.That(shards.particleCount, Is.GreaterThan(0), "Breaking ice must throw shards.");
+            Assert.That(CountPlayingEffects("Ice Crack Effect"), Is.Zero,
+                "Breaking ice must not show the counter step particles.");
+            Assert.That(CountPlayingEffects("Ice Break Effect"), Is.Zero,
+                "Breaking ice must not add a second puff beside the shards.");
+        }
+
+        private static int CountPlayingEffects(string effectName)
+        {
+            int count = 0;
+            foreach (ParticleSystem effect in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
+                if (effect.name == effectName && effect.isPlaying)
+                    count++;
+            return count;
         }
 
         private static void AssertReleaseLayerMatches(Component bar, Bounds frozenBounds, string when)

@@ -7,46 +7,52 @@ namespace GravityPuzzle.Presentation.VFX
 {
     public interface IIceBlockParticleVfx
     {
-        IIceBlockParticleVfxHandle RentPair();
+        IIceBlockParticleVfxHandle Rent();
     }
 
     public interface IIceBlockParticleVfxHandle
     {
+        /// <summary>Counter step feedback.</summary>
         void PlayCrack(Vector3 position, int sortingLayerId, int sortingOrder);
+        /// <summary>Throws ice shards only; a counter step effect still on screen is cleared.</summary>
         /// <param name="cells">World bounds of the broken block's cells; each one throws ice shards.</param>
-        void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder, IReadOnlyList<Bounds> cells);
+        void PlayBreak(Vector3 position, int sortingLayerId, IReadOnlyList<Bounds> cells);
     }
 
     /// <summary>Bootstrap-owned prewarmed effects for simultaneous ice blocks.</summary>
     public sealed class IceBlockParticleVfxPool : IIceBlockParticleVfx
     {
         private readonly MonoBehaviour coroutineHost;
-        private readonly List<EffectPair> effectPairs;
+        private readonly List<BlockEffect> blockEffects;
         private readonly IceShatterPresentation shatter;
-        private int nextPairIndex;
+        private int nextEffectIndex;
 
+        /// <param name="shardTemplate">Any ParticleSystem; <see cref="IceShatterPresentation"/> reconfigures its copy.</param>
         public IceBlockParticleVfxPool(
             MonoBehaviour coroutineHost,
             ParticleSystem crackTemplate,
-            ParticleSystem breakTemplate,
+            ParticleSystem shardTemplate,
             IceShatterConfig shatterConfig,
             Transform parent,
             int capacity)
         {
             this.coroutineHost = coroutineHost;
-            shatter = new IceShatterPresentation(shatterConfig, breakTemplate, parent);
-            effectPairs = Prewarm(crackTemplate, breakTemplate, parent, capacity);
+            shatter = new IceShatterPresentation(shatterConfig, shardTemplate, parent);
+            DisableSceneTemplate(crackTemplate);
+            if (shardTemplate != crackTemplate)
+                DisableSceneTemplate(shardTemplate);
+            blockEffects = Prewarm(crackTemplate, parent, capacity);
         }
 
-        public IIceBlockParticleVfxHandle RentPair()
+        public IIceBlockParticleVfxHandle Rent()
         {
-            if (nextPairIndex >= effectPairs.Count)
+            if (nextEffectIndex >= blockEffects.Count)
             {
-                Debug.LogWarning("[IceBlockVFX] No prewarmed particle pair is available for this ice block.");
+                Debug.LogWarning("[IceBlockVFX] No prewarmed particle effect is available for this ice block.");
                 return null;
             }
 
-            return effectPairs[nextPairIndex++];
+            return blockEffects[nextEffectIndex++];
         }
 
         private void Play(ParticleSystem effect, Vector3 position, int sortingLayerId, int sortingOrder)
@@ -77,26 +83,13 @@ namespace GravityPuzzle.Presentation.VFX
                 effect.gameObject.SetActive(false);
         }
 
-        private List<EffectPair> Prewarm(
-            ParticleSystem crackTemplate,
-            ParticleSystem breakTemplate,
-            Transform parent,
-            int capacity)
+        private List<BlockEffect> Prewarm(ParticleSystem crackTemplate, Transform parent, int capacity)
         {
-            List<EffectPair> pairs = new List<EffectPair>(capacity);
-            DisableSceneTemplate(crackTemplate);
-            if (breakTemplate != crackTemplate)
-                DisableSceneTemplate(breakTemplate);
-
+            List<BlockEffect> effects = new List<BlockEffect>(capacity);
             for (int index = 0; index < capacity; index++)
-            {
-                pairs.Add(new EffectPair(
-                    this,
-                    CreateEffect(crackTemplate, parent, "Ice Crack Effect"),
-                    CreateEffect(breakTemplate, parent, "Ice Break Effect")));
-            }
+                effects.Add(new BlockEffect(this, CreateEffect(crackTemplate, parent, "Ice Crack Effect")));
 
-            return pairs;
+            return effects;
         }
 
         private static void DisableSceneTemplate(ParticleSystem template)
@@ -124,25 +117,24 @@ namespace GravityPuzzle.Presentation.VFX
             return effect;
         }
 
-        private sealed class EffectPair : IIceBlockParticleVfxHandle
+        private sealed class BlockEffect : IIceBlockParticleVfxHandle
         {
             private readonly IceBlockParticleVfxPool owner;
             private readonly ParticleSystem crackEffect;
-            private readonly ParticleSystem breakEffect;
 
-            public EffectPair(IceBlockParticleVfxPool owner, ParticleSystem crackEffect, ParticleSystem breakEffect)
+            public BlockEffect(IceBlockParticleVfxPool owner, ParticleSystem crackEffect)
             {
                 this.owner = owner;
                 this.crackEffect = crackEffect;
-                this.breakEffect = breakEffect;
             }
 
             public void PlayCrack(Vector3 position, int sortingLayerId, int sortingOrder) =>
                 owner.Play(crackEffect, position, sortingLayerId, sortingOrder);
 
-            public void PlayBreak(Vector3 position, int sortingLayerId, int sortingOrder, IReadOnlyList<Bounds> cells)
+            public void PlayBreak(Vector3 position, int sortingLayerId, IReadOnlyList<Bounds> cells)
             {
-                owner.Play(breakEffect, position, sortingLayerId, sortingOrder);
+                if (crackEffect != null)
+                    crackEffect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 owner.shatter.Play(position, cells, sortingLayerId);
             }
         }
