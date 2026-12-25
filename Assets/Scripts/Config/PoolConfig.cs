@@ -9,6 +9,8 @@ namespace GravityPuzzle.Config
         [Min(0)] [SerializeField] private int blockPieceSpareCapacity = 10;
         [Min(0)] [SerializeField] private int shredVoxelCapacity = 128;
         [Min(0)] [SerializeField] private int progressVoxelCapacity = 256;
+        [Tooltip("Shaders first drawn in the middle of a level. Compiled while the level loads, so their first use does not freeze a frame.")]
+        [SerializeField] private ShaderVariantCollection prewarmedShaders;
 
         [Header("Voxel Presentation Mode")]
         [Tooltip("If true, pieces are composed of subdivided VoxelShards (legacy). If false (default), pieces use clean solid cells with Particle System effects.")]
@@ -18,6 +20,7 @@ namespace GravityPuzzle.Config
         public int BlockPieceSpareCapacity => blockPieceSpareCapacity;
         public int ShredVoxelCapacity => shredVoxelCapacity;
         public int ProgressVoxelCapacity => progressVoxelCapacity;
+        public ShaderVariantCollection PrewarmedShaders => prewarmedShaders;
         public int VoxelSubdivisions => voxelSubdivisions;
         public bool UseVoxelShardGrid => useVoxelShardGrid;
     }

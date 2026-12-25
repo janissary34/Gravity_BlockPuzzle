@@ -260,6 +260,9 @@ namespace GravityPuzzle.Bootstrap
                 return;
             }
 
+            if (poolConfig.PrewarmedShaders != null && !poolConfig.PrewarmedShaders.isWarmedUp)
+                poolConfig.PrewarmedShaders.WarmUp();
+
             Transform parent = poolParent != null ? poolParent : transform;
             poolService = new PoolService();
             // Every prewarmed root costs load time, so the pool follows the level

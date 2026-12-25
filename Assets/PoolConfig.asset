@@ -15,5 +15,6 @@ MonoBehaviour:
   blockPieceSpareCapacity: 10
   shredVoxelCapacity: 256
   progressVoxelCapacity: 512
+  prewarmedShaders: {fileID: 20000000, guid: f06b56563d0f544bd92d4b2949a1fcb7, type: 2}
   useVoxelShardGrid: 1
   voxelSubdivisions: 8
