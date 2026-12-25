@@ -82,6 +82,8 @@ namespace GravityPuzzle.Gameplay.Input
         private readonly HashSet<int> visitedCandidatePieceIds = new HashSet<int>();
         private readonly Queue<BfsNode> bfsQueue = new Queue<BfsNode>(64);
         private readonly HashSet<GridCoordinate> bfsVisitedOffsets = new HashSet<GridCoordinate>();
+        private readonly Dictionary<GridCoordinate, bool> pathOffsetFits = new Dictionary<GridCoordinate, bool>();
+        private readonly List<GridCoordinate> groupUndersideCells = new List<GridCoordinate>(64);
 
         private IdleHintPhase phase = IdleHintPhase.Disarmed;
         private float inactivityElapsed;
@@ -187,6 +189,8 @@ namespace GravityPuzzle.Gameplay.Input
             visitedCandidatePieceIds.Clear();
             bfsQueue.Clear();
             bfsVisitedOffsets.Clear();
+            pathOffsetFits.Clear();
+            groupUndersideCells.Clear();
         }
 
         /// <summary>
@@ -513,6 +517,7 @@ namespace GravityPuzzle.Gameplay.Input
                     LowestWorldY = lowestY
                 };
 
+                pathOffsetFits.Clear();
                 if (hasUnfrozenShredder &&
                     (TryFindClearShredderPath(
                          board,
@@ -698,6 +703,35 @@ namespace GravityPuzzle.Gameplay.Input
             return grid.CheckGroupPlacementIgnoringMembers(groupModels, targetAnchorsBuffer).IsSuccess;
         }
 
+        // The path search reaches the same offset from up to four neighbours and
+        // again in its fine pass; each offset is checked on the grid only once
+        // per group.
+        private bool CanPathStepFromOffset(
+            PrototypeBoard board,
+            GravityBoardGrid grid,
+            IReadOnlyList<PieceModel> groupModels,
+            GridCoordinate baseOffset,
+            GridCoordinate dir,
+            int steps)
+        {
+            for (int step = 1; step <= steps; step++)
+            {
+                GridCoordinate offset = new GridCoordinate(
+                    baseOffset.X + dir.X * step,
+                    baseOffset.Y + dir.Y * step);
+                if (!pathOffsetFits.TryGetValue(offset, out bool fits))
+                {
+                    fits = CanGroupOccupyOffset(board, grid, groupModels, offset);
+                    pathOffsetFits.Add(offset, fits);
+                }
+
+                if (!fits)
+                    return false;
+            }
+
+            return true;
+        }
+
         private bool TryFindClearShredderPath(
             PrototypeBoard board,
             GravityLevelDefinition level,
@@ -713,6 +747,7 @@ namespace GravityPuzzle.Gameplay.Input
 
             bfsQueue.Clear();
             bfsVisitedOffsets.Clear();
+            CollectGroupUndersideCells(groupModels);
 
             GridCoordinate startOffset = default;
             bfsVisitedOffsets.Add(startOffset);
@@ -729,7 +764,7 @@ namespace GravityPuzzle.Gameplay.Input
                 BfsNode node = bfsQueue.Dequeue();
                 expanded++;
 
-                if (node.Depth > 0 && IsGroupAtValidShredderExit(board, level, grid, zones, groupModels, node.Offset))
+                if (node.Depth > 0 && IsGroupAtValidShredderExit(board, level, grid, zones, groupModels, groupUndersideCells, node.Offset))
                 {
                     pathSteps = node.Depth * stepSize;
                     return true;
@@ -744,7 +779,7 @@ namespace GravityPuzzle.Gameplay.Input
                     if (bfsVisitedOffsets.Contains(nextOffset))
                         continue;
 
-                    if (!CanGroupStepFromOffset(board, grid, groupModels, node.Offset, dir, stepSize))
+                    if (!CanPathStepFromOffset(board, grid, groupModels, node.Offset, dir, stepSize))
                         continue;
 
                     bfsVisitedOffsets.Add(nextOffset);
@@ -755,49 +790,59 @@ namespace GravityPuzzle.Gameplay.Input
             return false;
         }
 
+        // Cells with no group cell right below them. The group moves as one body,
+        // so this stays the same at every offset of the path search.
+        private void CollectGroupUndersideCells(IReadOnlyList<PieceModel> groupModels)
+        {
+            groupUndersideCells.Clear();
+            GridCoordinate down = new GridCoordinate(0, -1);
+            for (int memberIndex = 0; memberIndex < groupModels.Count; memberIndex++)
+            {
+                PieceModel member = groupModels[memberIndex];
+                for (int cellIndex = 0; cellIndex < member.LocalCells.Count; cellIndex++)
+                {
+                    GridCoordinate cell = member.Anchor.Offset(member.LocalCells[cellIndex]);
+                    if (!ContainsMovedGroupCell(groupModels, default, cell.Offset(down)))
+                        groupUndersideCells.Add(cell);
+                }
+            }
+        }
+
         private static bool IsGroupAtValidShredderExit(
             PrototypeBoard board,
             GravityLevelDefinition level,
             GravityBoardGrid grid,
             IReadOnlyList<ShredderCatchZone> zones,
             IReadOnlyList<PieceModel> groupModels,
+            IReadOnlyList<GridCoordinate> undersideCells,
             GridCoordinate offset)
         {
             bool hasShredderEntryCell = false;
             GridCoordinate down = new GridCoordinate(0, -1);
 
-            for (int memberIndex = 0; memberIndex < groupModels.Count; memberIndex++)
+            for (int cellIndex = 0; cellIndex < undersideCells.Count; cellIndex++)
             {
-                PieceModel member = groupModels[memberIndex];
-                GridCoordinate shiftedAnchor = member.Anchor.Offset(offset);
-                for (int cellIndex = 0; cellIndex < member.LocalCells.Count; cellIndex++)
+                GridCoordinate cell = undersideCells[cellIndex].Offset(offset);
+                if (cell.Y == 0 && IsInsideAnyActiveUnfrozenShredderLane(board, level, zones, cell))
                 {
-                    GridCoordinate cell = shiftedAnchor.Offset(member.LocalCells[cellIndex]);
-                    GridCoordinate below = cell.Offset(down);
-
-                    if (ContainsMovedGroupCell(groupModels, offset, below))
-                        continue;
-
-                    if (cell.Y == 0 && IsInsideAnyActiveUnfrozenShredderLane(board, level, zones, cell))
-                    {
-                        hasShredderEntryCell = true;
-                        continue;
-                    }
-
-                    GridCellState belowState = grid.GetCellState(below);
-                    if (belowState == GridCellState.Empty)
-                        continue;
-
-                    if ((belowState == GridCellState.Occupied || belowState == GridCellState.Reserved) &&
-                        grid.TryGetOccupantId(below, out int occupantId) &&
-                        ContainsModelId(groupModels, occupantId))
-                    {
-                        // Original cells of our own moved group will be empty once moved.
-                        continue;
-                    }
-
-                    return false;
+                    hasShredderEntryCell = true;
+                    continue;
                 }
+
+                GridCoordinate below = cell.Offset(down);
+                GridCellState belowState = grid.GetCellState(below);
+                if (belowState == GridCellState.Empty)
+                    continue;
+
+                if ((belowState == GridCellState.Occupied || belowState == GridCellState.Reserved) &&
+                    grid.TryGetOccupantId(below, out int occupantId) &&
+                    ContainsModelId(groupModels, occupantId))
+                {
+                    // Original cells of our own moved group will be empty once moved.
+                    continue;
+                }
+
+                return false;
             }
 
             return hasShredderEntryCell;

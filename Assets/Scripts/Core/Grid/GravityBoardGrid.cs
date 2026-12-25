@@ -135,25 +135,25 @@ namespace GravityPuzzle.Core.Grid
                     GridCellState.Empty,
                     default);
 
+            BeginDuplicateGeneration();
             for (int index = 0; index < piece.LocalCells.Count; index++)
             {
                 GridCoordinate coordinate = anchor.Offset(piece.LocalCells[index]);
-                for (int previousIndex = 0; previousIndex < index; previousIndex++)
-                {
-                    if (coordinate.Equals(anchor.Offset(piece.LocalCells[previousIndex])))
-                        return GridPlacementResult.Failure(
-                            GridPlacementFailureReason.DuplicateCell,
-                            coordinate,
-                            GridCellState.Empty,
-                            default);
-                }
-
                 if (!IsInside(coordinate))
                     return GridPlacementResult.Failure(
                         GridPlacementFailureReason.OutOfBounds,
                         coordinate,
                         GridCellState.Blocked,
                         default);
+
+                if (duplicateStamps[coordinate.X, coordinate.Y] == duplicateGeneration)
+                    return GridPlacementResult.Failure(
+                        GridPlacementFailureReason.DuplicateCell,
+                        coordinate,
+                        GridCellState.Empty,
+                        default);
+
+                duplicateStamps[coordinate.X, coordinate.Y] = duplicateGeneration;
 
                 GridCellState state = cellStates[coordinate.X, coordinate.Y];
                 if (state == GridCellState.Empty)
@@ -198,25 +198,25 @@ namespace GravityPuzzle.Core.Grid
                     GridCellState.Empty,
                     default);
 
+            BeginDuplicateGeneration();
             for (int index = 0; index < piece.LocalCells.Count; index++)
             {
                 GridCoordinate coordinate = anchor.Offset(piece.LocalCells[index]);
-                for (int previousIndex = 0; previousIndex < index; previousIndex++)
-                {
-                    if (coordinate.Equals(anchor.Offset(piece.LocalCells[previousIndex])))
-                        return GridPlacementResult.Failure(
-                            GridPlacementFailureReason.DuplicateCell,
-                            coordinate,
-                            GridCellState.Empty,
-                            default);
-                }
-
                 if (!IsInside(coordinate))
                     return GridPlacementResult.Failure(
                         GridPlacementFailureReason.OutOfBounds,
                         coordinate,
                         GridCellState.Blocked,
                         default);
+
+                if (duplicateStamps[coordinate.X, coordinate.Y] == duplicateGeneration)
+                    return GridPlacementResult.Failure(
+                        GridPlacementFailureReason.DuplicateCell,
+                        coordinate,
+                        GridCellState.Empty,
+                        default);
+
+                duplicateStamps[coordinate.X, coordinate.Y] = duplicateGeneration;
 
                 GridCellState state = cellStates[coordinate.X, coordinate.Y];
                 bool isIgnoredPieceCell =
