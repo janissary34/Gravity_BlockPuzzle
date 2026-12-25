@@ -316,6 +316,8 @@ A presentation refresh may rewrite sprites, materials, visibility, sorting, and 
 
 `InGameUI` contains authored debug level buttons for device-build verification. `DebugLevelStepButton` is an input adapter only; its `step` field (Next/Previous) selects the direction. It delegates to `PrototypeBoard.TryStepLevelForDebug`, which steps the existing `GravityLevelRuntime` campaign sequence (wrapping at both ends) and reloads the active scene through `SplashSceneLoader`. It intentionally does not clear the board, queue booster unlocks, or persist tutorial progress; stepping `Next` invokes `BoosterEconomyRuntime.Current.ProcessFirstTimeLevelCompletion` for the current level so campaign periodic booster rewards can be verified end-to-end without double-granting replays.
 
+Holding either button for `holdSecondsForLevelPrompt` and releasing opens the device number keyboard; the entered level opens through `PrototypeBoard.TryJumpToLevelForDebug`. A jump grants no booster rewards for skipped levels, and an unknown number leaves the current level running. Where `TouchScreenKeyboard` is unsupported (the Editor), a held click steps normally.
+
 ## Directional Board Frame
 
 The decorative frame uses the Scene Tuna atlas pieces `Corner_Top_Left`, `Corner_Top_Right`, `Edge_Top`, `Edge_Left`, and `Edge_Right`. Scene Tuna's grid cells are 0.77 world units wide; its authored 0.5 sprite scale is therefore converted to `0.5 / 0.77` for the one-unit runtime grid. The top strip retains the source's vertical flip. Source-relative join positions live in `BoardPresentationConfig`; no generated backdrop or replacement frame art participates in this frame.

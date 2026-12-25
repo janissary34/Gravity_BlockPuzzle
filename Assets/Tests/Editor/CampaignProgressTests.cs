@@ -154,6 +154,29 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void TryJumpToLevel_OpensRequestedLevelAndSavesIt()
+        {
+            Assert.That(GravityLevelRuntime.TryJumpToLevel(4), Is.True);
+
+            Assert.That(GravityLevelRuntime.CurrentLevelNumber, Is.EqualTo(4));
+            Assert.That(GravityLevelRuntime.FindLevelToPlay(), Is.SameAs(createdLevels[3]));
+            Assert.That(persistence.StoredLevelIndex, Is.EqualTo(3));
+        }
+
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(6)]
+        public void TryJumpToLevel_RejectsUnknownLevelWithoutMovingCampaign(int levelNumber)
+        {
+            persistence.SaveLevelIndex(2); // Level 3
+
+            Assert.That(GravityLevelRuntime.TryJumpToLevel(levelNumber), Is.False);
+
+            Assert.That(GravityLevelRuntime.CurrentLevelNumber, Is.EqualTo(3));
+            Assert.That(persistence.StoredLevelIndex, Is.EqualTo(2));
+        }
+
+        [Test]
         public void RequestRestart_RealignsSavedProgressToCurrentLevel()
         {
             GravityLevelRuntime.FindLevelToPlay();

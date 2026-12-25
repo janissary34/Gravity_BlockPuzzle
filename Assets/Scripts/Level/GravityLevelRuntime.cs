@@ -456,6 +456,27 @@ namespace GravityPuzzle
             return true;
         }
 
+        /// <summary>Number of levels in the sequence currently being played.</summary>
+        public static int CampaignLevelCount => levels != null ? levels.Length : 0;
+
+        /// <summary>
+        /// Moves the campaign directly to a 1-based level number. An unknown
+        /// number is rejected without changing the current level.
+        /// </summary>
+        public static bool TryJumpToLevel(int levelNumber)
+        {
+            if (!levelSequenceInitialized)
+                FindLevelToPlay();
+
+            if (levelNumber < 1 || levelNumber > CampaignLevelCount)
+                return false;
+
+            currentLevelIndex = levelNumber - 1;
+            if (!isEditorLevelPreview)
+                CampaignProgressRuntime.Current.SaveLevelIndex(currentLevelIndex);
+            return true;
+        }
+
         /// <summary>
         /// Carries an earned booster presentation across the scene reload so
         /// it can appear over the level that was just unlocked.

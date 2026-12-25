@@ -4163,6 +4163,23 @@ namespace GravityPuzzle
             return true;
         }
 
+        /// <summary>
+        /// Test control: opens the given 1-based level. Skipped levels grant no
+        /// booster rewards.
+        /// </summary>
+        public bool TryJumpToLevelForDebug(int levelNumber)
+        {
+            if (nextLevelTransitionPending || !GravityLevelRuntime.TryJumpToLevel(levelNumber))
+                return false;
+
+            nextLevelTransitionPending = true;
+            idleHintCoordinator.ClearAndDisarm();
+            TryTransitionGameState(GameState.Result);
+
+            SplashSceneLoader.LoadViaSplash(SceneManager.GetActiveScene().name);
+            return true;
+        }
+
         private static void PlayParticleEffect(ParticleSystem particleEffect)
         {
             if (particleEffect == null)
