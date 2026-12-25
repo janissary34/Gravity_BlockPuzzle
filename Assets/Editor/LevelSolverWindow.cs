@@ -18,6 +18,7 @@ namespace GravityPuzzle.Editor
         private const float StatusWidth = 90f;
         private const float MovesWidth = 50f;
         private const float DetailHeight = 220f;
+        private const float SingleLevelPreviewSize = 130f;
 
         [SerializeField] private GravityLevelSequence sequence;
         [SerializeField] private GravityLevelDefinition singleLevel;
@@ -31,7 +32,7 @@ namespace GravityPuzzle.Editor
         private Vector2 tableScroll;
         private Vector2 detailScroll;
 
-        [MenuItem("Gravity Puzzle/Level Authoring/Level Solver")]
+        [MenuItem("Gravity Puzzle/Level Solver", priority = 1)]
         private static void Open()
         {
             GetWindow<LevelSolverWindow>("Level Solver").minSize = new Vector2(620f, 460f);
@@ -61,7 +62,13 @@ namespace GravityPuzzle.Editor
 
         private void OnGUI()
         {
-            DrawSettings();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                LevelPreviewDrawer.DrawLayout(singleLevel, SingleLevelPreviewSize);
+                using (new EditorGUILayout.VerticalScope())
+                    DrawSettings();
+            }
+
             if (batch == null)
             {
                 EditorGUILayout.HelpBox(
@@ -180,21 +187,24 @@ namespace GravityPuzzle.Editor
 
         private void DrawDetails()
         {
-            LevelSolverResult result = selectedIndex >= 0 && selectedIndex < batch.Count ? batch.GetResult(selectedIndex) : null;
-            if (result?.Report == null)
+            if (selectedIndex < 0 || selectedIndex >= batch.Count)
                 return;
 
-            SolveReport report = result.Report;
+            // The board is shown before its result is ready.
             LevelSolverEntry entry = batch.GetEntry(selectedIndex);
+            LevelSolverResult result = batch.GetResult(selectedIndex);
+            SolveReport report = result?.Report;
             EditorGUILayout.LabelField(
                 entry.Name,
-                $"{report.VisitedCount} boards, {report.AverageBranching:0.0} moves per board, " +
-                $"{report.DeadEndRatio:P1} dead ends, {result.Seconds:0.0} s");
+                report == null
+                    ? LevelSolverReportText.DescribeStatus(result)
+                    : $"{report.VisitedCount} boards, {report.AverageBranching:0.0} moves per board, " +
+                      $"{report.DeadEndRatio:P1} dead ends, {result.Seconds:0.0} s");
             using (new EditorGUILayout.HorizontalScope())
             {
-                Rect preview = GUILayoutUtility.GetRect(DetailHeight, DetailHeight, GUILayout.Width(DetailHeight));
-                if (entry.Level != null && Event.current.type == EventType.Repaint)
-                    LevelPreviewDrawer.Draw(preview, entry.Level);
+                LevelPreviewDrawer.DrawLayout(entry.Level, DetailHeight);
+                if (report == null)
+                    return;
 
                 detailScroll = EditorGUILayout.BeginScrollView(detailScroll, GUILayout.Height(DetailHeight));
                 List<string> lines = LevelSolverReportText.DescribeMoves(entry.Data, report);

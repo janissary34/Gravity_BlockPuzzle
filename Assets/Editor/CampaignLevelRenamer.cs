@@ -14,23 +14,9 @@ namespace GravityPuzzle.Editor
     /// </summary>
     public static class CampaignLevelRenamer
     {
-        public const string SequencePath = "Assets/Resources/LevelSequence.asset";
         public const string CampaignFolder = "Assets/Levels/Campaign";
         public const string UnusedFolder = "Assets/Levels/CampaignUnused";
         private const string TemporaryPrefix = "__renaming_";
-
-        [MenuItem("Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order")]
-        public static void RenameFromMenu()
-        {
-            GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(SequencePath);
-            if (sequence == null)
-            {
-                Debug.LogError($"[CampaignLevelRenamer] {SequencePath} is missing.");
-                return;
-            }
-
-            Rename(sequence, true);
-        }
 
         public static void Rename(GravityLevelSequence sequence, bool askForConfirmation)
         {

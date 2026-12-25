@@ -15,6 +15,7 @@ namespace GravityPuzzle.Editor
         public const string OutputFolder = "Assets/Levels/Generated";
         private const int MaxShown = 30;
         private const float PreviewSize = 130f;
+        private const float SourcePreviewSize = 200f;
 
         [SerializeField] private GravityLevelDefinition source;
         [SerializeField] private LevelVariationSettings settings = new LevelVariationSettings();
@@ -24,7 +25,7 @@ namespace GravityPuzzle.Editor
         private LevelVariationSearch search;
         private Vector2 scroll;
 
-        [MenuItem("Gravity Puzzle/Level Authoring/Level Variations")]
+        [MenuItem("Gravity Puzzle/Level Variations", priority = 2)]
         private static void Open()
         {
             GetWindow<LevelVariationWindow>("Level Variations").minSize = new Vector2(560f, 420f);
@@ -75,7 +76,13 @@ namespace GravityPuzzle.Editor
 
         private void OnGUI()
         {
-            DrawSettings();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                LevelPreviewDrawer.DrawLayout(source, SourcePreviewSize);
+                using (new EditorGUILayout.VerticalScope())
+                    DrawSettings();
+            }
+
             if (search == null)
             {
                 EditorGUILayout.HelpBox(
@@ -174,10 +181,7 @@ namespace GravityPuzzle.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
             {
-                Rect preview = GUILayoutUtility.GetRect(PreviewSize, PreviewSize, GUILayout.Width(PreviewSize));
-                if (Event.current.type == EventType.Repaint)
-                    LevelPreviewDrawer.Draw(preview, variation.Level);
-
+                LevelPreviewDrawer.DrawLayout(variation.Level, PreviewSize);
                 using (new EditorGUILayout.VerticalScope())
                 {
                     SolveReport report = variation.Result.Report;

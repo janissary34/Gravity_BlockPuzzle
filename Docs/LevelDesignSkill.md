@@ -53,7 +53,7 @@ Yeni bir özellik tanıtılırken kural:
 
 ### Tanıtım seviyeleri (kaynak: `BoosterEconomyConfig` booster'lar için, `LevelSequence` ilk görünüm engel/mekanikler için; `Assets/Config/Boosters/*RewardConfig.asset` senkron tutulur)
 Seviye numarası = `LevelSequence` sırası + 1 (`GravityLevelRuntime.CurrentLevelNumber`), dosya adı değil. `NewBoosterPanelView.GetFeatureTargetNameForLevel` aktif `LevelSequence` üzerinden her engel/mekaniğin ilk göründüğü seviyeyi ve `BoosterEconomyRuntime` üzerinden booster kilit açılışlarını dinamik çözer.
-Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; oyundaki sıra için yalnız `LevelSequence` esastır. Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu veya `Gravity Puzzle/Level Authoring/Rename Campaign Levels By Play Order` menüsü (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Güncel eşleşme `Docs/GBP_Level_Design.xlsx` dosyasındadır.
+Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; oyundaki sıra için yalnız `LevelSequence` esastır. Sıra değişince `LevelSequence` inspector'ındaki **Rename Level Files By Play Order** butonu (`CampaignLevelRenamer`) dosyaları yeniden adlandırır; GUID'ler korunur, sırada olmayan asset'ler `Assets/Levels/CampaignUnused` altına taşınır. Kod ve testler level asset'ine yolla değil GUID ile erişmelidir. Güncel eşleşme `Docs/GBP_Level_Design.xlsx` dosyasındadır.
 
 | Seviye (Oyun No) | Özellik | Tür |
 | :--- | :--- | :--- |

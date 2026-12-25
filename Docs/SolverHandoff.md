@@ -19,11 +19,11 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 ### Kullanım
 
-`Gravity Puzzle > Level Authoring > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca level'ın açılış tahtası ve hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
+`Gravity Puzzle > Level Solver`. **Scan all** `LevelSequence` sırasındaki bütün level'ları tarar, **Solve** tek level'ı çözer. Satıra tıklayınca level'ın açılış tahtası ve hamle listesi açılır (sütun ve satır sol alttan, 1'den başlar). **Export CSV** tabloyu kaydeder. Tarama arka planda çalışır, **Stop** ile durur; sahne açmaz, asset değiştirmez.
 
 ### Varyasyon üretici
 
-`Gravity Puzzle > Level Authoring > Level Variations`. Bir kaynak level ve istenen hamle aralığı seçilir; araç kaynağın değiştirilmiş kopyalarını çıkarır, booster'sız çözülemeyenleri atar, kalanları hamle aralığına uygunluğa göre sıralar. **Save as new level** seçileni `Assets/Levels/Generated` klasörüne kaydeder. Kampanyaya eklemek için asset'i `LevelSequence`'a koyup `Rebuild Level Runtime Root` çalıştırılır.
+`Gravity Puzzle > Level Variations`. Bir kaynak level ve istenen hamle aralığı seçilir; araç kaynağın değiştirilmiş kopyalarını çıkarır, booster'sız çözülemeyenleri atar, kalanları hamle aralığına uygunluğa göre sıralar. **Save as new level** seçileni `Assets/Levels/Generated` klasörüne kaydeder. Kampanyaya eklemek için asset'i `LevelSequence`'a koyup `Rebuild Level Runtime Root` çalıştırılır.
 
 - Değişenler: parçaların ve combined block'ların yeri, tek parçaların şekli, farklı tür parçaların yer değişimi, buz ve kutu sayıları, en fazla 3 düz parça ekleme veya çıkarma. Duvar oynatma tahta düzenini bozduğu için kapalı gelir.
 - Değişmeyenler: tahta boyutu, özel parçaların sayısı, süre ve bomba saniyeleri. Süre yeni hamle sayısına göre elle ayarlanmalı.

@@ -9,8 +9,6 @@ namespace GravityPuzzle.Editor
 {
     public sealed class GravityLevelEditorWindow : EditorWindow
     {
-        private static GravityLevelEditorWindow openWindow;
-
         private enum EditTool
         {
             Select,
@@ -57,7 +55,7 @@ namespace GravityPuzzle.Editor
         private string[] cachedPaletteIds = System.Array.Empty<string>();
         private string[] cachedPaletteLabels = System.Array.Empty<string>();
 
-        [MenuItem("Gravity Puzzle/Level Editor")]
+        [MenuItem("Gravity Puzzle/Level Editor", priority = 0)]
         private static void Open()
         {
             GetWindow<GravityLevelEditorWindow>("Gravity Level Editor");
@@ -68,59 +66,6 @@ namespace GravityPuzzle.Editor
             GravityLevelEditorWindow window = GetWindow<GravityLevelEditorWindow>("Gravity Level Editor");
             window.level = levelToEdit;
             window.ClearSelection();
-        }
-
-        [MenuItem("Gravity Puzzle/Level Authoring/Capture Covered Pieces Into Open Editor Boxes")]
-        private static void CaptureCoveredPiecesIntoOpenEditorBoxes()
-        {
-            if (openWindow == null || openWindow.level == null)
-            {
-                Debug.LogWarning("[GravityLevelEditor] Open a level in the Gravity Level Editor before capturing Box contents.");
-                return;
-            }
-
-            int capturedPieceCount = 0;
-            Undo.RecordObject(openWindow.level, "Capture Box hidden pieces");
-            for (int index = 0; index < openWindow.level.boxes.Count; index++)
-            {
-                BoxRevealDefinition box = openWindow.level.boxes[index];
-                if (box != null)
-                    capturedPieceCount += openWindow.CaptureBoxHiddenPieces(box);
-            }
-
-            if (capturedPieceCount == 0)
-            {
-                Debug.LogWarning("[GravityLevelEditor] No complete board pieces are inside an open editor Box.");
-                return;
-            }
-
-            openWindow.MarkDirty();
-            openWindow.ShowNotification(new GUIContent(
-                $"{capturedPieceCount} piece(s) captured as Box contents."));
-            Debug.Log($"[GravityLevelEditor] Captured {capturedPieceCount} piece(s) as Box contents.");
-        }
-
-        [MenuItem("Gravity Puzzle/Level Authoring/Play Open Editor Level Preview")]
-        private static void PlayOpenEditorLevelPreview()
-        {
-            if (openWindow == null || openWindow.level == null)
-            {
-                Debug.LogWarning("[GravityLevelEditor] Open a level in the Gravity Level Editor before starting its preview.");
-                return;
-            }
-
-            openWindow.PlayPreview();
-        }
-
-        private void OnEnable()
-        {
-            openWindow = this;
-        }
-
-        private void OnDisable()
-        {
-            if (openWindow == this)
-                openWindow = null;
         }
 
         private void OnGUI()
