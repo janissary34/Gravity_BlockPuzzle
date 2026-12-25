@@ -14,8 +14,8 @@ namespace GravityPuzzle.Editor
     {
         public const string OutputFolder = "Assets/Levels/Generated";
         private const int MaxShown = 30;
-        private const float PreviewSize = 130f;
-        private const float SourcePreviewSize = 200f;
+        private const float PreviewSize = 200f;
+        private const float SourcePreviewSize = 260f;
 
         [SerializeField] private GravityLevelDefinition source;
         [SerializeField] private LevelVariationSettings settings = new LevelVariationSettings();

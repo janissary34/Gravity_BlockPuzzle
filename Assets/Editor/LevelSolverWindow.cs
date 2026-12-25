@@ -17,8 +17,8 @@ namespace GravityPuzzle.Editor
         private const float NameWidth = 130f;
         private const float StatusWidth = 90f;
         private const float MovesWidth = 50f;
-        private const float DetailHeight = 220f;
-        private const float SingleLevelPreviewSize = 130f;
+        private const float DetailHeight = 260f;
+        private const float SingleLevelPreviewSize = 180f;
 
         [SerializeField] private GravityLevelSequence sequence;
         [SerializeField] private GravityLevelDefinition singleLevel;
