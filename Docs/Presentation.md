@@ -181,9 +181,10 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `JointSpringPresenter.PlayLevelEntrance`) at `0.015–0.02 s` stagger intervals (`0.018 s` default).
   Input and `PrototypeBoard.StartTimer()` remain locked for the deterministically calculated
   total duration (`IsEntranceInputLocked`) without gameplay ever awaiting tween callbacks.
-  A level-start feature panel opens before the entrance: while it is open the pieces hold their
-  entrance start pose (`PieceLiftView.HoldLevelEntranceStartPose`), and the entrance, its cue and
-  its input lock start when the panel closes. A first-use booster lesson begun by that panel's
+  The entrance never plays unseen: while the loading cover is not fully open, or a level-start
+  feature panel is open, pieces and springs hold their entrance start pose
+  (`HoldLevelEntranceStartPose`), and the entrance and its cue start when both are gone. Input also
+  stays locked while the cover holds the entrance. A first-use booster lesson begun by that panel's
   Continue starts when the entrance lock ends, so the highlighted booster accepts the first tap.
 - **Idle Hint (`TweenConfig.EarlyLevelThreshold` / `EarlyLevelIdleDelay` / `StandardLevelIdleDelay` / `IdleHint*`)**:
   `IdleHintCoordinator` (owned by `PrototypeBoard` and ticked from `PrototypeBoard.Update`) tracks

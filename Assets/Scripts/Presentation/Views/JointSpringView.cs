@@ -14,6 +14,8 @@ namespace GravityPuzzle.Presentation.Views
         private Sequence releaseTween;
         private Tween entranceTween;
         private Vector3 restingScale = Vector3.one;
+        private bool isEntranceHeld;
+        private float heldEntranceScale;
         private Sprite defaultSprite;
         private bool defaultSpriteCached;
         public int JointId { get; private set; }
@@ -57,6 +59,7 @@ namespace GravityPuzzle.Presentation.Views
             transform.position = worldPosition;
             transform.rotation = Quaternion.Euler(0f, 0f, isVertical ? 90f : 0f);
             restingScale = Vector3.one * scale;
+            isEntranceHeld = false;
             transform.localScale = restingScale;
 
             if (spriteRenderer != null)
@@ -124,12 +127,25 @@ namespace GravityPuzzle.Presentation.Views
                 transform.rotation = localRotation;
             }
 
-            if (entranceTween == null || !entranceTween.IsActive())
+            if (isEntranceHeld)
+                transform.localScale = restingScale * heldEntranceScale;
+            else if (entranceTween == null || !entranceTween.IsActive())
                 transform.localScale = restingScale;
+        }
+
+        /// <summary>Waits in the entrance start pose until the entrance plays or is reset.</summary>
+        public void HoldLevelEntranceStartPose(float startScale)
+        {
+            entranceTween?.Kill();
+            entranceTween = null;
+            isEntranceHeld = true;
+            heldEntranceScale = Mathf.Clamp01(startScale);
+            transform.localScale = restingScale * heldEntranceScale;
         }
 
         public void ResetEntranceScale()
         {
+            isEntranceHeld = false;
             entranceTween?.Kill();
             entranceTween = null;
             transform.localScale = restingScale;
@@ -137,6 +153,7 @@ namespace GravityPuzzle.Presentation.Views
 
         public void DetachToPieceForShredder(Transform pieceTransform)
         {
+            isEntranceHeld = false;
             entranceTween?.Kill();
             entranceTween = null;
             transform.SetParent(pieceTransform, true);
@@ -160,6 +177,7 @@ namespace GravityPuzzle.Presentation.Views
 
         public void PlayLevelEntrance(float delay, float duration, float startScale, Ease ease)
         {
+            isEntranceHeld = false;
             entranceTween?.Kill();
             transform.localScale = restingScale * Mathf.Clamp01(startScale);
             entranceTween = transform.DOScale(restingScale, Mathf.Max(.01f, duration))
@@ -171,6 +189,7 @@ namespace GravityPuzzle.Presentation.Views
 
         public void OnDespawn()
         {
+            isEntranceHeld = false;
             entranceTween?.Kill();
             entranceTween = null;
             if (releaseTween != null)

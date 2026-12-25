@@ -53,17 +53,24 @@ namespace GravityPuzzle
 
             sceneStartupHandled = true;
 
+            SplashScreenController cover = SplashScreenController.Instance;
             GravityLevelDefinition authoredLevel = GravityLevelRuntime.FindLevelToPlay();
             if (authoredLevel != null)
             {
                 GravityLevelRuntime.ConsumePreviewLaunchRequest();
+                PrototypeBoard board = PrototypeBoard.Active;
+                bool waitsForCover = board != null && cover != null && cover.IsCovering;
+                if (waitsForCover)
+                    board.HoldLevelEntranceForCover();
                 StartAuthoredLevel(authoredLevel);
-                SplashScreenController.Instance?.NotifyLevelReady();
+                if (cover != null)
+                    cover.NotifyLevelReady(waitsForCover ? board.ReleaseLevelEntranceFromCover : (System.Action)null);
                 return;
             }
 
             Debug.LogError("[Bootstrap] No authored level was resolved. Assign a populated Level Sequence to Runtime Piece Factory Bootstrap.");
-            SplashScreenController.Instance?.NotifyLevelReady();
+            if (cover != null)
+                cover.NotifyLevelReady();
         }
 
         public static void EnforcePortraitOrientation()
@@ -729,6 +736,7 @@ namespace GravityPuzzle
         private System.Comparison<PuzzlePiece> cachedEntranceSortComparison;
         private Sequence levelEntranceSoundSequence;
         private TweenConfig deferredEntranceTweenConfig;
+        private bool entranceHeldByCover;
         private bool tutorialResumeAfterEntrance;
         private TweenCallback cachedLevelEntranceFadeComplete;
         private TweenConfig cachedEntranceTweenConfig;
@@ -825,7 +833,8 @@ namespace GravityPuzzle
         public bool IsIdleHintActive => idleHintCoordinator.IsHintActive;
         public IdleHintCoordinator.IdleHintPhase IdleHintPhase => idleHintCoordinator.Phase;
         public float IdleHintElapsed => idleHintCoordinator.InactivityElapsed;
-        public bool IsEntranceInputLocked => entranceInputLockActive && IsLevelRunning && Time.time < entranceUnlockTime;
+        public bool IsEntranceInputLocked => IsLevelRunning &&
+            (entranceHeldByCover || (entranceInputLockActive && Time.time < entranceUnlockTime));
         public bool IsLevelRunning => GameState == GameState.Ready || GameState == GameState.Playing;
         public bool HasFailed => boardFailed;
         public bool WasTimerExpiryFailure { get; private set; }
@@ -1107,6 +1116,7 @@ namespace GravityPuzzle
             entranceInputLockActive = false;
             entranceUnlockTime = 0f;
             deferredEntranceTweenConfig = null;
+            entranceHeldByCover = false;
             tutorialResumeAfterEntrance = false;
             CancelLevelEntranceSound(stopAudio: true);
             if (Active == this)
@@ -3007,9 +3017,9 @@ namespace GravityPuzzle
                 return;
             }
 
-            if (awaitingBoosterRewardDismissal)
+            if (entranceHeldByCover || awaitingBoosterRewardDismissal)
             {
-                HoldLevelEntranceUntilPanelCloses(tweenConfig);
+                HoldLevelEntranceStartPose(tweenConfig);
                 return;
             }
 
@@ -3138,13 +3148,37 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// A level-start feature panel is open: pieces wait in their entrance
-        /// start pose, and the entrance (animation, cue, input lock) starts when
-        /// the panel closes.
+        /// Called before the level is built behind the loading cover: the entrance
+        /// waits, with input locked, until <see cref="ReleaseLevelEntranceFromCover"/>.
         /// </summary>
-        private void HoldLevelEntranceUntilPanelCloses(TweenConfig tweenConfig)
+        public void HoldLevelEntranceForCover()
+        {
+            entranceHeldByCover = true;
+        }
+
+        /// <summary>The loading cover has fully opened; the waiting entrance may start.</summary>
+        public void ReleaseLevelEntranceFromCover()
+        {
+            if (!entranceHeldByCover)
+                return;
+
+            entranceHeldByCover = false;
+            if (deferredEntranceTweenConfig != null)
+                BeginLevelEntrance(deferredEntranceTweenConfig);
+            if (!IsEntranceInputLocked)
+                EntranceInputLockChanged?.Invoke(false);
+        }
+
+        /// <summary>
+        /// The loading cover or a level-start feature panel hides the board: pieces
+        /// wait in their entrance start pose, and the entrance (animation, cue,
+        /// input lock) starts when both are gone.
+        /// </summary>
+        private void HoldLevelEntranceStartPose(TweenConfig tweenConfig)
         {
             deferredEntranceTweenConfig = tweenConfig;
+            LoadLevelEntranceClip();
+            JointSpringPresenter?.HoldLevelEntranceStartPose(tweenConfig);
             for (int index = 0; index < entrancePiecesBuffer.Count; index++)
                 entrancePiecesBuffer[index].HoldLevelEntranceStartPose(tweenConfig);
 
@@ -3170,8 +3204,7 @@ namespace GravityPuzzle
             if (levelEntranceAudioSource == null || levelEntranceAudioClip == null)
                 return;
 
-            if (levelEntranceAudioClip.loadState == AudioDataLoadState.Unloaded)
-                levelEntranceAudioClip.LoadAudioData();
+            LoadLevelEntranceClip();
 
             levelEntranceAudioSource.mute = false;
             levelEntranceAudioSource.playOnAwake = false;
@@ -3192,6 +3225,13 @@ namespace GravityPuzzle
             levelEntranceSoundSequence
                 .Append(levelEntranceAudioSource.DOFade(0f, fadeDuration).SetEase(Ease.Linear))
                 .OnComplete(cachedLevelEntranceFadeComplete);
+        }
+
+        private void LoadLevelEntranceClip()
+        {
+            if (levelEntranceAudioClip != null &&
+                levelEntranceAudioClip.loadState == AudioDataLoadState.Unloaded)
+                levelEntranceAudioClip.LoadAudioData();
         }
 
         private void CancelLevelEntranceSound(bool stopAudio)

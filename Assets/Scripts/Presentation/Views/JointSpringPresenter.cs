@@ -753,6 +753,19 @@ namespace GravityPuzzle.Presentation.Views
             springKeysToRemove.Clear();
         }
 
+        /// <summary>Keeps springs in the entrance start pose while the piece entrance waits.</summary>
+        public void HoldLevelEntranceStartPose(TweenConfig tweenConfig)
+        {
+            if (tweenConfig == null)
+                return;
+
+            foreach (KeyValuePair<int, JointSpringView> entry in activeSpringViews)
+            {
+                if (entry.Value != null)
+                    entry.Value.HoldLevelEntranceStartPose(tweenConfig.LevelEntranceStartScale);
+            }
+        }
+
         public void PlayLevelEntrance(IReadOnlyDictionary<int, float> delayByPieceId, TweenConfig tweenConfig)
         {
             if (delayByPieceId == null || tweenConfig == null || activeSpringViews.Count == 0)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -41,6 +42,10 @@ namespace GravityPuzzle.Presentation.Views
         private float irisRadius;
         private Coroutine activeTransitionRoutine;
         private bool isLevelReady;
+        private Action coverOpened;
+
+        /// <summary>True from the start of a transition until the cover has fully opened.</summary>
+        public bool IsCovering => activeTransitionRoutine != null;
 
         private void Awake()
         {
@@ -131,15 +136,19 @@ namespace GravityPuzzle.Presentation.Views
         /// <summary>
         /// Called by the scene composition root when the board and level runtime
         /// have finished building and the level is ready for user interaction.
+        /// <paramref name="onCoverOpened"/> runs once, when the cover has fully
+        /// opened; a new transition drops it.
         /// </summary>
-        public void NotifyLevelReady()
+        public void NotifyLevelReady(Action onCoverOpened = null)
         {
             isLevelReady = true;
+            coverOpened = onCoverOpened;
         }
 
         private IEnumerator ExecuteTransition(string targetScene, bool fadeIn)
         {
             isLevelReady = false;
+            coverOpened = null;
             SetProgress(0f);
             bool coverWasVisible = rootCanvas != null && rootCanvas.enabled;
 
@@ -213,7 +222,11 @@ namespace GravityPuzzle.Presentation.Views
 
             // Brief frame buffer so the newly initialized board renders cleanly
             yield return null;
+            yield return OpenCover();
+        }
 
+        private IEnumerator OpenCover()
+        {
             if (fadeCanvasGroup != null)
             {
                 if (irisMaterial != null)
@@ -228,6 +241,9 @@ namespace GravityPuzzle.Presentation.Views
                 rootCanvas.enabled = false;
 
             activeTransitionRoutine = null;
+            Action opened = coverOpened;
+            coverOpened = null;
+            opened?.Invoke();
         }
 
         private IEnumerator AnimateIris(float targetRadius, float duration)
