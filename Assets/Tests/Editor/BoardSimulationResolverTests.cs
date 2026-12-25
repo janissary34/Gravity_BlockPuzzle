@@ -154,42 +154,83 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void CombinedMemberExiting_BreaksJointAndLeavesPartnerBehind()
+        public void CombinedMemberOnExitRow_StaysJoined_WhilePartnerRestsOnObstacle()
         {
-            GravityBoardGrid grid = new GravityBoardGrid(8, 12);
-            for (int y = 0; y < 4; y++)
-            for (int x = 0; x < 4; x++)
-                grid.SetBlocked(new GridCoordinate(x, y));
+            // Level 14: a block leaves from under the lower member, the pair drops and
+            // the upper member lands on the obstacle beside the exit row.
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            SetBlockedSquare(grid, 0, 0);
+            PieceModel leaving = new PieceModel(1, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
+            PieceModel partner = new PieceModel(10, new GridCoordinate(0, 12), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
+            PieceModel member = new PieceModel(11, new GridCoordinate(4, 8), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
 
-            PieceModel partner = new PieceModel(10, new GridCoordinate(0, 4), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
-            PieceModel exitMember = new PieceModel(11, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
-            Assert.That(grid.TryPlace(partner), Is.True);
-            Assert.That(grid.TryPlace(exitMember), Is.True);
+            List<MapExitEvent> exits = ResolvePair(grid, new[] { leaving, partner, member }, new FakeSimulationRules(12), out PieceJointGraph joints);
 
-            PieceJointGraph joints = new PieceJointGraph();
-            joints.Configure(
-                new[] { 10, 11 },
-                new[] { new PieceJointGraph.Joint(1, 10, 11, default, new GridCoordinate(0, 4)) });
-
-            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
-                grid,
-                new List<PieceModel> { partner, exitMember },
-                new List<LevelBoardSnapshotIssue>());
-
-            FakeSimulationRules rules = new FakeSimulationRules(grid.Columns);
-            BoardSimulationResolver resolver = new BoardSimulationResolver(rules);
-            List<GridGravityMove> moves = new List<GridGravityMove>();
-            List<MapExitEvent> exits = new List<MapExitEvent>();
-
-            resolver.ResolveToRest(snapshot, joints, alignmentStride: 4, moves, exits, out bool hitLimit);
-
-            Assert.That(hitLimit, Is.False);
-            Assert.That(exits.Count, Is.EqualTo(1));
-            Assert.That(exits[0].PieceId, Is.EqualTo(11));
-            Assert.That(joints.JointCount, Is.EqualTo(0));
-            Assert.That(partner.State, Is.EqualTo(PieceState.Placed));
+            Assert.That(exits.ConvertAll(exit => exit.PieceId), Is.EqualTo(new[] { 1 }));
+            Assert.That(joints.JointCount, Is.EqualTo(1));
             Assert.That(partner.Anchor, Is.EqualTo(new GridCoordinate(0, 4)));
-            Assert.That(rules.BeforeExitCallCount, Is.EqualTo(1));
+            Assert.That(member.Anchor, Is.EqualTo(new GridCoordinate(4, 0)));
+            Assert.That(member.State, Is.EqualTo(PieceState.Placed));
+        }
+
+        [Test]
+        public void CombinedMemberOnExitRow_StaysJoined_WhilePartnerIsLocked()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            PieceModel partner = new PieceModel(10, new GridCoordinate(0, 4), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel member = new PieceModel(11, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
+            FakeSimulationRules rules = new FakeSimulationRules(12);
+            rules.IceRemainingByPieceId[10] = 5;
+
+            List<MapExitEvent> exits = ResolvePair(grid, new[] { partner, member }, rules, out PieceJointGraph joints);
+
+            Assert.That(exits, Is.Empty);
+            Assert.That(joints.JointCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CombinedMemberOnExitRow_LeavesFirst_WhenPartnerCanFollow()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            PieceModel partner = new PieceModel(10, new GridCoordinate(0, 4), new GridCoordinate(0, 0), CreateBoxCells(4, 4));
+            PieceModel member = new PieceModel(11, new GridCoordinate(4, 0), new GridCoordinate(0, 0), CreateBoxCells(4, 8));
+
+            List<MapExitEvent> exits = ResolvePair(grid, new[] { partner, member }, new FakeSimulationRules(12), out PieceJointGraph joints);
+
+            Assert.That(exits.ConvertAll(exit => exit.PieceId), Is.EqualTo(new[] { 11, 10 }));
+            Assert.That(joints.JointCount, Is.EqualTo(0));
+        }
+
+        // Joins pieces 10 and 11 and settles the board.
+        private static List<MapExitEvent> ResolvePair(
+            GravityBoardGrid grid,
+            PieceModel[] pieces,
+            FakeSimulationRules rules,
+            out PieceJointGraph joints)
+        {
+            List<int> ids = new List<int>();
+            foreach (PieceModel piece in pieces)
+            {
+                Assert.That(grid.TryPlace(piece), Is.True);
+                ids.Add(piece.Id);
+            }
+
+            joints = new PieceJointGraph();
+            joints.Configure(ids, new[] { new PieceJointGraph.Joint(1, 10, 11, default, new GridCoordinate(0, 4)) });
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid, new List<PieceModel>(pieces), new List<LevelBoardSnapshotIssue>());
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+            new BoardSimulationResolver(rules).ResolveToRest(
+                snapshot, joints, alignmentStride: 4, new List<GridGravityMove>(), exits, out bool hitLimit);
+            Assert.That(hitLimit, Is.False);
+            Assert.That(rules.BeforeExitCallCount, Is.EqualTo(exits.Count));
+            return exits;
+        }
+
+        private static void SetBlockedSquare(GravityBoardGrid grid, int fineX, int fineY)
+        {
+            foreach (GridCoordinate cell in CreateBoxCells(4, 4))
+                grid.SetBlocked(new GridCoordinate(fineX + cell.X, fineY + cell.Y));
         }
 
         private static List<GridCoordinate> CreateBoxCells(int width, int height)

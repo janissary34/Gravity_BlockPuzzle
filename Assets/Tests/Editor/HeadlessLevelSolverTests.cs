@@ -148,16 +148,18 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void CombinedBlock_IsNotTrapped_WhenOneMemberCanLeaveAndFreeIt()
+        public void CombinedBlock_IsTrapped_WhenOnlyOneMemberFitsTheWayOut()
         {
-            // As one block they are too wide for the opening; "foot" reaches
-            // the shredder first and leaves "arm" behind on its own.
+            // "foot" reaches the shredder, but the shelf always holds "arm" up.
             GravityLevelDefinition level = CreateShelf(4);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("arm", 4, 8));
             level.pieces.Add(HeadlessTestLevels.CreateBlock("foot", 8, 4, 1, 2));
             HeadlessTestLevels.AddJoint(level, "arm", "foot");
 
-            Assert.That(SolveAndReplay(level).Moves.Count, Is.EqualTo(2));
+            SolveReport report = Solve(level);
+
+            Assert.That(report.Status, Is.EqualTo(SolveStatus.UnsolvableTrappedPiece));
+            Assert.That(report.TrappedSlots, Is.EqualTo(new[] { 0, 1 }));
         }
 
         [Test]

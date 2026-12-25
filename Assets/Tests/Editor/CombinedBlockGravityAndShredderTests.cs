@@ -319,7 +319,7 @@ namespace GravityPuzzle.Tests.Editor
             fallingPiece.transform.position += Vector3.up * 0.30f;
             var resolver = new GravityPuzzle.Core.Simulation.MapExitResolver(board);
             Assert.That(
-                resolver.TrySelectNextExit(board.BoardSnapshot, out PieceModel selectedExit, out _),
+                resolver.TrySelectNextExit(board.BoardSnapshot, null, out PieceModel selectedExit, out _),
                 Is.True,
                 "Rule admission uses committed grid state regardless of fall animation pose.");
             Assert.That(selectedExit, Is.SameAs(fallingModel));
@@ -342,7 +342,7 @@ namespace GravityPuzzle.Tests.Editor
             InvokeNonPublicMethod(shredder, "UpdateMaxActiveOffBoardTopY");
 
             Assert.That(
-                resolver.TrySelectNextExit(board.BoardSnapshot, out selectedExit, out _),
+                resolver.TrySelectNextExit(board.BoardSnapshot, null, out selectedExit, out _),
                 Is.True,
                 "Active OpenFreefall visual bodies do not gate map-exit rules.");
 
@@ -496,7 +496,7 @@ namespace GravityPuzzle.Tests.Editor
             var resolver = new GravityPuzzle.Core.Simulation.MapExitResolver(board);
 
             Assert.That(
-                resolver.TrySelectNextExit(board.BoardSnapshot, out _, out _),
+                resolver.TrySelectNextExit(board.BoardSnapshot, null, out _, out _),
                 Is.True,
                 "A hanging arm with a clear drop to the exit row may leave with the piece.");
 
@@ -505,7 +505,7 @@ namespace GravityPuzzle.Tests.Editor
                 grid.SetBlocked(new GridCoordinate(x, y));
 
             Assert.That(
-                resolver.TrySelectNextExit(board.BoardSnapshot, out _, out _),
+                resolver.TrySelectNextExit(board.BoardSnapshot, null, out _, out _),
                 Is.False,
                 "Freefall ignores obstacles, so an obstacle anywhere under a hanging arm must keep the piece on the grid.");
         }

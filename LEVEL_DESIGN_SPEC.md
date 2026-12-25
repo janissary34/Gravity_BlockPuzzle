@@ -164,10 +164,11 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
      - `cell.Y == 0` noktasındaki sütunlarda o coarse sütundaki `FrozenShredder` bölümü donmuşsa (`PrototypeBoard.IsShredderFineColumnFrozen`) giriş **tamamen engellenir**.
      - En az bir hücresi aktif (donmamış) bir `Y = 0` shredder sütununa basıyor olmalıdır.
   - **Öncelik ve Sayaçlar:** Aynı adımda birden fazla parça uygunsa önce en düşük dünya `Y` hücresine sahip parça, eşitlikte en küçük kimlik seçilir. Çıkış commit edildiği anda `Grid.ClearPiece` çalışır, `DestroyedPieceCount` artar; `Ice`, `Box` ve `FrozenShredder` sayaçları hemen düşer ve `Key`/`Scissor` kimlikleri tüketilmiş işaretlenir.
-- **Birleşik Blok (Combined Block) Çıkış Kuralı (ADR-009):**
-  - Birleşik bloğun shredder'a değen üyesi, yukarıdaki koşulları tek başına sağlıyorsa **yalnız** o üye `OpenFreefall`'a geçer.
+- **Birleşik Blok (Combined Block) Çıkış Kuralı (ADR-009, ADR-012):**
+  - Birleşik bloğun shredder'a değen üyesi, yukarıdaki koşulları sağlıyorsa ve **bütün ortakları da arkasından inebiliyorsa** `OpenFreefall`'a geçer.
+  - Ortaklardan biri engele, başka parçaya, donmuş şeride, kapalı kutuya veya kendi kilidine (`Ice`/`Lock`/`Rope`) takılıysa **hiçbir üye çıkmaz**, bağ kopmaz; blok tahtada bütün kalır (`MapExitResolver.CanPartnersFollow`).
   - Bağı (joint) kural olarak çekirdekte çıkış anında kopar (`PieceJointGraph.RemoveJointsForMember`). Yay görseli üyeyle birlikte iner (`OnBeforePieceExitMap` → `JointSpringPresenter.PrepareForShredder`) ve kesici hizasına gelince kopma efektiyle kopar (`BlockShredder.TickFreefallPieces`).
-  - Diğer üyeler tahtada kalır; desteksiz kalırlarsa yerçekimiyle düşer, shredder'a ulaşırlarsa onlar da tek tek girer.
+  - Diğer üyeler yerçekimiyle arkasından düşer ve tek tek girer.
 
 ### 5.3 `OpenFreefall` -> `Shredding` Aşamaları (Sunum)
 - **Dayanak:** `Assets/Scripts/BlockShredder.cs` (`BeginCommittedOpenFreefall`, `TickFreefallPieces`, `LimitFreefallDescentAboveObstacles`, `TryCaptureFreefallPieceAtCutter`, `FeedPieceIntoShredder`), `Assets/Scripts/PuzzlePiece.cs` (`TryBeginOffBoardFreefallShredding`).
@@ -343,7 +344,7 @@ Bu doküman, projedeki gerçek C# implementasyonu incelenerek çıkarılmış me
 | **Bomba + Rocket** | Defuse edilmemiş bombayı Rocket ile kaldırmak **anında Level Kaybettirir (`FailLevel()`)**. Önce Hammer ile defuse edilmişse Rocket güvenle kaldırabilir. | `PrototypeBoard.NotifyPieceDestroyed`, `RocketBooster` |
 | **Bomba + FreezeTimer** | FreezeTimer aktifken `IsTimerPaused == true` olduğu için hem level süresi hem tahtadaki tüm bombalar duraklar. | `PrototypeBoard.UpdateBombTimers`, `FreezeTimerBooster` |
 | **Bomba + Box / Elevator** | Kutudan henüz **tamamen** çıkmamış (`HasLeftBox`) içerikteki bombanın sayacı kutu `Unlocked` olana kadar durur; kısmen çıkmak yetmez. Asansörde ise yalnızca kapı animasyonu (`Unlocking`) sırasında durur; `Locked` asansörün içeriği henüz tahtada yoktur. | `PrototypeBoard.UpdateBombTimers`, `RevealAreaCoordinator.IsPieceInBoxOrElevator` |
-| **Combined (Joint) + Shredder** | Shredder'a değen üye tek başına `OpenFreefall`'a geçer; bağı o anda kopar, yay görseli kesici hizasında kopar; ortak parça tahtada kalır ve shred olmaz. | `BoardSimulationResolver.TryCommitMapExit`, `PrototypeBoard.OnBeforePieceExitMap` |
+| **Combined (Joint) + Shredder** | Shredder'a değen üye önce `OpenFreefall`'a geçer; bağı o anda kopar, yay görseli kesici hizasında kopar; ortaklar arkasından iner. Ortaklardan biri takılıysa hiçbir üye çıkmaz (ADR-012). | `MapExitResolver.CanPartnersFollow`, `BoardSimulationResolver.TryCommitMapExit`, `PrototypeBoard.OnBeforePieceExitMap` |
 | **Combined (Joint) + Tek Kilitli Ortak** | Grubun tek bir üyesi `Ice`, `Lock` veya `Rope` ile kilitliyse (ya da kapalı Box içindeyse) **bütün grup** sürüklenemez ve düşemez. | `PrototypeBoard.CanBeginPieceInteraction`, `PrototypeBoard.CanPieceParticipateInGravity` |
 | **Combined (Joint) + Hammer / Rocket** | Hammer yalnızca kırılan hücreye bağlı joint'i koparır; Rocket fırlattığı parçanın joint'lerini kalkışta koparır. | `PrototypeBoard.RemapHammeredJointEndpoints`, `RocketBooster.BreakTargetJointsForLaunch` → `PrototypeBoard.BreakJointsForPiece` |
 | **Combined (Joint) + Box** | Kutu içindeki birleşik grup, kısmi açılmada grubun **tüm üyeleri** tamamen açığa çıkana kadar aktive edilmez; açılınca grup olarak serbest kalır. | `RevealAreaCoordinator`, ADR-003 |

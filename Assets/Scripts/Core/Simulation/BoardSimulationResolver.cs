@@ -61,7 +61,7 @@ namespace GravityPuzzle.Core.Simulation
                     break;
                 }
 
-                if (!mapExitResolver.TrySelectNextExit(snapshot, out PieceModel exitingPiece, out int lowestCellY))
+                if (!mapExitResolver.TrySelectNextExit(snapshot, joints, out PieceModel exitingPiece, out int lowestCellY))
                     break;
 
                 if (!TryCommitMapExit(snapshot, joints, exitingPiece, lowestCellY, committedExits))

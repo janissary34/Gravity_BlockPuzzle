@@ -75,7 +75,7 @@ namespace GravityPuzzle.Tests.Editor
             MapExitResolver resolver = new MapExitResolver(new FakeExitRules());
 
             Assert.That(piece.State, Is.EqualTo(PieceState.Dragging));
-            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, piece), Is.True);
+            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, null, piece), Is.True);
         }
 
         [Test]
@@ -85,7 +85,7 @@ namespace GravityPuzzle.Tests.Editor
             BuildFloorGapBoard(out _, out LevelBoardSnapshot snapshot, out PieceModel piece, anchorX: 8);
             MapExitResolver resolver = new MapExitResolver(new FakeExitRules());
 
-            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, piece), Is.False);
+            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, null, piece), Is.False);
         }
 
         [Test]
@@ -95,7 +95,7 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(grid.TryMoveIgnoringPiece(piece, new GridCoordinate(0, 4), piece.Id, out _), Is.True);
             MapExitResolver resolver = new MapExitResolver(new FakeExitRules());
 
-            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, piece), Is.False);
+            Assert.That(resolver.IsExitEligibleWhileHeld(snapshot, null, piece), Is.False);
         }
 
         [Test]
@@ -104,14 +104,47 @@ namespace GravityPuzzle.Tests.Editor
             BuildFloorGapBoard(out _, out LevelBoardSnapshot snapshot, out PieceModel piece, anchorX: 16);
 
             Assert.That(
-                new MapExitResolver(new FakeExitRules { CanAdmit = false }).IsExitEligibleWhileHeld(snapshot, piece),
+                new MapExitResolver(new FakeExitRules { CanAdmit = false }).IsExitEligibleWhileHeld(snapshot, null, piece),
                 Is.False);
             Assert.That(
-                new MapExitResolver(new FakeExitRules { LaneFrozen = true }).IsExitEligibleWhileHeld(snapshot, piece),
+                new MapExitResolver(new FakeExitRules { LaneFrozen = true }).IsExitEligibleWhileHeld(snapshot, null, piece),
                 Is.False);
             Assert.That(
-                new MapExitResolver(new FakeExitRules { InsideLane = false }).IsExitEligibleWhileHeld(snapshot, piece),
+                new MapExitResolver(new FakeExitRules { InsideLane = false }).IsExitEligibleWhileHeld(snapshot, null, piece),
                 Is.False);
+        }
+
+        [Test]
+        public void HeldMember_IsExitEligible_OnlyWhenItsPartnerCanFollow()
+        {
+            Assert.That(IsHeldPairEligible(partnerX: 16), Is.True, "Both stand over the open gap.");
+            Assert.That(IsHeldPairEligible(partnerX: 8), Is.False, "The partner is over the floor obstacle.");
+        }
+
+        private static bool IsHeldPairEligible(int partnerX)
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(24, 24);
+            List<GridCoordinate> cells = new List<GridCoordinate>();
+            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4; x++)
+            {
+                cells.Add(new GridCoordinate(x, y));
+                grid.SetBlocked(new GridCoordinate(8 + x, y));
+            }
+
+            PieceModel member = new PieceModel(1, new GridCoordinate(12, 0), new GridCoordinate(0, 0), cells);
+            PieceModel partner = new PieceModel(2, new GridCoordinate(partnerX, 4), new GridCoordinate(0, 0), cells);
+            foreach (PieceModel piece in new[] { member, partner })
+            {
+                Assert.That(grid.TryPlace(piece), Is.True);
+                Assert.That(piece.TrySetState(PieceState.Dragging), Is.True);
+            }
+
+            PieceJointGraph joints = new PieceJointGraph();
+            joints.Configure(new[] { 1, 2 }, new[] { new PieceJointGraph.Joint(1, 1, 2, default, default) });
+            LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
+                grid, new List<PieceModel> { member, partner }, new List<LevelBoardSnapshotIssue>());
+            return new MapExitResolver(new FakeExitRules()).IsExitEligibleWhileHeld(snapshot, joints, member);
         }
 
         private static void BuildFloorGapBoard(

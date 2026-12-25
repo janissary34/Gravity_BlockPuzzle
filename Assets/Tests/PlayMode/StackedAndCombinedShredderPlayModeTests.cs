@@ -602,14 +602,13 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator CombinedBlock_MemberAtExitLeavesAlone_BreaksJoint_PartnerStays()
+        public IEnumerator CombinedBlock_MemberAtExit_StaysJoined_WhilePartnerRestsOnObstacle()
         {
             var sim = CreateMinimalSimulation(4, 6, 4);
             object grid = Activator.CreateInstance(GridType, 16, 24);
 
             // Obstacle under columns 0..3. The partner rests on it; the exit member
-            // stands on the exit row. Only the member touching the shredder leaves,
-            // its joint breaks at map exit and the partner stays on the grid.
+            // stands on the exit row. The held partner keeps it on the board (ADR-012).
             MethodInfo setBlocked = GridType.GetMethod("SetBlocked", new[] { CoordinateType });
             for (int y = 0; y < 4; y++)
             for (int x = 0; x < 4; x++)
@@ -638,27 +637,17 @@ namespace GravityPuzzle.Tests.PlayMode
             BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
 
             PropertyInfo jointCount = JointGraphType.GetProperty("JointCount");
-            bool exitMemberLeft = false;
             float elapsed = 0f;
             while (elapsed < 1.0f)
             {
                 yield return new WaitForFixedUpdate();
                 elapsed += Time.fixedDeltaTime;
-
-                bool exitFree = exitMember.piece != null && (bool)GetProp(exitMember.piece, "IsInOpenFreefall");
-                bool partnerFree = partner.piece != null && (bool)GetProp(partner.piece, "IsInOpenFreefall");
-                Assert.That(partnerFree, Is.False,
-                    $"Partner resting on the obstacle must not leave with the exit member (t={elapsed:F2}s).");
-
-                if (!exitFree)
-                    continue;
-
-                exitMemberLeft = true;
-                Assert.That((int)jointCount.GetValue(jointGraph), Is.EqualTo(0),
-                    $"Joint must break when the member enters map-exit freefall (t={elapsed:F2}s).");
+                Assert.That((bool)GetProp(exitMember.piece, "IsInOpenFreefall"), Is.False, $"Member left alone (t={elapsed:F2}s).");
+                Assert.That((bool)GetProp(partner.piece, "IsInOpenFreefall"), Is.False, $"Partner left (t={elapsed:F2}s).");
             }
 
-            Assert.That(exitMemberLeft, Is.True, "The member touching the shredder never left the map.");
+            Assert.That((int)jointCount.GetValue(jointGraph), Is.EqualTo(1));
+            Assert.That(GetProp(exitMember.model, "State").ToString(), Is.EqualTo("Placed"));
             Assert.That(GetProp(partner.model, "State").ToString(), Is.EqualTo("Placed"));
             object partnerAnchor = GetProp(partner.model, "Anchor");
             Assert.That((int)CoordinateType.GetField("Y").GetValue(partnerAnchor), Is.EqualTo(4));

@@ -111,12 +111,14 @@ obstacles and the map floor, `MapExitResolver` requires at least one bottom-row
 above row `0` to have an unobstructed empty drop down to an unfrozen shredder
 lane.
 
-A combined block member leaves alone (ADR-009). When a joint-group member
+A combined block member leaves alone (ADR-009), but only while every partner could come
+down behind it; a partner held up by a wall, another piece, a closed Box or a lock keeps
+the whole block on the board (ADR-012). When a joint-group member
 commits map exit in `BoardSimulationResolver`, `OnBeforePieceExitMap` transfers
 its spring presentation (`JointSpringPresenter.PrepareForShredder`) right before
 its joints break in `PieceJointGraph`; each carried spring snaps when reaching
 the cutter line (`JointSpringPresenter.UpdateShredderSprings`, presentation
-only). Partners stay on the grid and fall, rest or exit on their own. A partner
+only). Partners stay on the grid, fall and exit on their own. A partner
 is not an exit surface: a hanging branch above a partner keeps the member on
 the grid.
 
@@ -176,7 +178,7 @@ selection never waits for a fall: a fall whose remaining visual sweep crosses th
 selection's cells finishes at its landing at once (`FinishFallsCrossingSelection`, presentation only). A held piece has no
 board rows below the floor, so it cannot be carried into the shredder pit by the grid drag. Instead, while the held
 piece would be admitted to the map exit if released now (`MapExitResolver.IsExitEligibleWhileHeld`: floor-row cell in
-an unfrozen lane, clear hanging branches) a sustained downward pointer push of `TweenConfig.DragExitPushFineCells`
+an unfrozen lane, clear hanging branches, no combined partner held up) a sustained downward pointer push of `TweenConfig.DragExitPushFineCells`
 (`DragExitPushState`, fixed-point ticks) ends the drag through the normal `ReleasePiece` path. It is an input policy only:
 the exit itself is still the release snap plus `ResolveToRest`, so the core rules and solver moves are unchanged. `PuzzleDragController`
 clamps overhanging sub-cell drag remainders through `DragMoveResolver` after

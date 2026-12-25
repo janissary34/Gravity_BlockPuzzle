@@ -2036,7 +2036,7 @@ namespace GravityPuzzle
         }
 
         // A held combined block can leave through any member that rests on the floor
-        // over an open shredder lane (ADR-009: that member leaves alone).
+        // over an open shredder lane, unless a partner is held up (ADR-012).
         private bool IsAnyGroupMemberReadyToExit(
             PrototypeBoard board,
             LevelBoardSnapshot snapshot,
@@ -2044,7 +2044,7 @@ namespace GravityPuzzle
             PieceModel heldModel)
         {
             MapExitResolver query = ResolveHeldExitQuery(board);
-            if (IsMemberReadyToExit(query, snapshot, heldModel))
+            if (IsMemberReadyToExit(query, board, snapshot, heldModel))
                 return true;
 
             for (int index = 0; index < selectedJointGroupPieces.Count; index++)
@@ -2052,7 +2052,7 @@ namespace GravityPuzzle
                 PuzzlePiece member = selectedJointGroupPieces[index];
                 if (member != null && member != heldPiece &&
                     snapshot.TryGetPiece(member.SourcePieceId, out PieceModel memberModel) &&
-                    IsMemberReadyToExit(query, snapshot, memberModel))
+                    IsMemberReadyToExit(query, board, snapshot, memberModel))
                 {
                     return true;
                 }
@@ -2061,9 +2061,14 @@ namespace GravityPuzzle
             return false;
         }
 
-        private static bool IsMemberReadyToExit(MapExitResolver query, LevelBoardSnapshot snapshot, PieceModel model)
+        private static bool IsMemberReadyToExit(
+            MapExitResolver query,
+            PrototypeBoard board,
+            LevelBoardSnapshot snapshot,
+            PieceModel model)
         {
-            return model.GetLowestWorldCellY() == 0 && query.IsExitEligibleWhileHeld(snapshot, model);
+            return model.GetLowestWorldCellY() == 0 &&
+                   query.IsExitEligibleWhileHeld(snapshot, board.PieceJointGraph, model);
         }
 
         private MapExitResolver ResolveHeldExitQuery(PrototypeBoard board)

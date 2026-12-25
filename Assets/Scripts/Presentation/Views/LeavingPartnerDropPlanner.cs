@@ -103,7 +103,8 @@ namespace GravityPuzzle.Presentation.Views
                 PieceModel member = remaining[index];
                 if (member.GetLowestWorldCellY() <= drop &&
                     rules.CanAdmitToMapExit(member) &&
-                    HasClearWayOut(grid, rules, member))
+                    HasClearWayOut(grid, rules, member, throughRemaining: false) &&
+                    CanOthersFollow(grid, rules, index))
                 {
                     return index;
                 }
@@ -112,9 +113,30 @@ namespace GravityPuzzle.Presentation.Views
             return -1;
         }
 
+        // A member that is held up keeps the whole group on the board (ADR-012).
+        private bool CanOthersFollow(GravityBoardGrid grid, IBoardRuleQueries rules, int leaverIndex)
+        {
+            for (int index = 0; index < remaining.Count; index++)
+            {
+                if (index != leaverIndex &&
+                    (!rules.CanAdmitToMapExit(remaining[index]) ||
+                     !HasClearWayOut(grid, rules, remaining[index], throughRemaining: true) ||
+                     !MapExitResolver.CanReachExitRow(rules, remaining[index])))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         // Same footprint rule as MapExitResolver, with the vacating cells read as empty.
-        // A partner that stays is not an exit surface.
-        private bool HasClearWayOut(GravityBoardGrid grid, IBoardRuleQueries rules, PieceModel member)
+        // A partner that is still there is not an exit surface for the leaving member itself.
+        private bool HasClearWayOut(
+            GravityBoardGrid grid,
+            IBoardRuleQueries rules,
+            PieceModel member,
+            bool throughRemaining)
         {
             for (int cell = 0; cell < member.LocalCells.Count; cell++)
             {
@@ -128,7 +150,7 @@ namespace GravityPuzzle.Presentation.Views
                     if (grid.TryGetOccupantId(below, out int occupantId) && occupantId == member.Id)
                         break;
 
-                    if (!IsFree(grid, below, allowRemaining: false))
+                    if (!IsFree(grid, below, throughRemaining))
                         return false;
                 }
             }

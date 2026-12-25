@@ -29,25 +29,25 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void CombinedPair_LosesOnlyTheMemberThatReachesTheShredder()
+        public void CombinedPair_StaysTogetherWhileAWallHoldsOneMember()
         {
-            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 4);
-            level.pieces.Add(HeadlessTestLevels.CreateBlock("leaves", 0, 0, 1, 2));
-            level.pieces.Add(HeadlessTestLevels.CreateBlock("stays", 4, 4));
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 4);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("low", 0, 0, 1, 2));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("on-wall", 4, 4));
             HeadlessTestLevels.AddWall(level, 1, 0);
-            HeadlessTestLevels.AddJoint(level, "leaves", "stays");
+            HeadlessTestLevels.AddJoint(level, "low", "on-wall");
             HeadlessRun run = new HeadlessRun(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.Empty);
             Assert.That(run.Simulator.State.Joints.JointCount, Is.EqualTo(1));
 
+            Assert.That(run.TryDrag("low", 8, 0), Is.False, "The wall is also in the way of a sideways drag.");
+            Assert.That(run.TryDrag("low", 0, 4), Is.True);
+            Assert.That(run.TryDrag("low", 8, 0), Is.True);
             run.Settle();
-
-            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "leaves" }));
-            Assert.That(run.Simulator.State.Joints.JointCount, Is.EqualTo(0));
-            Assert.That(run.Find("stays").State, Is.EqualTo(PieceState.Placed));
-            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
-
-            Assert.That(run.TryDrag("stays", 4, 0), Is.True, "The survivor is a normal piece again.");
-            run.Settle();
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "low", "on-wall" }));
             Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.True);
         }
 
@@ -90,7 +90,7 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void LockedMember_HoldsItsWholeGroup_ButAFreeMemberStillExitsAlone()
+        public void LockedMember_HoldsItsWholeGroup_AlsoAtTheExit()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("held", 0, 8));
@@ -108,7 +108,7 @@ namespace GravityPuzzle.Tests.Editor
 
             run.Settle();
 
-            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "at-exit" }), "Exit admission is per member.");
+            Assert.That(run.ExitOrder(), Is.Empty, "A member never leaves a locked partner behind.");
             Assert.That(run.Find("held").Anchor, Is.EqualTo(new GridCoordinate(0, 8)), "The frozen member holds the group up.");
         }
 

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Supersedes ADR-008.
+Accepted. Supersedes ADR-008. Amended by ADR-012: a member stays while a partner is
+held up, so a partner is no longer left behind on an obstacle.
 
 ## Context
 

@@ -28,9 +28,9 @@ namespace GravityPuzzle.Core.Simulation.Solver
         }
 
         /// <summary>
-        /// Slots of the first combined block none of whose members can leave,
-        /// or null. A member that can leave would free the others, so such a
-        /// block is not judged further.
+        /// Slots of the first combined block that can never leave, or null. Its
+        /// first member leaves only where the walls let every other one follow
+        /// (ADR-012).
         /// </summary>
         public List<int> FindTrappedPieces()
         {
@@ -41,7 +41,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
                     continue;
 
                 List<int> group = CollectGroup(slot, seen);
-                if (!CanAnyLeave(group))
+                if (!CanLeave(group))
                     return group;
             }
 
@@ -69,7 +69,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
             return group;
         }
 
-        private bool CanAnyLeave(List<int> group)
+        private bool CanLeave(List<int> group)
         {
             SolverPieceShape[] shapes = new SolverPieceShape[group.Count];
             GridCoordinate[] corners = new GridCoordinate[group.Count];
@@ -98,11 +98,11 @@ namespace GravityPuzzle.Core.Simulation.Solver
                 if ((reach[0] >> x & 1) == 0)
                     continue;
 
-                for (int index = 0; index < shapes.Length; index++)
-                {
-                    if (corners[index].Y == 0 && IsDropClear(shapes[index], x + corners[index].X))
-                        return true;
-                }
+                bool isClear = true;
+                for (int index = 0; isClear && index < shapes.Length; index++)
+                    isClear = IsDropClear(shapes[index], x + corners[index].X, corners[index].Y);
+                if (isClear)
+                    return true;
             }
 
             return false;
@@ -155,15 +155,16 @@ namespace GravityPuzzle.Core.Simulation.Solver
             return changed;
         }
 
-        /// <summary>The walls' part of the map-exit rule, for a piece on the lowest row.</summary>
-        private bool IsDropClear(SolverPieceShape shape, int cornerX)
+        /// <summary>The walls' part of the map-exit rule, for one member of a block on the lowest row.</summary>
+        private bool IsDropClear(SolverPieceShape shape, int cornerX, int cornerY)
         {
             ulong columnsAbove = 0;
-            for (int y = shape.Rows.Length - 1; y >= 0; y--)
+            for (int y = cornerY + shape.Rows.Length - 1; y >= 0; y--)
             {
-                if ((columnsAbove & ~(shape.Rows[y] << cornerX) & walls[y]) != 0)
+                ulong own = y >= cornerY ? shape.Rows[y - cornerY] << cornerX : 0;
+                if ((columnsAbove & ~own & walls[y]) != 0)
                     return false;
-                columnsAbove |= shape.Rows[y] << cornerX;
+                columnsAbove |= own;
             }
 
             return true;

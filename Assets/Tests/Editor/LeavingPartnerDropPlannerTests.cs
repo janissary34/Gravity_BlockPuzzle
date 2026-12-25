@@ -89,6 +89,20 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void PartnerOnALedge_KeepsTheRiderOnTheExitRow()
+        {
+            GravityBoardGrid grid = CreateGridWithLeavingPiece();
+            grid.SetBlocked(new GridCoordinate(4, 0));
+            PieceModel rider = Place(grid, 2, 0, 4, 4, 4);
+            PieceModel held = Place(grid, 3, 4, 5, 4, 4);
+
+            Plan(grid, new Rules(), rider, out int extraRows, out bool leavesMap, rider, held);
+
+            Assert.That(extraRows, Is.EqualTo(4));
+            Assert.That(leavesMap, Is.False);
+        }
+
+        [Test]
         public void LockedRider_CannotDrop()
         {
             GravityBoardGrid grid = CreateGridWithLeavingPiece();
