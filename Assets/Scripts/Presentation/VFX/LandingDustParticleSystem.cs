@@ -143,6 +143,8 @@ namespace GravityPuzzle.Presentation.VFX
             }
 
             dustSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            // The board centre is always inside the camera view.
+            PrewarmedParticleEffect.WarmUpRendering(dustSystem, Vector3.zero);
         }
     }
 }

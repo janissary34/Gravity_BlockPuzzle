@@ -70,6 +70,9 @@ namespace GravityPuzzle.Gameplay.Reveal
         void SetBoxExposureChangedHandler(Action<float> handler);
         bool CanPresentContent(int contentIndex);
         void SetContentPreviewVisible(int contentIndex, bool visible);
+
+        /// <summary>Order for visuals drawn on top of the content previews; false when the view shows none.</summary>
+        bool TryGetContentOverlaySortingOrder(out int sortingOrder);
     }
 
     /// <summary>
@@ -140,6 +143,12 @@ namespace GravityPuzzle.Gameplay.Reveal
         public event Action<RevealAreaEvent> AreaUnlocked;
         public event Action<string, int> PieceEnteredArea;
         public event Action<string, int> PieceExitedArea;
+
+        /// <summary>
+        /// Raised when the result of <see cref="TryGetPreviewedPieceOverlayOrder"/>
+        /// may have changed for any piece.
+        /// </summary>
+        public event Action ContentLayeringChanged;
 
         public bool HasPendingRevealContent
         {
@@ -524,6 +533,24 @@ namespace GravityPuzzle.Gameplay.Reveal
                     layeringPresentation.SetPieceDragActive(isDragActive);
                 }
             }
+
+            ContentLayeringChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// While a Box preview stands in for an activated piece, anything
+        /// attached to that piece has to draw above the preview, not at its
+        /// normal board order.
+        /// </summary>
+        public bool TryGetPreviewedPieceOverlayOrder(int pieceId, out int sortingOrder)
+        {
+            sortingOrder = 0;
+            return TryGetActivatedBoxContent(pieceId, out BoxRuntime box, out BoxContentRuntime content) &&
+                   box.State != RevealAreaState.Unlocked &&
+                   !content.IsPresentationReleased &&
+                   presentations.TryGetValue(box.Definition.areaId, out IRevealAreaPresentation presentation) &&
+                   presentation is IBoxRevealExposurePresentation exposurePresentation &&
+                   exposurePresentation.TryGetContentOverlaySortingOrder(out sortingOrder);
         }
 
         /// <summary>Called after every authoritative occupancy or lifecycle commit.</summary>
@@ -643,6 +670,7 @@ namespace GravityPuzzle.Gameplay.Reveal
 
             box.State = RevealAreaState.Unlocked;
             ReleaseBoxContentPresentation(box);
+            ContentLayeringChanged?.Invoke();
             AreaUnlocked?.Invoke(new RevealAreaEvent(box.Definition.areaId, RevealAreaKind.Box));
             EvaluateElevators();
             board?.WakeUpGravity();
@@ -866,7 +894,10 @@ namespace GravityPuzzle.Gameplay.Reveal
             // position may already have a clear exit. Wake the owned gravity
             // path once after the batch so it can plan that fall immediately.
             if (activatedAnyContent)
+            {
+                ContentLayeringChanged?.Invoke();
                 board?.WakeUpGravity();
+            }
         }
 
         private void RegisterActivatedContent(BoxRuntime box, BoxContentRuntime content, PuzzlePiece piece)
@@ -965,7 +996,10 @@ namespace GravityPuzzle.Gameplay.Reveal
 
             piece.RestoreBoxRevealContentVisual();
             if (firstRelease)
+            {
                 piece.PlayRevealFlash();
+                ContentLayeringChanged?.Invoke();
+            }
         }
 
         private void ReleaseBoxContentPresentation(BoxRuntime box)

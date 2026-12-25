@@ -22,6 +22,8 @@ namespace GravityPuzzle.Presentation.Views
         public int MemberA { get; private set; }
         public int MemberB { get; private set; }
         public int AnchorMemberId { get; private set; } = -1;
+        /// <summary>True while the spring is drawn over a Box preview instead of at its board order.</summary>
+        public bool IsOverBoxPreview { get; set; }
 
         private void Awake()
         {
@@ -202,6 +204,7 @@ namespace GravityPuzzle.Presentation.Views
             MemberA = -1;
             MemberB = -1;
             AnchorMemberId = -1;
+            IsOverBoxPreview = false;
             restingScale = Vector3.one;
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;

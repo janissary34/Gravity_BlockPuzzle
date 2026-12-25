@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,6 +22,8 @@ namespace GravityPuzzle.Presentation.VFX
     /// <summary>Bootstrap-owned prewarmed fuse particle pool for urgent Bomb blocks.</summary>
     public sealed class BombFuseParticleVfxPool : IBombFuseParticleVfx
     {
+        private const int WarmUpFrames = 2;
+
         private readonly Queue<FuseInstance> availableInstances;
         private readonly Transform poolParent;
 
@@ -44,6 +47,25 @@ namespace GravityPuzzle.Presentation.VFX
             }
 
             return availableInstances.Dequeue();
+        }
+
+        /// <summary>
+        /// Draws one invisible particle of each fuse system while the loading
+        /// screen covers the level, so the first burning bomb does not stall its
+        /// frame. A pool with every instance in use is already being drawn.
+        /// </summary>
+        public IEnumerator WarmUpRendering()
+        {
+            // Bombs that are on the board from the start rent their fuse first.
+            yield return null;
+            if (availableInstances.Count == 0)
+                yield break;
+
+            FuseInstance instance = availableInstances.Dequeue();
+            instance.ShowWarmUpParticles();
+            for (int frame = 0; frame < WarmUpFrames; frame++)
+                yield return null;
+            instance.Release();
         }
 
         private void ReturnToPool(FuseInstance instance)
@@ -141,6 +163,14 @@ namespace GravityPuzzle.Presentation.VFX
                 rootSystem.Play(true);
                 isPlaying = true;
                 isPaused = false;
+            }
+
+            public void ShowWarmUpParticles()
+            {
+                rootSystem.gameObject.SetActive(true);
+                // The board centre is always inside the camera view.
+                for (int i = 0; i < systems.Length; i++)
+                    PrewarmedParticleEffect.WarmUpRendering(systems[i], Vector3.zero);
             }
 
             public void SetLocalPosition(Vector3 localPosition)

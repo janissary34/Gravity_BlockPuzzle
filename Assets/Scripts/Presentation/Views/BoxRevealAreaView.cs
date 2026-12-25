@@ -54,6 +54,7 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3[] fragmentClosedPositions;
         private Quaternion[] fragmentClosedRotations;
         private Vector3[] fragmentClosedScales;
+        private Material burstMaterial;
         private readonly List<RuntimePiecePreviewVisual> previewVisuals = new List<RuntimePiecePreviewVisual>();
         private readonly List<RuntimePiecePreviewVisual> previewPieceVisuals = new List<RuntimePiecePreviewVisual>();
         private readonly List<PreviewContentRange> previewContentRanges = new List<PreviewContentRange>();
@@ -97,6 +98,9 @@ namespace GravityPuzzle.Presentation.Views
                 counterBaseScale = boxCounter.transform.localScale;
                 counterRenderer = boxCounter.GetComponent<MeshRenderer>();
             }
+
+            if (boxBurstRenderers != null && boxBurstRenderers.Length > 0 && boxBurstRenderers[0] != null)
+                burstMaterial = boxBurstRenderers[0].sharedMaterial;
 
             if (boxBurstFragments == null)
                 CachePreviewState();
@@ -220,6 +224,32 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             isComplete = false;
+        }
+
+        /// <summary>
+        /// Shows the whole Box at a tiny size with one burst fragment, plus one
+        /// fragment per entry of <paramref name="extraMaterials"/>, so the GPU
+        /// prepares their materials. Returning the view to its pool undoes everything.
+        /// </summary>
+        public void ShowForWarmUp(
+            Vector2 worldPosition,
+            float size,
+            IReadOnlyList<Material> extraMaterials,
+            RevealPresentationConfig presentationConfig)
+        {
+            Initialize(string.Empty, worldPosition, Vector2.one, presentationConfig);
+            transform.localScale = Vector3.one * size;
+            if (boxBurstFragments == null || boxBurstRenderers == null)
+                return;
+
+            PrepareBoxBurstFragments();
+            int count = Mathf.Min(extraMaterials.Count + 1, Mathf.Min(boxBurstFragments.Length, boxBurstRenderers.Length));
+            for (int index = 0; index < count; index++)
+            {
+                if (index > 0)
+                    boxBurstRenderers[index].sharedMaterial = extraMaterials[index - 1];
+                boxBurstFragments[index].gameObject.SetActive(true);
+            }
         }
 
         public void ConfigureBoxPreview(GravityLevelDefinition level, BoxRevealDefinition definition)
@@ -376,6 +406,13 @@ namespace GravityPuzzle.Presentation.Views
 
             if (visible)
                 ApplyPreviewDepth(authoredSize.y > 0f ? 1f - currentHeight / authoredSize.y : 0f);
+        }
+
+        public bool TryGetContentOverlaySortingOrder(out int sortingOrder)
+        {
+            // A view that already returned to its pool shows no previews.
+            sortingOrder = config != null ? BoxSortingOrder - 2 : 0;
+            return config != null;
         }
 
         public void SetBoxRemaining(int remaining, int target)
@@ -911,6 +948,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ResetVisualState()
         {
+            transform.localScale = Vector3.one;
             previewShadowBurstAlpha = 1f;
             if (boxShutter != null)
                 boxShutter.localPosition = shutterClosedPosition;
@@ -964,6 +1002,8 @@ namespace GravityPuzzle.Presentation.Views
                     boxBurstRenderers[index] != null)
                 {
                     boxBurstRenderers[index].SetPropertyBlock(null);
+                    if (burstMaterial != null)
+                        boxBurstRenderers[index].sharedMaterial = burstMaterial;
                     Color fragmentColor = boxBurstRenderers[index].color;
                     fragmentColor.a = 1f;
                     boxBurstRenderers[index].color = fragmentColor;

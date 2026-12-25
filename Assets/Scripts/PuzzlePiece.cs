@@ -820,6 +820,21 @@ namespace GravityPuzzle
             }
         }
 
+        /// <summary>
+        /// Whether the piece itself shows this renderer, ignoring the temporary
+        /// Box lease that hides the whole piece while a preview stands in for it.
+        /// </summary>
+        public bool IsRendererShown(SpriteRenderer renderer)
+        {
+            if (renderer == null)
+                return false;
+            if (!boxRevealPresentationCaptured)
+                return renderer.enabled;
+
+            int index = System.Array.IndexOf(boxRevealRenderers, renderer);
+            return index >= 0 ? boxRevealRendererEnabledStates[index] : renderer.enabled;
+        }
+
         private void CaptureBoxRevealPresentation()
         {
             if (boxRevealPresentationCaptured)

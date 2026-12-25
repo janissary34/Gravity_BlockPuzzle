@@ -300,10 +300,12 @@ namespace GravityPuzzle.Bootstrap
                 ? bombFuseParticleSystem
                 : (pieceVisualConfig != null ? pieceVisualConfig.BombFuseParticlePrefab : null);
             int bombFuseCapacity = CountBombPieces(selectedLevel);
-            RuntimePieceFactory.SetBombFuseParticleVfx(
-                fuseTemplate != null && bombFuseCapacity > 0
-                    ? new BombFuseParticleVfxPool(fuseTemplate, parent, bombFuseCapacity)
-                    : null);
+            BombFuseParticleVfxPool bombFusePool = fuseTemplate != null && bombFuseCapacity > 0
+                ? new BombFuseParticleVfxPool(fuseTemplate, parent, bombFuseCapacity)
+                : null;
+            RuntimePieceFactory.SetBombFuseParticleVfx(bombFusePool);
+            if (bombFusePool != null)
+                StartCoroutine(bombFusePool.WarmUpRendering());
             UnlockBurstConfig unlockBurstConfig = pieceVisualConfig != null ? pieceVisualConfig.UnlockBurstConfig : null;
             RuntimePieceFactory.SetUnlockBurstVfx(
                 unlockBurstConfig != null && HasLockOrRopePiece(selectedLevel)
@@ -590,9 +592,33 @@ namespace GravityPuzzle.Bootstrap
                 timeExpiredPresenter = new TimeExpiredPresenter(
                     prototypeBoard, BoosterTargetingPresentation.Active, tweenConfig);
             PrototypeBootstrap.StartForActiveScene();
+            WarmUpRevealAreas();
             if (difficultyTagRoot != null && difficultyTagRoot.activeInHierarchy)
                 new DifficultyTagEntrance(difficultyTagRoot, difficultyTagImage, tweenConfig).Play();
             ambientParticles?.Play(gameplayCamera);
+        }
+
+        private void WarmUpRevealAreas()
+        {
+            GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
+            bool hasRevealArea = level != null &&
+                ((level.boxes != null && level.boxes.Count > 0) || (level.elevators != null && level.elevators.Count > 0));
+            if (!hasRevealArea || revealPresentationConfig == null)
+                return;
+
+            List<Material> revealedMaterials = new List<Material>();
+            PieceLiftPresentationConfig liftConfig = blockPiecePrefab.GetComponent<PieceLiftView>().Config;
+            if (liftConfig != null && liftConfig.RevealFlashMaterial != null)
+                revealedMaterials.Add(liftConfig.RevealFlashMaterial);
+            if (pieceVisualConfig != null && HasBombPiece(level))
+            {
+                if (pieceVisualConfig.BombFuseCordMaterial != null)
+                    revealedMaterials.Add(pieceVisualConfig.BombFuseCordMaterial);
+                if (pieceVisualConfig.BombFuseOverlayMaterial != null)
+                    revealedMaterials.Add(pieceVisualConfig.BombFuseOverlayMaterial);
+            }
+
+            StartCoroutine(new RevealAreaWarmUp(revealPresentationConfig, revealedMaterials).Run());
         }
 
 #if UNITY_EDITOR

@@ -45,6 +45,8 @@ namespace GravityPuzzle.Presentation.Views
         private bool isLifted;
         private bool warnedShadowCapacity;
 
+        public PieceLiftPresentationConfig Config => config;
+
         public Transform VisualRoot => visualRoot != null ? visualRoot : transform;
 
         private void Awake()

@@ -1008,6 +1008,7 @@ namespace GravityPuzzle
                 BoardOccupancyChanged -= revealAreaCoordinator.NotifyBoardChanged;
                 PieceStateChanged -= revealAreaCoordinator.NotifyPieceStateChanged;
                 revealAreaCoordinator.AreaUnlockStarted -= HandleRevealAreaUnlockStarted;
+                revealAreaCoordinator.ContentLayeringChanged -= HandleRevealContentLayeringChanged;
             }
 
             revealAreaCoordinator = coordinator;
@@ -1017,9 +1018,23 @@ namespace GravityPuzzle
                 BoardOccupancyChanged += revealAreaCoordinator.NotifyBoardChanged;
                 PieceStateChanged += revealAreaCoordinator.NotifyPieceStateChanged;
                 revealAreaCoordinator.AreaUnlockStarted += HandleRevealAreaUnlockStarted;
+                revealAreaCoordinator.ContentLayeringChanged += HandleRevealContentLayeringChanged;
             }
             foreach (KeyValuePair<string, IRevealAreaPresentation> entry in revealPresentations)
                 revealAreaCoordinator?.RegisterPresentation(entry.Key, entry.Value);
+        }
+
+        private void HandleRevealContentLayeringChanged()
+        {
+            JointSpringPresenter?.RefreshBoxContentSorting();
+        }
+
+        /// <summary>Order that draws above the Box preview standing in for a piece; false for any other piece.</summary>
+        public bool TryGetPreviewedPieceOverlayOrder(int pieceId, out int sortingOrder)
+        {
+            sortingOrder = 0;
+            return revealAreaCoordinator != null &&
+                   revealAreaCoordinator.TryGetPreviewedPieceOverlayOrder(pieceId, out sortingOrder);
         }
 
         private void HandleRevealAreaUnlockStarted(RevealAreaEvent areaEvent)

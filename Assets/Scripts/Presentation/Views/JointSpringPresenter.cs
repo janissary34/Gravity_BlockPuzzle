@@ -271,6 +271,39 @@ namespace GravityPuzzle.Presentation.Views
             refitPending = true;
         }
 
+        /// <summary>
+        /// Moves springs above or back below the Box previews. Other springs are
+        /// left alone, so one the Rocket raised keeps its order.
+        /// </summary>
+        public void RefreshBoxContentSorting()
+        {
+            if (boardState == null)
+                return;
+
+            foreach (KeyValuePair<int, JointSpringView> entry in activeSpringViews)
+            {
+                JointSpringView view = entry.Value;
+                if (view == null)
+                    continue;
+
+                bool wasOverPreview = view.IsOverBoxPreview;
+                int order = ResolveSortingOrder(view, view.MemberA, view.MemberB);
+                if (!wasOverPreview && !view.IsOverBoxPreview)
+                    continue;
+
+                PuzzlePiece anchorPiece = boardState.FindActivePiece(view.AnchorMemberId);
+                view.SetSorting(anchorPiece != null ? anchorPiece.PrimarySortingLayerID : 0, order);
+            }
+        }
+
+        private int ResolveSortingOrder(JointSpringView view, int memberA, int memberB)
+        {
+            bool isOverA = boardState.TryGetPreviewedPieceOverlayOrder(memberA, out int orderA);
+            bool isOverB = boardState.TryGetPreviewedPieceOverlayOrder(memberB, out int orderB);
+            view.IsOverBoxPreview = isOverA || isOverB;
+            return isOverA ? orderA : isOverB ? orderB : Mathf.Max(sortingOrder, 20);
+        }
+
         private bool IsAnyMemberFrozen(int memberA, int memberB)
         {
             PuzzlePiece pieceA = boardState.FindActivePiece(memberA);
@@ -351,7 +384,6 @@ namespace GravityPuzzle.Presentation.Views
             Sprite chosenSprite)
         {
             int targetSortingLayer = anchorPiece != null ? anchorPiece.PrimarySortingLayerID : 0;
-            int targetSortingOrder = Mathf.Max(sortingOrder, 20);
             int anchorMemberId = anchorPiece != null ? anchorPiece.SourcePieceId : -1;
             Transform springParent = anchorPiece != null ? anchorPiece.PresentationRoot : null;
             Vector3 localPosition = anchorPiece != null
@@ -365,6 +397,7 @@ namespace GravityPuzzle.Presentation.Views
             {
                 if (JointSpringPool.TryRent(out view))
                 {
+                    int targetSortingOrder = ResolveSortingOrder(view, joint.MemberA, joint.MemberB);
                     view.Initialize(
                         key,
                         joint.MemberA,
@@ -394,7 +427,7 @@ namespace GravityPuzzle.Presentation.Views
             {
                 view.SetAnchorMemberId(anchorMemberId);
                 view.SetSprite(chosenSprite);
-                view.SetSorting(targetSortingLayer, targetSortingOrder);
+                view.SetSorting(targetSortingLayer, ResolveSortingOrder(view, joint.MemberA, joint.MemberB));
                 view.SetHidden(IsAnyMemberFrozen(joint.MemberA, joint.MemberB));
                 view.SetParentedRestingTransform(springParent, localPosition, localRotation, scale);
             }
@@ -572,7 +605,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ConsiderRenderer(PuzzlePiece piece, SpriteRenderer renderer, Vector3 expected, ref float best, ref bool found, ref Vector3 result)
         {
-            if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy || renderer.sprite == null ||
+            if (!piece.IsRendererShown(renderer) || !renderer.gameObject.activeInHierarchy || renderer.sprite == null ||
                 !anchorConfig.TryGetStuds(renderer.sprite, out List<Vector2> studs))
                 return;
 
