@@ -193,6 +193,8 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `StandardLevelIdleDelay`, `12 s` default for later levels). Counting pauses during entrance lock, pre-move popups
   (`TryPauseIdleHint`), active boosters, and tutorials, and immediately clears and disarms as soon as active
   gameplay starts (`StartTimer()` / `GameState.Playing`), as well as on win, fail, reset, `OnDisable`, and `OnDestroy`.
+  The search for the piece rates one group after another over several frames (`MaxSearchGridChecksPerTick`), because
+  rating a whole board in one frame is a visible stutter; a board change restarts it.
   Target selection excludes locked (`IsMovementLocked`), shredder-locked, box/elevator-hidden,
   non-`Placed`, and completely trapped pieces, prioritizing pieces with a clear canonical path to an
   active non-frozen shredder first, then pieces that unblock another piece, then any valid movable piece,

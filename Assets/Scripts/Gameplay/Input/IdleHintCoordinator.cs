@@ -30,6 +30,11 @@ namespace GravityPuzzle.Gameplay.Input
         private const float DefaultStandardLevelIdleDelay = 12f;
         private const int MaxShredderBfsStates = 512;
 
+        // Grid checks one frame may spend on the hint search. The search looks at
+        // every piece on the board, which in one frame is a visible stutter on a
+        // phone. A group that has been started is always finished.
+        private const int MaxSearchGridChecksPerTick = 256;
+
         private static readonly GridCoordinate[] CardinalDirections =
         {
             new GridCoordinate(0, -1),
@@ -87,6 +92,11 @@ namespace GravityPuzzle.Gameplay.Input
 
         private IdleHintPhase phase = IdleHintPhase.Disarmed;
         private float inactivityElapsed;
+        private bool isSearching;
+        private bool searchHasUnfrozenShredder;
+        private int searchPieceIndex;
+        private int searchCandidateIndex;
+        private int searchGridChecks;
         private bool wasPausedByModalOrBooster;
         private bool wasPausedByTutorial;
 
@@ -144,6 +154,9 @@ namespace GravityPuzzle.Gameplay.Input
         {
             if (phase == IdleHintPhase.Disarmed)
                 return;
+
+            // A running search has already looked at the old board.
+            isSearching = false;
 
             if (phase == IdleHintPhase.Showing && !IsHighlightedTargetStillValidFull(board))
             {
@@ -318,7 +331,11 @@ namespace GravityPuzzle.Gameplay.Input
             if (inactivityElapsed < thresholdSeconds)
                 return;
 
-            EvaluateAndShowIdleHint(board, config);
+            if (!isSearching)
+                BeginHintSearch(board);
+
+            if (AdvanceHintSearch(board, MaxSearchGridChecksPerTick))
+                ShowIdleHint(board, config, FinishHintSearch());
         }
 
         public static float ResolveDelaySeconds(TweenConfig config, int levelNumber)
@@ -333,6 +350,7 @@ namespace GravityPuzzle.Gameplay.Input
 
         private void ClearVisualHighlight()
         {
+            isSearching = false;
             for (int index = 0; index < highlightedPieces.Count; index++)
             {
                 PuzzlePiece piece = highlightedPieces[index];
@@ -391,11 +409,11 @@ namespace GravityPuzzle.Gameplay.Input
             return false;
         }
 
-        private void EvaluateAndShowIdleHint(PrototypeBoard board, TweenConfig config)
+        private void ShowIdleHint(PrototypeBoard board, TweenConfig config, PuzzlePiece bestPiece)
         {
             ClearVisualHighlight();
 
-            if (TryFindBestMovableHintPiece(board, out PuzzlePiece bestPiece))
+            if (bestPiece != null)
             {
                 board.CollectJointGroupPieces(bestPiece, groupPiecesBuffer);
                 if (groupPiecesBuffer.Count > 0)
@@ -433,142 +451,176 @@ namespace GravityPuzzle.Gameplay.Input
 
         private bool TryFindBestMovableHintPiece(PrototypeBoard board, out PuzzlePiece bestPiece)
         {
-            bestPiece = null;
+            BeginHintSearch(board);
+            AdvanceHintSearch(board, int.MaxValue);
+            bestPiece = FinishHintSearch();
+            return bestPiece != null;
+        }
+
+        private void BeginHintSearch(PrototypeBoard board)
+        {
+            ClearScratchBuffers();
+            isSearching = true;
+            searchPieceIndex = 0;
+            searchCandidateIndex = 0;
+            searchHasUnfrozenShredder =
+                HasAnyActiveUnfrozenShredderLane(board, GravityLevelRuntime.FindLevelToPlay());
+        }
+
+        /// <summary>
+        /// Looks at one group after another until the budget is spent. Returns
+        /// true once every group is rated.
+        /// </summary>
+        private bool AdvanceHintSearch(PrototypeBoard board, int maxGridChecks)
+        {
             if (board == null || board.BoardSnapshot == null || board.BoardSnapshot.Grid == null)
-                return false;
+                return true;
 
             GravityLevelDefinition level = GravityLevelRuntime.FindLevelToPlay();
             GravityBoardGrid grid = board.BoardSnapshot.Grid;
             int stride = level != null ? Mathf.Max(1, level.subdivisions) : 4;
-
-            candidatesBuffer.Clear();
-            allEligibleModelsPool.Clear();
-            candidateGroupStartIndices.Clear();
-            candidateGroupCounts.Clear();
-            candidateCurrentlyTrapped.Clear();
-            candidateCurrentlyCanFall.Clear();
-            visitedCandidatePieceIds.Clear();
-
-            bool hasUnfrozenShredder = HasAnyActiveUnfrozenShredderLane(board, level);
             IReadOnlyList<PuzzlePiece> pieces = PuzzlePiece.ActivePieces;
-            for (int index = 0; index < pieces.Count; index++)
+            searchGridChecks = 0;
+
+            while (searchPieceIndex < pieces.Count)
             {
-                PuzzlePiece piece = pieces[index];
-                if (!IsPieceCandidateEligible(board, piece, out PieceModel model))
-                    continue;
+                if (searchGridChecks >= maxGridChecks)
+                    return false;
 
-                if (!visitedCandidatePieceIds.Add(model.Id))
-                    continue;
+                AddHintCandidate(board, level, grid, stride, pieces[searchPieceIndex++]);
+            }
 
-                if (!board.TryCollectJointGroupModelsForHint(model.Id, moveModelsBuffer) ||
-                    moveModelsBuffer.Count == 0)
+            // Unblock scores compare a candidate with every group, so they need the full list.
+            while (searchCandidateIndex < candidatesBuffer.Count)
+            {
+                if (searchGridChecks >= maxGridChecks)
+                    return false;
+
+                RateUnblockScore(board, grid, stride, searchCandidateIndex++);
+            }
+
+            return true;
+        }
+
+        private PuzzlePiece FinishHintSearch()
+        {
+            isSearching = false;
+            PuzzlePiece bestPiece = null;
+            if (candidatesBuffer.Count > 0)
+            {
+                CandidateGroup best = candidatesBuffer[0];
+                for (int index = 1; index < candidatesBuffer.Count; index++)
                 {
-                    continue;
+                    if (IsBetterCandidate(candidatesBuffer[index], best))
+                        best = candidatesBuffer[index];
                 }
 
-                // Mark every member of this joint component visited so we evaluate each
-                // connected group exactly once.
-                for (int m = 0; m < moveModelsBuffer.Count; m++)
-                    visitedCandidatePieceIds.Add(moveModelsBuffer[m].Id);
-
-                if (!AreAllGroupMembersEligible(board, moveModelsBuffer))
-                    continue;
-
-                int groupStart = allEligibleModelsPool.Count;
-                int groupCount = moveModelsBuffer.Count;
-                int lowestY = int.MaxValue;
-                int lowestId = int.MaxValue;
-                for (int m = 0; m < groupCount; m++)
-                {
-                    PieceModel member = moveModelsBuffer[m];
-                    allEligibleModelsPool.Add(member);
-                    lowestY = Mathf.Min(lowestY, member.GetLowestWorldCellY());
-                    lowestId = Mathf.Min(lowestId, member.Id);
-                }
-
-                bool canMoveStride = CanGroupMoveAnyDirection(board, grid, moveModelsBuffer, stride);
-                bool canMoveFine = canMoveStride ||
-                                   (stride > 1 && CanGroupMoveAnyDirection(board, grid, moveModelsBuffer, 1));
-
-                int evalStep = canMoveStride ? stride : 1;
-                bool currentlyTrapped = !canMoveFine;
-                bool currentlyCanFall = !currentlyTrapped &&
-                                        CanGroupStepFromOffset(board, grid, moveModelsBuffer, default, CardinalDirections[0], evalStep);
-
-                int candidateIndex = candidateGroupStartIndices.Count;
-                candidateGroupStartIndices.Add(groupStart);
-                candidateGroupCounts.Add(groupCount);
-                candidateCurrentlyTrapped.Add(currentlyTrapped);
-                candidateCurrentlyCanFall.Add(currentlyCanFall);
-
-                if (currentlyTrapped)
-                    continue;
-
-                CandidateGroup candidate = new CandidateGroup
-                {
-                    PrimaryPiece = piece,
-                    PrimaryPieceId = lowestId,
-                    GroupIndex = candidateIndex,
-                    GroupCount = groupCount,
-                    CanMoveStride = canMoveStride,
-                    HasClearShredderPath = false,
-                    ShredderPathSteps = int.MaxValue,
-                    UnblockScore = 0,
-                    LowestWorldY = lowestY
-                };
-
-                pathOffsetFits.Clear();
-                if (hasUnfrozenShredder &&
-                    (TryFindClearShredderPath(
-                         board,
-                         level,
-                         grid,
-                         moveModelsBuffer,
-                         evalStep,
-                         out int shredderSteps) ||
-                     (evalStep > 1 && TryFindClearShredderPath(
-                         board,
-                         level,
-                         grid,
-                         moveModelsBuffer,
-                         1,
-                         out shredderSteps))))
-                {
-                    candidate.HasClearShredderPath = true;
-                    candidate.ShredderPathSteps = shredderSteps;
-                }
-
-                candidatesBuffer.Add(candidate);
+                bestPiece = best.PrimaryPiece;
             }
 
-            if (candidatesBuffer.Count == 0)
-            {
-                ClearScratchBuffers();
-                return false;
-            }
-
-            // Compute unblock scores across eligible candidates (read-only over grid).
-            for (int cIndex = 0; cIndex < candidatesBuffer.Count; cIndex++)
-            {
-                CandidateGroup candidate = candidatesBuffer[cIndex];
-                if (candidate.HasClearShredderPath)
-                    continue;
-
-                int step = candidate.CanMoveStride ? stride : 1;
-                candidate.UnblockScore = ComputeUnblockScore(board, grid, candidate.GroupIndex, step);
-                candidatesBuffer[cIndex] = candidate;
-            }
-
-            CandidateGroup best = candidatesBuffer[0];
-            for (int index = 1; index < candidatesBuffer.Count; index++)
-            {
-                if (IsBetterCandidate(candidatesBuffer[index], best))
-                    best = candidatesBuffer[index];
-            }
-
-            bestPiece = best.PrimaryPiece;
             ClearScratchBuffers();
-            return bestPiece != null;
+            return bestPiece;
+        }
+
+        private void AddHintCandidate(
+            PrototypeBoard board,
+            GravityLevelDefinition level,
+            GravityBoardGrid grid,
+            int stride,
+            PuzzlePiece piece)
+        {
+            if (!IsPieceCandidateEligible(board, piece, out PieceModel model) ||
+                !visitedCandidatePieceIds.Add(model.Id) ||
+                !board.TryCollectJointGroupModelsForHint(model.Id, moveModelsBuffer) ||
+                moveModelsBuffer.Count == 0)
+            {
+                return;
+            }
+
+            // Mark every member of this joint component visited so we evaluate each
+            // connected group exactly once.
+            for (int m = 0; m < moveModelsBuffer.Count; m++)
+                visitedCandidatePieceIds.Add(moveModelsBuffer[m].Id);
+
+            if (!AreAllGroupMembersEligible(board, moveModelsBuffer))
+                return;
+
+            int groupStart = allEligibleModelsPool.Count;
+            int groupCount = moveModelsBuffer.Count;
+            int lowestY = int.MaxValue;
+            int lowestId = int.MaxValue;
+            for (int m = 0; m < groupCount; m++)
+            {
+                PieceModel member = moveModelsBuffer[m];
+                allEligibleModelsPool.Add(member);
+                lowestY = Mathf.Min(lowestY, member.GetLowestWorldCellY());
+                lowestId = Mathf.Min(lowestId, member.Id);
+            }
+
+            bool canMoveStride = CanGroupMoveAnyDirection(board, grid, moveModelsBuffer, stride);
+            bool canMoveFine = canMoveStride ||
+                               (stride > 1 && CanGroupMoveAnyDirection(board, grid, moveModelsBuffer, 1));
+
+            int evalStep = canMoveStride ? stride : 1;
+            bool currentlyTrapped = !canMoveFine;
+            bool currentlyCanFall = !currentlyTrapped &&
+                                    CanGroupStepFromOffset(board, grid, moveModelsBuffer, default, CardinalDirections[0], evalStep);
+
+            int candidateIndex = candidateGroupStartIndices.Count;
+            candidateGroupStartIndices.Add(groupStart);
+            candidateGroupCounts.Add(groupCount);
+            candidateCurrentlyTrapped.Add(currentlyTrapped);
+            candidateCurrentlyCanFall.Add(currentlyCanFall);
+
+            if (currentlyTrapped)
+                return;
+
+            CandidateGroup candidate = new CandidateGroup
+            {
+                PrimaryPiece = piece,
+                PrimaryPieceId = lowestId,
+                GroupIndex = candidateIndex,
+                GroupCount = groupCount,
+                CanMoveStride = canMoveStride,
+                HasClearShredderPath = false,
+                ShredderPathSteps = int.MaxValue,
+                UnblockScore = 0,
+                LowestWorldY = lowestY
+            };
+
+            pathOffsetFits.Clear();
+            if (searchHasUnfrozenShredder &&
+                (TryFindClearShredderPath(
+                     board,
+                     level,
+                     grid,
+                     moveModelsBuffer,
+                     evalStep,
+                     out int shredderSteps) ||
+                 (evalStep > 1 && TryFindClearShredderPath(
+                     board,
+                     level,
+                     grid,
+                     moveModelsBuffer,
+                     1,
+                     out shredderSteps))))
+            {
+                candidate.HasClearShredderPath = true;
+                candidate.ShredderPathSteps = shredderSteps;
+            }
+
+            candidatesBuffer.Add(candidate);
+        }
+
+        private void RateUnblockScore(PrototypeBoard board, GravityBoardGrid grid, int stride, int candidateIndex)
+        {
+            CandidateGroup candidate = candidatesBuffer[candidateIndex];
+            if (candidate.HasClearShredderPath)
+                return;
+
+            int step = candidate.CanMoveStride ? stride : 1;
+            candidate.UnblockScore = ComputeUnblockScore(board, grid, candidate.GroupIndex, step);
+            candidatesBuffer[candidateIndex] = candidate;
         }
 
         private static bool IsBetterCandidate(in CandidateGroup candidate, in CandidateGroup currentBest)
@@ -681,6 +733,7 @@ namespace GravityPuzzle.Gameplay.Input
             IReadOnlyList<PieceModel> groupModels,
             GridCoordinate offset)
         {
+            searchGridChecks++;
             if (groupModels.Count == 1)
             {
                 PieceModel model = groupModels[0];

@@ -422,6 +422,48 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(trappedPiece.IsIdleHintHighlighted, Is.False);
         }
 
+        /// <summary>Rating every piece in one frame is a visible stutter on a phone.</summary>
+        [Test]
+        public void HintSearch_OnACrowdedBoard_IsSpreadOverFrames_AndPicksTheSamePiece()
+        {
+            const int columns = 8;
+            const int rows = 10;
+            GravityLevelDefinition level = Track(CreateLevel(columns, rows, 4));
+            TweenConfig config = Track(ScriptableObject.CreateInstance<TweenConfig>());
+            PrototypeBoard board = CreateBoard(level, levelNumber: 1, config: config);
+            GravityBoardGrid grid = new GravityBoardGrid(columns * 4, rows * 4);
+            var models = new List<PieceModel>();
+            for (int row = 1; row < rows; row += 2)
+            for (int column = row / 2 % 2; column < columns; column += 2)
+            {
+                int id = models.Count + 1;
+                PieceModel model = CreatePieceModel(id, column * 4, row * 4, 4, 4);
+                Assert.That(grid.TryPlace(model), Is.True);
+                CreatePieceStub(id, column * 4, row * 4, 4, 4, level);
+                models.Add(model);
+            }
+            CreateShredderZone(level, 0, 1);
+            board.InitializeBoardSnapshot(new LevelBoardSnapshot(grid, models, new List<LevelBoardSnapshotIssue>()));
+
+            IdleHintCoordinator coordinator = GetCoordinator(board);
+            object[] searchArguments = { board, null };
+            typeof(IdleHintCoordinator)
+                .GetMethod("TryFindBestMovableHintPiece", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(coordinator, searchArguments);
+            var expected = (PuzzlePiece)searchArguments[1];
+            Assert.That(expected, Is.Not.Null);
+
+            coordinator.Tick(board, config, 7f);
+            Assert.That(coordinator.IsHintActive, Is.False, "The whole search ran in one frame.");
+            int frames = 1;
+            for (; frames < 120 && !coordinator.IsHintActive; frames++)
+                coordinator.Tick(board, config, 1f / 60f);
+
+            Assert.That(coordinator.IsHintActive, Is.True, "The search never ended.");
+            Assert.That(expected.IsIdleHintHighlighted, Is.True);
+            TestContext.WriteLine($"Hint search took {frames} frames.");
+        }
+
         [Test]
         public void VisualHighlight_AppliesAndClearsMaterialPropertyBlockOnPalettePieces()
         {
