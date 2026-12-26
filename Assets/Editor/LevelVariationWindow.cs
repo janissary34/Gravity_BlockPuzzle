@@ -78,8 +78,11 @@ namespace GravityPuzzle.Editor
             if (search == null)
             {
                 EditorGUILayout.HelpBox(
-                    "Builds new boards from the patterns of the whole campaign. Only the difficulty and the kinds " +
-                    "of blockers come from the source. A level is kept when few pieces can leave at once, taking " +
+                    (settings.keepWalls
+                        ? "Keeps the source's board and builds new pieces on it from the patterns of the whole campaign. "
+                        : "Builds new boards from the patterns of the whole campaign. Only the difficulty and the kinds " +
+                          "of blockers come from the source. ") +
+                    "A level is kept when few pieces can leave at once, taking " +
                     "every exit at once does not win it, it resembles no other level and its solution was played back.",
                     MessageType.Info);
                 return;
@@ -182,7 +185,7 @@ namespace GravityPuzzle.Editor
                 LevelPreviewDrawer.DrawLayout(variation.Level, PreviewSize);
                 using (new EditorGUILayout.VerticalScope())
                 {
-                    DrawRow("Pieces / walls", $"{record.pieceCount} / {record.wallCount}");
+                    DrawRow("Pieces / walls", $"{record.pieceCount} / {record.wallCount}{(record.keepsWalls ? " (kept)" : string.Empty)}");
                     DrawRow("Blockers", record.blockers);
                     DrawRow("Solution", $"{record.solution.Count} moves, played back");
                     DrawRow("Can leave in one move", $"{record.openingExits} of {record.openingPieces} ({record.OpeningExitShare:P0})");

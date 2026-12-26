@@ -24,10 +24,11 @@ namespace GravityPuzzle.Editor
     }
 
     /// <summary>
-    /// Makes new levels with the source's difficulty and blockers. Background
-    /// threads run <see cref="LevelVariationFactory"/>; <see cref="Tick"/>, on
-    /// the main thread, takes the tries in seed order, so the outcome does not
-    /// depend on which thread was faster.
+    /// Makes new levels with the source's difficulty and blockers, on new boards
+    /// or on the source's own. Background threads run
+    /// <see cref="LevelVariationFactory"/>; <see cref="Tick"/>, on the main
+    /// thread, takes the tries in seed order, so the outcome does not depend on
+    /// which thread was faster.
     /// </summary>
     public sealed class LevelVariationSearch : IDisposable
     {
@@ -166,9 +167,9 @@ namespace GravityPuzzle.Editor
         {
             float likeOthers = 0f;
             foreach (LevelFingerprint other in savedVariations)
-                likeOthers = Mathf.Max(likeOthers, result.Fingerprint.Compare(other).Total);
+                likeOthers = Mathf.Max(likeOthers, result.Fingerprint.Compare(other, settings.keepWalls).Total);
             foreach (LevelVariation other in variations)
-                likeOthers = Mathf.Max(likeOthers, result.Fingerprint.Compare(other.Fingerprint).Total);
+                likeOthers = Mathf.Max(likeOthers, result.Fingerprint.Compare(other.Fingerprint, settings.keepWalls).Total);
             if (likeOthers > settings.maxSimilarity)
                 return LevelVariationVerdict.LikeOtherVariation;
 
@@ -176,6 +177,7 @@ namespace GravityPuzzle.Editor
             {
                 source = source.name,
                 seed = seed,
+                keepsWalls = settings.keepWalls,
                 pieceCount = result.Level.Pieces.Count,
                 wallCount = result.Level.WallCount,
                 blockers = result.Level.DescribeBlockers(),
@@ -188,7 +190,7 @@ namespace GravityPuzzle.Editor
             };
             record.SetSolution(result.Solution.Moves);
             GravityLevelDefinition level =
-                LevelVariationWriter.CreateLevel(result.Level, result.Solution, source, goal.Solution, catalog);
+                LevelVariationWriter.CreateLevel(result.Level, result.Solution, source, goal.Solution, catalog, settings.keepWalls);
             level.hideFlags = HideFlags.HideAndDontSave;
             if (!SolutionReplay.Wins(HeadlessLevelDataBuilder.Build(level), record.GetSolution()))
             {
@@ -199,7 +201,7 @@ namespace GravityPuzzle.Editor
             foreach (LevelVariation other in variations)
             {
                 other.Record.similarityToVariations = Mathf.Max(
-                    other.Record.similarityToVariations, result.Fingerprint.Compare(other.Fingerprint).Total);
+                    other.Record.similarityToVariations, result.Fingerprint.Compare(other.Fingerprint, settings.keepWalls).Total);
             }
 
             variations.Add(new LevelVariation(level, record, result.Fingerprint));

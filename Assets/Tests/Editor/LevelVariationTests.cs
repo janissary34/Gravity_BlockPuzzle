@@ -20,20 +20,25 @@ namespace GravityPuzzle.Tests.Editor
     {
         private const int BotBoards = 400;
 
-        [TestCase("Level5", LevelBlockers.None)]
-        [TestCase("Level14", LevelBlockers.Combined)]
-        [TestCase("Level40", LevelBlockers.Ice)]
-        [TestCase("Level38", LevelBlockers.Bomb)]
-        [TestCase("Level77", LevelBlockers.Ice | LevelBlockers.Bomb | LevelBlockers.KeyLock)]
-        [TestCase("Level82", LevelBlockers.Combined | LevelBlockers.Rope)]
-        [TestCase("Level33", LevelBlockers.Box)]
-        [TestCase("Level48", LevelBlockers.Combined | LevelBlockers.Elevator)]
-        public void Variation_KeepsDifficultyAndBlockers_AndPassesEveryCheck(string levelName, LevelBlockers blockers)
+        [TestCase("Level5", LevelBlockers.None, false)]
+        [TestCase("Level14", LevelBlockers.Combined, false)]
+        [TestCase("Level40", LevelBlockers.Ice, false)]
+        [TestCase("Level38", LevelBlockers.Bomb, false)]
+        [TestCase("Level77", LevelBlockers.Ice | LevelBlockers.Bomb | LevelBlockers.KeyLock, false)]
+        [TestCase("Level82", LevelBlockers.Combined | LevelBlockers.Rope, false)]
+        [TestCase("Level33", LevelBlockers.Box, false)]
+        [TestCase("Level48", LevelBlockers.Combined | LevelBlockers.Elevator, false)]
+        [TestCase("Level20", LevelBlockers.Combined | LevelBlockers.Ice, true)]
+        [TestCase("Level38", LevelBlockers.Bomb, true)]
+        [TestCase("Level33", LevelBlockers.Box, true)]
+        [TestCase("Level48", LevelBlockers.Combined | LevelBlockers.Elevator, true)]
+        public void Variation_KeepsDifficultyAndBlockers_AndPassesEveryCheck(
+            string levelName, LevelBlockers blockers, bool keepWalls)
         {
             List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
             GravityLevelDefinition source = campaign.First(level => level.name == levelName);
             string[] before = campaign.Select(EditorJsonUtility.ToJson).ToArray();
-            LevelVariationSettings settings = new LevelVariationSettings { wantedVariations = 1 };
+            LevelVariationSettings settings = new LevelVariationSettings { wantedVariations = 1, keepWalls = keepWalls };
 
             using (LevelVariationSearch search = Run(source, campaign, new GravityLevelDefinition[0], settings))
             {
@@ -56,6 +61,8 @@ namespace GravityPuzzle.Tests.Editor
                     Assert.That(filled / (area.bounds.size.x * area.bounds.size.y), Is.AtLeast(.57f), "It must hide something.");
                 }
 
+                if (keepWalls)
+                    AssertSameBoard(level, source);
                 AssertBoardRests(level);
                 ExitFirstReport bot = ExitFirstBot.Play(HeadlessLevelDataBuilder.Build(level), BotBoards);
                 Assert.That(bot.OpeningExitShare, Is.LessThanOrEqualTo(settings.maxOpeningExitShare));
@@ -65,12 +72,14 @@ namespace GravityPuzzle.Tests.Editor
                 LevelFingerprint fingerprint = new LevelFingerprint(blueprint);
                 foreach (GravityLevelDefinition other in campaign)
                 {
-                    float similarity = fingerprint.Compare(new LevelFingerprint(LevelBlueprint.FromDefinition(other))).Total;
+                    LevelFingerprint otherFingerprint = new LevelFingerprint(LevelBlueprint.FromDefinition(other));
+                    float similarity = fingerprint.Compare(otherFingerprint, keepWalls).Total;
                     Assert.That(similarity, Is.LessThanOrEqualTo(settings.maxSimilarity), other.name);
                 }
 
                 // Through JSON, the way it is stored.
                 LevelVariationRecord stored = JsonUtility.FromJson<LevelVariationRecord>(JsonUtility.ToJson(record));
+                Assert.That(stored.keepsWalls, Is.EqualTo(keepWalls));
                 Assert.That(stored.solution.Count, Is.InRange(search.Goal.MinMoves, search.Goal.MaxMoves));
                 Assert.That(SolutionReplay.Wins(HeadlessLevelDataBuilder.Build(level), stored.GetSolution()), Is.True);
             }
@@ -188,6 +197,19 @@ namespace GravityPuzzle.Tests.Editor
                 if (owners.TryGetValue(owner.Key + step, out PieceDefinition other) && other != owner.Value)
                     Assert.That(other.paletteId, Is.Not.EqualTo(owner.Value.paletteId), $"{owner.Value.name} and {other.name}");
             }
+        }
+
+        private static void AssertSameBoard(GravityLevelDefinition level, GravityLevelDefinition source)
+        {
+            LevelBlueprint board = LevelBlueprint.FromDefinition(level);
+            LevelBlueprint sourceBoard = LevelBlueprint.FromDefinition(source);
+            Assert.That(board.Walls, Is.EqualTo(sourceBoard.Walls));
+            Assert.That(
+                level.obstacles.Select(obstacle => JsonUtility.ToJson(obstacle)),
+                Is.EqualTo(source.obstacles.Select(obstacle => JsonUtility.ToJson(obstacle))));
+            Assert.That(
+                board.Areas.Select(area => (area.IsBox, area.Origin, area.Size)),
+                Is.EqualTo(sourceBoard.Areas.Select(area => (area.IsBox, area.Origin, area.Size))));
         }
 
         private static void AssertBoardRests(GravityLevelDefinition level)

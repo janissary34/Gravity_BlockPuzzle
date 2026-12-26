@@ -77,9 +77,10 @@ namespace GravityPuzzle.Editor
     }
 
     /// <summary>
-    /// Makes one variation per seed: a new board from campaign patterns, changed
-    /// until it resists the exit-first bot, then compared, solved and measured.
-    /// Has no state of its own, so any number of threads may use it.
+    /// Makes one variation per seed: a new board from campaign patterns, or new
+    /// pieces on the source's own board, changed until it resists the exit-first
+    /// bot, then compared, solved and measured. Has no state of its own, so any
+    /// number of threads may use it.
     /// </summary>
     public sealed class LevelVariationFactory
     {
@@ -171,7 +172,7 @@ namespace GravityPuzzle.Editor
             for (int attempt = 0; attempt < BoardAttempts; attempt++)
             {
                 LevelBlueprint sizeDonor = peers[random.Next(peers.Count)];
-                LevelBlueprint level = boards.TryCompose(sizeDonor);
+                LevelBlueprint level = settings.keepWalls ? boards.CopySource() : boards.TryCompose(sizeDonor);
                 int pieceCount = Mathf.Clamp(sizeDonor.Pieces.Count, goal.MinPieces, goal.MaxPieces);
                 if (level != null && pieces.TryFill(level, pieceCount) && TryRest(level) && level.Blockers == source.Blockers)
                     return level;
@@ -285,11 +286,11 @@ namespace GravityPuzzle.Editor
         private bool IsLikeCampaignLevel(LevelVariationTry result)
         {
             result.Fingerprint = new LevelFingerprint(result.Level);
-            result.LikeSource = result.Fingerprint.Compare(sourceFingerprint);
+            result.LikeSource = result.Fingerprint.Compare(sourceFingerprint, settings.keepWalls);
             result.LikeCampaign = default;
             foreach (LevelFingerprint other in catalog.Fingerprints)
             {
-                LevelSimilarityScore score = result.Fingerprint.Compare(other);
+                LevelSimilarityScore score = result.Fingerprint.Compare(other, settings.keepWalls);
                 if (score.Total <= result.LikeCampaign.Total)
                     continue;
 

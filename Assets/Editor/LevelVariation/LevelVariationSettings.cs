@@ -6,6 +6,9 @@ namespace GravityPuzzle.Editor
     [Serializable]
     public sealed class LevelVariationSettings
     {
+        [Tooltip("On: the board size, walls, shredder openings, Boxes and Elevators stay where the source has them and " +
+                 "only the pieces are new. Similarity then compares the pieces alone.")]
+        public bool keepWalls;
         [Tooltip("The search ends once it has this many. It may find fewer: nothing is let through to fill the list.")]
         [Min(1)] public int wantedVariations = 3;
         [Tooltip("New levels to try before giving up. Most tries fail one of the checks.")]

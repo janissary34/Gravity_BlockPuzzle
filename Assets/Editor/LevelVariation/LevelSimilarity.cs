@@ -4,7 +4,11 @@ using UnityEngine;
 
 namespace GravityPuzzle.Editor
 {
-    /// <summary>How much two levels look and play alike, 0 to 1. Each part is "shared / used by either".</summary>
+    /// <summary>
+    /// How much two levels look and play alike, 0 to 1. Each part is "shared /
+    /// used by either". Levels that share their walls on purpose are compared
+    /// without them; the other parts then make up the whole score.
+    /// </summary>
     public readonly struct LevelSimilarityScore
     {
         private const float WallWeight = .35f;
@@ -12,13 +16,14 @@ namespace GravityPuzzle.Editor
         private const float PlacementWeight = .3f;
         private const float PieceSetWeight = .15f;
 
-        public LevelSimilarityScore(float walls, float footprint, float placements, float pieceSet)
+        public LevelSimilarityScore(float walls, float footprint, float placements, float pieceSet, bool ignoreWalls)
         {
             Walls = walls;
             Footprint = footprint;
             Placements = placements;
             PieceSet = pieceSet;
-            Total = WallWeight * walls + FootprintWeight * footprint + PlacementWeight * placements + PieceSetWeight * pieceSet;
+            float pieces = FootprintWeight * footprint + PlacementWeight * placements + PieceSetWeight * pieceSet;
+            Total = ignoreWalls ? pieces / (1f - WallWeight) : WallWeight * walls + pieces;
         }
 
         /// <summary>Wall blocks in the same place, shredder openings included.</summary>
@@ -72,7 +77,7 @@ namespace GravityPuzzle.Editor
 
         public string Name { get; }
 
-        public LevelSimilarityScore Compare(LevelFingerprint other)
+        public LevelSimilarityScore Compare(LevelFingerprint other, bool ignoreWalls = false)
         {
             int shared = 0;
             foreach (KeyValuePair<string, int> entry in pieceSet)
@@ -88,7 +93,7 @@ namespace GravityPuzzle.Editor
                 for (int y = Math.Min(0, rows - other.rows) - MaxShift; y <= Math.Max(0, rows - other.rows) + MaxShift; y++)
                 for (int x = Math.Min(0, columns - other.columns) - MaxShift; x <= Math.Max(0, columns - other.columns) + MaxShift; x++)
                 {
-                    LevelSimilarityScore score = view.Compare(candidate, x, y, set);
+                    LevelSimilarityScore score = view.Compare(candidate, x, y, set, ignoreWalls);
                     if (score.Total > best.Total)
                         best = score;
                 }
@@ -150,7 +155,7 @@ namespace GravityPuzzle.Editor
                 }
             }
 
-            public LevelSimilarityScore Compare(View other, int shiftX, int shiftY, float set)
+            public LevelSimilarityScore Compare(View other, int shiftX, int shiftY, float set, bool ignoreWalls)
             {
                 int sharedWalls = 0;
                 int sharedFootprint = 0;
@@ -174,7 +179,8 @@ namespace GravityPuzzle.Editor
                     Share(sharedWalls, wallCount + other.wallCount - sharedWalls),
                     Share(sharedFootprint, footprintCount + other.footprintCount - sharedFootprint),
                     Share(sharedPlacements, placements.Count + other.placements.Count - sharedPlacements),
-                    set);
+                    set,
+                    ignoreWalls);
             }
 
             private static ulong Shift(ulong row, int columns)

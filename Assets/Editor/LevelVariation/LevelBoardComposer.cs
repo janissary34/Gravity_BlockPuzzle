@@ -56,6 +56,15 @@ namespace GravityPuzzle.Editor
             return null;
         }
 
+        /// <summary>The source's own board without its pieces.</summary>
+        public LevelBlueprint CopySource()
+        {
+            LevelBlueprint level = source.Clone();
+            level.Pieces.Clear();
+            level.Joints.Clear();
+            return level;
+        }
+
         /// <summary>Leaves out top rows of nothing but walls; they would only make the board smaller on screen.</summary>
         private static LevelBlueprint CutSolidTop(LevelBlueprint level)
         {

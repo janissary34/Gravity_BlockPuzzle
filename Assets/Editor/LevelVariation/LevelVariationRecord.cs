@@ -37,6 +37,9 @@ namespace GravityPuzzle.Editor
 
         public string source = string.Empty;
         public int seed;
+
+        [Tooltip("The walls, Boxes and Elevators are the source's own. The similarities below then compare the pieces alone.")]
+        public bool keepsWalls;
         public int pieceCount;
         public int wallCount;
         public string blockers = string.Empty;

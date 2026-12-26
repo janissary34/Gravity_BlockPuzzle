@@ -27,12 +27,14 @@ namespace GravityPuzzle.Editor
         private const int Subdivisions = LevelBlueprint.Subdivisions;
 
         /// <summary>An unsaved level. The caller owns it.</summary>
+        /// <param name="keepWalls">Leaves the walls as the source draws them; the blueprint must have the same ones.</param>
         public static GravityLevelDefinition CreateLevel(
             LevelBlueprint blueprint,
             SolveReport solution,
             GravityLevelDefinition source,
             SolveReport sourceSolution,
-            LevelDesignCatalog catalog)
+            LevelDesignCatalog catalog,
+            bool keepWalls)
         {
             GravityLevelDefinition level = Object.Instantiate(source);
             level.name = level.levelName = $"{source.name} variation";
@@ -45,11 +47,8 @@ namespace GravityPuzzle.Editor
             level.joints.Clear();
             level.boxes.Clear();
             level.elevators.Clear();
-            level.obstacles.Clear();
-            level.inactiveBoardCells.Clear();
-            level.inactiveFineCells.Clear();
-
-            AddWalls(level, blueprint);
+            if (!keepWalls)
+                ReplaceWalls(level, blueprint);
             List<PieceDefinition> pieces = CreatePieces(blueprint, catalog);
             AddAreas(level, blueprint);
             for (int index = 0; index < pieces.Count; index++)
@@ -78,8 +77,11 @@ namespace GravityPuzzle.Editor
             return path;
         }
 
-        private static void AddWalls(GravityLevelDefinition level, LevelBlueprint blueprint)
+        private static void ReplaceWalls(GravityLevelDefinition level, LevelBlueprint blueprint)
         {
+            level.obstacles.Clear();
+            level.inactiveBoardCells.Clear();
+            level.inactiveFineCells.Clear();
             for (int y = 0; y < blueprint.Rows; y++)
             for (int x = 0; x < blueprint.Columns; x++)
             {

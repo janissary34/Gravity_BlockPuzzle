@@ -27,6 +27,8 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 Kaynaktan yalnız zorluk etiketi, blocker türleri ve görünüm/ödül ayarları gelir. Gerisi bütün kampanyadan öğrenilir (`LevelDesignCatalog`): tahta boyutu benzer büyüklükteki bir level'dan, duvarlar farklı level'ların 2–4 satırlık şeritlerinden, parça şekilleri ve blocker oranları kampanyadaki sıklıklarından. "Shredder konumu" alt satırda duvarsız kalan sütunlardır.
 
+**Keep Walls** açılırsa tahta boyutu, duvarlar, shredder açıklıkları ve Box/Elevator'ların yeri kaynaktan aynen gelir; yalnız parçalar, blocker'ların yeri ve sayaçlar yenidir. Duvarlar zaten aynı olduğu için bütün benzerlik ölçümleri bu durumda yalnız parçalara bakar (aşağıdaki diğer üç oran, toplamı 1 olacak şekilde). Sınır yine 0,35'tir.
+
 Bir deneme (`LevelVariationFactory`) şu sırayla elenir:
 
 1. **Tahta durur:** Üst üste binme yok; ilk hamleden önce hiçbir parça düşmez, çıkmaz, hiçbir alan açılmaz. Duvarların hapsettiği parça düzeltilir. Box ve Elevator en az %58 doludur.

@@ -33,7 +33,23 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void HandMadeLevels_AreMostlyBelowTheLimit()
+        public void IgnoredWalls_LeaveOnlyThePiecesToCompare()
+        {
+            LevelBlueprint otherWalls = CreateBlueprint(0, false);
+            System.Array.Clear(otherWalls.Walls, 0, otherWalls.Walls.Length);
+            LevelFingerprint original = new LevelFingerprint(CreateBlueprint(0, false));
+            Assert.That(original.Compare(new LevelFingerprint(otherWalls)).Total, Is.LessThan(.99f));
+            Assert.That(original.Compare(new LevelFingerprint(otherWalls), true).Total, Is.EqualTo(1f).Within(.001f));
+
+            LevelBlueprint noPieces = CreateBlueprint(0, false);
+            noPieces.Pieces.Clear();
+            noPieces.Joints.Clear();
+            Assert.That(original.Compare(new LevelFingerprint(noPieces), true).Total, Is.EqualTo(0f).Within(.001f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HandMadeLevels_AreMostlyBelowTheLimit(bool ignoreWalls)
         {
             List<LevelFingerprint> campaign = HeadlessTestLevels.LoadCampaign().Distinct()
                 .Select(level => new LevelFingerprint(LevelBlueprint.FromDefinition(level))).ToList();
@@ -44,7 +60,7 @@ namespace GravityPuzzle.Tests.Editor
             for (int b = a + 1; b < campaign.Count; b++)
             {
                 pairs++;
-                above += campaign[a].Compare(campaign[b]).Total > limit ? 1 : 0;
+                above += campaign[a].Compare(campaign[b], ignoreWalls).Total > limit ? 1 : 0;
             }
 
             Assert.That((float)above / pairs, Is.LessThan(.02f));
