@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using GravityPuzzle.Config;
+using GravityPuzzle.Gameplay.Meta;
+
+namespace GravityPuzzle.Infrastructure.Services
+{
+    public interface IPlayerMetaService
+    {
+        /// <summary>Gives up the running attempt, so the level no longer counts as a first try.</summary>
+        void RecordRetry(int levelNumber);
+
+        /// <summary>Saves everything a won level adds and returns it for presentation.</summary>
+        LevelRewardReceipt CompleteLevel(int levelNumber, int coinReward, int blockCount);
+    }
+
+    /// <summary>
+    /// The sole owner of the win streak, the piggy bank and the collected block total.
+    /// Coins stay with GravityLevelRuntime and boosters with the booster inventory.
+    /// </summary>
+    public sealed class PlayerMetaService : IPlayerMetaService
+    {
+        private readonly MetaRewardConfig config;
+        private readonly IPlayerBoosterInventory boosterInventory;
+        private readonly IPlayerMetaPersistence persistence;
+        private PlayerMetaState state;
+
+        public PlayerMetaService(
+            MetaRewardConfig config,
+            IPlayerBoosterInventory boosterInventory,
+            IPlayerMetaPersistence persistence)
+        {
+            this.config = config != null ? config : throw new ArgumentNullException(nameof(config));
+            this.boosterInventory = boosterInventory ?? throw new ArgumentNullException(nameof(boosterInventory));
+            this.persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+            state = persistence.Load();
+        }
+
+        public void RecordRetry(int levelNumber)
+        {
+            state.winStreak = 0;
+            state.retriedLevelNumber = levelNumber;
+            persistence.Save(state);
+        }
+
+        public LevelRewardReceipt CompleteLevel(int levelNumber, int coinReward, int blockCount)
+        {
+            bool canGrantReward = TryResolveStreakBooster(out BoosterRewardType booster);
+            WinStreakResult streak = WinStreakRules.ResolveWin(
+                state.winStreak,
+                config.StreakLength,
+                state.retriedLevelNumber != levelNumber,
+                canGrantReward);
+            int piggyBankBefore = state.piggyBankCoins;
+
+            state.winStreak = streak.Stored;
+            state.retriedLevelNumber = 0;
+            state.piggyBankCoins = PiggyBankRules.Fill(
+                piggyBankBefore, config.PiggyBankCoinsPerLevel, config.PiggyBankCapacity);
+            state.collectedBlocks = (int)Math.Min(int.MaxValue, (long)state.collectedBlocks + Math.Max(0, blockCount));
+            persistence.Save(state);
+
+            if (streak.IsRewardEarned)
+                boosterInventory.Grant(booster, config.StreakRewardAmount);
+
+            return new LevelRewardReceipt(
+                levelNumber, coinReward, blockCount, streak, piggyBankBefore, state.piggyBankCoins);
+        }
+
+        // Granting a booster also unlocks it, so a locked one must never be the reward.
+        private bool TryResolveStreakBooster(out BoosterRewardType booster)
+        {
+            IReadOnlyList<BoosterRewardType> candidates = config.StreakRewardBoosters;
+            for (int index = 0; index < candidates.Count; index++)
+            {
+                if (!boosterInventory.IsUnlocked(candidates[index]))
+                    continue;
+
+                booster = candidates[index];
+                return true;
+            }
+
+            booster = default;
+            return false;
+        }
+    }
+}
