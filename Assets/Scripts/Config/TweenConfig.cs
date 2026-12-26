@@ -3,13 +3,6 @@ using UnityEngine;
 
 namespace GravityPuzzle.Config
 {
-    /// <summary>What a Rocket does to the piece it reaches.</summary>
-    public enum RocketPieceEffect
-    {
-        CarryAway = 0,
-        Impact = 1
-    }
-
     [CreateAssetMenu(fileName = "TweenConfig", menuName = "Gravity Puzzle/Config/Tween")]
     public sealed class TweenConfig : ScriptableObject
     {
@@ -169,25 +162,22 @@ namespace GravityPuzzle.Config
         [Min(.001f)] [SerializeField] private float scissorSnipCloseDuration = .1f;
         [SerializeField] private Ease scissorSnipEase = Ease.InQuad;
 
-        [Header("Rocket Booster Presentation")]
+        [Header("Rocket Booster Presentation (Box: grabbed and carried away)")]
         [Min(.001f)] [SerializeField] private float rocketEntranceDuration = .75f;
         [SerializeField] private Ease rocketEntranceEase = Ease.OutCubic;
         [Min(0f)] [SerializeField] private float rocketTargetPauseDuration = 1f;
-        [Tooltip("Seconds before take-off at which a combined block's springs snap. The launch cue drowns the much quieter snap cue when they start together.")]
-        [Min(0f)] [SerializeField] private float rocketSpringBreakLead = .25f;
         [Min(.001f)] [SerializeField] private float rocketLaunchDuration = .55f;
         [SerializeField] private Ease rocketLaunchEase = Ease.InQuad;
-        [Tooltip("Carry Away: the Rocket grabs the piece and flies off with it. Impact: it hits the piece, which shatters on the spot. Read at every use, so it can be switched while playing. A Box is always carried away.")]
-        [SerializeField] private RocketPieceEffect rocketPieceEffect = RocketPieceEffect.Impact;
-        [Tooltip("Impact only: seconds from the screen bottom to the hit.")]
+        [Header("Rocket Booster Presentation (Piece: tour and hit)")]
+        [Tooltip("Seconds from the screen bottom to the hit.")]
         [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = 1.7f;
-        [Tooltip("Impact only: an accelerating ease keeps the Rocket fastest at the hit.")]
+        [Tooltip("An accelerating ease keeps the Rocket fastest at the hit.")]
         [SerializeField] private Ease rocketImpactFlightEase = Ease.InSine;
-        [Tooltip("Impact only: part of the screen the first loop fills, in viewport units (0-1, origin bottom left).")]
+        [Tooltip("Part of the screen the first loop fills, in viewport units (0-1, origin bottom left).")]
         [SerializeField] private Rect rocketImpactTourArea = new Rect(.14f, .24f, .72f, .5f);
-        [Tooltip("Impact only: turns flown around the board before the Rocket dives into the piece.")]
+        [Tooltip("Turns flown around the board before the Rocket dives into the piece.")]
         [Min(.25f)] [SerializeField] private float rocketImpactTourLoops = 2f;
-        [Tooltip("Impact only: the loops shrink to this radius around the piece before the dive (world units).")]
+        [Tooltip("The loops shrink to this radius around the piece before the dive (world units).")]
         [Min(.1f)] [SerializeField] private float rocketImpactLastLoopRadius = 1.6f;
         [Min(.001f)] [SerializeField] private float rocketImpactShakeDuration = .15f;
         [Min(0f)] [SerializeField] private float rocketImpactShakeStrength = .1f;
@@ -473,10 +463,8 @@ namespace GravityPuzzle.Config
         public float RocketEntranceDuration => rocketEntranceDuration;
         public Ease RocketEntranceEase => rocketEntranceEase;
         public float RocketTargetPauseDuration => rocketTargetPauseDuration;
-        public float RocketSpringBreakLead => Mathf.Min(rocketSpringBreakLead, rocketTargetPauseDuration);
         public float RocketLaunchDuration => rocketLaunchDuration;
         public Ease RocketLaunchEase => rocketLaunchEase;
-        public RocketPieceEffect RocketPieceEffect => rocketPieceEffect;
         public float RocketImpactFlightDuration => rocketImpactFlightDuration;
         public Ease RocketImpactFlightEase => rocketImpactFlightEase;
         public Rect RocketImpactTourArea => rocketImpactTourArea;

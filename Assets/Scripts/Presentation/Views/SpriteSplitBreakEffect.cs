@@ -36,14 +36,6 @@ namespace GravityPuzzle.Presentation.Views
             return candidate != null && (candidate == leftRenderer || candidate == rightRenderer);
         }
 
-        public void SetSortingOrder(int sortingOrder)
-        {
-            if (leftRenderer != null)
-                leftRenderer.sortingOrder = sortingOrder;
-            if (rightRenderer != null)
-                rightRenderer.sortingOrder = sortingOrder;
-        }
-
         public bool Play(
             SpriteRenderer source,
             SpriteRenderer left,

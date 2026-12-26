@@ -133,7 +133,7 @@ public sealed class JointSpringPresenterTests
     }
 
     [Test]
-    public void ReleaseSprings_SnapsOnlyTheCarriedPiecesSpringsAndSurvivesJointRemoval()
+    public void ReleaseSprings_SnapsOnlyTheHitPiecesSpringsAndSurvivesJointRemoval()
     {
         var springPrefab = AssetDatabase.LoadAssetAtPath<JointSpringView>("Assets/MainPrefabs/JointSpringView.prefab");
         var root = new GameObject("RocketSpringReleaseTestRoot");
@@ -149,7 +149,7 @@ public sealed class JointSpringPresenterTests
 
             var origin = new GridCoordinate(0, 0);
             var models = new List<PieceModel>();
-            PuzzlePiece carried = null;
+            PuzzlePiece hit = null;
             for (int id = 0; id < 3; id++)
             {
                 var go = new GameObject($"Piece_{id}");
@@ -159,7 +159,7 @@ public sealed class JointSpringPresenterTests
                 InvokeLifecycle(piece, "Awake");
                 InvokeLifecycle(piece, "OnEnable");
                 piece.ConfigureSourcePieceId(id);
-                carried = carried != null ? carried : piece;
+                hit = hit != null ? hit : piece;
                 models.Add(new PieceModel(id, new GridCoordinate(id * 4, 0), origin, new List<GridCoordinate> { origin }));
             }
 
@@ -176,21 +176,15 @@ public sealed class JointSpringPresenterTests
             var active = GetPresenterField<Dictionary<int, JointSpringView>>(presenter, "activeSpringViews");
             var releasing = GetPresenterField<List<JointSpringView>>(presenter, "releasingSprings");
             Assert.That(active.Count, Is.EqualTo(4));
-            JointSpringView carriedSpring = active[0];
-            JointSpringView otherSpring = active[2];
-            int otherOrder = otherSpring.GetComponent<SpriteRenderer>().sortingOrder;
+            JointSpringView hitSpring = active[0];
 
-            presenter.SetSpringSortingOrder(carried, 29999);
-            Assert.That(carriedSpring.GetComponent<SpriteRenderer>().sortingOrder, Is.EqualTo(29999));
-            Assert.That(otherSpring.GetComponent<SpriteRenderer>().sortingOrder, Is.EqualTo(otherOrder));
-
-            presenter.ReleaseSprings(carried, null);
+            presenter.ReleaseSprings(hit, null);
             graph.RemoveJointsForMember(0);
 
             Assert.That(releasing, Has.Count.EqualTo(2));
-            Assert.That(releasing, Has.Member(carriedSpring));
-            Assert.That(carriedSpring.GetComponent<SpriteRenderer>().enabled, Is.True);
-            Assert.That(carriedSpring.transform.parent, Is.EqualTo(root.transform), "A snapped spring must not ride along.");
+            Assert.That(releasing, Has.Member(hitSpring));
+            Assert.That(hitSpring.GetComponent<SpriteRenderer>().enabled, Is.True);
+            Assert.That(hitSpring.transform.parent, Is.EqualTo(root.transform), "A snapped spring must not follow the piece.");
             Assert.That(active.Keys, Is.EquivalentTo(new[] { 2, 3 }), "The other joint keeps its springs.");
         }
         finally

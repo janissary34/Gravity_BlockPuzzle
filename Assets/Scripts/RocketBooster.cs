@@ -469,6 +469,12 @@ namespace GravityPuzzle
                 launchInProgress || currentUses <= 0)
                 return false;
 
+            if (tweenConfig == null)
+            {
+                Debug.LogError("[RocketBooster] TweenConfig is required for rocket presentation.", this);
+                return false;
+            }
+
             // Prevent an in-flight grid presentation tween from continuing to
             // move the piece after the rocket takes ownership of its transform.
             PuzzleDragController.CancelGridFallForTargetedAction(piece);
@@ -485,8 +491,7 @@ namespace GravityPuzzle
             }
 
             SetLaunchInProgress(true);
-            bool shattersPiece = tweenConfig != null && tweenConfig.RocketPieceEffect == RocketPieceEffect.Impact;
-            StartCoroutine(shattersPiece ? PlayRocketImpactSequence(piece) : PlayRocketLaunchSequence(piece));
+            StartCoroutine(PlayRocketImpactSequence(piece));
             return true;
         }
 
@@ -661,7 +666,7 @@ namespace GravityPuzzle
 
             ShatterPiece(piece, hitPosition);
             BreakTargetJoints(piece);
-            CompleteRocketImpact(piece, hitPosition, hitPosition.y);
+            CompleteRocketImpact(piece, hitPosition);
         }
 
         private void BuildTourPath(Vector2 hitPosition, float rocketHalfHeight)
@@ -709,128 +714,6 @@ namespace GravityPuzzle
             shardVfx?.EmitPiece(impactCells, piece.VisualColor, hitPosition);
         }
 
-        private IEnumerator PlayRocketLaunchSequence(PuzzlePiece piece)
-        {
-            if (piece == null || tweenConfig == null)
-            {
-                if (tweenConfig == null)
-                    Debug.LogError("[RocketBooster] TweenConfig is required for rocket presentation.", this);
-                SetLaunchInProgress(false);
-                yield break;
-            }
-
-            piece.PrepareForPresentationRemoval();
-
-            Camera camera = gameplayCamera;
-            Vector3 piecePos = piece.GetPreferredRocketAttachmentPoint();
-
-            float camY = camera != null ? camera.transform.position.y : 0f;
-            float camOrtho = camera != null ? camera.orthographicSize : 10f;
-            float offscreenBottomY = camY - camOrtho - 6f;
-
-            Vector3 startPos = new Vector3(piecePos.x, offscreenBottomY, -3f);
-            Vector3 centerPos = new Vector3(piecePos.x, piecePos.y, -3f);
-
-            // Visuals are optional presentation only. Gameplay must not depend
-            // on a prefab being configured.
-            if (!TryRentRocketVisual(out BoosterVisualView rocketView))
-            {
-                // Preserve the same impact timing when the optional visual is
-                // unavailable.
-                SoundFeedbackRuntime.RocketEntrance();
-                yield return new WaitForSeconds(tweenConfig.RocketEntranceDuration);
-                SoundFeedbackRuntime.RocketLatch();
-                yield return new WaitForSeconds(
-                    tweenConfig.RocketTargetPauseDuration - tweenConfig.RocketSpringBreakLead);
-                BreakTargetJoints(piece);
-                yield return new WaitForSeconds(tweenConfig.RocketSpringBreakLead);
-                SoundFeedbackRuntime.RocketLaunch();
-                yield return new WaitForSeconds(tweenConfig.RocketLaunchDuration);
-                CompleteRocketImpact(piece, piecePos, camY + camOrtho + 7f);
-                yield break;
-            }
-
-            GameObject rocket = rocketView.gameObject;
-            // 1. Rent Rocket Visual at off-screen bottom position
-            rocket.transform.position = startPos;
-            rocket.transform.rotation = rocketView.AuthoredRotation;
-            SetSortingOrder(rocket, rocketSortingOrder);
-
-            // 2. Animate rocket from screen bottom up to piece center.
-            SoundFeedbackRuntime.RocketEntrance();
-            smokeVfx?.Begin(rocketView.TailWorldPosition);
-            Tween entranceTween = rocket.transform.DOMove(centerPos, tweenConfig.RocketEntranceDuration)
-                .SetEase(tweenConfig.RocketEntranceEase)
-                .SetLink(rocket, LinkBehaviour.KillOnDisable)
-                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
-                .SetAutoKill(true);
-            yield return entranceTween.WaitForCompletion();
-
-            if (rocket == null || piece == null)
-            {
-                if (rocket != null) rocketVisualPool.Return(rocketView);
-                SetLaunchInProgress(false);
-                yield break;
-            }
-
-            // 3. The rocket reached the piece centre. Parenting at this point
-            // makes the carrier feel physically attached to it.
-            piece.transform.SetParent(rocket.transform, true);
-            SoundFeedbackRuntime.RocketLatch();
-            // The carrier must remain visibly in front of the carried piece
-            // for the entire flight.  The piece keeps a high order so it stays
-            // above the board; its Key/Lock icons and outline sit one step
-            // higher, and the rocket one step above those.
-            SetPieceSortingOrder(piece, rocketSortingOrder - 2);
-            PrototypeBoard.Active?.JointSpringPresenter?.SetSpringSortingOrder(piece, rocketSortingOrder - 1);
-
-            // 5. Pause at piece center for target-pause duration (with engine ignition micro-rumble).
-            // The joints hold while the rocket locks on and snap just before
-            // take-off, so the snap is heard before the launch cue covers it.
-            Vector3 initialPos = rocket.transform.position;
-            float jointBreakTime = tweenConfig.RocketTargetPauseDuration - tweenConfig.RocketSpringBreakLead;
-            bool jointsBroken = false;
-            float elapsed = 0f;
-            while (piece != null && rocket != null && elapsed < tweenConfig.RocketTargetPauseDuration)
-            {
-                elapsed += Time.deltaTime;
-                if (!jointsBroken && elapsed >= jointBreakTime)
-                {
-                    jointsBroken = true;
-                    BreakTargetJoints(piece);
-                }
-                rocket.transform.position = initialPos + new Vector3(Random.Range(-0.06f, 0.06f), Random.Range(-0.03f, 0.03f), 0f);
-                yield return null;
-            }
-
-            if (rocket != null) rocket.transform.position = initialPos;
-
-            if (rocket == null)
-            {
-                SetLaunchInProgress(false);
-                yield break;
-            }
-
-            if (!jointsBroken)
-                BreakTargetJoints(piece);
-
-            // 6. BLAST OFF! Launch rocket + piece into the sky
-            float targetY = camY + camOrtho + 7f;
-            SoundFeedbackRuntime.RocketLaunch();
-
-            smokeVfx?.Launch(rocketView.TailWorldPosition);
-            Tween launchTween = rocket.transform.DOMoveY(targetY, tweenConfig.RocketLaunchDuration)
-                .SetEase(tweenConfig.RocketLaunchEase)
-                .SetLink(rocket, LinkBehaviour.KillOnDisable)
-                .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
-                .SetAutoKill(true);
-            yield return launchTween.WaitForCompletion();
-
-            // 7. Rocket launch animation finished.
-            CompleteRocketImpact(piece, piecePos, targetY);
-            rocketVisualPool.Return(rocketView);
-        }
-
         private static void BreakTargetJoints(PuzzlePiece piece)
         {
             if (piece == null)
@@ -849,7 +732,7 @@ namespace GravityPuzzle
             }
         }
 
-        private void CompleteRocketImpact(PuzzlePiece piece, Vector3 piecePos, float targetY)
+        private void CompleteRocketImpact(PuzzlePiece piece, Vector2 hitPosition)
         {
             Color pieceColor = piece != null ? piece.VisualColor : Color.white;
             BoosterButton targetButton = GetRocketBoosterButton();
@@ -861,7 +744,7 @@ namespace GravityPuzzle
             if (LevelProgressManager.Instance != null && piece != null)
             {
                 LevelProgressManager.Instance.SpawnFlyingVoxelBurst(
-                    new Vector2(piecePos.x, targetY),
+                    hitPosition,
                     pieceColor,
                     piece.RemainingProgressUnits,
                     piece.ActiveVoxelPresentationCount);
@@ -869,9 +752,8 @@ namespace GravityPuzzle
 
             if (piece != null)
             {
-                // The carried piece is now off-screen. Report its destruction
-                // only at this completion point so ice counters decrement when
-                // the rocket removal is visually complete, not on target tap.
+                // Report the destruction only at the hit, so ice counters
+                // decrement when the piece is seen to break, not on target tap.
                 piece.ReportDestroyed();
                 piece.ReleaseInstance();
                 HapticFeedbackRuntime.RocketImpact();
@@ -939,23 +821,6 @@ namespace GravityPuzzle
                     c.sortingOrder = order;
                 }
             }
-        }
-
-        private static void SetPieceSortingOrder(PuzzlePiece piece, int order)
-        {
-            if (piece == null)
-                return;
-
-            SpriteRenderer[] renderers = piece.GetComponentsInChildren<SpriteRenderer>(true);
-            for (int index = 0; index < renderers.Length; index++)
-            {
-                if (renderers[index] != null)
-                    renderers[index].sortingOrder = order;
-            }
-
-            if (piece.Outline != null)
-                piece.Outline.sortingOrder = order + 1;
-            piece.SetSpecialBadgeSortingOrder(order + 1);
         }
 
         private void EnsureReferences()

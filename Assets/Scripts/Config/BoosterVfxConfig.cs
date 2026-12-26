@@ -40,7 +40,7 @@ namespace GravityPuzzle.Config
 
         [Header("Rocket Smoke")]
         [SerializeField] private Material smokeMaterial;
-        [Tooltip("Behind the Rocket and the piece it carries (Rocket sorting order 30000), above the board.")]
+        [Tooltip("Behind the Rocket and the Box it carries (Rocket sorting order 30000), above the board.")]
         [SerializeField] private int smokeSortingOrder = 29990;
         [Min(1)] [SerializeField] private int smokeCapacity = 240;
         [Tooltip("Distance flown between two puffs (world units).")]

@@ -51,25 +51,6 @@ namespace GravityPuzzle.Presentation.Views
 
         public bool HasScissorBadge => scissorBadgeRenderer != null;
 
-        public void SetSortingOrder(int sortingOrder)
-        {
-            if (scissorBadgeRenderer != null)
-                scissorBadgeRenderer.sortingOrder = sortingOrder;
-            for (int index = 0; index < bands.Length; index++)
-            {
-                if (bands[index].Renderer != null)
-                    bands[index].Renderer.sortingOrder = sortingOrder;
-                if (bands[index].Companion != null)
-                    bands[index].Companion.sortingOrder = sortingOrder;
-                if (bands[index].FrontCompanion != null)
-                    bands[index].FrontCompanion.sortingOrder = sortingOrder + 1;
-                if (flights[index].Renderer != null)
-                    flights[index].Renderer.sortingOrder = sortingOrder;
-                if (flights[index].FrontRenderer != null)
-                    flights[index].FrontRenderer.sortingOrder = sortingOrder + 1;
-            }
-        }
-
         public bool Owns(SpriteRenderer renderer)
         {
             if (renderer == null)

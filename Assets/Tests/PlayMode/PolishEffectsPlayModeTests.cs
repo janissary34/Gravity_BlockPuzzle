@@ -102,20 +102,14 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Rocket_ShattersThePieceAtTheHit_OrCarriesItAway([Values("Impact", "CarryAway")] string effectName)
+        public IEnumerator Rocket_LoopsAroundTheBoard_AndShattersThePieceAtTheHit()
         {
             int? savedCount = PlayerPrefs.HasKey(RocketCountKey) ? PlayerPrefs.GetInt(RocketCountKey) : (int?)null;
             PlayerPrefs.SetInt(RocketCountKey, 1);
-            object config = null;
-            FieldInfo effectSetting = Type.GetType("GravityPuzzle.Config.TweenConfig, Assembly-CSharp", true).GetField("rocketPieceEffect", Any);
-            object authoredEffect = null;
             try
             {
                 yield return LoadLevel(RocketLevelIndex);
                 UnityEngine.Object rocket = UnityEngine.Object.FindObjectOfType(GameType("RocketBooster"));
-                config = rocket.GetType().GetField("tweenConfig", Any).GetValue(rocket);
-                authoredEffect = effectSetting.GetValue(config);
-                effectSetting.SetValue(config, Enum.Parse(effectSetting.FieldType, effectName));
 
                 object board = BoardType.GetProperty("Active", Any).GetValue(null);
                 Call(board, "StartTimer");
@@ -144,23 +138,12 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That((int)BoardType.GetProperty("DestroyedPieceCount", Any).GetValue(board), Is.EqualTo(destroyedBefore + 1));
                 Assert.That((bool)GameType("RocketBooster").GetProperty("IsExecuting", Any).GetValue(null), Is.False);
                 Assert.That(PlayerPrefs.GetInt(RocketCountKey), Is.EqualTo(0), "The hit must spend one Rocket.");
-                if (effectName == "Impact")
-                {
-                    Assert.That(mostShards, Is.GreaterThan(5), "The piece vanished without shards.");
-                    Assert.That(turned, Is.GreaterThan(500f), "The Rocket did not loop around the board.");
-                    Assert.That(duration, Is.LessThan(2.5f));
-                }
-                else
-                {
-                    Assert.That(mostShards, Is.LessThanOrEqualTo(1), "A carried piece must not shatter.");
-                    Assert.That(turned, Is.LessThan(5f), "A carrying Rocket flies straight.");
-                    Assert.That(duration, Is.GreaterThan(1f));
-                }
+                Assert.That(mostShards, Is.GreaterThan(5), "The piece vanished without shards.");
+                Assert.That(turned, Is.GreaterThan(500f), "The Rocket did not loop around the board.");
+                Assert.That(duration, Is.LessThan(2.5f));
             }
             finally
             {
-                if (authoredEffect != null)
-                    effectSetting.SetValue(config, authoredEffect);
                 if (savedCount.HasValue)
                     PlayerPrefs.SetInt(RocketCountKey, savedCount.Value);
                 else

@@ -3686,13 +3686,6 @@ namespace GravityPuzzle
             return isPlaying;
         }
 
-        /// <summary>Keeps Key/Lock and Scissor/Rope icons in front of cells that a carrier re-sorted.</summary>
-        public void SetSpecialBadgeSortingOrder(int sortingOrder)
-        {
-            keyLockBadge?.SetSortingOrder(sortingOrder);
-            ropeBadge?.SetSortingOrder(sortingOrder);
-        }
-
         private void HandleKeyArrived()
         {
             Action<PuzzlePiece> handler = keyArrivalHandler;

@@ -81,7 +81,6 @@ MonoBehaviour:
   rocketTargetPauseDuration: 0.55
   rocketLaunchDuration: 0.45
   rocketLaunchEase: 5
-  rocketPieceEffect: 1
   rocketImpactFlightDuration: 1.7
   rocketImpactFlightEase: 2
   rocketImpactTourArea:

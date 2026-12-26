@@ -48,15 +48,6 @@ namespace GravityPuzzle.Presentation.Views
         public bool HasBadge => badgeRenderer != null;
         public bool IsKeyFlightPlaying => flightSequence != null && flightSequence.IsActive();
 
-        public void SetSortingOrder(int sortingOrder)
-        {
-            if (badgeRenderer != null)
-                badgeRenderer.sortingOrder = sortingOrder;
-            if (flightRenderer != null)
-                flightRenderer.sortingOrder = GetFlightSortingOrder(sortingOrder);
-            splitEffect.SetSortingOrder(sortingOrder);
-        }
-
         /// <summary>
         /// Returns the live badge centre, or its last centre after it was
         /// cleared, so a Key destroyed by its final Hammer hit can still fly.

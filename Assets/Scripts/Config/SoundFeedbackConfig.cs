@@ -85,13 +85,13 @@ namespace GravityPuzzle.Config
         [Tooltip("Played while the Rocket booster flies onto the board toward its target.")]
         [SerializeField] private AudioClip[] rocketEntranceClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketEntranceVolume = 1f;
-        [Tooltip("Played when the Rocket booster arrives and latches onto the target piece or box.")]
+        [Tooltip("Played when the Rocket booster arrives and latches onto the target Box.")]
         [SerializeField] private AudioClip[] rocketLatchClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketLatchVolume = 1f;
-        [Tooltip("Played when the Rocket booster launches a piece or box off the board.")]
+        [Tooltip("Played when the Rocket booster launches a Box off the board.")]
         [SerializeField] private AudioClip[] rocketLaunchClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketLaunchVolume = 1f;
-        [Tooltip("Played when the Rocket booster hits a piece and shatters it (TweenConfig rocketPieceEffect = Impact).")]
+        [Tooltip("Played when the Rocket booster hits a piece and shatters it.")]
         [SerializeField] private AudioClip[] rocketImpactClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketImpactVolume = .8f;
 

@@ -203,17 +203,6 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>
-        /// Draws the piece's springs at the given order, so they stay visible
-        /// on a piece the Rocket lifts above the board.
-        /// </summary>
-        public void SetSpringSortingOrder(PuzzlePiece piece, int order)
-        {
-            CollectSpringKeys(piece, springKeysToRemove);
-            for (int i = 0; i < springKeysToRemove.Count; i++)
-                activeSpringViews[springKeysToRemove[i]].SetSorting(piece.PrimarySortingLayerID, order);
-        }
-
-        /// <summary>
         /// Snaps every spring of the piece in place with the shredder's release
         /// effect. Call it before the joints are removed from the graph.
         /// </summary>
