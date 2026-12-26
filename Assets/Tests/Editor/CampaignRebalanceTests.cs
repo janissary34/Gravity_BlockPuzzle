@@ -50,11 +50,11 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void Hud47_BoxOpensAfterTwoShreds()
+        public void Hud47_BoxOpensAfterFiveShreds()
         {
             GravityLevelDefinition level = Load("Level47");
             Assert.That(level.boxes, Has.Count.EqualTo(1));
-            Assert.That(level.boxes[0].targetShredCount, Is.EqualTo(2));
+            Assert.That(level.boxes[0].targetShredCount, Is.EqualTo(5));
         }
 
         [Test]
