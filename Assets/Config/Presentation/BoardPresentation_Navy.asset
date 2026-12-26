@@ -65,8 +65,6 @@ MonoBehaviour:
     sprite: {fileID: -73249555, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
   - shapeKey: 0,0;1,0;1,1;1,2
     sprite: {fileID: 955120991, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
-  - shapeKey: 0,0;1,0;0,1;0,2
-    sprite: {fileID: 2066327055, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
   - shapeKey: 0,0;0,1;1,1;0,2
     sprite: {fileID: -933377669, guid: d03f20a08cf4f447c86b253a6ffc2ff6, type: 3}
   - shapeKey: 1,0;0,1;1,1;1,2
