@@ -78,13 +78,14 @@ namespace GravityPuzzle.Core.Simulation
 
         private bool AdvanceBetweenCascades()
         {
+            bool anyCounted = Rules.CountExits();
             State.RevealAreas.RefreshLeftContent();
 
             // Finish first: an elevator that starts opening now must stay in
             // its opening phase for the whole next cascade.
             bool anyFinished = State.RevealAreas.CompleteOpeningElevators();
             bool anyStarted = State.RevealAreas.OpenClearedElevators();
-            return anyFinished || anyStarted || State.ReleaseConsumedLinks();
+            return anyCounted || anyFinished || anyStarted || State.ReleaseConsumedLinks();
         }
 
         /// <summary>Win state of the board; time and bombs are reported separately.</summary>

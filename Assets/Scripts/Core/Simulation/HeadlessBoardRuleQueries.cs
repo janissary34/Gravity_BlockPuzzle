@@ -13,11 +13,19 @@ namespace GravityPuzzle.Core.Simulation
     public sealed class HeadlessBoardRuleQueries : IBoardRuleQueries
     {
         private readonly SimulationBoardState state;
+        private int uncountedExits;
 
         public HeadlessBoardRuleQueries(SimulationBoardState state)
         {
             this.state = state ?? throw new ArgumentNullException(nameof(state));
         }
+
+        /// <summary>
+        /// Holds ice and Box counters back until the running cascade has ended:
+        /// the latest moment the game could count an exit, where the default is
+        /// the earliest. A move list that wins under both does not hang on it.
+        /// </summary>
+        public bool CountsExitsAfterCascade { get; set; }
 
         /// <summary>
         /// True when the player may pick this piece up. Combined blocks need
@@ -80,9 +88,23 @@ namespace GravityPuzzle.Core.Simulation
         /// </summary>
         public void OnPieceCommittedMapExit(PieceModel piece, PieceState previousState)
         {
-            state.DestroyedPieceCount++;
             state.ConsumeLink(state.GetPieceData(piece.Id).ReleasesLink);
-            state.RevealAreas.NotifyPieceExited();
+            uncountedExits++;
+            if (!CountsExitsAfterCascade)
+                CountExits();
+        }
+
+        /// <summary>Lowers the ice and Box counters by the exits that still wait. Returns true when there were any.</summary>
+        internal bool CountExits()
+        {
+            bool any = uncountedExits > 0;
+            for (; uncountedExits > 0; uncountedExits--)
+            {
+                state.DestroyedPieceCount++;
+                state.RevealAreas.NotifyPieceExited();
+            }
+
+            return any;
         }
     }
 }

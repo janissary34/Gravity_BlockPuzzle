@@ -10,7 +10,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
     /// that the level cannot be won without boosters, whatever the timing.
     /// Finding none proves nothing.
     /// </summary>
-    internal sealed class SolverEscapeCheck
+    public sealed class SolverEscapeCheck
     {
         private readonly HeadlessLevelData level;
         private readonly ulong[] walls;
@@ -34,6 +34,22 @@ namespace GravityPuzzle.Core.Simulation.Solver
         /// </summary>
         public List<int> FindTrappedPieces()
         {
+            foreach (List<int> group in EnumerateTrapped())
+                return group;
+            return null;
+        }
+
+        /// <summary>The slots of every combined block and single piece that can never leave.</summary>
+        public List<int> FindAllTrappedPieces()
+        {
+            List<int> trapped = new List<int>();
+            foreach (List<int> group in EnumerateTrapped())
+                trapped.AddRange(group);
+            return trapped;
+        }
+
+        private IEnumerable<List<int>> EnumerateTrapped()
+        {
             bool[] seen = new bool[level.Pieces.Count];
             for (int slot = 0; slot < seen.Length; slot++)
             {
@@ -42,10 +58,8 @@ namespace GravityPuzzle.Core.Simulation.Solver
 
                 List<int> group = CollectGroup(slot, seen);
                 if (!CanLeave(group))
-                    return group;
+                    yield return group;
             }
-
-            return null;
         }
 
         private List<int> CollectGroup(int slot, bool[] seen)
