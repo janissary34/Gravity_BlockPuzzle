@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GravityPuzzle.Config
 {
     /// <summary>
-    /// Tuning for the Hammer's block shards and the Rocket's smoke. Referenced
+    /// Tuning for the Hammer's and Rocket's block shards and the Rocket's smoke. Referenced
     /// by TweenConfig, which both boosters already receive.
     /// </summary>
     [CreateAssetMenu(fileName = "BoosterVfxConfig", menuName = "Gravity Puzzle/Config/Booster VFX")]
@@ -27,6 +27,16 @@ namespace GravityPuzzle.Config
         [SerializeField] private Vector2 shardLifetime = new Vector2(.4f, .75f);
         [Tooltip("Random lightening towards white, so the shards do not read as one flat colour.")]
         [Range(0f, 1f)] [SerializeField] private float shardLightenMax = .35f;
+
+        [Header("Rocket Shards (same look as the Hammer's)")]
+        [Tooltip("Above the Rocket's smoke, below the Rocket.")]
+        [SerializeField] private int rocketShardSortingOrder = 29995;
+        [Tooltip("Shards thrown by each cell of the shattered piece.")]
+        [Min(0)] [SerializeField] private int rocketShardsPerCell = 10;
+        [Tooltip("Most shards alive at once; a very large piece throws fewer per cell.")]
+        [Min(1)] [SerializeField] private int rocketShardCapacity = 320;
+        [Tooltip("Extra speed away from the point the Rocket hits (world units/second).")]
+        [Min(0f)] [SerializeField] private float rocketShardPush = 2.5f;
 
         [Header("Rocket Smoke")]
         [SerializeField] private Material smokeMaterial;
@@ -55,6 +65,10 @@ namespace GravityPuzzle.Config
         public float ShardGravity => shardGravity;
         public Vector2 ShardLifetime => shardLifetime;
         public float ShardLightenMax => shardLightenMax;
+        public int RocketShardSortingOrder => rocketShardSortingOrder;
+        public int RocketShardsPerCell => rocketShardsPerCell;
+        public int RocketShardCapacity => rocketShardCapacity;
+        public float RocketShardPush => rocketShardPush;
         public Material SmokeMaterial => smokeMaterial;
         public int SmokeSortingOrder => smokeSortingOrder;
         public int SmokeCapacity => smokeCapacity;

@@ -75,6 +75,8 @@ namespace GravityPuzzle
         private PrototypeBoard boundBoard;
         private bool launchInProgress;
         private RocketSmokeVfx smokeVfx;
+        private BlockShardVfx shardVfx;
+        private readonly List<PuzzlePiece.TargetableCell> impactCells = new List<PuzzlePiece.TargetableCell>(32);
         private int remainingCount = 3;
         private int lastActivationFrame = -1;
         private BoosterVisualView rocketVisualPrefabView;
@@ -100,7 +102,10 @@ namespace GravityPuzzle
             SetSelectionGlowVisible(false);
             InitializeRocketVisualPool();
             if (tweenConfig != null)
+            {
                 smokeVfx = new RocketSmokeVfx(tweenConfig.BoosterVfxConfig, null);
+                shardVfx = BlockShardVfx.ForRocket(tweenConfig.BoosterVfxConfig, null);
+            }
         }
 
         private void Start()
@@ -479,7 +484,8 @@ namespace GravityPuzzle
             }
 
             SetLaunchInProgress(true);
-            StartCoroutine(PlayRocketLaunchSequence(piece));
+            bool shattersPiece = tweenConfig != null && tweenConfig.RocketPieceEffect == RocketPieceEffect.Impact;
+            StartCoroutine(shattersPiece ? PlayRocketImpactSequence(piece) : PlayRocketLaunchSequence(piece));
             return true;
         }
 
@@ -614,6 +620,65 @@ namespace GravityPuzzle
             return lifted;
         }
 
+        /// <summary>
+        /// The Rocket accelerates from the screen bottom into the piece, which
+        /// shatters and leaves the board at the hit.
+        /// </summary>
+        private IEnumerator PlayRocketImpactSequence(PuzzlePiece piece)
+        {
+            piece.PrepareForPresentationRemoval();
+
+            Vector3 hitPosition = piece.GetPreferredRocketAttachmentPoint();
+            hitPosition.z = -3f;
+            SoundFeedbackRuntime.RocketEntrance();
+
+            if (TryRentRocketVisual(out BoosterVisualView rocketView))
+            {
+                GameObject rocket = rocketView.gameObject;
+                rocket.transform.SetPositionAndRotation(hitPosition, rocketView.AuthoredRotation);
+                // Start right below the screen: the accelerating flight would
+                // spend most of its time unseen from any further away.
+                float halfHeight = hitPosition.y - rocketView.TailWorldPosition.y;
+                Camera camera = gameplayCamera;
+                float screenBottomY = camera != null
+                    ? camera.transform.position.y - camera.orthographicSize
+                    : hitPosition.y - 10f;
+                rocket.transform.position = new Vector3(hitPosition.x, screenBottomY - halfHeight, hitPosition.z);
+
+                smokeVfx?.Begin(rocketView.TailWorldPosition);
+                Tween flight = rocket.transform.DOMove(hitPosition, tweenConfig.RocketImpactFlightDuration)
+                    .SetEase(tweenConfig.RocketImpactFlightEase)
+                    .SetLink(rocket, LinkBehaviour.KillOnDisable)
+                    .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
+                    .SetAutoKill(true);
+                yield return flight.WaitForCompletion();
+                rocketVisualPool.Return(rocketView);
+            }
+            else
+            {
+                yield return new WaitForSeconds(tweenConfig.RocketImpactFlightDuration);
+            }
+
+            ShatterPiece(piece, hitPosition);
+            BreakTargetJoints(piece);
+            CompleteRocketImpact(piece, hitPosition, hitPosition.y);
+        }
+
+        private void ShatterPiece(PuzzlePiece piece, Vector2 hitPosition)
+        {
+            SoundFeedbackRuntime.RocketImpact();
+            CameraShake.Play(
+                gameplayCamera,
+                tweenConfig.RocketImpactShakeDuration,
+                new Vector3(tweenConfig.RocketImpactShakeStrength, tweenConfig.RocketImpactShakeStrength, 0f),
+                tweenConfig.RocketImpactShakeVibrato,
+                tweenConfig.RocketImpactShakeRandomness);
+
+            impactCells.Clear();
+            piece.CollectVisibleCells(impactCells);
+            shardVfx?.EmitPiece(impactCells, piece.VisualColor, hitPosition);
+        }
+
         private IEnumerator PlayRocketLaunchSequence(PuzzlePiece piece)
         {
             if (piece == null || tweenConfig == null)
@@ -647,7 +712,7 @@ namespace GravityPuzzle
                 SoundFeedbackRuntime.RocketLatch();
                 yield return new WaitForSeconds(
                     tweenConfig.RocketTargetPauseDuration - tweenConfig.RocketSpringBreakLead);
-                BreakTargetJointsForLaunch(piece);
+                BreakTargetJoints(piece);
                 yield return new WaitForSeconds(tweenConfig.RocketSpringBreakLead);
                 SoundFeedbackRuntime.RocketLaunch();
                 yield return new WaitForSeconds(tweenConfig.RocketLaunchDuration);
@@ -702,7 +767,7 @@ namespace GravityPuzzle
                 if (!jointsBroken && elapsed >= jointBreakTime)
                 {
                     jointsBroken = true;
-                    BreakTargetJointsForLaunch(piece);
+                    BreakTargetJoints(piece);
                 }
                 rocket.transform.position = initialPos + new Vector3(Random.Range(-0.06f, 0.06f), Random.Range(-0.03f, 0.03f), 0f);
                 yield return null;
@@ -717,7 +782,7 @@ namespace GravityPuzzle
             }
 
             if (!jointsBroken)
-                BreakTargetJointsForLaunch(piece);
+                BreakTargetJoints(piece);
 
             // 6. BLAST OFF! Launch rocket + piece into the sky
             float targetY = camY + camOrtho + 7f;
@@ -736,7 +801,7 @@ namespace GravityPuzzle
             rocketVisualPool.Return(rocketView);
         }
 
-        private static void BreakTargetJointsForLaunch(PuzzlePiece piece)
+        private static void BreakTargetJoints(PuzzlePiece piece)
         {
             if (piece == null)
                 return;

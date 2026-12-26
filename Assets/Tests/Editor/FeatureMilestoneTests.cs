@@ -426,6 +426,8 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(config.RocketLatchClips[0], Is.Not.Null);
             Assert.That(config.RocketLaunchClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.RocketLaunchClips[0], Is.Not.Null);
+            Assert.That(config.RocketImpactClips, Is.Not.Null.And.Not.Empty);
+            Assert.That(config.RocketImpactClips[0], Is.Not.Null);
             Assert.That(config.ElevatorOpenClips, Is.Not.Null.And.Not.Empty);
             Assert.That(config.ElevatorOpenClips[0], Is.Not.Null);
             Assert.That(config.BoxCounterStepClips, Is.Not.Null.And.Not.Empty);

@@ -65,7 +65,7 @@ namespace GravityPuzzle
         public bool HasBeenUsedThisLevel => false;
 
         private static HammerBooster activeBooster;
-        private HammerShardVfx shardVfx;
+        private BlockShardVfx shardVfx;
         private static int suppressGameplayThroughFrame = -1;
         private static int activeImpactCount;
         private static float cooldownUntilUnscaledTime;
@@ -127,7 +127,7 @@ namespace GravityPuzzle
             remainingCount = initialCount;
             InitializeHammerVisualPool();
             if (tweenConfig != null)
-                shardVfx = new HammerShardVfx(tweenConfig.BoosterVfxConfig, null);
+                shardVfx = BlockShardVfx.ForHammer(tweenConfig.BoosterVfxConfig, null);
         }
 
         private void Start()

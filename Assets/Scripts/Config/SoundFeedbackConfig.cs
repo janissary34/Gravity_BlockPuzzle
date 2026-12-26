@@ -91,6 +91,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when the Rocket booster launches a piece or box off the board.")]
         [SerializeField] private AudioClip[] rocketLaunchClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketLaunchVolume = 1f;
+        [Tooltip("Played when the Rocket booster hits a piece and shatters it (TweenConfig rocketPieceEffect = Impact).")]
+        [SerializeField] private AudioClip[] rocketImpactClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float rocketImpactVolume = .8f;
 
         [Header("Reveal Areas")]
         [Tooltip("Played when an Elevator block opens to reveal its hidden pieces.")]
@@ -246,6 +249,8 @@ namespace GravityPuzzle.Config
         public float RocketLatchVolume => rocketLatchVolume;
         public AudioClip[] RocketLaunchClips => rocketLaunchClips;
         public float RocketLaunchVolume => rocketLaunchVolume;
+        public AudioClip[] RocketImpactClips => rocketImpactClips;
+        public float RocketImpactVolume => rocketImpactVolume;
         public AudioClip[] ElevatorOpenClips => elevatorOpenClips;
         public float ElevatorOpenVolume => elevatorOpenVolume;
         public AudioClip[] ContinueOfferClips => continueOfferClips;

@@ -2301,7 +2301,19 @@ namespace GravityPuzzle
         /// </summary>
         public void CollectTargetableCells(List<TargetableCell> results)
         {
-            if (results == null || IsMovementLocked || IsShredderInteractionLocked)
+            if (IsMovementLocked || IsShredderInteractionLocked)
+                return;
+
+            CollectVisibleCells(results);
+        }
+
+        /// <summary>
+        /// Appends every cell footprint whatever state the piece is in, for
+        /// effects on a piece that a booster has already taken.
+        /// </summary>
+        public void CollectVisibleCells(List<TargetableCell> results)
+        {
+            if (results == null)
                 return;
 
             int cellCount = collisionCells != null && collisionCells.Count > 0

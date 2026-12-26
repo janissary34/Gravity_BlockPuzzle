@@ -21,6 +21,8 @@ namespace GravityPuzzle.Tests.PlayMode
         private const int RopeLevelIndex = 81;
         private const int RevealAreaLevelIndex = 47;
         private const int BombLevelIndex = 23;
+        private const int RocketLevelIndex = 11;
+        private const string RocketCountKey = "GravityPuzzle.BoosterInventory.Rocket.Count";
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
         private static readonly Type PieceType = GameType("PuzzlePiece");
@@ -97,6 +99,80 @@ namespace GravityPuzzle.Tests.PlayMode
             shake.Invoke(null, new object[] { camera, .2f, new Vector3(.5f, .5f, 0f), 14, 90f });
             yield return Wait(.4f);
             Assert.That(Vector3.Distance(camera.transform.position, home), Is.LessThan(.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator Rocket_ShattersThePieceAtTheHit_OrCarriesItAway([Values("Impact", "CarryAway")] string effectName)
+        {
+            int? savedCount = PlayerPrefs.HasKey(RocketCountKey) ? PlayerPrefs.GetInt(RocketCountKey) : (int?)null;
+            PlayerPrefs.SetInt(RocketCountKey, 1);
+            object config = null;
+            FieldInfo effectSetting = Type.GetType("GravityPuzzle.Config.TweenConfig, Assembly-CSharp", true).GetField("rocketPieceEffect", Any);
+            object authoredEffect = null;
+            try
+            {
+                yield return LoadLevel(RocketLevelIndex);
+                UnityEngine.Object rocket = UnityEngine.Object.FindObjectOfType(GameType("RocketBooster"));
+                config = rocket.GetType().GetField("tweenConfig", Any).GetValue(rocket);
+                authoredEffect = effectSetting.GetValue(config);
+                effectSetting.SetValue(config, Enum.Parse(effectSetting.FieldType, effectName));
+
+                object board = BoardType.GetProperty("Active", Any).GetValue(null);
+                Call(board, "StartTimer");
+                object piece = FindUnlockedPiece();
+                int destroyedBefore = (int)BoardType.GetProperty("DestroyedPieceCount", Any).GetValue(board);
+                Assert.That(Call(rocket, "TryStartRocketImpact", piece), Is.True);
+
+                object shards = ActiveBoosterEffect("RocketBooster", "shardVfx");
+                int mostShards = 0;
+                float start = Time.time;
+                while (IsActive(piece) && Time.time - start < 4f)
+                {
+                    yield return null;
+                    mostShards = Mathf.Max(mostShards, ParticleCount(shards));
+                }
+
+                float duration = Time.time - start;
+                Assert.That(IsActive(piece), Is.False, "The Rocket never removed the piece.");
+                Assert.That((int)BoardType.GetProperty("DestroyedPieceCount", Any).GetValue(board), Is.EqualTo(destroyedBefore + 1));
+                Assert.That((bool)GameType("RocketBooster").GetProperty("IsExecuting", Any).GetValue(null), Is.False);
+                Assert.That(PlayerPrefs.GetInt(RocketCountKey), Is.EqualTo(0), "The hit must spend one Rocket.");
+                if (effectName == "Impact")
+                {
+                    Assert.That(mostShards, Is.GreaterThan(5), "The piece vanished without shards.");
+                    Assert.That(duration, Is.LessThan(1f));
+                }
+                else
+                {
+                    Assert.That(mostShards, Is.LessThanOrEqualTo(1), "A carried piece must not shatter.");
+                    Assert.That(duration, Is.GreaterThan(1f));
+                }
+            }
+            finally
+            {
+                if (authoredEffect != null)
+                    effectSetting.SetValue(config, authoredEffect);
+                if (savedCount.HasValue)
+                    PlayerPrefs.SetInt(RocketCountKey, savedCount.Value);
+                else
+                    PlayerPrefs.DeleteKey(RocketCountKey);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static bool IsActive(object piece) =>
+            ((IList)PieceType.GetProperty("ActivePieces", Any).GetValue(null)).Contains(piece);
+
+        private static object FindUnlockedPiece()
+        {
+            foreach (object piece in (IList)PieceType.GetProperty("ActivePieces", Any).GetValue(null))
+            {
+                if (!(bool)PieceType.GetProperty("IsMovementLocked", Any).GetValue(piece))
+                    return piece;
+            }
+
+            Assert.Fail("The level has no piece the Rocket can target.");
+            return null;
         }
 
         /// <summary>The first draw of a material stalls its frame, so it must happen behind the loading screen.</summary>

@@ -3,6 +3,13 @@ using UnityEngine;
 
 namespace GravityPuzzle.Config
 {
+    /// <summary>What a Rocket does to the piece it reaches.</summary>
+    public enum RocketPieceEffect
+    {
+        CarryAway = 0,
+        Impact = 1
+    }
+
     [CreateAssetMenu(fileName = "TweenConfig", menuName = "Gravity Puzzle/Config/Tween")]
     public sealed class TweenConfig : ScriptableObject
     {
@@ -66,7 +73,7 @@ namespace GravityPuzzle.Config
         [SerializeField] private Ease timerFlyToTargetEase = Ease.InQuad;
 
         [Header("Booster Particles")]
-        [Tooltip("Hammer shards and Rocket smoke. Leave empty to play the boosters without them.")]
+        [Tooltip("Hammer shards, Rocket shards and Rocket smoke. Leave empty to play the boosters without them.")]
         [SerializeField] private BoosterVfxConfig boosterVfxConfig;
 
         [Header("Fail Panel")]
@@ -170,6 +177,16 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float rocketSpringBreakLead = .25f;
         [Min(.001f)] [SerializeField] private float rocketLaunchDuration = .55f;
         [SerializeField] private Ease rocketLaunchEase = Ease.InQuad;
+        [Tooltip("Carry Away: the Rocket grabs the piece and flies off with it. Impact: it hits the piece, which shatters on the spot. Read at every use, so it can be switched while playing. A Box is always carried away.")]
+        [SerializeField] private RocketPieceEffect rocketPieceEffect = RocketPieceEffect.Impact;
+        [Tooltip("Impact only: seconds from the screen bottom to the hit.")]
+        [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = .5f;
+        [Tooltip("Impact only: an accelerating ease keeps the Rocket fastest at the hit.")]
+        [SerializeField] private Ease rocketImpactFlightEase = Ease.InQuad;
+        [Min(.001f)] [SerializeField] private float rocketImpactShakeDuration = .15f;
+        [Min(0f)] [SerializeField] private float rocketImpactShakeStrength = .1f;
+        [Min(1)] [SerializeField] private int rocketImpactShakeVibrato = 18;
+        [Min(0f)] [SerializeField] private float rocketImpactShakeRandomness = 90f;
 
         [Header("Button Presentation")]
         [Min(.001f)] [SerializeField] private float buttonPressDuration = .1f;
@@ -453,6 +470,13 @@ namespace GravityPuzzle.Config
         public float RocketSpringBreakLead => Mathf.Min(rocketSpringBreakLead, rocketTargetPauseDuration);
         public float RocketLaunchDuration => rocketLaunchDuration;
         public Ease RocketLaunchEase => rocketLaunchEase;
+        public RocketPieceEffect RocketPieceEffect => rocketPieceEffect;
+        public float RocketImpactFlightDuration => rocketImpactFlightDuration;
+        public Ease RocketImpactFlightEase => rocketImpactFlightEase;
+        public float RocketImpactShakeDuration => rocketImpactShakeDuration;
+        public float RocketImpactShakeStrength => rocketImpactShakeStrength;
+        public int RocketImpactShakeVibrato => rocketImpactShakeVibrato;
+        public float RocketImpactShakeRandomness => rocketImpactShakeRandomness;
         public float ButtonPressDuration => buttonPressDuration;
         public Ease ButtonPressEase => buttonPressEase;
         public float ButtonReleaseDuration => buttonReleaseDuration;

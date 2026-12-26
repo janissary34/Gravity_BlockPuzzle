@@ -82,6 +82,9 @@ MonoBehaviour:
   rocketLaunchClips:
   - {fileID: 8300000, guid: b13fd78dbc7ac4f29aa90c34a8f1bcc7, type: 3}
   rocketLaunchVolume: 1
+  rocketImpactClips:
+  - {fileID: 8300000, guid: 8dfcae34791b3a447b81d6653208f596, type: 3}
+  rocketImpactVolume: 0.8
   elevatorOpenClips:
   - {fileID: 8300000, guid: dd5d648f991fc495e970bc317cf6bb3c, type: 3}
   elevatorOpenVolume: 1

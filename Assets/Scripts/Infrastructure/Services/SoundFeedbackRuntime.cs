@@ -91,6 +91,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence rocketEntrances = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence rocketLatches = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence rocketLaunches = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence rocketImpacts = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence elevatorOpens = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence continueOffers = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence boxCounterSteps = new ShuffledClipSequence();
@@ -293,6 +294,7 @@ namespace GravityPuzzle.Infrastructure.Services
             rocketEntrances.Reset(config != null ? config.RocketEntranceClips : null);
             rocketLatches.Reset(config != null ? config.RocketLatchClips : null);
             rocketLaunches.Reset(config != null ? config.RocketLaunchClips : null);
+            rocketImpacts.Reset(config != null ? config.RocketImpactClips : null);
             elevatorOpens.Reset(config != null ? config.ElevatorOpenClips : null);
             continueOffers.Reset(config != null ? config.ContinueOfferClips : null);
             boxCounterSteps.Reset(config != null ? config.BoxCounterStepClips : null);
@@ -715,6 +717,11 @@ namespace GravityPuzzle.Infrastructure.Services
         public static void RocketLaunch()
         {
             if (config != null) Play(rocketLaunches.Next(), config.RocketLaunchVolume);
+        }
+
+        public static void RocketImpact()
+        {
+            if (config != null) Play(rocketImpacts.Next(), config.RocketImpactVolume);
         }
 
         public static void ContinueOfferOpened()

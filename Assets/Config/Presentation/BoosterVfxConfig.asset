@@ -22,6 +22,10 @@ MonoBehaviour:
   shardGravity: 1.5
   shardLifetime: {x: 0.4, y: 0.75}
   shardLightenMax: 0.35
+  rocketShardSortingOrder: 29995
+  rocketShardsPerCell: 10
+  rocketShardCapacity: 320
+  rocketShardPush: 2.5
   smokeMaterial: {fileID: 2100000, guid: 68257b3845f814518b0b51e18b18d248, type: 2}
   smokeSortingOrder: 29990
   smokeCapacity: 240
