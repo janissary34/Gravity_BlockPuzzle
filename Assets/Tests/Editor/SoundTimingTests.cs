@@ -35,5 +35,19 @@ namespace GravityPuzzle.Tests.Editor
                     $"Rocket launches before the latch cue '{clips[index].name}' finishes.");
             }
         }
+
+        [Test]
+        public void RocketFlightClip_LastsUntilTheHitButNotPastIt()
+        {
+            TweenConfig tween = AssetDatabase.LoadAssetAtPath<TweenConfig>(TweenConfigPath);
+            SoundFeedbackConfig sound = AssetDatabase.LoadAssetAtPath<SoundFeedbackConfig>(SoundConfigPath);
+            Assert.That(sound.RocketFlightClips, Is.Not.Empty, "No rocket flight clip is assigned.");
+            foreach (AudioClip clip in sound.RocketFlightClips)
+            {
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clip.length, Is.InRange(tween.RocketImpactFlightDuration - .2f, tween.RocketImpactFlightDuration),
+                    $"'{clip.name}' does not match the flight time.");
+            }
+        }
     }
 }

@@ -91,6 +91,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when the Rocket booster launches a Box off the board.")]
         [SerializeField] private AudioClip[] rocketLaunchClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketLaunchVolume = 1f;
+        [Tooltip("Thrust heard while the Rocket tours the board, started with the entrance cue. Keep it no longer than TweenConfig rocketImpactFlightDuration, or it plays on after the hit.")]
+        [SerializeField] private AudioClip[] rocketFlightClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float rocketFlightVolume = .7f;
         [Tooltip("Played when the Rocket booster hits a piece and shatters it.")]
         [SerializeField] private AudioClip[] rocketImpactClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float rocketImpactVolume = .8f;
@@ -249,6 +252,8 @@ namespace GravityPuzzle.Config
         public float RocketLatchVolume => rocketLatchVolume;
         public AudioClip[] RocketLaunchClips => rocketLaunchClips;
         public float RocketLaunchVolume => rocketLaunchVolume;
+        public AudioClip[] RocketFlightClips => rocketFlightClips;
+        public float RocketFlightVolume => rocketFlightVolume;
         public AudioClip[] RocketImpactClips => rocketImpactClips;
         public float RocketImpactVolume => rocketImpactVolume;
         public AudioClip[] ElevatorOpenClips => elevatorOpenClips;

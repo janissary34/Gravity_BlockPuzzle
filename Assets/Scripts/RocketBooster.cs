@@ -637,6 +637,7 @@ namespace GravityPuzzle
             Vector3 hitPosition = piece.GetPreferredRocketAttachmentPoint();
             hitPosition.z = -3f;
             SoundFeedbackRuntime.RocketEntrance();
+            SoundFeedbackRuntime.RocketFlight();
 
             if (TryRentRocketVisual(out BoosterVisualView rocketView))
             {
