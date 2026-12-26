@@ -23,13 +23,23 @@ Amaç: Bir level'ın booster kullanmadan çözülüp çözülemediğini, en kıs
 
 ### Varyasyon üretici
 
-`Gravity Puzzle > Level Variations`. Bir kaynak level ve istenen hamle aralığı seçilir; araç kaynağın değiştirilmiş kopyalarını çıkarır, booster'sız çözülemeyenleri atar, kalanları hamle aralığına uygunluğa göre sıralar. **Save as new level** seçileni `Assets/Levels/Generated` klasörüne kaydeder. Kampanyaya eklemek için asset'i `LevelSequence`'a koyup `Rebuild Level Runtime Root` çalıştırılır.
+`Gravity Puzzle > Level Variations`. Bir kaynak level seçilir; araç aynı zorluk etiketinde ve aynı blocker türleriyle yeni level'lar kurar. **Save as new level** seçileni ve çözümünü (`..._Solution.json`) `Assets/Levels/Generated` klasörüne kaydeder. Kampanyaya eklemek için asset `LevelSequence`'a konup `Rebuild Level Runtime Root` çalıştırılır. Kaynak ve kampanya hiç değişmez.
 
-- Değişenler: parçaların ve combined block'ların yeri, tek parçaların şekli, farklı tür parçaların yer değişimi, buz ve kutu sayıları, en fazla 3 düz parça ekleme veya çıkarma. Duvar oynatma tahta düzenini bozduğu için kapalı gelir.
-- Değişmeyenler: tahta boyutu, özel parçaların sayısı, süre ve bomba saniyeleri. Süre yeni hamle sayısına göre elle ayarlanmalı.
-- Her aday durağan bir açılış tahtasıdır: üst üste binme yoktur, ilk hamleden önce hiçbir parça düşmez, çıkmaz, hiçbir alan açılmaz.
-- Her tur en iyi 6 adaydan devam eder, bu yüzden hamle sayısı kaynaktan adım adım uzaklaşır. Hedefi kaynağın birkaç hamle üstünde tut; daha uzağı için yakın bir sonucu kaydedip yeni kaynak yap. Örnek: Level8 (4 hamle) 8 hamleye çıktı, Level26 ise 11 hamlenin üstüne çıkamadı.
-- Eşit adaylarda çözümü bulmak için daha çok tahta gerekeni öne alır. Bu yalnız kaba bir zorluk tahminidir; level'ın eğlenceli olduğunu göstermez.
+Kaynaktan yalnız zorluk etiketi, blocker türleri ve görünüm/ödül ayarları gelir. Gerisi bütün kampanyadan öğrenilir (`LevelDesignCatalog`): tahta boyutu benzer büyüklükteki bir level'dan, duvarlar farklı level'ların 2–4 satırlık şeritlerinden, parça şekilleri ve blocker oranları kampanyadaki sıklıklarından. "Shredder konumu" alt satırda duvarsız kalan sütunlardır.
+
+Bir deneme (`LevelVariationFactory`) şu sırayla elenir:
+
+1. **Tahta durur:** Üst üste binme yok; ilk hamleden önce hiçbir parça düşmez, çıkmaz, hiçbir alan açılmaz. Duvarların hapsettiği parça düzeltilir. Box ve Elevator en az %58 doludur.
+2. **Bot (`ExitFirstBot`):** Açılışta tek hamleyle çıkabilen parça oranı en fazla %20. "Çıkanı hemen çıkar" oynayan bot hangi sırayı seçerse seçsin takılır. Yalnız kaynak çok kolaysa (Normal, en fazla 8 hamle, bot onu da bitiriyor) ikinci şart aranmaz.
+3. **Benzerlik (`LevelFingerprint`):** Kaynağa, her kampanya level'ına, kayıtlı ve o aramada bulunan varyasyonlara benzerlik en fazla 0,35.
+4. **Solver:** Süre içinde (varsayılan 20 saniye) çözemezse level elenir. Hamle sayısı kaynağınkinin 0,7–1,6 katı olmalı.
+5. **Oynatma (`SolutionReplay`):** Kaydedilen adımlar, bitmiş asset'in kendi verisi üzerinde baştan oynatılır. Buz ve Box sayaçları bir kez düşüş sırasında, bir kez düşüş bittikten sonra azaltılır; ikisinde de kazanmalıdır, çünkü oyun ikisinin arasında bir anda azaltır.
+
+Benzerlik 0–1 arasıdır ve her parçası "ortak olan / ikisinden birinde olan" oranıdır: aynı yerdeki duvarlar %35, aynı yerde aynı şekil %30, parçaların kapladığı aynı bloklar %20, şekil ve tür listesi %15. Ayna görüntüsü ve kaydırılmış kopya da denenir, en yüksek sonuç alınır. Renk, isim, sayaç ve süre sayılmaz. Elle yapılmış level çiftlerinin yalnız %1 kadarı 0,35'i geçer.
+
+Süre, kaynağın hamle başına verdiği saniyeyle (en az 4), bomba süresi de çözümde bomba sayarken yapılan hamle sayısıyla (en az 10 saniye) hesaplanır. İkisi de elle ayarlanabilir başlangıç değeridir. İstenen sayıya ulaşılamazsa araç daha az level verir; eşik gevşetilmez. Bu filtreler level'ın eğlenceli olduğunu kanıtlamaz.
+
+`HeadlessGameParityPlayModeTests.SavedVariation_IsWonByItsSavedSolution` klasördeki her kayıtlı çözümü gerçek Scene1'de oynatır. Kayıttan sonra elle değiştirilen level atlanır.
 
 ### Sonuçların anlamı
 

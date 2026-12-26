@@ -1,181 +1,222 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.Simulation.Solver;
 using GravityPuzzle.Editor;
+using GravityPuzzle.Gameplay.Gravity;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace GravityPuzzle.Tests.Editor
 {
-    /// <summary>Variations of authored levels: always playable, never touching the source.</summary>
+    /// <summary>
+    /// Every accepted variation is measured again here from the finished
+    /// asset alone, without the search's own notes.
+    /// </summary>
     public sealed class LevelVariationTests
     {
-        /// <summary>Plain, ice, box, combined, elevator, lock and rope levels.</summary>
-        [TestCase("Level8")]
-        [TestCase("Level26")]
-        [TestCase("Level33")]
-        [TestCase("Level48")]
-        [TestCase("Level65")]
-        [TestCase("Level81")]
-        public void EveryVariation_IsAPlayableOpeningBoard(string levelName)
+        private const int BotBoards = 400;
+
+        [TestCase("Level5", LevelBlockers.None)]
+        [TestCase("Level14", LevelBlockers.Combined)]
+        [TestCase("Level40", LevelBlockers.Ice)]
+        [TestCase("Level38", LevelBlockers.Bomb)]
+        [TestCase("Level77", LevelBlockers.Ice | LevelBlockers.Bomb | LevelBlockers.KeyLock)]
+        [TestCase("Level82", LevelBlockers.Combined | LevelBlockers.Rope)]
+        [TestCase("Level33", LevelBlockers.Box)]
+        [TestCase("Level48", LevelBlockers.Combined | LevelBlockers.Elevator)]
+        public void Variation_KeepsDifficultyAndBlockers_AndPassesEveryCheck(string levelName, LevelBlockers blockers)
         {
-            GravityLevelDefinition source = Load(levelName);
-            string before = LevelVariationSearch.DescribeLayout(source);
-            LevelVariationMutator mutator = new LevelVariationMutator(source, new LevelVariationRules { moveWalls = true }, 5);
+            List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
+            GravityLevelDefinition source = campaign.First(level => level.name == levelName);
+            string[] before = campaign.Select(EditorJsonUtility.ToJson).ToArray();
+            LevelVariationSettings settings = new LevelVariationSettings { wantedVariations = 1 };
 
-            int made = 0;
-            for (int attempt = 0; attempt < 60; attempt++)
-            {
-                GravityLevelDefinition level = mutator.TryCreate(source);
-                if (level == null)
-                    continue;
-
-                made++;
-                HeadlessBoardSimulator simulator = new HeadlessBoardSimulator(HeadlessLevelDataBuilder.Build(level));
-                Assert.That(simulator.State.Snapshot.Issues, Is.Empty);
-                Assert.That(level.pieces.Count, Is.EqualTo(source.pieces.Count).Within(3));
-                Assert.That(
-                    level.EnumerateAllPieceDefinitions().Select(piece => piece.pieceId).Where(id => !string.IsNullOrEmpty(id)),
-                    Is.Unique);
-                Assert.That(CountSpecials(level), Is.EqualTo(CountSpecials(source)), "Keys, Scissors and the like must all stay.");
-                AssertHiddenPiecesStayInside(level);
-                AssertJointsStillTouch(source, level);
-
-                string layout = LevelVariationSearch.DescribeLayout(level);
-                Assert.That(LevelVariationMutator.TryRestOpeningBoard(level), Is.True);
-                Assert.That(LevelVariationSearch.DescribeLayout(level), Is.EqualTo(layout), "The opening board must already rest.");
-                Object.DestroyImmediate(level);
-            }
-
-            Assert.That(made, Is.GreaterThan(5));
-            Assert.That(LevelVariationSearch.DescribeLayout(source), Is.EqualTo(before), "The source must not change.");
-        }
-
-        [Test]
-        public void SwitchedOffRules_LeaveThatPartAlone()
-        {
-            GravityLevelDefinition source = Load("Level26");
-            LevelVariationRules onlyWalls = new LevelVariationRules
-            {
-                movePieces = false, reshapePieces = false, changeCounters = false, moveWalls = true, maxPieceCountChange = 0
-            };
-            LevelVariationMutator mutator = new LevelVariationMutator(source, onlyWalls, 3);
-            for (int attempt = 0; attempt < 30; attempt++)
-            {
-                GravityLevelDefinition level = mutator.TryCreate(source);
-                if (level == null)
-                    continue;
-
-                Assert.That(
-                    level.pieces.Select(piece => $"{piece.name}{piece.cells.Count}{piece.frozenMoveCount}{piece.origin.x}"),
-                    Is.EqualTo(source.pieces.Select(piece => $"{piece.name}{piece.cells.Count}{piece.frozenMoveCount}{piece.origin.x}")));
-                Assert.That(level.obstacles.Count, Is.EqualTo(source.obstacles.Count));
-            }
-
-            LevelVariationRules none = new LevelVariationRules
-            {
-                movePieces = false, reshapePieces = false, changeCounters = false, maxPieceCountChange = 0
-            };
-            Assert.That(new LevelVariationMutator(source, none, 1).TryCreate(source), Is.Null);
-        }
-
-        [Test]
-        public void Search_ReturnsSolvedDifferentLevels_BestFirst()
-        {
-            GravityLevelDefinition source = Load("Level8");
-            LevelVariationSettings settings = new LevelVariationSettings
-            {
-                minMoves = 6, maxMoves = 9, rounds = 3, candidatesPerRound = 16, secondsPerCandidate = 30f
-            };
-
-            List<string> first;
-            using (LevelVariationSearch search = Run(source, settings))
+            using (LevelVariationSearch search = Run(source, campaign, new GravityLevelDefinition[0], settings))
             {
                 Assert.That(search.Error, Is.Empty);
-                Assert.That(search.TriedCount, Is.EqualTo(48));
-                Assert.That(
-                    search.Variations.Count + search.UnsolvableCount + search.UndecidedCount, Is.EqualTo(search.TriedCount));
-                Assert.That(search.SourceResult.Report.Moves.Count, Is.EqualTo(4));
-                Assert.That(search.Variations[0].MovesOffTarget, Is.EqualTo(0));
-                Assert.That(search.Variations.Select(variation => variation.MovesOffTarget), Is.Ordered);
+                Assert.That(search.Variations, Is.Not.Empty);
+                GravityLevelDefinition level = search.Variations[0].Level;
+                LevelVariationRecord record = search.Variations[0].Record;
+                LevelBlueprint blueprint = LevelBlueprint.FromDefinition(level);
+                Assert.That(LevelBlueprint.FromDefinition(source).Blockers, Is.EqualTo(blockers));
+                Assert.That(blueprint.Blockers, Is.EqualTo(blockers));
+                Assert.That(level.difficulty, Is.EqualTo(source.difficulty));
+                Assert.That(level.EnumerateAllPieceDefinitions().Select(piece => piece.pieceId), Is.Unique);
+                Assert.That(level.EnumerateAllPieceDefinitions().Select(piece => piece.paletteId), Has.None.Empty);
 
-                first = search.Variations.Select(variation => LevelVariationSearch.DescribeLayout(variation.Level)).ToList();
-                Assert.That(first, Is.Unique);
-                Assert.That(first, Has.No.Member(LevelVariationSearch.DescribeLayout(source)));
-                foreach (LevelVariation variation in search.Variations.Take(5))
+                Assert.That(level.EnumerateAllPieceDefinitions().Select(piece => piece.bombTimerSeconds), Has.All.AtLeast(10f));
+                AssertTouchingPiecesDiffer(level);
+                foreach (RevealAreaDefinition area in level.boxes.Cast<RevealAreaDefinition>().Concat(level.elevators))
                 {
-                    SolveReport again = LevelSolver.Solve(HeadlessLevelDataBuilder.Build(variation.Level));
-                    Assert.That(again.Status, Is.EqualTo(SolveStatus.Solved));
-                    if (variation.IsShortestProven && again.Method == SolveMethod.ShortestFirst)
-                        Assert.That(again.Moves.Count, Is.EqualTo(variation.MoveCount));
+                    float filled = area.hiddenPieces.Sum(piece => piece.cells.Count);
+                    Assert.That(filled / (area.bounds.size.x * area.bounds.size.y), Is.AtLeast(.57f), "It must hide something.");
+                }
+
+                AssertBoardRests(level);
+                ExitFirstReport bot = ExitFirstBot.Play(HeadlessLevelDataBuilder.Build(level), BotBoards);
+                Assert.That(bot.OpeningExitShare, Is.LessThanOrEqualTo(settings.maxOpeningExitShare));
+                Assert.That(bot.OpeningExitCount, Is.EqualTo(record.openingExits));
+                Assert.That(bot.IsStuck || search.Goal.IsVeryEasy, Is.True, "Taking every exit must not win.");
+
+                LevelFingerprint fingerprint = new LevelFingerprint(blueprint);
+                foreach (GravityLevelDefinition other in campaign)
+                {
+                    float similarity = fingerprint.Compare(new LevelFingerprint(LevelBlueprint.FromDefinition(other))).Total;
+                    Assert.That(similarity, Is.LessThanOrEqualTo(settings.maxSimilarity), other.name);
+                }
+
+                // Through JSON, the way it is stored.
+                LevelVariationRecord stored = JsonUtility.FromJson<LevelVariationRecord>(JsonUtility.ToJson(record));
+                Assert.That(stored.solution.Count, Is.InRange(search.Goal.MinMoves, search.Goal.MaxMoves));
+                Assert.That(SolutionReplay.Wins(HeadlessLevelDataBuilder.Build(level), stored.GetSolution()), Is.True);
+            }
+
+            Assert.That(campaign.Select(EditorJsonUtility.ToJson), Is.EqualTo(before), "The campaign must not change.");
+        }
+
+        [Test]
+        public void SameSeed_MakesTheSameLevels_AndTheyDifferFromEachOther()
+        {
+            List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
+            GravityLevelDefinition source = campaign.First(level => level.name == "Level5");
+            LevelVariationSettings settings = new LevelVariationSettings { wantedVariations = 3 };
+
+            List<string> first;
+            using (LevelVariationSearch search = Run(source, campaign, new GravityLevelDefinition[0], settings))
+            {
+                Assert.That(search.Variations.Count, Is.EqualTo(3));
+                first = search.Variations.Select(variation => JsonUtility.ToJson(variation.Record)).ToList();
+                foreach (LevelVariation variation in search.Variations)
+                foreach (LevelVariation other in search.Variations.Where(other => other != variation))
+                {
+                    float similarity = variation.Fingerprint.Compare(other.Fingerprint).Total;
+                    Assert.That(similarity, Is.LessThanOrEqualTo(variation.Record.similarityToVariations));
+                    Assert.That(variation.Record.similarityToVariations, Is.LessThanOrEqualTo(settings.maxSimilarity));
                 }
             }
 
-            using (LevelVariationSearch search = Run(source, settings))
+            using (LevelVariationSearch search = Run(source, campaign, new GravityLevelDefinition[0], settings))
+                Assert.That(search.Variations.Select(variation => JsonUtility.ToJson(variation.Record)), Is.EqualTo(first));
+        }
+
+        [Test]
+        public void SavedVariation_IsAnIndependentAsset_AndIsNotFoundAgain()
+        {
+            List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
+            GravityLevelDefinition source = campaign.First(level => level.name == "Level5");
+            LevelVariationSettings settings = new LevelVariationSettings { wantedVariations = 1 };
+            bool folderExisted = AssetDatabase.IsValidFolder(LevelVariationWriter.OutputFolder);
+            string path = null;
+            try
             {
-                Assert.That(
-                    search.Variations.Select(variation => LevelVariationSearch.DescribeLayout(variation.Level)),
-                    Is.EqualTo(first),
-                    "The same seed must give the same levels.");
+                string saved;
+                using (LevelVariationSearch search = Run(source, campaign, new GravityLevelDefinition[0], settings))
+                {
+                    saved = JsonUtility.ToJson(search.Variations[0].Record);
+                    path = LevelVariationWriter.Save(search.Variations[0].Level, search.Variations[0].Record);
+                }
+
+                GravityLevelDefinition level = AssetDatabase.LoadAssetAtPath<GravityLevelDefinition>(path);
+                Assert.That(path, Does.StartWith(LevelVariationWriter.OutputFolder + "/Level5_Variation"));
+                Assert.That(level.hideFlags, Is.EqualTo(HideFlags.None), "It must be editable.");
+                Assert.That(level.levelName, Is.EqualTo(level.name));
+                LevelVariationRecord record = LevelVariationRecord.Load(path);
+                Assert.That(JsonUtility.ToJson(record), Is.EqualTo(saved));
+                Assert.That(SolutionReplay.Wins(HeadlessLevelDataBuilder.Build(level), record.GetSolution()), Is.True);
+
+                using (LevelVariationSearch search = Run(source, campaign, new[] { level }, settings))
+                {
+                    Assert.That(search.CountTries(LevelVariationVerdict.LikeOtherVariation), Is.GreaterThan(0));
+                    Assert.That(search.Variations[0].Record.seed, Is.Not.EqualTo(record.seed));
+                }
+            }
+            finally
+            {
+                if (path != null)
+                {
+                    AssetDatabase.DeleteAsset(path);
+                    AssetDatabase.DeleteAsset(LevelVariationRecord.GetPath(path));
+                }
+
+                if (!folderExisted)
+                    AssetDatabase.DeleteAsset(LevelVariationWriter.OutputFolder);
             }
         }
 
         [Test]
-        public void StoppedSearch_KeepsWhatItFound()
+        public void SolverWithoutAnAnswer_AcceptsNothing()
         {
-            using (LevelVariationSearch search = new LevelVariationSearch(Load("Level8"), new LevelVariationSettings()))
+            List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
+            LevelBlueprint source = LevelBlueprint.FromDefinition(campaign.First(level => level.name == "Level40"));
+            LevelVariationFactory factory =
+                new LevelVariationFactory(new LevelDesignCatalog(campaign), source, new LevelVariationSettings());
+            LevelVariationGoal goal = factory.MeasureSource(CancellationToken.None);
+            using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                search.Tick();
+                cancelled.Cancel();
+                for (int seed = 1; seed <= 10; seed++)
+                    Assert.That(factory.Create(goal, seed, cancelled.Token).Verdict, Is.Not.EqualTo(LevelVariationVerdict.Accepted));
+            }
+        }
+
+        [Test]
+        public void StoppedSearch_IsDone()
+        {
+            List<GravityLevelDefinition> campaign = HeadlessTestLevels.LoadCampaign().Distinct().ToList();
+            using (LevelVariationSearch search = new LevelVariationSearch(
+                       campaign[0], campaign, new GravityLevelDefinition[0], new LevelVariationSettings()))
+            {
                 search.Stop();
                 Assert.That(search.IsDone, Is.True);
                 Assert.That(search.Tick(), Is.False);
             }
         }
 
-        private static LevelVariationSearch Run(GravityLevelDefinition source, LevelVariationSettings settings)
+        private static void AssertTouchingPiecesDiffer(GravityLevelDefinition level)
         {
-            LevelVariationSearch search = new LevelVariationSearch(source, settings);
-            while (!search.IsDone)
+            Dictionary<Vector2Int, PieceDefinition> owners = new Dictionary<Vector2Int, PieceDefinition>();
+            foreach (PieceDefinition piece in level.pieces)
+            foreach (PieceCellDefinition cell in piece.cells)
+                owners.Add(piece.origin + cell.localCell, piece);
+            foreach (KeyValuePair<Vector2Int, PieceDefinition> owner in owners)
+            foreach (Vector2Int step in new[] { Vector2Int.right, Vector2Int.up })
+            {
+                if (owners.TryGetValue(owner.Key + step, out PieceDefinition other) && other != owner.Value)
+                    Assert.That(other.paletteId, Is.Not.EqualTo(owner.Value.paletteId), $"{owner.Value.name} and {other.name}");
+            }
+        }
+
+        private static void AssertBoardRests(GravityLevelDefinition level)
+        {
+            HeadlessBoardSimulator simulator = new HeadlessBoardSimulator(HeadlessLevelDataBuilder.Build(level));
+            List<GridGravityMove> moves = new List<GridGravityMove>();
+            List<MapExitEvent> exits = new List<MapExitEvent>();
+            Assert.That(simulator.State.Snapshot.Issues, Is.Empty);
+            simulator.Settle(moves, exits, out bool hitLimit);
+            Assert.That(hitLimit, Is.False);
+            Assert.That(moves, Is.Empty, "Nothing may fall before the first move.");
+            Assert.That(exits, Is.Empty);
+        }
+
+        private static LevelVariationSearch Run(
+            GravityLevelDefinition source,
+            IEnumerable<GravityLevelDefinition> campaign,
+            IEnumerable<GravityLevelDefinition> saved,
+            LevelVariationSettings settings)
+        {
+            LevelVariationSearch search = new LevelVariationSearch(source, campaign, saved, settings);
+            DateTime end = DateTime.UtcNow.AddMinutes(4);
+            while (!search.IsDone && DateTime.UtcNow < end)
             {
                 search.Tick();
                 Thread.Sleep(5);
             }
 
             return search;
-        }
-
-        private static GravityLevelDefinition Load(string levelName)
-        {
-            return HeadlessTestLevels.LoadCampaign().First(level => level.name == levelName);
-        }
-
-        private static int CountSpecials(GravityLevelDefinition level)
-        {
-            return level.EnumerateAllPieceDefinitions().Count(
-                piece => piece.specialBlockType != PieceSpecialBlockType.Normal || piece.frozenMoveCount > 0);
-        }
-
-        private static void AssertHiddenPiecesStayInside(GravityLevelDefinition level)
-        {
-            foreach (RevealAreaDefinition area in level.boxes.Cast<RevealAreaDefinition>().Concat(level.elevators))
-            foreach (PieceDefinition piece in area.hiddenPieces)
-                Assert.That(GravityLevelDefinition.IsPieceFullyInsideRevealArea(piece, area.bounds), Is.True, piece.name);
-        }
-
-        /// <summary>A combined block moves as one, so its members keep their distance.</summary>
-        private static void AssertJointsStillTouch(GravityLevelDefinition source, GravityLevelDefinition level)
-        {
-            foreach (JointDefinition joint in source.joints)
-                Assert.That(GetOffset(level, joint), Is.EqualTo(GetOffset(source, joint)), joint.jointId);
-        }
-
-        private static Vector2Int GetOffset(GravityLevelDefinition level, JointDefinition joint)
-        {
-            List<PieceDefinition> pieces = level.EnumerateAllPieceDefinitions().ToList();
-            return pieces.First(piece => piece.pieceId == joint.endpointA.pieceId).origin -
-                   pieces.First(piece => piece.pieceId == joint.endpointB.pieceId).origin;
         }
     }
 }

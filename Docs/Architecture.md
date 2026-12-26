@@ -244,10 +244,13 @@ results. Level assets are read on the main thread and never changed.
 `LevelPreviewDrawer` draws the board pictures in both solver windows and, through
 `GravityLevelDefinitionEditor`, the level thumbnails in the Project window and
 the asset picker.
-`LevelVariationSearch` (Editor only) builds on the same batch: it owns changed
-copies made by `LevelVariationMutator`, has them solved, and starts the next round
-from the best. Only `LevelVariationWindow.Save` writes an asset, into
-`Assets/Levels/Generated`; the source and the play order stay untouched.
+Level variations (`Assets/Editor/LevelVariation`, Editor only): `LevelBlueprint` is
+a level in whole blocks that any thread may use. `LevelDesignCatalog` holds the
+patterns of the campaign, `LevelVariationFactory` makes and judges one new level per
+seed, and `LevelVariationSearch` owns the threads, takes the tries in seed order and
+does the final checks on the main thread. `LevelVariationWriter` is the only writer:
+a new asset and its solution (`LevelVariationRecord`) in `Assets/Levels/Generated`.
+The source and the play order stay untouched.
 `GravityResolver`, `PieceModel` and `StateMachine` are shared with the game, so
 a change made there for solver speed must keep the game parity tests green.
 
