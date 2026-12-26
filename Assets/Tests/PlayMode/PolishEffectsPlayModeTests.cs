@@ -20,6 +20,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private const int LockLevelIndex = 67;
         private const int RopeLevelIndex = 81;
         private const int RevealAreaLevelIndex = 47;
+        private const int BombLevelIndex = 23;
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
         private static readonly Type PieceType = GameType("PuzzlePiece");
@@ -149,6 +150,39 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(debrisDrawn, Is.True, "The debris is first drawn in the first cut.");
             Assert.That(UnityEngine.Object.FindObjectOfType(maskType), Is.Null, "The warm-up kept the only feed mask.");
             Assert.That(UnityEngine.Object.FindObjectOfType(glowType), Is.Null, "The warm-up kept a contact glow.");
+        }
+
+        [UnityTest]
+        public IEnumerator BombFragmentsAndWheelHighlight_AreDrawnOnceWhileABombLevelLoads()
+        {
+            PlayerPrefs.SetInt(LevelIndexKey, BombLevelIndex);
+            GameType("GravityLevelRuntime").GetMethod("ResetCampaignState", Any).Invoke(null, null);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+
+            Type glowType = Type.GetType("GravityPuzzle.Presentation.Views.ShredderContactGlowView, Assembly-CSharp", true);
+            const string fragmentShader = "GravityPuzzle/Bomb Defuse Split Sprite";
+            const string highlightShader = "GravityPuzzle/Shredder Wheel Highlight";
+            var drawnShaders = new HashSet<string>();
+            for (int frame = 0; frame < 5; frame++)
+            {
+                Camera.main.Render();
+                foreach (UnityEngine.Object view in UnityEngine.Object.FindObjectsOfType(glowType))
+                {
+                    Renderer renderer = ((Component)view).GetComponent<Renderer>();
+                    if (renderer.isVisible)
+                        drawnShaders.Add(renderer.sharedMaterial.shader.name);
+                }
+                yield return null;
+            }
+
+            Assert.That(drawnShaders, Does.Contain(fragmentShader), "The bomb fragments are first drawn in the first bomb cut.");
+            Assert.That(drawnShaders, Does.Contain(highlightShader), "The wheel light is first drawn when one piece is left.");
+            foreach (UnityEngine.Object view in UnityEngine.Object.FindObjectsOfType(glowType, true))
+            {
+                Assert.That(((Component)view).GetComponent<Renderer>().sharedMaterial.shader.name,
+                    Is.Not.EqualTo(fragmentShader).And.Not.EqualTo(highlightShader),
+                    "A pooled contact glow kept a warm-up material.");
+            }
         }
 
         private static bool IsAnyDrawn(Type viewType)

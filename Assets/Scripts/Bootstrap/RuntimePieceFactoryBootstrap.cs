@@ -592,10 +592,20 @@ namespace GravityPuzzle.Bootstrap
                 timeExpiredPresenter = new TimeExpiredPresenter(
                     prototypeBoard, BoosterTargetingPresentation.Active, tweenConfig);
             PrototypeBootstrap.StartForActiveScene();
+            WarmUpShredderFeed();
             WarmUpRevealAreas();
             if (difficultyTagRoot != null && difficultyTagRoot.activeInHierarchy)
                 new DifficultyTagEntrance(difficultyTagRoot, difficultyTagImage, tweenConfig).Play();
             ambientParticles?.Play(gameplayCamera);
+        }
+
+        private void WarmUpShredderFeed()
+        {
+            if (BlockShredder.Instance == null)
+                return;
+
+            bool hasBomb = pieceVisualConfig != null && HasBombPiece(GravityLevelRuntime.FindLevelToPlay());
+            BlockShredder.Instance.WarmUpFeed(hasBomb ? pieceVisualConfig.BombDefuseSplitMaterial : null);
         }
 
         private void WarmUpRevealAreas()

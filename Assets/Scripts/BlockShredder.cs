@@ -253,11 +253,18 @@ namespace GravityPuzzle
             PrewarmFeedScratchPool(4);
         }
 
-        // Start runs behind the loading screen, before the first frame of the level is drawn.
-        private void Start()
+        /// <summary>
+        /// Draws the shredder's effects once behind the loading screen. The composition root
+        /// calls it from Start, before the first frame of the level is drawn.
+        /// </summary>
+        /// <param name="bombFragmentMaterial">Null in a level without bombs.</param>
+        public void WarmUpFeed(Material bombFragmentMaterial)
         {
             bool showsDebris = shredderConfig != null && shredderConfig.EnableContactDebrisPresentation;
-            feedWarmUp = new ShredderFeedWarmUp(showsDebris ? debrisParticleSystem : null);
+            feedWarmUp = new ShredderFeedWarmUp(
+                showsDebris ? debrisParticleSystem : null,
+                bombFragmentMaterial,
+                shredderConfig != null ? shredderConfig.FinalPieceInviteWheelMaterial : null);
             StartCoroutine(feedWarmUp.Run());
         }
 
@@ -1520,9 +1527,7 @@ namespace GravityPuzzle
                 for (int rendererIndex = 0; rendererIndex < pieceRenderers.Length; rendererIndex++)
                 {
                     SpriteRenderer r = pieceRenderers[rendererIndex];
-                    if (r == null || !r.enabled ||
-                        r.gameObject.name.StartsWith("Selected Fill", StringComparison.Ordinal) ||
-                        r.gameObject.name.StartsWith("White Selection", StringComparison.Ordinal))
+                    if (r == null || !r.enabled)
                         continue;
 
                     // Voxel shards are handled by the dedicated pooled-shard

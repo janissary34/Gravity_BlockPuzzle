@@ -31,6 +31,7 @@ namespace GravityPuzzle.Presentation.Views
         private Vector3 flashEndScale;
         private Color flashStartColor;
         private float flashProgress;
+        private Material authoredMaterial;
 
         private void Awake()
         {
@@ -43,6 +44,7 @@ namespace GravityPuzzle.Presentation.Views
 
             if (spriteRenderer != null)
             {
+                authoredMaterial = spriteRenderer.sharedMaterial;
                 spriteRenderer.sortingOrder = presentationSortingOrder;
                 CacheNativeSpriteSize();
             }
@@ -90,6 +92,22 @@ namespace GravityPuzzle.Presentation.Views
             Color hotGlow = Color.Lerp(blockColor, Color.white, 0.45f);
             hotGlow.a = Mathf.Clamp01(0.95f * intensityMultiplier);
             spriteRenderer.color = hotGlow;
+        }
+
+        /// <summary>
+        /// Draws another shredder material once, fully transparent, for the loading-screen
+        /// warm-up. Returning the view to its pool restores its own material.
+        /// </summary>
+        public void ShowMaterialForWarmUp(Vector2 center, float size, Material material)
+        {
+            if (spriteRenderer == null)
+                return;
+
+            transform.position = new Vector3(center.x, center.y, 0f);
+            transform.localScale = Vector3.one * size;
+            spriteRenderer.sharedMaterial = material;
+            spriteRenderer.color = Color.clear;
+            spriteRenderer.enabled = true;
         }
 
         /// <summary>
@@ -170,6 +188,8 @@ namespace GravityPuzzle.Presentation.Views
         {
             StopFlash();
             Hide();
+            if (spriteRenderer != null)
+                spriteRenderer.sharedMaterial = authoredMaterial;
             transform.position = Vector3.zero;
             transform.localScale = Vector3.one;
         }
