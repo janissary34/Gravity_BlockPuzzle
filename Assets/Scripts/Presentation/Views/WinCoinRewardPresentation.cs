@@ -125,9 +125,10 @@ namespace GravityPuzzle.Presentation.Views
         /// <summary>
         /// Flies the claim coins to the HUD. Returns the seconds until the last
         /// coin has landed (0 when nothing plays), so the caller can wait on time
-        /// instead of on a tween callback.
+        /// instead of on a tween callback. <paramref name="source"/> replaces the
+        /// authored icon the coins leave from and must be on the same canvas.
         /// </summary>
-        public float PlayClaim(int previousBalance, int newBalance)
+        public float PlayClaim(int previousBalance, int newBalance, RectTransform source = null)
         {
             Finish();
             if (config == null || coins == null)
@@ -141,13 +142,13 @@ namespace GravityPuzzle.Presentation.Views
             arrivedCoins = 0;
             playing = true;
             HoldHudAt(previousBalance);
-            LaunchCoins();
+            LaunchCoins(source != null ? source : flightSource);
             return config.ClaimDuration;
         }
 
-        private void LaunchCoins()
+        private void LaunchCoins(RectTransform sourceIcon)
         {
-            Vector2 source = ToLayerPoint(flightSource, sourceCamera);
+            Vector2 source = ToLayerPoint(sourceIcon, sourceCamera);
             Vector2 target = ToLayerPoint(hudTarget, targetCamera);
             for (int index = 0; index < coins.Length; index++)
             {

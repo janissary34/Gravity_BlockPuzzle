@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **öneri, henüz uygulanmadı.** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1 ve 2 uygulandı (temel ve Good Job ekranı), stil onayı bekleniyor.** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -99,7 +99,7 @@ LoadingScreen.prefab   mevcut kalıcı örtü; yeni görünüm ikinci bir alt pa
 | `Infrastructure/Services` | `IRewardedAdService`, `IStoreService` | Reklam ve satın alma sınırı; SDK gelene kadar "yok" cevabı |
 | `Presentation/Views` | `WinSplashView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
 | `Bootstrap` | `HomeBootstrap` | Home sahnesinin kurucusu |
-| `Assets/Editor` | `UiFlowAuthoring` | Prefab ve sahneyi menüden kurar |
+| `Assets/Editor` | `WinFlowAuthoring` | Prefab ve sahneyi menüden kurar |
 
 Hazır kullanılacaklar: `SplashSceneLoader`, `PanelEntrancePresentation`, `UiButtonSheenPresentation`,
 `RotatingShinePresentation`, `SettingsPopupView`, `UISafeArea`, `JuicyButton`, `IPlayerBoosterInventory`.
@@ -129,7 +129,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 
 | Özellik | Öneri |
 |---|---|
-| Win Streak | Gerçek. İlk denemede kazanınca +1; yeniden başlatma veya kaybetme sıfırlar. 5'te 1 booster |
+| Win Streak | Gerçek. İlk denemede kazanınca +1; ilk hamleden sonra "Retry" sıfırlar, devam etme (continue) sıfırlamaz. 5'te 1 booster |
 | Kumbara | Gerçek birikir (level başına +50, sınır 3000). Kırma, satın alma gelince |
 | Level sandığı | Gerçek ilerleme çubuğu; ödülü ayrıca belirlenir |
 | Blok puanı | Kazanılan levelda öğütülen blok sayısı; şimdilik yalnızca toplanır |

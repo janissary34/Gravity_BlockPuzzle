@@ -4,21 +4,25 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace GravityPuzzle.Tests.PlayMode
 {
     /// <summary>
     /// The first draw of a material stalls its frame, so the win panel and its
     /// confetti must be drawn once while the level loads and leave no trace after it.
+    /// Both sides of the UiFlowConfig switch are covered: the win flow and the previous panel.
     /// </summary>
     public sealed class WinPresentationWarmUpPlayModeTests
     {
         private const string ScenePath = "Assets/Scenes/Scene1.unity";
         private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
+        private const string FlowConfigPath = "Assets/Config/Presentation/UiFlowConfig.asset";
         private const int LevelIndexWithoutFeaturePanel = 1;
         private const int FramesUntilHidden = 5;
         private const BindingFlags Any =
@@ -31,6 +35,7 @@ namespace GravityPuzzle.Tests.PlayMode
             Type.GetType("GravityPuzzle.GravityLevelRuntime, Assembly-CSharp", true);
 
         private int? savedLevelIndex;
+        private bool savedUseNewWinFlow;
         private MonoBehaviour board;
         private GameObject panel;
         private GameObject vfx;
@@ -43,11 +48,13 @@ namespace GravityPuzzle.Tests.PlayMode
             savedLevelIndex = PlayerPrefs.HasKey(LevelIndexKey) ? PlayerPrefs.GetInt(LevelIndexKey) : (int?)null;
             PlayerPrefs.SetInt(LevelIndexKey, LevelIndexWithoutFeaturePanel);
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
+            savedUseNewWinFlow = (bool)FlowSwitch.GetValue(FlowConfig);
         }
 
         [UnityTearDown]
         public IEnumerator UnloadScene()
         {
+            FlowSwitch.SetValue(FlowConfig, savedUseNewWinFlow);
             yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
             if (savedLevelIndex.HasValue)
                 PlayerPrefs.SetInt(LevelIndexKey, savedLevelIndex.Value);
@@ -57,9 +64,9 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PanelAndConfetti_AreDrawnWhileTheLevelLoads_ThenHidden()
+        public IEnumerator PanelAndConfetti_AreDrawnWhileTheLevelLoads_ThenHidden([Values(true, false)] bool useNewWinFlow)
         {
-            yield return LoadUntilWarmUpStarts();
+            yield return LoadUntilWarmUpStarts(useNewWinFlow);
 
             Canvas.ForceUpdateCanvases();
             Camera.main.Render();
@@ -86,14 +93,15 @@ namespace GravityPuzzle.Tests.PlayMode
 
             Assert.That(panel.activeSelf, Is.False, "The win panel stayed open.");
             Assert.That(vfx.activeSelf, Is.False, "The confetti stayed active.");
-            Assert.That(((Behaviour)panel.GetComponent(EntranceType)).enabled, Is.True, "The panel lost its entrance motion.");
+            if (!useNewWinFlow)
+                Assert.That(((Behaviour)panel.GetComponent(EntranceType)).enabled, Is.True, "The panel lost its entrance motion.");
             Assert.That(coinText.GetAlpha(), Is.EqualTo(1f), "The panel stayed see-through.");
         }
 
         [UnityTest]
-        public IEnumerator WinPanel_StillPlaysItsEntranceAndConfetti_AfterTheWarmUp()
+        public IEnumerator WinPanel_StillPlaysItsEntranceAndConfetti_AfterTheWarmUp([Values(true, false)] bool useNewWinFlow)
         {
-            yield return LoadUntilWarmUpStarts();
+            yield return LoadUntilWarmUpStarts(useNewWinFlow);
             Vector3 authoredScale = coinText.transform.lossyScale;
             for (int frame = 0; frame < FramesUntilHidden; frame++)
                 yield return null;
@@ -113,20 +121,33 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(coinText.GetAlpha(), Is.EqualTo(1f));
         }
 
-        private IEnumerator LoadUntilWarmUpStarts()
+        private static Object FlowConfig => AssetDatabase.LoadAssetAtPath<ScriptableObject>(FlowConfigPath);
+        private static FieldInfo FlowSwitch => FlowConfig.GetType().GetField("useNewWinFlow", Any);
+
+        private IEnumerator LoadUntilWarmUpStarts(bool useNewWinFlow)
         {
+            // Changed in memory only; the asset on disk keeps its value.
+            FlowSwitch.SetValue(FlowConfig, useNewWinFlow);
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             board = (MonoBehaviour)BoardType.GetProperty("Active", Any).GetValue(null);
             Assert.That(board, Is.Not.Null, "Scene1 has no active board.");
-            panel = Field<GameObject>("winPanel");
+            Component flow = Field<Component>("winFlow");
+            panel = useNewWinFlow ? flow.gameObject : Field<GameObject>("winPanel");
             vfx = Field<GameObject>("winVfx");
             particles = Field<ParticleSystem[]>("winVfxParticleSystems");
-            coinText = Field<Component>("winPanelCoinAmountText").GetComponent<CanvasRenderer>();
+            coinText = (useNewWinFlow ? RewardCoinText(flow) : Field<Component>("winPanelCoinAmountText"))
+                .GetComponent<CanvasRenderer>();
 
             for (int frame = 0; frame < FramesUntilHidden && !panel.activeInHierarchy; frame++)
                 yield return null;
             Assert.That(panel.activeInHierarchy, Is.True, "The win panel is first drawn at the win.");
             Assert.That(vfx.activeInHierarchy, Is.True, "The confetti is first drawn at the win.");
+        }
+
+        private static Component RewardCoinText(Component flow)
+        {
+            object rewardView = flow.GetType().GetField("rewardView", Any).GetValue(flow);
+            return (Component)rewardView.GetType().GetField("coinAmountText", Any).GetValue(rewardView);
         }
 
         private T Field<T>(string name) where T : class

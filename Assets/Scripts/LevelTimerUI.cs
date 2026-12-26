@@ -1030,6 +1030,9 @@ namespace GravityPuzzle
         {
             ResumeTimerForRetryConfirmation();
             IsGameOver = false;
+            PrototypeBoard activeBoard = PrototypeBoard.Active;
+            if (activeBoard != null)
+                activeBoard.RecordRetry();
             // Tell the runtime to skip the main menu and immediately start this level again
             GravityLevelRuntime.RequestRestart();
             // Reload the current level from scratch

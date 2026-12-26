@@ -217,6 +217,13 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   panel and one speck per confetti system for two frames behind the loading cover, then hides them. The
   entrance motion is off meanwhile, because content at zero scale is not drawn, and the panel is almost but
   not fully transparent, because a fully transparent graphic is culled.
+- **Win Flow reward screen**: `WinFlow.prefab` replaces the panel above while `UiFlowConfig.UseNewWinFlow` is
+  on and uses the same confetti, fanfare, warm-up and coin flight. All timings are in `UiFlowConfig`. The
+  streak panel stands still from the first frame; everything else pops in from zero scale. The claim and x2
+  buttons are animated through their parent slot, because `JuicyButton` owns the scale of the button itself.
+  The screen presents a `LevelRewardReceipt`: a completed streak is shown full although the saved count has
+  already started over. `Gravity Puzzle/UI Flow/Build Win Flow` rebuilds the prefab and discards manual
+  changes to it; `WinStreakBarView` needs one step per `MetaRewardConfig.StreakLength`.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 

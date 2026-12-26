@@ -7,6 +7,7 @@ using GravityPuzzle.Core.StateMachine;
 using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Gravity;
 using GravityPuzzle.Gameplay.Input;
+using GravityPuzzle.Gameplay.Meta;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
 using GravityPuzzle.Gameplay.Shredder;
@@ -779,6 +780,12 @@ namespace GravityPuzzle
         [Tooltip("Claim'e basınca coin'lerin HUD'a uçma sunumu. Boşsa ödül yine bakiyeye eklenir.")]
         [SerializeField] private WinCoinRewardPresentation winCoinRewardPresentation;
 
+        [Tooltip("Yeni kazanma akışı. Boşsa veya UiFlowConfig'de kapalıysa yukarıdaki Win Panel kullanılır.")]
+        [SerializeField] private WinFlowController winFlow;
+        private IPlayerMetaService playerMeta;
+        private IRewardedAdService rewardedAds;
+        private LevelRewardReceipt levelRewardReceipt;
+
         [Header("Win Audio")]
         [Tooltip("Audio clip played when the win panel opens (e.g. Level Up Fanfare).")]
         [SerializeField] private AudioClip winFanfareAudioClip;
@@ -1087,6 +1094,12 @@ namespace GravityPuzzle
             CacheWinPanelLayoutReferences();
             if (winPanel != null)
                 winPanel.SetActive(false);
+            if (winFlow != null)
+            {
+                winFlow.gameObject.SetActive(false);
+                winFlow.ClaimRequested += LoadNextLevelFromWinPanel;
+                winFlow.DoubleRequested += DoubleLevelRewardFromWinFlow;
+            }
 
             // Win VFX lives below the artist-authored result UI. Cache it at
             // composition time and explicitly stop it so Play On Awake cannot
@@ -1098,7 +1111,10 @@ namespace GravityPuzzle
                 winVfx.SetActive(false);
             }
 
-            winPresentationWarmUp = new WinPresentationWarmUp(winPanel, winVfx, winVfxParticleSystems);
+            winPresentationWarmUp = new WinPresentationWarmUp(
+                winFlow != null && winFlow.IsEnabled ? winFlow.gameObject : winPanel,
+                winVfx,
+                winVfxParticleSystems);
 
             if (nextLevelButton != null)
                 nextLevelButton.onClick.AddListener(LoadNextLevelFromWinPanel);
@@ -1149,6 +1165,11 @@ namespace GravityPuzzle
             idleHintPauseOwners.Clear();
             if (nextLevelButton != null)
                 nextLevelButton.onClick.RemoveListener(LoadNextLevelFromWinPanel);
+            if (winFlow != null)
+            {
+                winFlow.ClaimRequested -= LoadNextLevelFromWinPanel;
+                winFlow.DoubleRequested -= DoubleLevelRewardFromWinFlow;
+            }
             if (newBoosterPanel != null)
             {
                 newBoosterPanel.Claimed -= ClaimQueuedBoosterReward;
@@ -3676,6 +3697,13 @@ namespace GravityPuzzle
             idleHintCoordinator.ClearAndDisarm();
             StopAllBombUrgencyPresentations();
             AwardLevelCoinReward();
+            if (UsesWinFlow)
+            {
+                levelRewardReceipt = playerMeta.CompleteLevel(
+                    GravityLevelRuntime.CurrentLevelNumber,
+                    awardedCoinReward,
+                    progress != null ? progress.TotalAuthoredBlockUnits : 0);
+            }
             TryTransitionGameState(GameState.LevelComplete);
             winPanelRevealPending = true;
             winPanelEarliestReveal = Time.unscaledTime + (progress != null ? progress.CompletionHoldSeconds : 0f);
@@ -3688,7 +3716,7 @@ namespace GravityPuzzle
             GravityLevelRuntime.SaveCompletedLevelProgression();
             HapticFeedbackRuntime.LevelCompleted();
 
-            if (winPanel != null)
+            if (ActiveWinPanel != null)
             {
                 // The panel owns the player's next-level decision.
             }
@@ -3884,6 +3912,14 @@ namespace GravityPuzzle
         private void ShowWinPanel()
         {
             winPresentationWarmUp.Finish();
+            if (UsesWinFlow)
+            {
+                bool offersDouble = GravityLevelRuntime.IsX2RewardActiveForCurrentLevel && rewardedAds.IsAvailable;
+                winFlow.Open(levelRewardReceipt, offersDouble);
+                PresentWinCelebration();
+                return;
+            }
+
             if (winPanel == null)
                 return;
 
@@ -3906,10 +3942,61 @@ namespace GravityPuzzle
 
             RefreshWinPanelActionButtonsLayout();
             winPanel.SetActive(true);
+            PresentWinCelebration();
+        }
+
+        private void PresentWinCelebration()
+        {
             RestartWinParticleEffects();
             PlayWinFanfare();
             if (winCoinRewardPresentation != null)
                 winCoinRewardPresentation.RaiseHudAboveOverlay();
+        }
+
+        // The services arrive from the composition root; without them the previous
+        // panel stays in charge.
+        private bool UsesWinFlow =>
+            playerMeta != null && rewardedAds != null && winFlow != null && winFlow.IsEnabled;
+
+        private GameObject ActiveWinPanel => UsesWinFlow ? winFlow.gameObject : winPanel;
+
+        /// <summary>Supplied by the scene composition root before the level starts.</summary>
+        public void ConfigureWinFlow(IPlayerMetaService metaService, IRewardedAdService adService)
+        {
+            playerMeta = metaService;
+            rewardedAds = adService;
+        }
+
+        /// <summary>
+        /// The player starts the level over. Before the first move nothing was tried
+        /// yet, so the level still counts as a first try.
+        /// </summary>
+        public void RecordRetry()
+        {
+            if (UsesWinFlow && IsTimerStarted)
+                playerMeta.RecordRetry(GravityLevelRuntime.CurrentLevelNumber);
+        }
+
+        private void DoubleLevelRewardFromWinFlow()
+        {
+            rewardedAds.Show(HandleDoubleRewardAdClosed);
+        }
+
+        private void HandleDoubleRewardAdClosed(bool isRewardEarned)
+        {
+            if (!isRewardEarned)
+            {
+                winFlow.ReturnToReward(offersDouble: true);
+                return;
+            }
+
+            int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount - awardedCoinReward;
+            GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
+            awardedCoinReward *= 2;
+            if (winCoinRewardPresentation != null)
+                winCoinRewardPresentation.HoldHudAt(previousBalance);
+            winFlow.ShowDoubledCoins(awardedCoinReward);
+            LoadNextLevelFromWinPanel();
         }
 
         /// <summary>Rolls the HUD coin counter down after a spend. False when nothing presents it.</summary>
@@ -4003,7 +4090,8 @@ namespace GravityPuzzle
             if (winCoinRewardPresentation != null && awardedCoinReward > 0)
             {
                 int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
-                float claimDuration = winCoinRewardPresentation.PlayClaim(balance - awardedCoinReward, balance);
+                float claimDuration = winCoinRewardPresentation.PlayClaim(
+                    balance - awardedCoinReward, balance, UsesWinFlow ? winFlow.CoinSource : null);
                 awardedCoinReward = 0;
                 if (claimDuration > 0f)
                     yield return new WaitForSecondsRealtime(claimDuration);
@@ -4011,8 +4099,9 @@ namespace GravityPuzzle
 
             if (TryQueueBoosterRewardForCompletedLevel())
             {
-                if (winPanel != null)
-                    winPanel.SetActive(false);
+                GameObject openWinPanel = ActiveWinPanel;
+                if (openWinPanel != null)
+                    openWinPanel.SetActive(false);
                 if (winVfx != null)
                     winVfx.SetActive(false);
             }
@@ -4139,6 +4228,8 @@ namespace GravityPuzzle
                 nextLevelTransitionPending = false;
                 if (nextLevelButton != null)
                     nextLevelButton.interactable = true;
+                if (UsesWinFlow)
+                    winFlow.ReturnToReward(offersDouble: false);
                 return;
             }
 
