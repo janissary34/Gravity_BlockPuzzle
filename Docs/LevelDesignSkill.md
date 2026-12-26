@@ -70,15 +70,16 @@ Kampanya level asset'leri `Assets/Levels/Campaign/LevelN.asset` altındadır; oy
 | 81 | Rope Block (`PieceSpecialBlockType.Rope` + `Scissor`) | Erişim kilidi (çoklu bağ) |
 
 ### Mevcut durumun skill'e göre değerlendirmesi (2026-12-26)
-Kampanya 108 level'dır ve bölüm 6'daki ilgi eğrisine göre dizilmiştir. Level listesi, roller ve zorluklar: `Docs/GBP_Level_Design.xlsx`. Zorluklar solver hamlesi, süre ve parça sayısından çıkarılmış öneridir, oyuncu verisi değildir. `GBP_Eslesme_*` dosyaları eski sırayı gösterir.
+Kampanya 109 level'dır ve bölüm 6'daki ilgi eğrisine göre dizilmiştir. Level listesi, roller ve zorluklar: `Docs/GBP_Level_Design.xlsx`. Zorluklar solver hamlesi, süre ve parça sayısından çıkarılmış öneridir, oyuncu verisi değildir. `GBP_Eslesme_*` dosyaları eski sırayı gösterir.
 * **Tanıtımlar:** Hiçbir mekanik tanıtımından önce görünmez; popup level'ları ilk görünüşle aynıdır.
 * **Zirveler:** 14 Hard, 9 VeryHard. Aralarında en az 2 level vardır ve son level hariç her zirveden sonra daha kolay bir level gelir (istisna: 21 → 22, ikisi yakın zorlukta). İlk Hard 14. sıradadır; x2 ödül butonu da ilk Hard ile açılır (`FirstHardLevelNumber`). VeryHard ilk kez 46. sırada gelir.
-* **Yeni haritalar:** 7 level `Assets/Levels/Generated/Layout_*` altındadır (Arti 53, CamAgaci 70, Huni 86, Kadeh 89, Kale 92, KardanAdam 94, Robot 100). Yanlarındaki `_Solution.json` çözümü `HeadlessGameParityPlayModeTests` ile oyunda oynatılır. Aynı klasördeki diğer `Layout_*` level'ları kampanyada değildir.
+* **Yeni haritalar:** 8 level `Assets/Levels/Generated/Layout_*` altındadır (Cig 5, Arti 53, CamAgaci 70, Huni 86, Kadeh 89, Kale 92, KardanAdam 94, Robot 101). Yanlarındaki `_Solution.json` çözümü `HeadlessGameParityPlayModeTests` ile oyunda oynatılır. Aynı klasördeki diğer `Layout_*` level'ları kampanyada değildir.
 * **Dosya adı sıra değildir:** `LevelN` adları eski sıradan kalmadır. `CampaignRebalanceTests`, `CampaignLevelDataTests` ve `HeadlessGameParityPlayModeTests` level'lara yolla eriştiği için `CampaignLevelRenamer` çalıştırılmadan önce bu testler GUID'e geçirilmelidir.
 * **Açılış:** İlk 3 level öğrenme level'ıdır (2, 3 ve 4 hamle, engel yok) ve bilerek kolaydır.
+* **Kanca (5, `Layout_Cig`):** 18 blok 4 hamlede biter; hamleler 2, 2, 1 ve 13 blok parçalar. İki yandaki kollar kuleyi taşır, son kol çekilince kule tek seferde iner. Engel yok, süre 210 sn. 6 ve 7 bilerek sakindir.
 * **Eksik pekiştirme:** Box (33) ve Elevator (48) tanıtımlarından sonra yalnız o mekaniği tekrar eden kolay level yok.
 * **Tek mekanikli zirve:** 14. sıradaki Level14 yalnız Combined Block kullanıyor.
-* **Kısa süreler:** Solver hamlesi başına 4 saniyeden az: 42 (Level42), 46 (Level32), 52 (Level90), 95 (Level36), 105 (Level96), 107 (Level93), 108 (Level95).
+* **Kısa süreler:** Solver hamlesi başına 4 saniyeden az: 42 (Level42), 46 (Level32), 52 (Level90), 95 (Level36), 98 (Level95), 106 (Level96), 108 (Level93).
 * **Çözümü doğrulanmayanlar:** Excel'in Not sütununda işaretli 8 level elle oynanmalı veya solver'dan geçmeli.
 * **Telemetri yok:** Temiz oynama süresi, ilk deneme kazanma ve kayıp anındaki ilerleme ölçülmüyor; skill'deki hedefler kalibre edilemez.
 
@@ -94,8 +95,8 @@ Kampanya 108 level'dır ve bölüm 6'daki ilgi eğrisine göre dizilmiştir. Lev
 Kaynak: Jesse Schell, *The Art of Game Design*, bölüm 16 (kendi cümlelerimizle özet) ve Hale geri bildirimi. Yeni level eklerken veya sıra değiştirirken bu bölüm uygulanır.
 
 ### Eğrinin şekli
-1. **Açılış:** İlk 3 level öğretir ve kolay kalır; engel, süre baskısı veya zor combo konmaz. Kitaptaki "kanca" bizde zorlukla değil, ilk parçalama ve ilk kazanma anının keyfiyle verilir.
-2. **Isınma:** Sonraki level'larda tempo yavaş artar, oyuncu temel hareketi pekiştirir.
+1. **Açılış:** İlk 3 level öğretir ve kolay kalır; engel, süre baskısı veya zor combo konmaz.
+2. **Kanca:** 4–7 arasında bir level oyunun en keyifli anını gösterir: tek hamlede büyük parçalanma. Kolaydır; ilgi zorluktan değil gösteriden gelir. Kancadan sonraki 1–2 level sakindir, düşüş yeni yükselişi hazırlar.
 3. **Yükselen zirveler:** Her zirve öncekinden biraz yüksektir. Aradaki iniş kısa olur ve yeni bir yükselişi hazırlar.
 4. **Final:** En yüksek zirve en sondadır; arkasına uzun kuyruk eklenmez.
 
@@ -125,7 +126,7 @@ Anahtar anlar: combo parçalama, çözümün "tık" ettiği an, yeni mekanik vey
 Bunlar tek oyunun ölçümleridir, hedef olarak kopyalanmaz.
 
 ### Yeni level eklerken veya sıra değiştirirken kontrol listesi
-1. Tanıtım sıraları (8, 16, 23, 33, 48, 66, 81) ve booster sıraları (4, 6, 10) sabittir. Hiçbir mekanik tanıtımından önce görünmez.
+1. Tanıtım sıraları (8, 16, 23, 33, 48, 66, 81), booster sıraları (4, 6, 10) ve kanca sırası (5) sabittir. Hiçbir mekanik tanıtımından önce görünmez.
 2. Tanıtımdan sonra aynı mekaniği tekrar eden en az 2 kolay veya orta level gelir, Hard sonra gelir.
 3. İki zirve arasında en az 2 level bulunur; 7 level'dan uzun zirvesiz bölge kalmaz.
 4. Her zirveden sonra, o zirveden belirgin biçimde kolay bir nefes level'ı gelir.

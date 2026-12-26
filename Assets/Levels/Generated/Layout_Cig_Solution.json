@@ -1,0 +1,64 @@
+{
+    "source": "",
+    "seed": 4,
+    "keepsWalls": false,
+    "pieceCount": 18,
+    "wallCount": 16,
+    "blockers": "none",
+    "openingExits": 6,
+    "openingPieces": 18,
+    "similarityToSource": 0.0,
+    "similarityToCampaign": 0.3156912326812744,
+    "closestCampaignLevel": "Level75",
+    "similarityToVariations": 0.22242125868797303,
+    "solution": [
+        {
+            "piece": 0,
+            "start": {
+                "x": 0,
+                "y": 4
+            },
+            "target": {
+                "x": 4,
+                "y": 4
+            },
+            "path": "RRRR"
+        },
+        {
+            "piece": 1,
+            "start": {
+                "x": 20,
+                "y": 4
+            },
+            "target": {
+                "x": 16,
+                "y": 4
+            },
+            "path": "LLLL"
+        },
+        {
+            "piece": 4,
+            "start": {
+                "x": 0,
+                "y": 16
+            },
+            "target": {
+                "x": 4,
+                "y": 0
+            },
+            "path": "RRRRDDDDDDDDDDDDDDDD"
+        },
+        {
+            "piece": 5,
+            "start": {
+                "x": 16,
+                "y": 16
+            },
+            "target": {
+                "x": 12,
+                "y": 16
+            },
+            "path": "LLLL"
+        }
+    ]
+}
