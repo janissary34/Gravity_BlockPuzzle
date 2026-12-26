@@ -75,7 +75,7 @@ Kampanya 108 level'dır ve bölüm 6'daki ilgi eğrisine göre dizilmiştir. Lev
 * **Zirveler:** 14 Hard, 9 VeryHard. Aralarında en az 2 level vardır ve son level hariç her zirveden sonra daha kolay bir level gelir (istisna: 21 → 22, ikisi yakın zorlukta). İlk Hard 14. sıradadır; x2 ödül butonu da ilk Hard ile açılır (`FirstHardLevelNumber`). VeryHard ilk kez 46. sırada gelir.
 * **Yeni haritalar:** 7 level `Assets/Levels/Generated/Layout_*` altındadır (Arti 53, CamAgaci 70, Huni 86, Kadeh 89, Kale 92, KardanAdam 94, Robot 100). Yanlarındaki `_Solution.json` çözümü `HeadlessGameParityPlayModeTests` ile oyunda oynatılır. Aynı klasördeki diğer `Layout_*` level'ları kampanyada değildir.
 * **Dosya adı sıra değildir:** `LevelN` adları eski sıradan kalmadır. `CampaignRebalanceTests`, `CampaignLevelDataTests` ve `HeadlessGameParityPlayModeTests` level'lara yolla eriştiği için `CampaignLevelRenamer` çalıştırılmadan önce bu testler GUID'e geçirilmelidir.
-* **Kanca eksik:** İlk 3 level'da combo parçalama gibi güçlü bir an yok; bölüm 6'daki kanca kuralı yeni bir level ister.
+* **Açılış:** İlk 3 level öğrenme level'ıdır (2, 3 ve 4 hamle, engel yok) ve bilerek kolaydır.
 * **Eksik pekiştirme:** Box (33) ve Elevator (48) tanıtımlarından sonra yalnız o mekaniği tekrar eden kolay level yok.
 * **Tek mekanikli zirve:** 14. sıradaki Level14 yalnız Combined Block kullanıyor.
 * **Kısa süreler:** Solver hamlesi başına 4 saniyeden az: 42 (Level42), 46 (Level32), 52 (Level90), 95 (Level36), 105 (Level96), 107 (Level93), 108 (Level95).
@@ -94,8 +94,8 @@ Kampanya 108 level'dır ve bölüm 6'daki ilgi eğrisine göre dizilmiştir. Lev
 Kaynak: Jesse Schell, *The Art of Game Design*, bölüm 16 (kendi cümlelerimizle özet) ve Hale geri bildirimi. Yeni level eklerken veya sıra değiştirirken bu bölüm uygulanır.
 
 ### Eğrinin şekli
-1. **Kanca:** İlk level'lar oyunun en keyifli anını hemen göstermeli.
-2. **Geri çekilme:** Kancadan sonra tempo düşer, oyuncu öğrenir.
+1. **Açılış:** İlk 3 level öğretir ve kolay kalır; engel, süre baskısı veya zor combo konmaz. Kitaptaki "kanca" bizde zorlukla değil, ilk parçalama ve ilk kazanma anının keyfiyle verilir.
+2. **Isınma:** Sonraki level'larda tempo yavaş artar, oyuncu temel hareketi pekiştirir.
 3. **Yükselen zirveler:** Her zirve öncekinden biraz yüksektir. Aradaki iniş kısa olur ve yeni bir yükselişi hazırlar.
 4. **Final:** En yüksek zirve en sondadır; arkasına uzun kuyruk eklenmez.
 
