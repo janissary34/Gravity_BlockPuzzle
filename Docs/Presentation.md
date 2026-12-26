@@ -217,6 +217,13 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   panel and one speck per confetti system for two frames behind the loading cover, then hides them. The
   entrance motion is off meanwhile, because content at zero scale is not drawn, and the panel is almost but
   not fully transparent, because a fully transparent graphic is culled.
+- **Win Flow celebration screen**: opens first with the fanfare; confetti and the raised HUD coin wait for the
+  reward screen. `WinCelebrationView` pops the medallion, the logo's first word letter by letter and its second
+  word, then fires the fireworks. The letters are cut out of the one-piece logo and share its outline, so the
+  whole logo sprite covers them once both words are in place. Draw order on the win canvas (500): fireworks 510,
+  emblem canvas 520, HUD coin 600, coin flight 610. The fireworks are instances of
+  `WinFirework.prefab`, run on unscaled time, use the hierarchy scale and are part of the panel warm-up.
+  `UiFlowConfig.ShowCelebration` off opens the rewards directly.
 - **Win Flow reward screen**: `WinFlow.prefab` replaces the panel above while `UiFlowConfig.UseNewWinFlow` is
   on and uses the same confetti, fanfare, warm-up and coin flight. All timings are in `UiFlowConfig`. The
   streak panel stands still from the first frame; everything else pops in from zero scale. The claim and x2

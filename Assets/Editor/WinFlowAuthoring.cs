@@ -20,12 +20,19 @@ namespace GravityPuzzle.Editor
     internal static class WinFlowAuthoring
     {
         private const string PrefabPath = "Assets/MainPrefabs/UI/WinFlow.prefab";
+        private const string FireworkPrefabPath = "Assets/MainPrefabs/UI/WinFirework.prefab";
         private const string ScenePath = "Assets/Scenes/Scene1.unity";
         private const string FlowConfigPath = "Assets/Config/Presentation/UiFlowConfig.asset";
         private const string MetaConfigPath = "Assets/Config/MetaRewardConfig.asset";
         private const string TweenConfigPath = "Assets/TweenConfig.asset";
         private const string AtlasPath = "Assets/Art/CommonAssets_UI_LionPack (1).png";
         private const string LettersPath = "Assets/Art/UI/WinFlow/GoodJobLetters.png";
+        private const string LogoPiecesPath = "Assets/Art/UI/WinFlow/LogoPieces.png";
+        private const string MedallionPath = "Assets/Art/UI/WinFlow/Medallion.png";
+        private const string LogoAtlasPath = "Assets/Art/SplashScreen.png";
+        private const string LogoSpriteName = "SplashScreen_3";
+        private const string SparkMaterialPath = "Assets/Epic Toon FX/Materials/Basics/circle_ADD.mat";
+        private const string FlashMaterialPath = "Assets/Epic Toon FX/Materials/Basics/glow2_ADD.mat";
         private const string BubblePath = "Assets/Art/UI/WinFlow/SpeechBubble.png";
         private const string ShinePath = "Assets/Art/glow2-sprite.png";
         private const string SheenPath = "Assets/Art/UI/Generated/button_sheen_gradient.png";
@@ -36,6 +43,13 @@ namespace GravityPuzzle.Editor
         private const int UiLayer = 5;
         private const int PiggyBankCoins = 5;
         private const float TitleScale = 1.06f;
+        private const float LogoScale = .95f;
+        // The win canvas draws at 500. Fireworks go in front of its dark background and
+        // behind the logo; the HUD coin and its flight stay above both at 600 and 610.
+        private const int FireworkSortingOrder = 510;
+        private const int EmblemSortingOrder = 520;
+        // Canvas units per particle unit.
+        private const float FireworkScale = 46f;
 
         private static readonly Color DimColor = new Color(.02f, .025f, .06f, .98f);
         private static readonly Color AmountColor = new Color(1f, .95f, .78f, 1f);
@@ -45,29 +59,50 @@ namespace GravityPuzzle.Editor
         private static readonly Color BarSeparatorColor = new Color(.86f, .74f, .66f, 1f);
         private static readonly Color BarDividerColor = new Color(.32f, .27f, .45f, 1f);
 
-        /// <summary>One title letter: its rect in the strip and its place around the title centre.</summary>
-        private readonly struct Letter
+        /// <summary>One cut-out: its rect in the sheet and its place around the centre of the whole picture.</summary>
+        private readonly struct SpritePiece
         {
             public readonly Rect Rect;
             public readonly Vector2 Offset;
 
-            public Letter(int x, int y, int width, int height, float offsetX, float offsetY)
+            public SpritePiece(int x, int y, int width, int height, float offsetX, float offsetY)
             {
                 Rect = new Rect(x, y, width, height);
                 Offset = new Vector2(offsetX, offsetY);
             }
         }
 
-        private static readonly Letter[] TitleLetters =
+        private static readonly SpritePiece[] TitleLetters =
         {
-            new Letter(4, 6, 117, 133, -346.5f, -15f),
-            new Letter(125, 40, 95, 99, -240.5f, -22f),
-            new Letter(224, 39, 95, 100, -143.5f, -9.5f),
-            new Letter(323, 8, 104, 131, -42f, 23f),
-            new Letter(431, 9, 93, 130, 97.5f, 19.5f),
-            new Letter(528, 40, 95, 99, 190.5f, -17f),
-            new Letter(627, 4, 98, 135, 288f, -5f),
-            new Letter(729, 9, 75, 130, 367.5f, -24.5f)
+            new SpritePiece(4, 6, 117, 133, -346.5f, -15f),
+            new SpritePiece(125, 40, 95, 99, -240.5f, -22f),
+            new SpritePiece(224, 39, 95, 100, -143.5f, -9.5f),
+            new SpritePiece(323, 8, 104, 131, -42f, 23f),
+            new SpritePiece(431, 9, 93, 130, 97.5f, 19.5f),
+            new SpritePiece(528, 40, 95, 99, 190.5f, -17f),
+            new SpritePiece(627, 4, 98, 135, 288f, -5f),
+            new SpritePiece(729, 9, 75, 130, 367.5f, -24.5f)
+        };
+
+        /// <summary>The letters of the first logo word, then the whole second word.</summary>
+        private static readonly SpritePiece[] LogoPieces =
+        {
+            new SpritePiece(4, 265, 203, 254, -349.5f, 64f),
+            new SpritePiece(211, 278, 178, 241, -192f, 85.5f),
+            new SpritePiece(393, 276, 199, 243, -55.5f, 103.5f),
+            new SpritePiece(596, 279, 184, 240, 73f, 105f),
+            new SpritePiece(784, 293, 108, 226, 156f, 93f),
+            new SpritePiece(896, 285, 142, 234, 248f, 85f),
+            new SpritePiece(1042, 274, 181, 245, 358.5f, 61.5f),
+            new SpritePiece(4, 4, 764, 257, 2f, -108.5f)
+        };
+
+        /// <summary>Around the screen centre, in firing order.</summary>
+        private static readonly Vector2[] FireworkPositions =
+        {
+            new Vector2(289f, -400f), new Vector2(-281f, -360f), new Vector2(0f, 685f), new Vector2(290f, 853f),
+            new Vector2(338f, 515f), new Vector2(-270f, 480f), new Vector2(0f, -740f), new Vector2(-307f, -500f),
+            new Vector2(300f, -560f), new Vector2(-120f, 720f)
         };
 
         private static Dictionary<string, Sprite> atlas;
@@ -92,8 +127,10 @@ namespace GravityPuzzle.Editor
         {
             atlas = AssetDatabase.LoadAllAssetsAtPath(AtlasPath).OfType<Sprite>()
                 .GroupBy(sprite => sprite.name).ToDictionary(group => group.Key, group => group.First());
-            ImportLetters();
+            ImportPieces(LettersPath, TitleLetters);
+            ImportPieces(LogoPiecesPath, LogoPieces);
             ImportSingleSprite(BubblePath);
+            ImportSingleSprite(MedallionPath);
             UiFlowConfig flowConfig = LoadOrCreate<UiFlowConfig>(FlowConfigPath);
 
             GameObject root = BuildRoot(flowConfig, LoadOrCreate<MetaRewardConfig>(MetaConfigPath));
@@ -121,6 +158,8 @@ namespace GravityPuzzle.Editor
             Stretch(dim.rectTransform);
             dim.raycastTarget = true;
 
+            WinCelebrationView celebration = BuildCelebration(root);
+
             RectTransform panel = Child("RewardPanel", root);
             Stretch(panel);
             WinRewardView view = panel.gameObject.AddComponent<WinRewardView>();
@@ -135,31 +174,180 @@ namespace GravityPuzzle.Editor
             WinFlowController controller = rootObject.AddComponent<WinFlowController>();
             var controllerData = new SerializedObject(controller);
             Assign(controllerData, "config", flowConfig);
+            Assign(controllerData, "celebrationView", celebration);
             Assign(controllerData, "rewardView", view);
             controllerData.ApplyModifiedPropertiesWithoutUndo();
             return rootObject;
+        }
+
+        private static WinCelebrationView BuildCelebration(RectTransform root)
+        {
+            RectTransform panel = Child("CelebrationPanel", root);
+            Stretch(panel);
+            Image tapArea = AddImage(panel, null, Color.clear);
+            tapArea.raycastTarget = true;
+            WinCelebrationView view = panel.gameObject.AddComponent<WinCelebrationView>();
+
+            GameObject fireworkPrefab = BuildFireworkPrefab();
+            var fireworks = new ParticleSystem[FireworkPositions.Length];
+            for (int index = 0; index < fireworks.Length; index++)
+            {
+                var firework = (GameObject)PrefabUtility.InstantiatePrefab(fireworkPrefab, panel);
+                firework.name = "Firework " + (index + 1);
+                ((RectTransform)firework.transform).anchoredPosition = FireworkPositions[index];
+                fireworks[index] = firework.GetComponent<ParticleSystem>();
+            }
+
+            RectTransform emblem = Child("Emblem", panel);
+            Place(emblem, Center, 0f, 10f, 906f, 720f);
+            Canvas canvas = emblem.gameObject.AddComponent<Canvas>();
+            // The property setters ignore a canvas that is not on screen.
+            var canvasData = new SerializedObject(canvas);
+            canvasData.FindProperty("m_OverrideSorting").boolValue = true;
+            canvasData.FindProperty("m_SortingOrder").intValue = EmblemSortingOrder;
+            canvasData.ApplyModifiedPropertiesWithoutUndo();
+
+            Image medallion = AddImage(
+                Child("Medallion", emblem), AssetDatabase.LoadAssetAtPath<Sprite>(MedallionPath), Color.white);
+            Place(medallion.rectTransform, Center, 0f, 0f, 720f, 720f);
+            RectTransform logo = Child("Logo", emblem);
+            Place(logo, Center, 0f, -4f, 906f * LogoScale, 482f * LogoScale);
+            RectTransform[] pieces = BuildPieces(logo, LogoPiecesPath, LogoPieces, LogoScale);
+            Sprite wholeLogo = AssetDatabase.LoadAllAssetsAtPath(LogoAtlasPath).OfType<Sprite>()
+                .First(sprite => sprite.name == LogoSpriteName);
+            Image finishedLogo = AddImage(Child("FinishedLogo", logo), wholeLogo, Color.white);
+            Stretch(finishedLogo.rectTransform);
+
+            var data = new SerializedObject(view);
+            Assign(data, "emblem", emblem);
+            Assign(data, "medallion", medallion.rectTransform);
+            AssignAll(data, "logoLetters", pieces.Take(pieces.Length - 1).ToArray());
+            Assign(data, "logoWord", pieces[pieces.Length - 1]);
+            Assign(data, "finishedLogo", finishedLogo.gameObject);
+            AssignAll(data, "fireworks", fireworks);
+            Assign(data, "tapArea", tapArea);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        private static GameObject BuildFireworkPrefab()
+        {
+            var root = new GameObject("WinFirework", typeof(RectTransform)) { layer = UiLayer };
+            try
+            {
+                BuildFirework((RectTransform)root.transform);
+                return PrefabUtility.SaveAsPrefabAsset(root, FireworkPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void BuildFirework(RectTransform rect)
+        {
+            Place(rect, Center, 0f, 0f, 0f, 0f);
+            rect.localScale = Vector3.one * FireworkScale;
+
+            ParticleSystem sparks = AddBurst(rect, SparkMaterialPath, 110);
+            ParticleSystem.MainModule main = sparks.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.55f, .95f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 34f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.18f, .34f);
+            var colors = new Gradient { mode = GradientMode.Fixed };
+            colors.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1f, .78f, .2f), .4f),
+                    new GradientColorKey(new Color(1f, .97f, .86f), .6f),
+                    new GradientColorKey(new Color(.58f, .34f, 1f), .85f),
+                    new GradientColorKey(new Color(.25f, .75f, 1f), 1f)
+                },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            main.startColor = new ParticleSystem.MinMaxGradient(colors) { mode = ParticleSystemGradientMode.RandomColor };
+
+            ParticleSystem.ShapeModule shape = sparks.shape;
+            shape.radius = .2f;
+            ParticleSystem.LimitVelocityOverLifetimeModule brake = sparks.limitVelocityOverLifetime;
+            brake.enabled = true;
+            brake.limit = 2f;
+            brake.dampen = .14f;
+            FadeOut(sparks, .55f);
+            ParticleSystemRenderer sparkRenderer = sparks.GetComponent<ParticleSystemRenderer>();
+            sparkRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+            sparkRenderer.lengthScale = 4f;
+            sparkRenderer.velocityScale = .15f;
+
+            ParticleSystem flash = AddBurst(Child("Flash", rect), FlashMaterialPath, 1);
+            ParticleSystem.MainModule flashMain = flash.main;
+            flashMain.startLifetime = .3f;
+            flashMain.startSpeed = 0f;
+            flashMain.startSize = 11f;
+            flashMain.startColor = new Color(1f, .93f, .8f, .9f);
+            FadeOut(flash, .15f);
+        }
+
+        private static ParticleSystem AddBurst(RectTransform rect, string materialPath, int count)
+        {
+            ParticleSystem system = rect.gameObject.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = system.main;
+            main.duration = 1f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.useUnscaledTime = true;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            main.maxParticles = count + 1;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+            // A disabled shape gives the empty system non-finite render bounds.
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = .01f;
+            ParticleSystemRenderer renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            renderer.sortingOrder = FireworkSortingOrder;
+            return system;
+        }
+
+        private static void FadeOut(ParticleSystem system, float start)
+        {
+            var fade = new Gradient();
+            fade.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, start), new GradientAlphaKey(0f, 1f) });
+            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = system.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            colorOverLifetime.color = fade;
         }
 
         private static void BuildTitle(RectTransform panel, SerializedObject view)
         {
             RectTransform title = Child("Title", panel);
             Place(title, Top, 0f, -400f, 812f * TitleScale, 179f * TitleScale);
-            Dictionary<string, Sprite> letters = AssetDatabase.LoadAllAssetsAtPath(LettersPath)
-                .OfType<Sprite>().ToDictionary(sprite => sprite.name);
-            var letterRects = new RectTransform[TitleLetters.Length];
-            for (int index = 0; index < TitleLetters.Length; index++)
-            {
-                Letter letter = TitleLetters[index];
-                Image image = AddImage(Child(LetterName(index), title), letters[LetterName(index)], Color.white);
-                Place(image.rectTransform, Center, letter.Offset.x * TitleScale, letter.Offset.y * TitleScale,
-                    letter.Rect.width * TitleScale, letter.Rect.height * TitleScale);
-                letterRects[index] = image.rectTransform;
-            }
-
-            AssignAll(view, "titleLetters", letterRects);
+            AssignAll(view, "titleLetters", BuildPieces(title, LettersPath, TitleLetters, TitleScale));
             TMP_Text levelText = AddText(Child("LevelText", panel), "Level 1 Completed", "Blue", 52f);
             Place(levelText.rectTransform, Top, 0f, -528f, 800f, 70f);
             Assign(view, "levelText", levelText);
+        }
+
+        private static RectTransform[] BuildPieces(
+            RectTransform parent, string sheetPath, IReadOnlyList<SpritePiece> pieces, float scale)
+        {
+            Dictionary<string, Sprite> sprites = AssetDatabase.LoadAllAssetsAtPath(sheetPath)
+                .OfType<Sprite>().ToDictionary(sprite => sprite.name);
+            var rects = new RectTransform[pieces.Count];
+            for (int index = 0; index < pieces.Count; index++)
+            {
+                SpritePiece piece = pieces[index];
+                Image image = AddImage(Child(PieceName(index), parent), sprites[PieceName(index)], Color.white);
+                Place(image.rectTransform, Center, piece.Offset.x * scale, piece.Offset.y * scale,
+                    piece.Rect.width * scale, piece.Rect.height * scale);
+                rects[index] = image.rectTransform;
+            }
+
+            return rects;
         }
 
         private static void BuildPiggyBank(RectTransform panel, SerializedObject view)
@@ -417,17 +605,17 @@ namespace GravityPuzzle.Editor
                 .FirstOrDefault(component => component != null);
         }
 
-        private static void ImportLetters()
+        private static void ImportPieces(string path, IReadOnlyList<SpritePiece> pieces)
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(LettersPath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             ConfigureUiTexture(importer, SpriteImportMode.Multiple);
-            var sprites = new SpriteMetaData[TitleLetters.Length];
+            var sprites = new SpriteMetaData[pieces.Count];
             for (int index = 0; index < sprites.Length; index++)
             {
                 sprites[index] = new SpriteMetaData
                 {
-                    name = LetterName(index),
-                    rect = TitleLetters[index].Rect,
+                    name = PieceName(index),
+                    rect = pieces[index].Rect,
                     alignment = (int)SpriteAlignment.Center,
                     pivot = Center
                 };
@@ -454,7 +642,7 @@ namespace GravityPuzzle.Editor
             importer.alphaIsTransparency = true;
         }
 
-        private static string LetterName(int index)
+        private static string PieceName(int index)
         {
             return "Letter " + (index + 1);
         }

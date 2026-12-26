@@ -1097,6 +1097,7 @@ namespace GravityPuzzle
             if (winFlow != null)
             {
                 winFlow.gameObject.SetActive(false);
+                winFlow.RewardOpened += PresentWinReward;
                 winFlow.ClaimRequested += LoadNextLevelFromWinPanel;
                 winFlow.DoubleRequested += DoubleLevelRewardFromWinFlow;
             }
@@ -1167,6 +1168,7 @@ namespace GravityPuzzle
                 nextLevelButton.onClick.RemoveListener(LoadNextLevelFromWinPanel);
             if (winFlow != null)
             {
+                winFlow.RewardOpened -= PresentWinReward;
                 winFlow.ClaimRequested -= LoadNextLevelFromWinPanel;
                 winFlow.DoubleRequested -= DoubleLevelRewardFromWinFlow;
             }
@@ -3916,7 +3918,7 @@ namespace GravityPuzzle
             {
                 bool offersDouble = GravityLevelRuntime.IsX2RewardActiveForCurrentLevel && rewardedAds.IsAvailable;
                 winFlow.Open(levelRewardReceipt, offersDouble);
-                PresentWinCelebration();
+                PlayWinFanfare();
                 return;
             }
 
@@ -3942,13 +3944,13 @@ namespace GravityPuzzle
 
             RefreshWinPanelActionButtonsLayout();
             winPanel.SetActive(true);
-            PresentWinCelebration();
+            PlayWinFanfare();
+            PresentWinReward();
         }
 
-        private void PresentWinCelebration()
+        private void PresentWinReward()
         {
             RestartWinParticleEffects();
-            PlayWinFanfare();
             if (winCoinRewardPresentation != null)
                 winCoinRewardPresentation.RaiseHudAboveOverlay();
         }
@@ -3986,7 +3988,7 @@ namespace GravityPuzzle
         {
             if (!isRewardEarned)
             {
-                winFlow.ReturnToReward(offersDouble: true);
+                winFlow.ReturnToReward(canDouble: true);
                 return;
             }
 
@@ -4229,7 +4231,7 @@ namespace GravityPuzzle
                 if (nextLevelButton != null)
                     nextLevelButton.interactable = true;
                 if (UsesWinFlow)
-                    winFlow.ReturnToReward(offersDouble: false);
+                    winFlow.ReturnToReward(canDouble: false);
                 return;
             }
 

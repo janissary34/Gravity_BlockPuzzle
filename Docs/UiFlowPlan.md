@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **adım 1 ve 2 uygulandı (temel ve Good Job ekranı), stil onayı bekleniyor.** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1, 2 ve 3 uygulandı (temel, Good Job ve kutlama ekranı).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -42,8 +42,8 @@ UI akışı `LevelComplete` durumundan sonra başlar. Her sahnenin kendi küçü
 
 ```text
 Scene1 (WinFlowState)
-  Hidden ──level temizlendi──▶ Splash ──süre / dokunma──▶ Reward ──Claim──▶ Leaving
-                                                            └──x2──▶ RewardedAd ──▶ Reward (x2) 
+  Hidden ──level temizlendi──▶ Celebration ──süre / dokunma──▶ Reward ──Claim──▶ Leaving
+                                                                 └──x2──▶ RewardedAd ──▶ Reward (x2) 
                     Leaving ──▶ SplashScreenController yükleme örtüsü ──▶ Home sahnesi
 
 Home (HomeFlowState)
@@ -56,7 +56,7 @@ Kurallar:
 
 * Coin bugünkü gibi level temizlendiği an hesaba yazılır. Animasyon yalnızca gösterimdir; uygulama kapansa da ödül kaybolmaz.
 * Geçişler tween bitişine değil süreye bağlıdır.
-* `Splash` ve `Collecting` dokununca atlanır.
+* `Celebration` ve `Collecting` dokununca atlanır.
 * Home'a taşınan bilgi (coin, puan, seri önce/sonra) kalıcı bir "ödül fişi" olarak yazılır, Home onu bir kez okur. Yeni statik durum eklenmez.
 
 ## 3. Sahne ve Canvas hiyerarşisi
@@ -67,7 +67,7 @@ Home ayrı ve hafif bir sahnedir; `Scene1` tahta havuzlarını kurduğu için me
 Scene1
 └─ WinFlow (yeni prefab; FullscreenSuccess.prefab'a dokunulmaz)
    ├─ Dim
-   ├─ WinSplash        Medallion, LogoTop, LogoBottom, Fireworks
+   ├─ CelebrationPanel Fireworks, Emblem(Medallion, Logo)
    ├─ RewardPanel      Title, Subtitle, PiggyBank(+Balloon), RewardRow(Coin, Blok), ClaimBtn, X2Btn
    ├─ WinStreakPanel   Header, Hint, Bar(5 bölme), RewardIcon
    └─ Confetti
@@ -97,7 +97,7 @@ LoadingScreen.prefab   mevcut kalıcı örtü; yeni görünüm ikinci bir alt pa
 | `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
 | `Infrastructure/Services` | `PlayerMetaService` + kayıt arayüzü | Seri, kumbara, puan ve fişin tek sahibi |
 | `Infrastructure/Services` | `IRewardedAdService`, `IStoreService` | Reklam ve satın alma sınırı; SDK gelene kadar "yok" cevabı |
-| `Presentation/Views` | `WinSplashView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
+| `Presentation/Views` | `WinCelebrationView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
 | `Bootstrap` | `HomeBootstrap` | Home sahnesinin kurucusu |
 | `Assets/Editor` | `WinFlowAuthoring` | Prefab ve sahneyi menüden kurar |
 

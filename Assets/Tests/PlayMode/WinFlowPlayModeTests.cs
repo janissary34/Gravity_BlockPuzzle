@@ -12,12 +12,14 @@ using Object = UnityEngine.Object;
 namespace GravityPuzzle.Tests.PlayMode
 {
     /// <summary>
-    /// The reward screen must end up showing exactly what the receipt says, and one
-    /// win must be claimable once, however fast the player taps.
+    /// The celebration must always lead to the reward screen exactly once, the reward
+    /// screen must end up showing what the receipt says, and one win must be claimable
+    /// once, however fast the player taps.
     /// </summary>
     public sealed class WinFlowPlayModeTests
     {
         private const string PrefabPath = "Assets/MainPrefabs/UI/WinFlow.prefab";
+        private const string ConfigPath = "Assets/Config/Presentation/UiFlowConfig.asset";
         private const float EntranceSeconds = 2f;
         private const BindingFlags Any =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
@@ -30,7 +32,10 @@ namespace GravityPuzzle.Tests.PlayMode
         private GameObject canvas;
         private MonoBehaviour flow;
         private MonoBehaviour rewardView;
+        private MonoBehaviour celebrationView;
+        private bool savedShowCelebration;
         private int claims;
+        private int rewardsOpened;
 
         [SetUp]
         public void SetUp()
@@ -41,14 +46,58 @@ namespace GravityPuzzle.Tests.PlayMode
             flow = (MonoBehaviour)instance.GetComponent("WinFlowController");
             rewardView = (MonoBehaviour)instance.GetComponentInChildren(
                 Type.GetType("GravityPuzzle.Presentation.Views.WinRewardView, Assembly-CSharp", true));
+            celebrationView = (MonoBehaviour)instance.GetComponentInChildren(
+                Type.GetType("GravityPuzzle.Presentation.Views.WinCelebrationView, Assembly-CSharp", true));
+            // Changed in memory only; the asset on disk keeps its value.
+            savedShowCelebration = Config<bool>("showCelebration");
+            ShowCelebration(false);
             claims = 0;
+            rewardsOpened = 0;
+            flow.GetType().GetEvent("RewardOpened").AddEventHandler(flow, (Action)(() => rewardsOpened++));
             flow.GetType().GetEvent("ClaimRequested").AddEventHandler(flow, (Action)(() => claims++));
         }
 
         [TearDown]
         public void TearDown()
         {
+            ShowCelebration(savedShowCelebration);
             Object.Destroy(canvas);
+        }
+
+        [UnityTest]
+        public IEnumerator Celebration_PlaysAlone_ThenOpensTheRewardOnTime()
+        {
+            ShowCelebration(true);
+            Open(streakBefore: 2, streakAfter: 3, offersDouble: true);
+            yield return new WaitForSecondsRealtime(Config<float>("fireworksDelay") + .5f);
+
+            Assert.That(rewardView.gameObject.activeSelf, Is.False, "The rewards opened during the celebration.");
+            Assert.That(Celebration<GameObject>("finishedLogo").activeInHierarchy, Is.True, "The logo did not come together.");
+            Assert.That(Celebration<ParticleSystem[]>("fireworks")[0].particleCount, Is.GreaterThan(0), "No fireworks.");
+            Assert.That(rewardsOpened, Is.Zero);
+
+            yield return new WaitForSecondsRealtime(Config<float>("celebrationDuration"));
+            Assert.That(rewardsOpened, Is.EqualTo(1));
+            Assert.That(rewardView.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Celebration<RectTransform>("emblem").gameObject.activeSelf, Is.False, "The logo stayed over the rewards.");
+        }
+
+        [UnityTest]
+        public IEnumerator Tap_SkipsTheCelebrationOnce_ButNotInItsFirstMoment()
+        {
+            ShowCelebration(true);
+            Open(streakBefore: 0, streakAfter: 1, offersDouble: false);
+            Tap();
+            Assert.That(rewardsOpened, Is.Zero, "The last move of the level must not skip the celebration.");
+
+            yield return new WaitForSecondsRealtime(Config<float>("celebrationSkipDelay") + .1f);
+            Tap();
+            Tap();
+            Assert.That(rewardsOpened, Is.EqualTo(1));
+            Assert.That(rewardView.gameObject.activeInHierarchy, Is.True);
+
+            yield return new WaitForSecondsRealtime(Config<float>("celebrationDuration"));
+            Assert.That(rewardsOpened, Is.EqualTo(1), "The timer opened the rewards again.");
         }
 
         [UnityTest]
@@ -102,6 +151,30 @@ namespace GravityPuzzle.Tests.PlayMode
             object streak = Activator.CreateInstance(StreakType, streakBefore, streakAfter, streakAfter, false);
             object receipt = Activator.CreateInstance(ReceiptType, 16, 40, 78, streak, 1300, 1350);
             flow.GetType().GetMethod("Open").Invoke(flow, new[] { receipt, offersDouble });
+        }
+
+        private void Tap()
+        {
+            celebrationView.GetType().GetMethod("OnPointerDown").Invoke(celebrationView, new object[] { null });
+        }
+
+        private static ScriptableObject ConfigAsset => AssetDatabase.LoadAssetAtPath<ScriptableObject>(ConfigPath);
+
+        private static T Config<T>(string field)
+        {
+            return (T)ConfigAsset.GetType().GetField(field, Any).GetValue(ConfigAsset);
+        }
+
+        private static void ShowCelebration(bool isShown)
+        {
+            ConfigAsset.GetType().GetField("showCelebration", Any).SetValue(ConfigAsset, isShown);
+        }
+
+        private T Celebration<T>(string field) where T : class
+        {
+            var value = celebrationView.GetType().GetField(field, Any).GetValue(celebrationView) as T;
+            Assert.That(value, Is.Not.Null, $"WinCelebrationView.{field} is not assigned in the prefab.");
+            return value;
         }
 
         private int FilledSteps()

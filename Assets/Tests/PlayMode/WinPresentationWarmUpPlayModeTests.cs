@@ -36,6 +36,7 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private int? savedLevelIndex;
         private bool savedUseNewWinFlow;
+        private bool savedShowCelebration;
         private MonoBehaviour board;
         private GameObject panel;
         private GameObject vfx;
@@ -49,12 +50,14 @@ namespace GravityPuzzle.Tests.PlayMode
             PlayerPrefs.SetInt(LevelIndexKey, LevelIndexWithoutFeaturePanel);
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
             savedUseNewWinFlow = (bool)FlowSwitch.GetValue(FlowConfig);
+            savedShowCelebration = (bool)CelebrationSwitch.GetValue(FlowConfig);
         }
 
         [UnityTearDown]
         public IEnumerator UnloadScene()
         {
             FlowSwitch.SetValue(FlowConfig, savedUseNewWinFlow);
+            CelebrationSwitch.SetValue(FlowConfig, savedShowCelebration);
             yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
             if (savedLevelIndex.HasValue)
                 PlayerPrefs.SetInt(LevelIndexKey, savedLevelIndex.Value);
@@ -77,7 +80,9 @@ namespace GravityPuzzle.Tests.PlayMode
             // shower starts above the screen but shares both with the confetti blast.
             var used = new HashSet<string>();
             var drawn = new HashSet<string>();
-            foreach (ParticleSystem system in particles)
+            var drawnParticles = new List<ParticleSystem>(particles);
+            drawnParticles.AddRange(panel.GetComponentsInChildren<ParticleSystem>(true));
+            foreach (ParticleSystem system in drawnParticles)
             {
                 Assert.That(system.particleCount, Is.GreaterThan(0), $"{system.name} is first drawn at the win.");
                 var renderer = system.GetComponent<ParticleSystemRenderer>();
@@ -101,6 +106,8 @@ namespace GravityPuzzle.Tests.PlayMode
         [UnityTest]
         public IEnumerator WinPanel_StillPlaysItsEntranceAndConfetti_AfterTheWarmUp([Values(true, false)] bool useNewWinFlow)
         {
+            // The celebration screen before the rewards has its own tests.
+            CelebrationSwitch.SetValue(FlowConfig, false);
             yield return LoadUntilWarmUpStarts(useNewWinFlow);
             Vector3 authoredScale = coinText.transform.lossyScale;
             for (int frame = 0; frame < FramesUntilHidden; frame++)
@@ -122,6 +129,7 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         private static Object FlowConfig => AssetDatabase.LoadAssetAtPath<ScriptableObject>(FlowConfigPath);
+        private static FieldInfo CelebrationSwitch => FlowConfig.GetType().GetField("showCelebration", Any);
         private static FieldInfo FlowSwitch => FlowConfig.GetType().GetField("useNewWinFlow", Any);
 
         private IEnumerator LoadUntilWarmUpStarts(bool useNewWinFlow)

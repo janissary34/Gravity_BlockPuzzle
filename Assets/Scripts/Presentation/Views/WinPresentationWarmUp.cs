@@ -1,11 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using GravityPuzzle.Presentation.VFX;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// Draws the win panel and its confetti once, almost invisibly, while the
+    /// Draws the win panel, its own particles and the confetti once, almost invisibly, while the
     /// loading screen covers the level. The first draw of a material stalls its
     /// frame while the GPU builds the render pipeline; without this the stall
     /// lands on the moment the player wins.
@@ -20,16 +21,19 @@ namespace GravityPuzzle.Presentation.Views
         private readonly PanelEntrancePresentation panelEntrance;
         private readonly CanvasRenderer[] panelRenderers;
         private readonly GameObject vfx;
-        private readonly ParticleSystem[] vfxParticleSystems;
+        private readonly List<ParticleSystem> particleSystems = new List<ParticleSystem>();
         private bool isRunning;
 
         public WinPresentationWarmUp(GameObject panel, GameObject vfx, ParticleSystem[] vfxParticleSystems)
         {
             this.panel = panel;
             this.vfx = vfx;
-            this.vfxParticleSystems = vfxParticleSystems;
+            if (vfxParticleSystems != null)
+                particleSystems.AddRange(vfxParticleSystems);
             if (panel == null)
                 return;
+
+            particleSystems.AddRange(panel.GetComponentsInChildren<ParticleSystem>(true));
 
             panelEntrance = panel.GetComponent<PanelEntrancePresentation>();
             panelRenderers = panel.GetComponentsInChildren<CanvasRenderer>(true);
@@ -50,6 +54,7 @@ namespace GravityPuzzle.Presentation.Views
                 return;
 
             isRunning = false;
+            ClearParticles();
             if (panel != null)
             {
                 panel.SetActive(false);
@@ -59,10 +64,7 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             if (vfx != null)
-            {
-                ClearParticles();
                 vfx.SetActive(false);
-            }
         }
 
         private void Begin()
@@ -77,16 +79,14 @@ namespace GravityPuzzle.Presentation.Views
                 SetPanelAlpha(WarmUpAlpha);
             }
 
-            if (vfx == null || vfxParticleSystems == null)
-                return;
-
             // Activation restarts the Play On Awake systems; only the speck may remain.
-            vfx.SetActive(true);
+            if (vfx != null)
+                vfx.SetActive(true);
             ClearParticles();
-            for (int index = 0; index < vfxParticleSystems.Length; index++)
+            for (int index = 0; index < particleSystems.Count; index++)
             {
-                if (vfxParticleSystems[index] != null)
-                    PrewarmedParticleEffect.WarmUpRendering(vfxParticleSystems[index]);
+                if (particleSystems[index] != null)
+                    PrewarmedParticleEffect.WarmUpRendering(particleSystems[index]);
             }
         }
 
@@ -101,13 +101,10 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ClearParticles()
         {
-            if (vfxParticleSystems == null)
-                return;
-
-            for (int index = 0; index < vfxParticleSystems.Length; index++)
+            for (int index = 0; index < particleSystems.Count; index++)
             {
-                if (vfxParticleSystems[index] != null)
-                    vfxParticleSystems[index].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (particleSystems[index] != null)
+                    particleSystems[index].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
         }
     }
