@@ -125,11 +125,18 @@ namespace GravityPuzzle.Tests.PlayMode
 
                 object shards = ActiveBoosterEffect("RocketBooster", "shardVfx");
                 int mostShards = 0;
+                Transform visual = FindRocketVisual();
+                float turned = 0f;
+                float lastAngle = visual.eulerAngles.z;
                 float start = Time.time;
                 while (IsActive(piece) && Time.time - start < 4f)
                 {
                     yield return null;
                     mostShards = Mathf.Max(mostShards, ParticleCount(shards));
+                    if (!visual.gameObject.activeInHierarchy)
+                        continue;
+                    turned += Mathf.Abs(Mathf.DeltaAngle(lastAngle, visual.eulerAngles.z));
+                    lastAngle = visual.eulerAngles.z;
                 }
 
                 float duration = Time.time - start;
@@ -140,11 +147,13 @@ namespace GravityPuzzle.Tests.PlayMode
                 if (effectName == "Impact")
                 {
                     Assert.That(mostShards, Is.GreaterThan(5), "The piece vanished without shards.");
-                    Assert.That(duration, Is.LessThan(1f));
+                    Assert.That(turned, Is.GreaterThan(500f), "The Rocket did not loop around the board.");
+                    Assert.That(duration, Is.LessThan(2.5f));
                 }
                 else
                 {
                     Assert.That(mostShards, Is.LessThanOrEqualTo(1), "A carried piece must not shatter.");
+                    Assert.That(turned, Is.LessThan(5f), "A carrying Rocket flies straight.");
                     Assert.That(duration, Is.GreaterThan(1f));
                 }
             }
@@ -158,6 +167,19 @@ namespace GravityPuzzle.Tests.PlayMode
                     PlayerPrefs.DeleteKey(RocketCountKey);
                 PlayerPrefs.Save();
             }
+        }
+
+        private static Transform FindRocketVisual()
+        {
+            foreach (UnityEngine.Object view in UnityEngine.Object.FindObjectsOfType(
+                Type.GetType("GravityPuzzle.Presentation.Views.BoosterVisualView, Assembly-CSharp", true)))
+            {
+                if (view.name.StartsWith("Rocket_Impact_obj", StringComparison.Ordinal))
+                    return ((Component)view).transform;
+            }
+
+            Assert.Fail("The Rocket visual is not flying.");
+            return null;
         }
 
         private static bool IsActive(object piece) =>

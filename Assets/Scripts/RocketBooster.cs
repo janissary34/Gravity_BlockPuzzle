@@ -76,6 +76,7 @@ namespace GravityPuzzle
         private bool launchInProgress;
         private RocketSmokeVfx smokeVfx;
         private BlockShardVfx shardVfx;
+        private readonly RocketFlightPath tourPath = new RocketFlightPath();
         private readonly List<PuzzlePiece.TargetableCell> impactCells = new List<PuzzlePiece.TargetableCell>(32);
         private int remainingCount = 3;
         private int lastActivationFrame = -1;
@@ -621,8 +622,8 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// The Rocket accelerates from the screen bottom into the piece, which
-        /// shatters and leaves the board at the hit.
+        /// The Rocket comes up from the screen bottom, loops around the board and
+        /// dives into the piece, which shatters and leaves the board at the hit.
         /// </summary>
         private IEnumerator PlayRocketImpactSequence(PuzzlePiece piece)
         {
@@ -636,20 +637,19 @@ namespace GravityPuzzle
             {
                 GameObject rocket = rocketView.gameObject;
                 rocket.transform.SetPositionAndRotation(hitPosition, rocketView.AuthoredRotation);
-                // Start right below the screen: the accelerating flight would
-                // spend most of its time unseen from any further away.
+                // Upright here, so the nose-to-tail line is vertical.
                 float halfHeight = hitPosition.y - rocketView.TailWorldPosition.y;
-                Camera camera = gameplayCamera;
-                float screenBottomY = camera != null
-                    ? camera.transform.position.y - camera.orthographicSize
-                    : hitPosition.y - 10f;
-                rocket.transform.position = new Vector3(hitPosition.x, screenBottomY - halfHeight, hitPosition.z);
+                BuildTourPath(hitPosition, halfHeight);
+                PlaceOnTourPath(rocketView, 0f, hitPosition.z, halfHeight, out Vector2 startTail);
 
-                smokeVfx?.Begin(rocketView.TailWorldPosition);
-                Tween flight = rocket.transform.DOMove(hitPosition, tweenConfig.RocketImpactFlightDuration)
+                smokeVfx?.Begin(startTail);
+                Tween flight = DOVirtual.Float(0f, 1f, tweenConfig.RocketImpactFlightDuration, progress =>
+                    {
+                        PlaceOnTourPath(rocketView, progress, hitPosition.z, halfHeight, out Vector2 tail);
+                        smokeVfx?.Follow(tail);
+                    })
                     .SetEase(tweenConfig.RocketImpactFlightEase)
                     .SetLink(rocket, LinkBehaviour.KillOnDisable)
-                    .OnUpdate(() => smokeVfx?.Follow(rocketView.TailWorldPosition))
                     .SetAutoKill(true);
                 yield return flight.WaitForCompletion();
                 rocketVisualPool.Return(rocketView);
@@ -662,6 +662,36 @@ namespace GravityPuzzle
             ShatterPiece(piece, hitPosition);
             BreakTargetJoints(piece);
             CompleteRocketImpact(piece, hitPosition, hitPosition.y);
+        }
+
+        private void BuildTourPath(Vector2 hitPosition, float rocketHalfHeight)
+        {
+            // Without a camera the tour is simply centred on the piece.
+            Vector2 screenSize = new Vector2(10f, 20f);
+            Vector2 screenMin = hitPosition - screenSize * .5f;
+            Camera camera = gameplayCamera;
+            if (camera != null)
+            {
+                float height = camera.orthographicSize * 2f;
+                screenSize = new Vector2(height * camera.aspect, height);
+                screenMin = (Vector2)camera.transform.position - screenSize * .5f;
+            }
+
+            Rect area = tweenConfig.RocketImpactTourArea;
+            Rect worldArea = new Rect(screenMin + Vector2.Scale(area.position, screenSize), Vector2.Scale(area.size, screenSize));
+            tourPath.Build(
+                worldArea, hitPosition, screenMin.y - rocketHalfHeight,
+                tweenConfig.RocketImpactTourLoops, tweenConfig.RocketImpactLastLoopRadius);
+        }
+
+        /// <summary>Moves the Rocket along its tour with the nose turned to the flight direction.</summary>
+        private void PlaceOnTourPath(BoosterVisualView rocketView, float progress, float depth, float halfHeight, out Vector2 tail)
+        {
+            tourPath.Evaluate(progress, out Vector2 position, out Vector2 direction);
+            rocketView.transform.SetPositionAndRotation(
+                new Vector3(position.x, position.y, depth),
+                Quaternion.AngleAxis(Vector2.SignedAngle(Vector2.up, direction), Vector3.forward) * rocketView.AuthoredRotation);
+            tail = position - direction * halfHeight;
         }
 
         private void ShatterPiece(PuzzlePiece piece, Vector2 hitPosition)

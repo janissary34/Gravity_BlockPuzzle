@@ -82,8 +82,16 @@ MonoBehaviour:
   rocketLaunchDuration: 0.45
   rocketLaunchEase: 5
   rocketPieceEffect: 1
-  rocketImpactFlightDuration: 0.5
-  rocketImpactFlightEase: 5
+  rocketImpactFlightDuration: 1.7
+  rocketImpactFlightEase: 2
+  rocketImpactTourArea:
+    serializedVersion: 2
+    x: 0.14
+    y: 0.24
+    width: 0.72
+    height: 0.5
+  rocketImpactTourLoops: 2
+  rocketImpactLastLoopRadius: 1.6
   rocketImpactShakeDuration: 0.15
   rocketImpactShakeStrength: 0.1
   rocketImpactShakeVibrato: 18

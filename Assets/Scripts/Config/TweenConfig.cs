@@ -180,9 +180,15 @@ namespace GravityPuzzle.Config
         [Tooltip("Carry Away: the Rocket grabs the piece and flies off with it. Impact: it hits the piece, which shatters on the spot. Read at every use, so it can be switched while playing. A Box is always carried away.")]
         [SerializeField] private RocketPieceEffect rocketPieceEffect = RocketPieceEffect.Impact;
         [Tooltip("Impact only: seconds from the screen bottom to the hit.")]
-        [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = .5f;
+        [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = 1.7f;
         [Tooltip("Impact only: an accelerating ease keeps the Rocket fastest at the hit.")]
-        [SerializeField] private Ease rocketImpactFlightEase = Ease.InQuad;
+        [SerializeField] private Ease rocketImpactFlightEase = Ease.InSine;
+        [Tooltip("Impact only: part of the screen the first loop fills, in viewport units (0-1, origin bottom left).")]
+        [SerializeField] private Rect rocketImpactTourArea = new Rect(.14f, .24f, .72f, .5f);
+        [Tooltip("Impact only: turns flown around the board before the Rocket dives into the piece.")]
+        [Min(.25f)] [SerializeField] private float rocketImpactTourLoops = 2f;
+        [Tooltip("Impact only: the loops shrink to this radius around the piece before the dive (world units).")]
+        [Min(.1f)] [SerializeField] private float rocketImpactLastLoopRadius = 1.6f;
         [Min(.001f)] [SerializeField] private float rocketImpactShakeDuration = .15f;
         [Min(0f)] [SerializeField] private float rocketImpactShakeStrength = .1f;
         [Min(1)] [SerializeField] private int rocketImpactShakeVibrato = 18;
@@ -473,6 +479,9 @@ namespace GravityPuzzle.Config
         public RocketPieceEffect RocketPieceEffect => rocketPieceEffect;
         public float RocketImpactFlightDuration => rocketImpactFlightDuration;
         public Ease RocketImpactFlightEase => rocketImpactFlightEase;
+        public Rect RocketImpactTourArea => rocketImpactTourArea;
+        public float RocketImpactTourLoops => rocketImpactTourLoops;
+        public float RocketImpactLastLoopRadius => rocketImpactLastLoopRadius;
         public float RocketImpactShakeDuration => rocketImpactShakeDuration;
         public float RocketImpactShakeStrength => rocketImpactShakeStrength;
         public int RocketImpactShakeVibrato => rocketImpactShakeVibrato;
