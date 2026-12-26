@@ -170,7 +170,7 @@ namespace GravityPuzzle.Config
         [SerializeField] private Ease rocketLaunchEase = Ease.InQuad;
         [Header("Rocket Booster Presentation (Piece: tour and hit)")]
         [Tooltip("Seconds from the screen bottom to the hit.")]
-        [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = 1.7f;
+        [Min(.001f)] [SerializeField] private float rocketImpactFlightDuration = 1.3f;
         [Tooltip("An accelerating ease keeps the Rocket fastest at the hit.")]
         [SerializeField] private Ease rocketImpactFlightEase = Ease.InSine;
         [Tooltip("Part of the screen the first loop fills, in viewport units (0-1, origin bottom left).")]
