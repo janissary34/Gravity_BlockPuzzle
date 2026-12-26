@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using static GravityPuzzle.Editor.UiAuthoringKit;
 
 namespace GravityPuzzle.Editor
 {
@@ -22,10 +23,6 @@ namespace GravityPuzzle.Editor
         private const string PrefabPath = "Assets/MainPrefabs/UI/WinFlow.prefab";
         private const string FireworkPrefabPath = "Assets/MainPrefabs/UI/WinFirework.prefab";
         private const string ScenePath = "Assets/Scenes/Scene1.unity";
-        private const string FlowConfigPath = "Assets/Config/Presentation/UiFlowConfig.asset";
-        private const string MetaConfigPath = "Assets/Config/MetaRewardConfig.asset";
-        private const string TweenConfigPath = "Assets/TweenConfig.asset";
-        private const string AtlasPath = "Assets/Art/CommonAssets_UI_LionPack (1).png";
         private const string LettersPath = "Assets/Art/UI/WinFlow/GoodJobLetters.png";
         private const string LogoPiecesPath = "Assets/Art/UI/WinFlow/LogoPieces.png";
         private const string MedallionPath = "Assets/Art/UI/WinFlow/Medallion.png";
@@ -36,11 +33,8 @@ namespace GravityPuzzle.Editor
         private const string BubblePath = "Assets/Art/UI/WinFlow/SpeechBubble.png";
         private const string ShinePath = "Assets/Art/glow2-sprite.png";
         private const string SheenPath = "Assets/Art/UI/Generated/button_sheen_gradient.png";
-        private const string LayerLabPath = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/";
         private const string PiggyBankPath = LayerLabPath + "Sprites/Components/Icon_ItemIcons/512/Icon_Chest_Open.png";
-        private const string FontPath = LayerLabPath + "Fonts/LilitaOne-Regular_";
 
-        private const int UiLayer = 5;
         private const int PiggyBankCoins = 5;
         private const float TitleScale = 1.06f;
         private const float LogoScale = .95f;
@@ -53,24 +47,7 @@ namespace GravityPuzzle.Editor
 
         private static readonly Color DimColor = new Color(.02f, .025f, .06f, .98f);
         private static readonly Color AmountColor = new Color(1f, .95f, .78f, 1f);
-        private static readonly Color HighlightColor = new Color(1f, .78f, .13f, 1f);
         private static readonly Color ShineColor = new Color(1f, .82f, .35f, .6f);
-        private static readonly Color BarTrackColor = new Color(.2f, .16f, .3f, 1f);
-        private static readonly Color BarSeparatorColor = new Color(.86f, .74f, .66f, 1f);
-        private static readonly Color BarDividerColor = new Color(.32f, .27f, .45f, 1f);
-
-        /// <summary>One cut-out: its rect in the sheet and its place around the centre of the whole picture.</summary>
-        private readonly struct SpritePiece
-        {
-            public readonly Rect Rect;
-            public readonly Vector2 Offset;
-
-            public SpritePiece(int x, int y, int width, int height, float offsetX, float offsetY)
-            {
-                Rect = new Rect(x, y, width, height);
-                Offset = new Vector2(offsetX, offsetY);
-            }
-        }
 
         private static readonly SpritePiece[] TitleLetters =
         {
@@ -125,8 +102,7 @@ namespace GravityPuzzle.Editor
         /// <summary>Batch-mode entry point.</summary>
         public static void Build()
         {
-            atlas = AssetDatabase.LoadAllAssetsAtPath(AtlasPath).OfType<Sprite>()
-                .GroupBy(sprite => sprite.name).ToDictionary(group => group.Key, group => group.First());
+            atlas = LoadSprites(AtlasPath);
             ImportPieces(LettersPath, TitleLetters);
             ImportPieces(LogoPiecesPath, LogoPieces);
             ImportSingleSprite(BubblePath);
@@ -213,9 +189,8 @@ namespace GravityPuzzle.Editor
             RectTransform logo = Child("Logo", emblem);
             Place(logo, Center, 0f, -4f, 906f * LogoScale, 482f * LogoScale);
             RectTransform[] pieces = BuildPieces(logo, LogoPiecesPath, LogoPieces, LogoScale);
-            Sprite wholeLogo = AssetDatabase.LoadAllAssetsAtPath(LogoAtlasPath).OfType<Sprite>()
-                .First(sprite => sprite.name == LogoSpriteName);
-            Image finishedLogo = AddImage(Child("FinishedLogo", logo), wholeLogo, Color.white);
+            Image finishedLogo = AddImage(
+                Child("FinishedLogo", logo), LoadSprites(LogoAtlasPath)[LogoSpriteName], Color.white);
             Stretch(finishedLogo.rectTransform);
 
             var data = new SerializedObject(view);
@@ -335,8 +310,7 @@ namespace GravityPuzzle.Editor
         private static RectTransform[] BuildPieces(
             RectTransform parent, string sheetPath, IReadOnlyList<SpritePiece> pieces, float scale)
         {
-            Dictionary<string, Sprite> sprites = AssetDatabase.LoadAllAssetsAtPath(sheetPath)
-                .OfType<Sprite>().ToDictionary(sprite => sprite.name);
+            Dictionary<string, Sprite> sprites = LoadSprites(sheetPath);
             var rects = new RectTransform[pieces.Count];
             for (int index = 0; index < pieces.Count; index++)
             {
@@ -449,15 +423,7 @@ namespace GravityPuzzle.Editor
             face = image.rectTransform;
             Stretch(face);
 
-            button = face.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            JuicyButton juice = face.gameObject.AddComponent<JuicyButton>();
-            var juiceData = new SerializedObject(juice);
-            Assign(juiceData, "tweenConfig", AssetDatabase.LoadAssetAtPath<TweenConfig>(TweenConfigPath));
-            juiceData.ApplyModifiedPropertiesWithoutUndo();
-            face.gameObject.AddComponent<ButtonClickSound>();
+            button = AddButton(image);
             return slot;
         }
 
@@ -502,62 +468,11 @@ namespace GravityPuzzle.Editor
             TMP_Text hint = AddText(Child("Hint", streak), "Beat Levels on your First Try!", "Blue", 50f);
             Place(hint.rectTransform, Top, 0f, -148f, 960f, 70f);
 
-            Image frame = AddImage(Child("Bar", streak), atlas["Bg"], Color.white);
-            frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = .8f;
-            Place(frame.rectTransform, Top, 0f, -276f, 880f, 158f);
-            WinStreakBarView bar = frame.gameObject.AddComponent<WinStreakBarView>();
-            var barData = new SerializedObject(bar);
-            AssignAll(barData, "stepFills", BuildSteps(frame.rectTransform, metaConfig.StreakLength));
-            barData.ApplyModifiedPropertiesWithoutUndo();
-
-            Image reward = AddImage(Child("RewardIcon", frame.rectTransform), atlas["Icon_Timer_Frozen"], Color.white);
-            Place(reward.rectTransform, new Vector2(1f, .5f), -112f, 6f, 124f, 132f);
-            TMP_Text amount = AddText(
-                Child("Amount", reward.rectTransform), "+" + metaConfig.StreakRewardAmount, "Orange", 62f);
-            Place(amount.rectTransform, new Vector2(1f, 0f), -4f, 22f, 100f, 70f);
-            amount.color = HighlightColor;
+            WinStreakBarView bar = BuildStreakBar(streak, atlas, metaConfig, out RectTransform reward);
+            Place((RectTransform)bar.transform, Top, 0f, -276f, StreakBarWidth, StreakBarHeight);
 
             Assign(view, "streakBar", bar);
-            Assign(view, "streakRewardIcon", reward.rectTransform);
-        }
-
-        private static RectTransform[] BuildSteps(RectTransform frame, int stepCount)
-        {
-            const float trackWidth = 640f;
-            const float trackHeight = 104f;
-            const float padding = 8f;
-            Image track = AddImage(Child("Track", frame), atlas["Pill_White_Large"], BarTrackColor);
-            track.type = Image.Type.Sliced;
-            track.pixelsPerUnitMultiplier = 1.2f;
-            Place(track.rectTransform, new Vector2(0f, .5f), 34f + trackWidth * .5f, 0f, trackWidth, trackHeight);
-
-            Image separator = AddImage(Child("Separator", frame), null, BarSeparatorColor);
-            Place(separator.rectTransform, new Vector2(0f, .5f), 34f + trackWidth + 20f, 0f, 5f, trackHeight);
-
-            float stepWidth = (trackWidth - padding * 2f) / stepCount;
-            var fills = new RectTransform[stepCount];
-            for (int index = 0; index < stepCount; index++)
-            {
-                float left = padding + index * stepWidth;
-                if (index > 0)
-                {
-                    Image divider = AddImage(Child("Divider " + index, track.rectTransform), null, BarDividerColor);
-                    Place(divider.rectTransform, new Vector2(0f, .5f), left, 0f, 5f, trackHeight - padding * 2f);
-                }
-
-                Image fill = AddImage(Child("Step " + (index + 1), track.rectTransform), atlas["Button_Blue_Pill"], Color.white);
-                fill.type = Image.Type.Sliced;
-                fill.pixelsPerUnitMultiplier = 1.6f;
-                RectTransform rect = fill.rectTransform;
-                rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
-                rect.pivot = new Vector2(0f, .5f);
-                rect.anchoredPosition = new Vector2(left + 5f, 0f);
-                rect.sizeDelta = new Vector2(stepWidth - 10f, trackHeight - padding * 2f);
-                fills[index] = rect;
-            }
-
-            return fills;
+            Assign(view, "streakRewardIcon", reward);
         }
 
         private static void AddShine(RectTransform parent, float size)
@@ -596,129 +511,6 @@ namespace GravityPuzzle.Editor
             bootstrapData.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-        }
-
-        private static T FindInScene<T>(Scene scene) where T : Component
-        {
-            return scene.GetRootGameObjects()
-                .Select(root => root.GetComponentInChildren<T>(true))
-                .FirstOrDefault(component => component != null);
-        }
-
-        private static void ImportPieces(string path, IReadOnlyList<SpritePiece> pieces)
-        {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            ConfigureUiTexture(importer, SpriteImportMode.Multiple);
-            var sprites = new SpriteMetaData[pieces.Count];
-            for (int index = 0; index < sprites.Length; index++)
-            {
-                sprites[index] = new SpriteMetaData
-                {
-                    name = PieceName(index),
-                    rect = pieces[index].Rect,
-                    alignment = (int)SpriteAlignment.Center,
-                    pivot = Center
-                };
-            }
-
-#pragma warning disable 618 // The replacement needs the 2D Sprite package's editor assembly.
-            importer.spritesheet = sprites;
-#pragma warning restore 618
-            importer.SaveAndReimport();
-        }
-
-        private static void ImportSingleSprite(string path)
-        {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            ConfigureUiTexture(importer, SpriteImportMode.Single);
-            importer.SaveAndReimport();
-        }
-
-        private static void ConfigureUiTexture(TextureImporter importer, SpriteImportMode mode)
-        {
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = mode;
-            importer.mipmapEnabled = false;
-            importer.alphaIsTransparency = true;
-        }
-
-        private static string PieceName(int index)
-        {
-            return "Letter " + (index + 1);
-        }
-
-        private static T LoadOrCreate<T>(string path) where T : ScriptableObject
-        {
-            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (asset != null)
-                return asset;
-
-            asset = ScriptableObject.CreateInstance<T>();
-            AssetDatabase.CreateAsset(asset, path);
-            return asset;
-        }
-
-        private static readonly Vector2 Center = new Vector2(.5f, .5f);
-        private static readonly Vector2 Top = new Vector2(.5f, 1f);
-        private static readonly Vector2 Bottom = new Vector2(.5f, 0f);
-
-        private static RectTransform Child(string name, Transform parent)
-        {
-            var gameObject = new GameObject(name, typeof(RectTransform)) { layer = UiLayer };
-            gameObject.transform.SetParent(parent, false);
-            return (RectTransform)gameObject.transform;
-        }
-
-        private static Image AddImage(RectTransform rect, Sprite sprite, Color color)
-        {
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.sprite = sprite;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
-
-        private static TMP_Text AddText(RectTransform rect, string value, string font, float size)
-        {
-            TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            text.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath + font + ".asset");
-            text.text = value;
-            text.fontSize = size;
-            text.alignment = TextAlignmentOptions.Midline;
-            text.enableWordWrapping = false;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        private static void Place(RectTransform rect, Vector2 anchor, float x, float y, float width, float height)
-        {
-            rect.anchorMin = rect.anchorMax = anchor;
-            rect.pivot = Center;
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = Center;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-        }
-
-        private static void Assign(SerializedObject target, string property, Object value)
-        {
-            if (value == null)
-                Debug.LogError($"[WinFlow] Nothing to assign to '{property}' on {target.targetObject.name}.");
-            target.FindProperty(property).objectReferenceValue = value;
-        }
-
-        private static void AssignAll(SerializedObject target, string property, IReadOnlyList<Object> values)
-        {
-            SerializedProperty array = target.FindProperty(property);
-            array.arraySize = values.Count;
-            for (int index = 0; index < values.Count; index++)
-                array.GetArrayElementAtIndex(index).objectReferenceValue = values[index];
         }
     }
 }

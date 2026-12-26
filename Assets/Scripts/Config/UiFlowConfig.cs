@@ -4,8 +4,8 @@ using UnityEngine;
 namespace GravityPuzzle.Config
 {
     /// <summary>
-    /// Switch and timing of the win flow. Times count from the moment the screen they
-    /// belong to opens.
+    /// Switches, scenes and timing of the screens around a level. Times count from the
+    /// moment the screen they belong to opens.
     /// </summary>
     [CreateAssetMenu(fileName = "UiFlowConfig", menuName = "Gravity Puzzle/Config/UI Flow")]
     public sealed class UiFlowConfig : ScriptableObject
@@ -13,6 +13,16 @@ namespace GravityPuzzle.Config
         [Header("Switch")]
         [Tooltip("Off returns the previous win panel. Nothing else has to change.")]
         [SerializeField] private bool useNewWinFlow = true;
+        [Tooltip("Off goes from the rewards straight to the next level. Needs the new win flow.")]
+        [SerializeField] private bool showHome = true;
+        [Tooltip("Off shows the start-up picture on every loading cover. The game always starts with that picture.")]
+        [SerializeField] private bool useNewLoadingLook = true;
+        [Tooltip("The new look stays fully closed at least this long, so its text never just flashes.")]
+        [Min(0f)] [SerializeField] private float loadingLookMinimumSeconds = .45f;
+
+        [Header("Scenes")]
+        [SerializeField] private string homeSceneName = "Home";
+        [SerializeField] private string gameplaySceneName = "Scene1";
 
         [Header("Celebration Screen")]
         [Tooltip("Off opens the reward screen directly.")]
@@ -66,6 +76,11 @@ namespace GravityPuzzle.Config
         [Min(.01f)] [SerializeField] private float piggyPunchDuration = .12f;
 
         public bool UseNewWinFlow => useNewWinFlow;
+        public bool ShowHome => showHome;
+        public bool UseNewLoadingLook => useNewLoadingLook;
+        public float LoadingLookMinimumSeconds => Mathf.Max(0f, loadingLookMinimumSeconds);
+        public string HomeSceneName => homeSceneName;
+        public string GameplaySceneName => gameplaySceneName;
         public bool ShowCelebration => showCelebration;
         public float CelebrationDuration => celebrationDuration;
         public float CelebrationSkipDelay => celebrationSkipDelay;

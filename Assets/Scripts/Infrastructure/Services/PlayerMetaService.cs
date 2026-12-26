@@ -7,6 +7,10 @@ namespace GravityPuzzle.Infrastructure.Services
 {
     public interface IPlayerMetaService
     {
+        /// <summary>Filled steps the next win builds on.</summary>
+        int WinStreak { get; }
+        int PiggyBankCoins { get; }
+
         /// <summary>Gives up the running attempt, so the level no longer counts as a first try.</summary>
         void RecordRetry(int levelNumber);
 
@@ -35,6 +39,9 @@ namespace GravityPuzzle.Infrastructure.Services
             this.persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
             state = persistence.Load();
         }
+
+        public int WinStreak => state.winStreak;
+        public int PiggyBankCoins => state.piggyBankCoins;
 
         public void RecordRetry(int levelNumber)
         {

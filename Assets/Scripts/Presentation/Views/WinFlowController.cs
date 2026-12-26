@@ -52,6 +52,9 @@ namespace GravityPuzzle.Presentation.Views
 
         /// <summary>False keeps the previous win panel in charge.</summary>
         public bool IsEnabled => config != null && config.UseNewWinFlow && rewardView != null && celebrationView != null;
+        /// <summary>Scene behind the rewards; null when the next level follows directly.</summary>
+        public string HomeSceneName => config.ShowHome ? config.HomeSceneName : null;
+
         public WinFlowState State => state.Current;
         public RectTransform CoinSource => rewardView.CoinIcon;
 

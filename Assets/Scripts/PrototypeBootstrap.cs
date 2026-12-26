@@ -4235,8 +4235,12 @@ namespace GravityPuzzle
                 return;
             }
 
-            Scene activeScene = SceneManager.GetActiveScene();
-            SplashSceneLoader.LoadViaSplash(activeScene.name);
+            // A level previewed from the editor keeps going from level to level.
+            string homeScene = UsesWinFlow && !GravityLevelRuntime.IsEditorLevelPreview
+                ? winFlow.HomeSceneName
+                : null;
+            SplashSceneLoader.LoadViaSplash(
+                string.IsNullOrEmpty(homeScene) ? SceneManager.GetActiveScene().name : homeScene);
         }
 
         /// <summary>

@@ -70,6 +70,17 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void SavedState_IsReadable_WithoutChangingIt()
+        {
+            service.CompleteLevel(1, 40, 60);
+            var reopened = new PlayerMetaService(config, boosters, persistence);
+
+            Assert.That(reopened.WinStreak, Is.EqualTo(1));
+            Assert.That(reopened.PiggyBankCoins, Is.EqualTo(config.PiggyBankCoinsPerLevel));
+            Assert.That(persistence.State.winStreak, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Retry_BreaksTheStreak_AndThatLevelNoLongerCounts()
         {
             service.CompleteLevel(1, 40, 60);

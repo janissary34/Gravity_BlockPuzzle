@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GravityPuzzle.Config;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -21,6 +22,14 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private Canvas rootCanvas;
         [SerializeField] private CanvasGroup fadeCanvasGroup;
         [SerializeField, Min(0f)] private float fadeDurationSeconds = .15f;
+
+        [Header("Looks")]
+        [Tooltip("Decides whether transitions use their own look. Empty keeps the start-up picture everywhere.")]
+        [SerializeField] private UiFlowConfig flowConfig;
+        [Tooltip("Picture shown while the game starts.")]
+        [SerializeField] private GameObject[] startupLook;
+        [Tooltip("Shown between screens. Inactive while the cover is open, so nothing on it animates unseen.")]
+        [SerializeField] private GameObject transitionLook;
 
         [Header("Circle Transition")]
         [Tooltip("UIScreenIris material. When set, in-game transitions close and open as a circle instead of fading.")]
@@ -150,6 +159,7 @@ namespace GravityPuzzle.Presentation.Views
             isLevelReady = false;
             coverOpened = null;
             SetProgress(0f);
+            ShowLook(isTransition: fadeIn);
             bool coverWasVisible = rootCanvas != null && rootCanvas.enabled;
 
             if (rootCanvas != null)
@@ -191,8 +201,7 @@ namespace GravityPuzzle.Presentation.Views
                     fadeCanvasGroup.alpha = 0f;
                     fadeCanvasGroup.blocksRaycasts = false;
                 }
-                if (rootCanvas != null)
-                    rootCanvas.enabled = false;
+                HideCover();
                 activeTransitionRoutine = null;
                 yield break;
             }
@@ -220,6 +229,12 @@ namespace GravityPuzzle.Presentation.Views
                 yield return null;
             }
 
+            while (IsTransitionLookShown && elapsedSeconds < flowConfig.LoadingLookMinimumSeconds)
+            {
+                elapsedSeconds += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
             // Brief frame buffer so the newly initialized board renders cleanly
             yield return null;
             yield return OpenCover();
@@ -237,13 +252,32 @@ namespace GravityPuzzle.Presentation.Views
                 fadeCanvasGroup.blocksRaycasts = false;
             }
 
-            if (rootCanvas != null)
-                rootCanvas.enabled = false;
-
+            HideCover();
             activeTransitionRoutine = null;
             Action opened = coverOpened;
             coverOpened = null;
             opened?.Invoke();
+        }
+
+        private bool IsTransitionLookShown => transitionLook != null && transitionLook.activeSelf;
+
+        private void ShowLook(bool isTransition)
+        {
+            if (transitionLook == null)
+                return;
+
+            bool usesTransitionLook = isTransition && flowConfig != null && flowConfig.UseNewLoadingLook;
+            transitionLook.SetActive(usesTransitionLook);
+            for (int index = 0; index < startupLook.Length; index++)
+                startupLook[index].SetActive(!usesTransitionLook);
+        }
+
+        private void HideCover()
+        {
+            if (rootCanvas != null)
+                rootCanvas.enabled = false;
+            if (transitionLook != null)
+                transitionLook.SetActive(false);
         }
 
         private IEnumerator AnimateIris(float targetRadius, float duration)

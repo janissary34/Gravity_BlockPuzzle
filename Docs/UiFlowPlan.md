@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **adım 1, 2 ve 3 uygulandı (temel, Good Job ve kutlama ekranı).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1–4 uygulandı (temel, Good Job, kutlama, yükleme görünümü ve Home).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -94,12 +94,12 @@ LoadingScreen.prefab   mevcut kalıcı örtü; yeni görünüm ikinci bir alt pa
 |---|---|---|
 | `Config` | `UiFlowConfig` | **Aç/kapa anahtarı**, süreler, sahne adı |
 | `Config` | `MetaRewardConfig` | Seri uzunluğu ve ödülü, kumbara artışı ve sınırı, sandık aralığı |
-| `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
+| `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelChestRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
 | `Infrastructure/Services` | `PlayerMetaService` + kayıt arayüzü | Seri, kumbara, puan ve fişin tek sahibi |
 | `Infrastructure/Services` | `IRewardedAdService`, `IStoreService` | Reklam ve satın alma sınırı; SDK gelene kadar "yok" cevabı |
 | `Presentation/Views` | `WinCelebrationView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
 | `Bootstrap` | `HomeBootstrap` | Home sahnesinin kurucusu |
-| `Assets/Editor` | `WinFlowAuthoring` | Prefab ve sahneyi menüden kurar |
+| `Assets/Editor` | `WinFlowAuthoring`, `HomeFlowAuthoring` | Prefab ve sahneleri menüden kurar |
 
 Hazır kullanılacaklar: `SplashSceneLoader`, `PanelEntrancePresentation`, `UiButtonSheenPresentation`,
 `RotatingShinePresentation`, `SettingsPopupView`, `UISafeArea`, `JuicyButton`, `IPlayerBoosterInventory`.
@@ -140,6 +140,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 ## 7. Geri dönüş
 
 1. **Anahtar:** `UiFlowConfig` kapatılınca eski kazanma paneli ve "sıradaki level" akışı aynen çalışır.
+   `Show Home` ve `Use New Loading Look` ayrı ayrı da kapatılabilir.
 2. **Eski dosyalar durur:** `FullscreenSuccess.prefab`, `Main_Menu.unity` ve eski yükleme görünümü silinmez.
 3. **Ayrı branch:** iş `feat/ui-flow` üzerinde, her adım ayrı commit; tek adım da geri alınabilir.
 4. **Ayrı kayıt:** yeni bilgiler `GravityPuzzle.Meta.*` anahtarlarında tutulur; level, coin ve booster kaydı etkilenmez.
