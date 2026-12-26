@@ -226,6 +226,51 @@ namespace GravityPuzzle.Tests.Editor
             }
         }
 
+        [Test]
+        public void PlayerPrefsInventory_RemembersSavedValues_AndKeepsThemInStepWithTheSave()
+        {
+            const string countKey = "GravityPuzzle.BoosterInventory.Hammer.Count";
+            const string unlockedKey = "GravityPuzzle.BoosterInventory.Hammer.Unlocked";
+            int? savedCount = PlayerPrefs.HasKey(countKey) ? PlayerPrefs.GetInt(countKey) : (int?)null;
+            int? savedUnlocked = PlayerPrefs.HasKey(unlockedKey) ? PlayerPrefs.GetInt(unlockedKey) : (int?)null;
+            try
+            {
+                PlayerPrefs.DeleteKey(countKey);
+                PlayerPrefs.DeleteKey(unlockedKey);
+                var inventory = new PlayerPrefsBoosterInventory();
+                Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(0));
+                Assert.That(inventory.IsUnlocked(BoosterRewardType.Hammer), Is.False);
+
+                inventory.Grant(BoosterRewardType.Hammer, 2);
+                Assert.That(inventory.TryConsume(BoosterRewardType.Hammer), Is.True);
+                Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(1));
+                Assert.That(inventory.IsUnlocked(BoosterRewardType.Hammer), Is.True);
+
+                var nextSession = new PlayerPrefsBoosterInventory();
+                Assert.That(nextSession.GetCount(BoosterRewardType.Hammer), Is.EqualTo(1));
+                Assert.That(nextSession.IsUnlocked(BoosterRewardType.Hammer), Is.True);
+
+                PlayerPrefs.DeleteKey(countKey);
+                PlayerPrefs.DeleteKey(unlockedKey);
+                inventory.ForgetSavedValues();
+                Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(0));
+                Assert.That(inventory.IsUnlocked(BoosterRewardType.Hammer), Is.False);
+            }
+            finally
+            {
+                Restore(countKey, savedCount);
+                Restore(unlockedKey, savedUnlocked);
+            }
+        }
+
+        private static void Restore(string key, int? value)
+        {
+            if (value.HasValue)
+                PlayerPrefs.SetInt(key, value.Value);
+            else
+                PlayerPrefs.DeleteKey(key);
+        }
+
         private sealed class MemoryInventory : IPlayerBoosterInventory
         {
             private readonly Dictionary<BoosterRewardType, int> counts = new Dictionary<BoosterRewardType, int>();

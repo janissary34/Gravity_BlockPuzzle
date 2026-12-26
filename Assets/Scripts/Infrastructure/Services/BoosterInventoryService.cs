@@ -28,14 +28,37 @@ namespace GravityPuzzle.Infrastructure.Services
         private readonly Dictionary<BoosterRewardType, int> previewCounts =
             new Dictionary<BoosterRewardType, int>();
 
+        // HUD buttons query the inventory every frame and a PlayerPrefs read is slow on
+        // iOS. This class is the only runtime writer of its keys, so each is read once.
+        private readonly Dictionary<BoosterRewardType, int> savedCounts =
+            new Dictionary<BoosterRewardType, int>();
+        private readonly Dictionary<BoosterRewardType, bool> savedUnlocks =
+            new Dictionary<BoosterRewardType, bool>();
+
         public event Action<BoosterRewardType, int> CountChanged;
 
         public int GetCount(BoosterRewardType boosterType)
         {
-            if (previewCounts.TryGetValue(boosterType, out int previewCount))
-                return previewCount;
+            return previewCounts.TryGetValue(boosterType, out int previewCount)
+                ? previewCount
+                : GetSavedCount(boosterType);
+        }
 
-            return Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0));
+        private int GetSavedCount(BoosterRewardType boosterType)
+        {
+            if (!savedCounts.TryGetValue(boosterType, out int count))
+            {
+                count = Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0));
+                savedCounts[boosterType] = count;
+            }
+
+            return count;
+        }
+
+        private void SaveCount(BoosterRewardType boosterType, int count)
+        {
+            savedCounts[boosterType] = count;
+            PlayerPrefs.SetInt(GetCountKey(boosterType), count);
         }
 
         public bool IsUnlocked(BoosterRewardType boosterType)
@@ -43,7 +66,13 @@ namespace GravityPuzzle.Infrastructure.Services
             // A level-editor quantity is balance/test data, not an unlock.
             // Otherwise a level that merely supplies a preview count would
             // reveal every booster in the player-facing HUD.
-            return PlayerPrefs.GetInt(GetUnlockedKey(boosterType), 0) != 0;
+            if (!savedUnlocks.TryGetValue(boosterType, out bool isUnlocked))
+            {
+                isUnlocked = PlayerPrefs.GetInt(GetUnlockedKey(boosterType), 0) != 0;
+                savedUnlocks[boosterType] = isUnlocked;
+            }
+
+            return isUnlocked;
         }
 
         public void Grant(BoosterRewardType boosterType, int amount)
@@ -51,9 +80,10 @@ namespace GravityPuzzle.Infrastructure.Services
             if (amount <= 0)
                 return;
 
-            long sum = (long)Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0)) + amount;
+            long sum = (long)GetSavedCount(boosterType) + amount;
             int nextCount = (int)Mathf.Min(int.MaxValue, sum);
-            PlayerPrefs.SetInt(GetCountKey(boosterType), nextCount);
+            SaveCount(boosterType, nextCount);
+            savedUnlocks[boosterType] = true;
             PlayerPrefs.SetInt(GetUnlockedKey(boosterType), 1);
             PlayerPrefs.Save();
             CountChanged?.Invoke(boosterType, GetCount(boosterType));
@@ -71,18 +101,25 @@ namespace GravityPuzzle.Infrastructure.Services
                 return true;
             }
 
-            int currentCount = Mathf.Max(0, PlayerPrefs.GetInt(GetCountKey(boosterType), 0));
+            int currentCount = GetSavedCount(boosterType);
             if (currentCount <= 0)
                 return false;
 
             int nextCount = currentCount - 1;
-            PlayerPrefs.SetInt(GetCountKey(boosterType), nextCount);
+            SaveCount(boosterType, nextCount);
             PlayerPrefs.Save();
             CountChanged?.Invoke(boosterType, nextCount);
             return true;
         }
 
 #if UNITY_EDITOR
+        /// <summary>For editor tools that delete the saved keys behind this class.</summary>
+        public void ForgetSavedValues()
+        {
+            savedCounts.Clear();
+            savedUnlocks.Clear();
+        }
+
         /// <summary>
         /// Used exclusively by level-editor play previews. It never writes a
         /// player save and is discarded when the process reloads.
@@ -201,6 +238,12 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
 #if UNITY_EDITOR
+        public static void ForgetSavedValues()
+        {
+            if (proxy.Backing is PlayerPrefsBoosterInventory inventory)
+                inventory.ForgetSavedValues();
+        }
+
         public static void SetEditorPreviewCount(BoosterRewardType boosterType, int amount)
         {
             if (proxy.Backing is PlayerPrefsBoosterInventory inventory)

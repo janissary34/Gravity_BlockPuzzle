@@ -29,6 +29,7 @@ namespace GravityPuzzle.Editor
                 PlayerPrefs.DeleteKey(prefix + "Count");
                 PlayerPrefs.DeleteKey(prefix + "Unlocked");
             }
+            BoosterInventoryRuntime.ForgetSavedValues();
 
             GravityLevelSequence sequence = AssetDatabase.LoadAssetAtPath<GravityLevelSequence>(
                 "Assets/Resources/LevelSequence.asset");
