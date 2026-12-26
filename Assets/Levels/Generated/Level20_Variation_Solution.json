@@ -1,0 +1,147 @@
+{
+    "source": "Level20",
+    "seed": 3,
+    "pieceCount": 10,
+    "wallCount": 4,
+    "blockers": "1 joints, 4 ice",
+    "openingExits": 0,
+    "openingPieces": 10,
+    "similarityToSource": 0.16967836022377015,
+    "similarityToCampaign": 0.27153846621513369,
+    "closestCampaignLevel": "Level8",
+    "similarityToVariations": 0.27541911602020266,
+    "solution": [
+        {
+            "piece": 3,
+            "start": {
+                "x": 20,
+                "y": 12
+            },
+            "target": {
+                "x": 4,
+                "y": 28
+            },
+            "path": "UUUULLLLLLLLLLLLUUUUUUUUUUUULLLL"
+        },
+        {
+            "piece": 8,
+            "start": {
+                "x": 4,
+                "y": 8
+            },
+            "target": {
+                "x": 16,
+                "y": 16
+            },
+            "path": "UUUUUUUURRRRRRRRRRRR"
+        },
+        {
+            "piece": 7,
+            "start": {
+                "x": 4,
+                "y": 4
+            },
+            "target": {
+                "x": 12,
+                "y": 24
+            },
+            "path": "UUUUUUUUUUUURRRRUUUUUUUURRRR"
+        },
+        {
+            "piece": 3,
+            "start": {
+                "x": 4,
+                "y": 28
+            },
+            "target": {
+                "x": 8,
+                "y": 0
+            },
+            "path": "RRRRDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+        },
+        {
+            "piece": 6,
+            "start": {
+                "x": 0,
+                "y": 8
+            },
+            "target": {
+                "x": 8,
+                "y": 0
+            },
+            "path": "RRRRDDDRRRRDDDDD"
+        },
+        {
+            "piece": 2,
+            "start": {
+                "x": 0,
+                "y": 8
+            },
+            "target": {
+                "x": 8,
+                "y": 16
+            },
+            "path": "RRRRUUUUUUUURRRR"
+        },
+        {
+            "piece": 9,
+            "start": {
+                "x": 0,
+                "y": 8
+            },
+            "target": {
+                "x": 8,
+                "y": 0
+            },
+            "path": "RRRRDDDDRRRRDDDD"
+        },
+        {
+            "piece": 0,
+            "start": {
+                "x": 16,
+                "y": 8
+            },
+            "target": {
+                "x": 8,
+                "y": 4
+            },
+            "path": "LLLLDDDDLLLL"
+        },
+        {
+            "piece": 5,
+            "start": {
+                "x": 16,
+                "y": 12
+            },
+            "target": {
+                "x": 8,
+                "y": 12
+            },
+            "path": "LLLLLLLL"
+        },
+        {
+            "piece": 7,
+            "start": {
+                "x": 12,
+                "y": 12
+            },
+            "target": {
+                "x": 8,
+                "y": 0
+            },
+            "path": "LLLLDDDDDDDDDDDD"
+        },
+        {
+            "piece": 8,
+            "start": {
+                "x": 16,
+                "y": 8
+            },
+            "target": {
+                "x": 8,
+                "y": 0
+            },
+            "path": "LLLLDDDDLLLLDDDD"
+        }
+    ]
+}

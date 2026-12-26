@@ -1,0 +1,123 @@
+{
+    "source": "Level33",
+    "seed": 31,
+    "pieceCount": 8,
+    "wallCount": 8,
+    "blockers": "1 Box",
+    "openingExits": 0,
+    "openingPieces": 3,
+    "similarityToSource": 0.2536363899707794,
+    "similarityToCampaign": 0.30506494641304018,
+    "closestCampaignLevel": "Level44",
+    "similarityToVariations": 0.24866072833538056,
+    "solution": [
+        {
+            "piece": 2,
+            "start": {
+                "x": 4,
+                "y": 8
+            },
+            "target": {
+                "x": 0,
+                "y": 4
+            },
+            "path": "LLLLDDDD"
+        },
+        {
+            "piece": 1,
+            "start": {
+                "x": 8,
+                "y": 4
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "UUUURRRRRRRRDDDDDDDD"
+        },
+        {
+            "piece": 6,
+            "start": {
+                "x": 8,
+                "y": 12
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "UUUURRRRRRRRDDDDDDDDDDDDDDDD"
+        },
+        {
+            "piece": 0,
+            "start": {
+                "x": 4,
+                "y": 4
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRUUUUUUUUUUUURRRRRRRRDDDDDDDDDDDDDDDD"
+        },
+        {
+            "piece": 4,
+            "start": {
+                "x": 12,
+                "y": 8
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRDDDDDDDD"
+        },
+        {
+            "piece": 3,
+            "start": {
+                "x": 0,
+                "y": 12
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRRRRRRRRRRRRRDDDDDDDDDDDD"
+        },
+        {
+            "piece": 5,
+            "start": {
+                "x": 0,
+                "y": 12
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRRRRRRRRRRRRRDDDDDDDDDDDD"
+        },
+        {
+            "piece": 2,
+            "start": {
+                "x": 0,
+                "y": 4
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRUUUURRRRUUUURRRRRRRRDDDDDDDDDDDD"
+        },
+        {
+            "piece": 7,
+            "start": {
+                "x": 12,
+                "y": 8
+            },
+            "target": {
+                "x": 16,
+                "y": 0
+            },
+            "path": "RRRRDDDDDDDD"
+        }
+    ]
+}

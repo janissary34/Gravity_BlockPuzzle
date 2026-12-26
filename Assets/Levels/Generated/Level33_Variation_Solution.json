@@ -1,0 +1,159 @@
+{
+    "source": "Level33",
+    "seed": 21,
+    "pieceCount": 13,
+    "wallCount": 10,
+    "blockers": "1 Box",
+    "openingExits": 1,
+    "openingPieces": 7,
+    "similarityToSource": 0.2291666716337204,
+    "similarityToCampaign": 0.3087500035762787,
+    "closestCampaignLevel": "Level37",
+    "similarityToVariations": 0.24871475994586945,
+    "solution": [
+        {
+            "piece": 4,
+            "start": {
+                "x": 0,
+                "y": 20
+            },
+            "target": {
+                "x": 0,
+                "y": 0
+            },
+            "path": "RRRRRRRRRRRRRRRRDDDDDDDDDDDDDDDDDDDDLLLLLLLLLLLLLLLL"
+        },
+        {
+            "piece": 5,
+            "start": {
+                "x": 24,
+                "y": 32
+            },
+            "target": {
+                "x": 28,
+                "y": 32
+            },
+            "path": "RRRR"
+        },
+        {
+            "piece": 1,
+            "start": {
+                "x": 20,
+                "y": 32
+            },
+            "target": {
+                "x": 24,
+                "y": 32
+            },
+            "path": "RRRR"
+        },
+        {
+            "piece": 2,
+            "start": {
+                "x": 12,
+                "y": 32
+            },
+            "target": {
+                "x": 16,
+                "y": 32
+            },
+            "path": "RRRR"
+        },
+        {
+            "piece": 0,
+            "start": {
+                "x": 0,
+                "y": 32
+            },
+            "target": {
+                "x": 12,
+                "y": 36
+            },
+            "path": "UUUURRRRRRRRRRRR"
+        },
+        {
+            "piece": 3,
+            "start": {
+                "x": 4,
+                "y": 28
+            },
+            "target": {
+                "x": 0,
+                "y": 32
+            },
+            "path": "UUUULLLL"
+        },
+        {
+            "piece": 0,
+            "start": {
+                "x": 12,
+                "y": 36
+            },
+            "target": {
+                "x": 8,
+                "y": 32
+            },
+            "path": "LLLLDDDD"
+        },
+        {
+            "piece": 6,
+            "start": {
+                "x": 12,
+                "y": 28
+            },
+            "target": {
+                "x": 8,
+                "y": 28
+            },
+            "path": "LLLL"
+        },
+        {
+            "piece": 2,
+            "start": {
+                "x": 16,
+                "y": 32
+            },
+            "target": {
+                "x": 0,
+                "y": 0
+            },
+            "path": "LLLLDDDDLLLLDDDDDDDDDDDDDDDDDDDDDDDDDDDDLLLLLLLL"
+        },
+        {
+            "piece": 1,
+            "start": {
+                "x": 24,
+                "y": 32
+            },
+            "target": {
+                "x": 0,
+                "y": 0
+            },
+            "path": "LLLLLLLLDDDDLLLLDDDDDDDDDDDDDDDDDDDDDDDDDDDDLLLLLLLLLLLL"
+        },
+        {
+            "piece": 3,
+            "start": {
+                "x": 0,
+                "y": 32
+            },
+            "target": {
+                "x": 0,
+                "y": 0
+            },
+            "path": "RRRRDDDDRRRRDDDDDDDDDDDDDDDDDDDDDDDDDDDDLLLLLLLL"
+        },
+        {
+            "piece": 5,
+            "start": {
+                "x": 28,
+                "y": 32
+            },
+            "target": {
+                "x": 0,
+                "y": 0
+            },
+            "path": "LLLLLLLLLLLLDDDDLLLLDDDDDDDDDDDDDDDDDDDDDDDDDDDDLLLLLLLLLLLL"
+        }
+    ]
+}

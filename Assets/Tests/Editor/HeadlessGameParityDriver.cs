@@ -6,6 +6,7 @@ using System.Text;
 using GravityPuzzle.Core.Grid;
 using GravityPuzzle.Core.Simulation;
 using GravityPuzzle.Core.Simulation.Solver;
+using GravityPuzzle.Editor;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Presentation.Views;
 using UnityEditor;
@@ -44,8 +45,10 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         /// <summary>
-        /// Solves the level, plays the solution in both and expects the real
-        /// game to be won. Reports like <see cref="Play"/>.
+        /// Plays the solution saved with the level, or the solver's if there is
+        /// none, in both and expects the real game to be won. Reports like
+        /// <see cref="Play"/>, or "STALE ..." when the level was edited after
+        /// its solution was saved.
         /// </summary>
         public static IEnumerator PlaySolution(string levelPath, List<string> report)
         {
@@ -140,18 +143,29 @@ namespace GravityPuzzle.Tests.Editor
                 if (failed)
                     yield break;
 
-                SolveReport solution = LevelSolver.Solve(headless.Simulator.State.Level);
-                if (solution.Status != SolveStatus.Solved)
+                IReadOnlyList<SolverMove> moves = LevelVariationRecord.Load(levelPath)?.GetSolution();
+                if (moves == null)
                 {
-                    Fail($"the solver ended with {solution.Status}");
+                    SolveReport solution = LevelSolver.Solve(headless.Simulator.State.Level);
+                    if (solution.Status != SolveStatus.Solved)
+                    {
+                        Fail($"the solver ended with {solution.Status}");
+                        yield break;
+                    }
+
+                    moves = solution.Moves;
+                }
+                else if (!SolutionReplay.Wins(headless.Simulator.State.Level, moves))
+                {
+                    report.Add($"STALE {levelPath}");
                     yield break;
                 }
 
-                for (int index = 0; index < solution.Moves.Count && !failed; index++)
+                for (int index = 0; index < moves.Count && !failed; index++)
                 {
-                    SolverMove move = solution.Moves[index];
+                    SolverMove move = moves[index];
                     PieceModel piece = headless.FindSlot(move.PieceSlot);
-                    where = $"solution move {index + 1}/{solution.Moves.Count} (piece {piece.Id})";
+                    where = $"solution move {index + 1}/{moves.Count} (piece {piece.Id})";
                     if (!game.TryBeginDrag(piece.Id) || !headless.TryBeginDrag(piece))
                     {
                         Fail("the drag could not begin");
@@ -168,7 +182,7 @@ namespace GravityPuzzle.Tests.Editor
                 if (!failed && !game.IsWon)
                     Fail("the solution did not win the real game");
                 if (!failed)
-                    report.Add($"SAME {levelPath} solution={solution.Moves.Count} {solution.Method} {Coverage()}");
+                    report.Add($"SAME {levelPath} solution={moves.Count} {Coverage()}");
             }
 
             private IEnumerator Start()

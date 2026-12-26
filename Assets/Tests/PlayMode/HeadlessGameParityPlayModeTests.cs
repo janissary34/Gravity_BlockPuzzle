@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -18,6 +19,8 @@ namespace GravityPuzzle.Tests.PlayMode
     public sealed class HeadlessGameParityPlayModeTests
     {
         private const string Campaign = "Assets/Levels/Campaign/";
+        private const string SavedVariations = "Assets/Levels/Generated/";
+        private const string SolutionSuffix = "_Solution.json";
         private const int MoveCount = 12;
         private const int TimeoutMilliseconds = 600000;
 
@@ -122,6 +125,30 @@ namespace GravityPuzzle.Tests.PlayMode
 
         [UnityTest, Timeout(TimeoutMilliseconds)]
         public IEnumerator ElevatorSolution_WinsTheGame() => PlaySolution("Level48", "elevatorContent=[1-9].*won=True");
+
+        /// <summary>Every saved variation is won by the moves saved with it.</summary>
+        [UnityTest, Timeout(TimeoutMilliseconds)]
+        public IEnumerator SavedVariation_IsWonByItsSavedSolution([ValueSource(nameof(FindSavedVariations))] string levelPath)
+        {
+            List<string> report = new List<string>();
+            yield return (IEnumerator)PlaySolutionMethod.Invoke(null, new object[] { levelPath, report });
+
+            Debug.Log("[HeadlessParity] " + string.Join(" ", report));
+            if (report[0].StartsWith("STALE", StringComparison.Ordinal))
+                Assert.Ignore("The level was edited after its solution was saved.");
+            Assert.That(report[0], Does.StartWith("SAME").And.Match("won=True"));
+        }
+
+        private static IEnumerable<string> FindSavedVariations()
+        {
+            if (!Directory.Exists(SavedVariations))
+                yield break;
+
+            string[] solutions = Directory.GetFiles(SavedVariations, "*" + SolutionSuffix);
+            Array.Sort(solutions, StringComparer.Ordinal);
+            foreach (string solution in solutions)
+                yield return SavedVariations + Path.GetFileName(solution).Replace(SolutionSuffix, ".asset");
+        }
 
         private static MethodInfo FindDriverMethod(string name)
         {
