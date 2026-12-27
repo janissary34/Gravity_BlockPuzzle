@@ -69,6 +69,7 @@ namespace GravityPuzzle.Presentation.Views
             shownSeconds = -1;
             gameObject.SetActive(true);
             panel.Open();
+            SoundFeedbackRuntime.PanelOpened();
             ShowOffers();
             Refresh();
         }
@@ -118,8 +119,11 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandleRefillPressed()
         {
-            if (lifeReady != null && !isWatchingAd && lives.TryBuyRefill())
-                Refresh();
+            if (lifeReady == null || isWatchingAd || !lives.TryBuyRefill())
+                return;
+
+            SoundFeedbackRuntime.LivesRefilled();
+            Refresh();
         }
 
         private void HandleAdPressed()
@@ -135,7 +139,11 @@ namespace GravityPuzzle.Presentation.Views
         {
             isWatchingAd = false;
             if (isRewardEarned)
+            {
                 lives.GainLife();
+                SoundFeedbackRuntime.LivesRefilled();
+            }
+
             if (lifeReady != null)
                 Refresh();
         }
@@ -151,6 +159,7 @@ namespace GravityPuzzle.Presentation.Views
             lifeReady = null;
             dismissed = null;
             panel.Close();
+            SoundFeedbackRuntime.PanelClosed();
             outcome();
         }
     }

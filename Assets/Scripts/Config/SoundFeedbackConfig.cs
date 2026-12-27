@@ -226,6 +226,68 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] levelEntranceClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float levelEntranceVolume = 1f;
 
+        [Header("Hammer And Unlock Flights")]
+        [Tooltip("Played when the Hammer flies onto the board.")]
+        [SerializeField] private AudioClip[] hammerEntranceClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float hammerEntranceVolume = .7f;
+        [Tooltip("Played when the Hammer strikes down, just before its hit sound.")]
+        [SerializeField] private AudioClip[] hammerSwingClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float hammerSwingVolume = .8f;
+        [Tooltip("Played when a Key or Scissor flies to its Lock or Rope.")]
+        [SerializeField] private AudioClip[] unlockFlightClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float unlockFlightVolume = .45f;
+
+        [Header("Level Timer And Difficulty")]
+        [Tooltip("Played when the tag of a hard level pops in.")]
+        [SerializeField] private AudioClip[] difficultyTagClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float difficultyTagVolume = .7f;
+        [Tooltip("Played when bought time reaches the level timer.")]
+        [SerializeField] private AudioClip[] timeAddedClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float timeAddedVolume = .8f;
+        [Tooltip("Played when the Freeze Timer runs out and its frost melts.")]
+        [SerializeField] private AudioClip[] freezeTimerEndClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float freezeTimerEndVolume = .6f;
+
+        [Header("Win Screens And Home")]
+        [Tooltip("Played when the medallion and the second logo word pop in.")]
+        [SerializeField] private AudioClip[] logoPartClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float logoPartVolume = .55f;
+        [Tooltip("Played with each letter of the first logo word.")]
+        [SerializeField] private AudioClip[] logoLetterClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float logoLetterVolume = .4f;
+        [Tooltip("Played when the confetti of the reward screen starts.")]
+        [SerializeField] private AudioClip[] confettiClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float confettiVolume = .4f;
+        [Tooltip("Played when an ad doubles the coins of a win.")]
+        [SerializeField] private AudioClip[] coinsDoubledClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float coinsDoubledVolume = .8f;
+        [Tooltip("Played when the win streak gives unlimited lives.")]
+        [SerializeField] private AudioClip[] unlimitedLivesClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float unlimitedLivesVolume = .8f;
+        [Tooltip("Played when the player gets lives for coins or an ad.")]
+        [SerializeField] private AudioClip[] livesRefilledClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float livesRefilledVolume = .7f;
+        [Tooltip("Played while the Home play button charges up to the next level.")]
+        [SerializeField] private AudioClip[] playButtonChargeClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float playButtonChargeVolume = .5f;
+        [Tooltip("Played when the charged Home play button throws its sparks.")]
+        [SerializeField] private AudioClip[] playButtonSparksClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float playButtonSparksVolume = .45f;
+
+        [Header("Panels And Loading Cover")]
+        [Tooltip("Played when Settings, the retry question or the out of lives popup opens.")]
+        [SerializeField] private AudioClip[] panelOpenClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float panelOpenVolume = .6f;
+        [Tooltip("Played when one of these panels closes.")]
+        [SerializeField] private AudioClip[] panelCloseClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float panelCloseVolume = .6f;
+        [Tooltip("Played when the loading cover closes. The scene and its AudioSource are unloaded right after, so keep it as short as the closing.")]
+        [SerializeField] private AudioClip[] coverCloseClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float coverCloseVolume = .4f;
+        [Tooltip("Played when the loading cover opens on the new scene.")]
+        [SerializeField] private AudioClip[] coverOpenClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float coverOpenVolume = .5f;
+
         public AudioClip[] ButtonClickClips => buttonClickClips;
         public float ButtonClickVolume => buttonClickVolume;
         public AudioClip[] PieceDropClips => pieceDropClips;
@@ -341,5 +403,41 @@ namespace GravityPuzzle.Config
         public float FeatureUnlockVolume => featureUnlockVolume;
         public AudioClip[] LevelEntranceClips => levelEntranceClips;
         public float LevelEntranceVolume => levelEntranceVolume;
+        public AudioClip[] HammerEntranceClips => hammerEntranceClips;
+        public float HammerEntranceVolume => hammerEntranceVolume;
+        public AudioClip[] HammerSwingClips => hammerSwingClips;
+        public float HammerSwingVolume => hammerSwingVolume;
+        public AudioClip[] UnlockFlightClips => unlockFlightClips;
+        public float UnlockFlightVolume => unlockFlightVolume;
+        public AudioClip[] DifficultyTagClips => difficultyTagClips;
+        public float DifficultyTagVolume => difficultyTagVolume;
+        public AudioClip[] TimeAddedClips => timeAddedClips;
+        public float TimeAddedVolume => timeAddedVolume;
+        public AudioClip[] FreezeTimerEndClips => freezeTimerEndClips;
+        public float FreezeTimerEndVolume => freezeTimerEndVolume;
+        public AudioClip[] LogoPartClips => logoPartClips;
+        public float LogoPartVolume => logoPartVolume;
+        public AudioClip[] LogoLetterClips => logoLetterClips;
+        public float LogoLetterVolume => logoLetterVolume;
+        public AudioClip[] ConfettiClips => confettiClips;
+        public float ConfettiVolume => confettiVolume;
+        public AudioClip[] CoinsDoubledClips => coinsDoubledClips;
+        public float CoinsDoubledVolume => coinsDoubledVolume;
+        public AudioClip[] UnlimitedLivesClips => unlimitedLivesClips;
+        public float UnlimitedLivesVolume => unlimitedLivesVolume;
+        public AudioClip[] LivesRefilledClips => livesRefilledClips;
+        public float LivesRefilledVolume => livesRefilledVolume;
+        public AudioClip[] PlayButtonChargeClips => playButtonChargeClips;
+        public float PlayButtonChargeVolume => playButtonChargeVolume;
+        public AudioClip[] PlayButtonSparksClips => playButtonSparksClips;
+        public float PlayButtonSparksVolume => playButtonSparksVolume;
+        public AudioClip[] PanelOpenClips => panelOpenClips;
+        public float PanelOpenVolume => panelOpenVolume;
+        public AudioClip[] PanelCloseClips => panelCloseClips;
+        public float PanelCloseVolume => panelCloseVolume;
+        public AudioClip[] CoverCloseClips => coverCloseClips;
+        public float CoverCloseVolume => coverCloseVolume;
+        public AudioClip[] CoverOpenClips => coverOpenClips;
+        public float CoverOpenVolume => coverOpenVolume;
     }
 }

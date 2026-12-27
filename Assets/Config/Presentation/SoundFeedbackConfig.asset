@@ -187,3 +187,59 @@ MonoBehaviour:
   levelEntranceClips:
   - {fileID: 8300000, guid: 670ccfc81b1874ee1acaba6fc1c1ee09, type: 3}
   levelEntranceVolume: 1
+  hammerEntranceClips:
+  - {fileID: 8300000, guid: 958f02adeecd4b1aa514aed3166ec5bf, type: 3}
+  hammerEntranceVolume: 0.7
+  hammerSwingClips:
+  - {fileID: 8300000, guid: aad5ef32f0ad413c8f261ad7fc9eaf9d, type: 3}
+  hammerSwingVolume: 0.8
+  unlockFlightClips:
+  - {fileID: 8300000, guid: d878717793134538b2a537977064c95e, type: 3}
+  unlockFlightVolume: 0.45
+  difficultyTagClips:
+  - {fileID: 8300000, guid: 2515192a0b5ff4b66a7c75164b8de10d, type: 3}
+  difficultyTagVolume: 0.7
+  timeAddedClips:
+  - {fileID: 8300000, guid: 32f565ba94f200f49adb407cce64e873, type: 3}
+  timeAddedVolume: 0.8
+  freezeTimerEndClips:
+  - {fileID: 8300000, guid: 860cf85aafda419dae4847210a424d18, type: 3}
+  freezeTimerEndVolume: 0.6
+  logoPartClips:
+  - {fileID: 8300000, guid: 04ba70996f074e409ea8acd73aac210d, type: 3}
+  logoPartVolume: 0.55
+  logoLetterClips:
+  - {fileID: 8300000, guid: 4b76ecb7aeff49af857e2eb598fb5f7d, type: 3}
+  - {fileID: 8300000, guid: ad27011672d34b849f4f638255fb9e01, type: 3}
+  - {fileID: 8300000, guid: 1e3bad6f21b34b63af82be40976ae570, type: 3}
+  logoLetterVolume: 0.4
+  confettiClips:
+  - {fileID: 8300000, guid: 96bbf34d7aee725449bb8a5f1a46bfbb, type: 3}
+  confettiVolume: 0.4
+  coinsDoubledClips:
+  - {fileID: 8300000, guid: f0c4b13cd2f44c5686327e1852eaa2e2, type: 3}
+  coinsDoubledVolume: 0.8
+  unlimitedLivesClips:
+  - {fileID: 8300000, guid: 030220fa61d0643fa92269307f9b97d1, type: 3}
+  unlimitedLivesVolume: 0.8
+  livesRefilledClips:
+  - {fileID: 8300000, guid: 2722086750a69aa4289a792be804c60b, type: 3}
+  livesRefilledVolume: 0.7
+  playButtonChargeClips:
+  - {fileID: 8300000, guid: 1b8097362c8b4ad8a1d8279d90aee5d7, type: 3}
+  playButtonChargeVolume: 0.5
+  playButtonSparksClips:
+  - {fileID: 8300000, guid: 2dcd5da12751d034bb710af85ad18450, type: 3}
+  playButtonSparksVolume: 0.45
+  panelOpenClips:
+  - {fileID: 8300000, guid: 006ce32380ea4210af17ccb4fdfab3a9, type: 3}
+  panelOpenVolume: 0.6
+  panelCloseClips:
+  - {fileID: 8300000, guid: 7b273c62ae014193a20d9b07aec0e171, type: 3}
+  panelCloseVolume: 0.6
+  coverCloseClips:
+  - {fileID: 8300000, guid: b9cad5f47c4346e98cc7efa277f20205, type: 3}
+  coverCloseVolume: 0.4
+  coverOpenClips:
+  - {fileID: 8300000, guid: 10e6e05068d0418f8d97f15743025093, type: 3}
+  coverOpenVolume: 0.5

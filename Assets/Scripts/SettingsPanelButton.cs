@@ -163,6 +163,14 @@ namespace GravityPuzzle
             if (settingsPanel == null)
                 return;
 
+            if (visible != settingsPanel.activeSelf)
+            {
+                if (visible)
+                    SoundFeedbackRuntime.PanelOpened();
+                else
+                    SoundFeedbackRuntime.PanelClosed();
+            }
+
             if (visible)
             {
                 if (settingsPanelMotion != null)

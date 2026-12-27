@@ -27,6 +27,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private const BindingFlags Any =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
+        private static readonly string[] LogoCues = { "logoPartClips", "logoLetterClips" };
         private static readonly Type ReceiptType =
             Type.GetType("GravityPuzzle.Gameplay.Meta.LevelRewardReceipt, Assembly-CSharp", true);
         private static readonly Type StreakType =
@@ -107,6 +108,47 @@ namespace GravityPuzzle.Tests.PlayMode
                 Tap();
                 yield return new WaitForSecondsRealtime(LongestBurstSeconds);
                 Assert.That(source.isPlaying, Is.False, "Bursts went on after the celebration was skipped.");
+            }
+            finally
+            {
+                CallSound("Release", source);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LogoPops_AreHeardBeforeTheFireworks(
+            [ValueSource(nameof(LogoCues))] string clipsField)
+        {
+            AudioSource source = ListenOnlyTo(clipsField);
+            try
+            {
+                ShowCelebration(true);
+                Open(streakBefore: 0, streakAfter: 1, offersDouble: false);
+                Assert.That(source.isPlaying, Is.False, "The cue came before its pop.");
+
+                float deadline = Time.realtimeSinceStartup + Config<float>("fireworksDelay");
+                while (!source.isPlaying && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(source.isPlaying, Is.True, "The logo pops in silently.");
+            }
+            finally
+            {
+                CallSound("Release", source);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DoubledCoins_AreHeard()
+        {
+            AudioSource source = ListenOnlyTo("coinsDoubledClips");
+            try
+            {
+                Open(streakBefore: 0, streakAfter: 1, offersDouble: true);
+                yield return null;
+                Assert.That(source.isPlaying, Is.False);
+
+                flow.GetType().GetMethod("ShowDoubledCoins").Invoke(flow, new object[] { 80 });
+                Assert.That(source.isPlaying, Is.True);
             }
             finally
             {

@@ -1039,6 +1039,7 @@ namespace GravityPuzzle
                     retryConfirmationMotion.Open();
                 else
                     retryConfirmationPanel.SetActive(true);
+                SoundFeedbackRuntime.PanelOpened();
                 PauseTimerForRetryConfirmation();
             }
         }
@@ -1047,6 +1048,7 @@ namespace GravityPuzzle
         {
             ResumeTimerForRetryConfirmation();
             ClosePanel(retryConfirmationPanel, retryConfirmationMotion);
+            SoundFeedbackRuntime.PanelClosed();
         }
 
         // Hook this up to your "Retry" button's OnClick event in the inspector

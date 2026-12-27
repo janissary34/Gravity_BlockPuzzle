@@ -1558,6 +1558,10 @@ namespace GravityPuzzle
         {
             _freezeCleanupSequence?.Kill();
 
+            // A freeze cut off by the end of the level leaves the sound to the result.
+            if (PrototypeBoard.Active != null && PrototypeBoard.Active.IsLevelRunning)
+                SoundFeedbackRuntime.FreezeTimerEnded();
+
             // Stop snow emitters; existing particles finish their lifetime
             StopNewAmbientSnow(false);
 

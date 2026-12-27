@@ -582,6 +582,7 @@ namespace GravityPuzzle
             hammerTransform.rotation = Quaternion.Euler(0f, facingYAngle, 0f);
             SetHammerSortingOrder(hammer);
 
+            SoundFeedbackRuntime.HammerEntrance();
             Sequence swing = DOTween.Sequence()
                 .SetLink(hammer, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
@@ -597,6 +598,7 @@ namespace GravityPuzzle
             swing.Join(hammerTransform.DORotate(new Vector3(0f, facingYAngle, windUpAngle), tweenConfig.HammerApproachDuration)
                 .SetEase(tweenConfig.HammerApproachEase));
             swing.AppendInterval(tweenConfig.HammerWindUpDelay);
+            swing.AppendCallback(SoundFeedbackRuntime.HammerSwing);
             swing.Append(hammerTransform.DORotate(new Vector3(0f, facingYAngle, impactAngle), tweenConfig.HammerStrikeDuration)
                 .SetEase(tweenConfig.HammerStrikeEase));
             swing.AppendCallback(() => ApplyHammerImpact(piece, gameplayImpactPosition));

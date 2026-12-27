@@ -1,5 +1,6 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using GravityPuzzle.Presentation.VFX;
 using UnityEngine;
 
@@ -201,6 +202,7 @@ namespace GravityPuzzle.Presentation.Views
                 .OnComplete(onArrived)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
+            SoundFeedbackRuntime.UnlockFlight();
             return true;
         }
 

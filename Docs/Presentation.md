@@ -225,7 +225,7 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `WinFirework.prefab`, run on unscaled time, use the hierarchy scale and are part of the panel warm-up.
   Each one plays `SoundFeedbackRuntime.FireworkBurst` in the callback that starts it, so a skip silences the
   fireworks not yet fired. Every `FireworkBurstClips` entry is one burst that starts at once and is no
-  longer than the sparks (`SoundTimingTests`).
+  longer than the sparks (`SoundTimingTests`). `LogoPartPopped` and `LogoLetterPopped` mark the pops before them.
   `UiFlowConfig.ShowCelebration` off opens the rewards directly.
 - **Win Flow reward screen**: `WinFlow.prefab` replaces the panel above while `UiFlowConfig.UseNewWinFlow` is
   on and uses the same confetti, fanfare, warm-up and coin flight. All timings are in `UiFlowConfig`. The

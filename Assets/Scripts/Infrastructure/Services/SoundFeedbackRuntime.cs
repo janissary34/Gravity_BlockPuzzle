@@ -68,7 +68,6 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastScissorCutFrame = -1;
         private static int lastLevelFailFrame = -1;
         private static int lastLevelWinFrame = -1;
-        private static int lastFireworkBurstFrame = -1;
         private static int lastFeatureUnlockFrame = -1;
         private static int lastLevelEntranceFrame = -1;
         // Float error must not add a cue that would start as the last piece lands.
@@ -130,6 +129,24 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence levelFails = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence featureUnlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelEntrances = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence hammerEntranceCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence hammerSwingCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence unlockFlightCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence difficultyTagCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence timeAddedCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence freezeTimerEndCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence logoPartCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence logoLetterCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence confettiCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence coinsDoubledCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence unlimitedLivesCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence livesRefilledCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence playButtonChargeCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence playButtonSparksCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence panelOpenCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence panelCloseCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence coverCloseCue = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence coverOpenCue = new ShuffledClipSequence();
 
         public static event Action<bool> SoundEnabledChanged;
         public static event Action<bool> MusicEnabledChanged;
@@ -294,7 +311,6 @@ namespace GravityPuzzle.Infrastructure.Services
             lastScissorCutFrame = -1;
             lastLevelFailFrame = -1;
             lastLevelWinFrame = -1;
-            lastFireworkBurstFrame = -1;
             lastFeatureUnlockFrame = -1;
             lastLevelEntranceFrame = -1;
             lastBombShredFrame = -1;
@@ -344,6 +360,24 @@ namespace GravityPuzzle.Infrastructure.Services
             levelFails.Reset(config != null ? config.LevelFailClips : null);
             featureUnlocks.Reset(config != null ? config.FeatureUnlockClips : null);
             levelEntrances.Reset(config != null ? config.LevelEntranceClips : null);
+            hammerEntranceCue.Reset(config != null ? config.HammerEntranceClips : null);
+            hammerSwingCue.Reset(config != null ? config.HammerSwingClips : null);
+            unlockFlightCue.Reset(config != null ? config.UnlockFlightClips : null);
+            difficultyTagCue.Reset(config != null ? config.DifficultyTagClips : null);
+            timeAddedCue.Reset(config != null ? config.TimeAddedClips : null);
+            freezeTimerEndCue.Reset(config != null ? config.FreezeTimerEndClips : null);
+            logoPartCue.Reset(config != null ? config.LogoPartClips : null);
+            logoLetterCue.Reset(config != null ? config.LogoLetterClips : null);
+            confettiCue.Reset(config != null ? config.ConfettiClips : null);
+            coinsDoubledCue.Reset(config != null ? config.CoinsDoubledClips : null);
+            unlimitedLivesCue.Reset(config != null ? config.UnlimitedLivesClips : null);
+            livesRefilledCue.Reset(config != null ? config.LivesRefilledClips : null);
+            playButtonChargeCue.Reset(config != null ? config.PlayButtonChargeClips : null);
+            playButtonSparksCue.Reset(config != null ? config.PlayButtonSparksClips : null);
+            panelOpenCue.Reset(config != null ? config.PanelOpenClips : null);
+            panelCloseCue.Reset(config != null ? config.PanelCloseClips : null);
+            coverCloseCue.Reset(config != null ? config.CoverCloseClips : null);
+            coverOpenCue.Reset(config != null ? config.CoverOpenClips : null);
 
             if (clockTickingSource != null)
             {
@@ -952,15 +986,115 @@ namespace GravityPuzzle.Infrastructure.Services
         /// <summary>Plays with each firework of the win celebration; several in one frame play once.</summary>
         public static void FireworkBurst()
         {
-            if (config == null)
-                return;
+            if (config != null) PlayOncePerFrame(fireworkBursts, config.FireworkBurstVolume);
+        }
 
-            int frame = Time.frameCount;
-            if (frame == lastFireworkBurstFrame)
-                return;
+        /// <summary>Plays when the Hammer flies onto the board.</summary>
+        public static void HammerEntrance()
+        {
+            if (config != null) PlayOncePerFrame(hammerEntranceCue, config.HammerEntranceVolume);
+        }
 
-            lastFireworkBurstFrame = frame;
-            Play(fireworkBursts.Next(), config.FireworkBurstVolume);
+        /// <summary>Plays when the Hammer strikes down, just before its hit cue.</summary>
+        public static void HammerSwing()
+        {
+            if (config != null) PlayOncePerFrame(hammerSwingCue, config.HammerSwingVolume);
+        }
+
+        /// <summary>Plays when a Key or Scissor leaves for its Lock or Rope.</summary>
+        public static void UnlockFlight()
+        {
+            if (config != null) PlayOncePerFrame(unlockFlightCue, config.UnlockFlightVolume);
+        }
+
+        /// <summary>Plays when the tag of a hard level pops in.</summary>
+        public static void DifficultyTagPopped()
+        {
+            if (config != null) PlayOncePerFrame(difficultyTagCue, config.DifficultyTagVolume);
+        }
+
+        /// <summary>Plays when bought time reaches the level timer.</summary>
+        public static void TimeAdded()
+        {
+            if (config != null) PlayOncePerFrame(timeAddedCue, config.TimeAddedVolume);
+        }
+
+        /// <summary>Plays when the Freeze Timer runs out and its frost melts.</summary>
+        public static void FreezeTimerEnded()
+        {
+            if (config != null) PlayOncePerFrame(freezeTimerEndCue, config.FreezeTimerEndVolume);
+        }
+
+        /// <summary>Plays when the medallion or the second word of the win logo pops in.</summary>
+        public static void LogoPartPopped()
+        {
+            if (config != null) PlayOncePerFrame(logoPartCue, config.LogoPartVolume);
+        }
+
+        /// <summary>Plays with each letter of the first word of the win logo.</summary>
+        public static void LogoLetterPopped()
+        {
+            if (config != null) PlayOncePerFrame(logoLetterCue, config.LogoLetterVolume);
+        }
+
+        /// <summary>Plays when the confetti of the reward screen starts.</summary>
+        public static void ConfettiBurst()
+        {
+            if (config != null) PlayOncePerFrame(confettiCue, config.ConfettiVolume);
+        }
+
+        /// <summary>Plays when an ad doubles the coins of a win.</summary>
+        public static void CoinsDoubled()
+        {
+            if (config != null) PlayOncePerFrame(coinsDoubledCue, config.CoinsDoubledVolume);
+        }
+
+        /// <summary>Plays when the win streak gives unlimited lives.</summary>
+        public static void UnlimitedLivesEarned()
+        {
+            if (config != null) PlayOncePerFrame(unlimitedLivesCue, config.UnlimitedLivesVolume);
+        }
+
+        /// <summary>Plays when the player gets lives for coins or an ad.</summary>
+        public static void LivesRefilled()
+        {
+            if (config != null) PlayOncePerFrame(livesRefilledCue, config.LivesRefilledVolume);
+        }
+
+        /// <summary>Plays while the Home play button charges up to the next level.</summary>
+        public static void PlayButtonCharged()
+        {
+            if (config != null) PlayOncePerFrame(playButtonChargeCue, config.PlayButtonChargeVolume);
+        }
+
+        /// <summary>Plays when the charged Home play button throws its sparks.</summary>
+        public static void PlayButtonSparked()
+        {
+            if (config != null) PlayOncePerFrame(playButtonSparksCue, config.PlayButtonSparksVolume);
+        }
+
+        /// <summary>Plays when a panel without a cue of its own opens.</summary>
+        public static void PanelOpened()
+        {
+            if (config != null) PlayOncePerFrame(panelOpenCue, config.PanelOpenVolume);
+        }
+
+        /// <summary>Plays when a panel without a cue of its own closes.</summary>
+        public static void PanelClosed()
+        {
+            if (config != null) PlayOncePerFrame(panelCloseCue, config.PanelCloseVolume);
+        }
+
+        /// <summary>Plays when the loading cover closes over the scene that is left.</summary>
+        public static void CoverClosing()
+        {
+            if (config != null) PlayOncePerFrame(coverCloseCue, config.CoverCloseVolume);
+        }
+
+        /// <summary>Plays when the loading cover opens on the new scene.</summary>
+        public static void CoverOpening()
+        {
+            if (config != null) PlayOncePerFrame(coverOpenCue, config.CoverOpenVolume);
         }
 
         /// <summary>Plays once when the level fail popup is revealed and briefly ducks background music.</summary>
@@ -1652,6 +1786,13 @@ namespace GravityPuzzle.Infrastructure.Services
             return peak * Mathf.Pow(startScale, 1f - Mathf.Clamp01(maxUrgency)) * SoundVolume;
         }
 
+        /// <summary>Several requests for the same cue in one frame play once.</summary>
+        private static void PlayOncePerFrame(ShuffledClipSequence cue, float volume)
+        {
+            if (cue.TryClaimFrame(Time.frameCount))
+                Play(cue.Next(), volume);
+        }
+
         private static void Play(AudioClip clip, float volume)
         {
             Play(source, clip, volume);
@@ -1682,6 +1823,7 @@ namespace GravityPuzzle.Infrastructure.Services
             private int[] order = new int[0];
             private int cursor;
             private int lastIndex = -1;
+            private int claimedFrame = -1;
 
             public void Reset(AudioClip[] value)
             {
@@ -1691,6 +1833,17 @@ namespace GravityPuzzle.Infrastructure.Services
                     order = new int[count];
                 cursor = count;
                 lastIndex = -1;
+                claimedFrame = -1;
+            }
+
+            /// <summary>False when this frame was already claimed.</summary>
+            public bool TryClaimFrame(int frame)
+            {
+                if (claimedFrame == frame)
+                    return false;
+
+                claimedFrame = frame;
+                return true;
             }
 
             public AudioClip Next()

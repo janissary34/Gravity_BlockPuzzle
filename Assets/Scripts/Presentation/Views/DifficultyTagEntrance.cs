@@ -1,5 +1,6 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,6 +36,7 @@ namespace GravityPuzzle.Presentation.Views
                 .SetLink(root, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true)
                 .AppendInterval(config.DifficultyTagDelay)
+                .AppendCallback(SoundFeedbackRuntime.DifficultyTagPopped)
                 .Append(root.transform
                     .DOScale(restingScale, config.DifficultyTagPopDuration)
                     .SetEase(config.DifficultyTagPopEase));

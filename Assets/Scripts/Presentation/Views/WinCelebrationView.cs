@@ -42,13 +42,17 @@ namespace GravityPuzzle.Presentation.Views
 
             sequence?.Kill();
             sequence = DOTween.Sequence().SetUpdate(true).SetLink(gameObject, LinkBehaviour.KillOnDisable);
+            sequence.InsertCallback(config.MedallionDelay, SoundFeedbackRuntime.LogoPartPopped);
             Pop(medallion, config.MedallionDelay, config.MedallionPopDuration, config.MedallionOvershoot);
             for (int index = 0; index < logoLetters.Length; index++)
             {
-                Pop(logoLetters[index], config.LogoLetterDelay + index * config.LogoLetterStagger,
+                float delay = config.LogoLetterDelay + index * config.LogoLetterStagger;
+                sequence.InsertCallback(delay, SoundFeedbackRuntime.LogoLetterPopped);
+                Pop(logoLetters[index], delay,
                     config.LogoLetterPopDuration, config.LogoLetterOvershoot);
             }
 
+            sequence.InsertCallback(config.LogoWordDelay, SoundFeedbackRuntime.LogoPartPopped);
             Pop(logoWord, config.LogoWordDelay, config.LogoWordPopDuration, config.LogoWordOvershoot);
             sequence.InsertCallback(config.LogoWordDelay + config.LogoWordPopDuration, ShowFinishedLogo);
             for (int index = 0; index < fireworks.Length; index++)

@@ -4354,6 +4354,7 @@ namespace GravityPuzzle
                 return;
 
             winVfx.SetActive(true);
+            SoundFeedbackRuntime.ConfettiBurst();
             if (winVfxParticleSystems == null)
                 return;
 

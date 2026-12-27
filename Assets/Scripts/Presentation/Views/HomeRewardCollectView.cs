@@ -163,6 +163,7 @@ namespace GravityPuzzle.Presentation.Views
             if (streakBar.EarnsLives(streak))
             {
                 float reached = config.StreakStepDuration * streakBar.StepsToLives(streak);
+                sequence.InsertCallback(reached, SoundFeedbackRuntime.UnlimitedLivesEarned);
                 Punch(streakBar.LivesMarker, reached, config.StreakRewardPunchScale);
                 Punch(livesPill, reached, config.LivesPillPunchScale);
             }
@@ -175,11 +176,13 @@ namespace GravityPuzzle.Presentation.Views
             float reveal = white + config.ButtonWhiteHold;
             buttonFlash.gameObject.SetActive(true);
             SetAlpha(buttonFlash, 0f);
+            sequence.InsertCallback(config.ButtonDelay, SoundFeedbackRuntime.PlayButtonCharged);
             sequence.Insert(config.ButtonDelay,
                 playSlot.DOScale(config.ButtonChargeScale, config.ButtonChargeDuration).SetEase(Ease.OutQuad));
             sequence.Insert(config.ButtonDelay,
                 buttonFlash.DOFade(config.ButtonGlowAlpha, config.ButtonChargeDuration).SetEase(Ease.OutQuad));
             sequence.Insert(charged, buttonFlash.DOFade(1f, config.ButtonWhiteDuration).SetEase(Ease.InQuad));
+            sequence.InsertCallback(white, SoundFeedbackRuntime.PlayButtonSparked);
             sequence.Insert(white, buttonSparks.CreateBurst(config.ButtonSparkDuration));
             sequence.InsertCallback(reveal, ShowNextLevel);
             sequence.Insert(reveal, buttonFlash.DOFade(0f, config.ButtonRevealDuration).SetEase(Ease.OutQuad));

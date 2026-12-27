@@ -381,6 +381,7 @@ namespace GravityPuzzle.Presentation.Views
                 .OnComplete(flight.Completed)
                 .SetLink(owner.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
+            SoundFeedbackRuntime.UnlockFlight();
             return true;
         }
 

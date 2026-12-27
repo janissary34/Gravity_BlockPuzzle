@@ -1,5 +1,6 @@
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using TMPro;
 using UnityEngine;
 
@@ -62,6 +63,7 @@ namespace GravityPuzzle.Presentation.Views
                 .Insert(config.AddedTimeDelay, labelRect
                     .DOAnchorPos(labelRestingPosition, flight).SetEase(Ease.InBack))
                 .Insert(rollStart - flight * .2f, label.DOFade(0f, flight * .2f))
+                .InsertCallback(rollStart, SoundFeedbackRuntime.TimeAdded)
                 .Insert(rollStart, DOVirtual
                     .Float(seconds, 0f, roll, value => SecondsNotShown = value).SetEase(Ease.OutCubic))
                 .Insert(rollStart, timerText.rectTransform

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -168,6 +169,9 @@ namespace GravityPuzzle.Presentation.Views
                 rootCanvas.sortingOrder = 999;
             }
 
+            if (fadeIn)
+                SoundFeedbackRuntime.CoverClosing();
+
             if (fadeCanvasGroup != null)
             {
                 fadeCanvasGroup.blocksRaycasts = true;
@@ -242,6 +246,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private IEnumerator OpenCover()
         {
+            SoundFeedbackRuntime.CoverOpening();
             if (fadeCanvasGroup != null)
             {
                 if (irisMaterial != null)

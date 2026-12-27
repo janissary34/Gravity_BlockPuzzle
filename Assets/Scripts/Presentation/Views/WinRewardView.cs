@@ -94,6 +94,7 @@ namespace GravityPuzzle.Presentation.Views
         public void ShowDoubledCoins(int coinReward)
         {
             coinAmountText.SetText("{0}", coinReward);
+            SoundFeedbackRuntime.CoinsDoubled();
         }
 
         /// <summary>Lets the player choose; Claim stands alone in the centre without the x2 offer.</summary>
@@ -137,6 +138,8 @@ namespace GravityPuzzle.Presentation.Views
             Pop(doubleSlot, config.ButtonsDelay, config.ContentPopDuration, config);
             entrance.Insert(config.StreakFillDelay,
                 streakBar.CreateFill(receipt.Streak.Before, receipt.Streak.After, config.StreakFillDuration));
+            if (receipt.Streak.After > receipt.Streak.Before)
+                entrance.InsertCallback(config.StreakFillDelay, SoundFeedbackRuntime.ProgressBarFilled);
             if (receipt.Streak.IsRewardEarned)
             {
                 entrance.Insert(config.StreakFillDelay + config.StreakFillDuration,
@@ -155,6 +158,7 @@ namespace GravityPuzzle.Presentation.Views
             float reached = config.StreakFillDelay + config.StreakFillDuration * streakBar.StepsToLives(streak);
             entrance.Insert(reached, streakBar.LivesMarker.DOPunchScale(
                 Vector3.one * config.StreakRewardPunchScale, config.StreakRewardPunchDuration, 2));
+            entrance.InsertCallback(reached, SoundFeedbackRuntime.UnlimitedLivesEarned);
             entrance.InsertCallback(reached, () => streakHintText.SetText(LivesHint, streakBar.LivesMinutes));
             entrance.Insert(reached, streakHintText.rectTransform.DOPunchScale(
                 Vector3.one * config.LivesHintPunchScale, config.StreakRewardPunchDuration, 2));
