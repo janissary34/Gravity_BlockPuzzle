@@ -148,7 +148,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5c31dfcfb237543e0a5ae50a83a36836, type: 3}
   buildBlockVolume: 0.7
   buildBlockNotes: 00000000020000000400000007000000090000000c0000000e000000100000001300000015000000
-  buildBlocksPerNote: 3
+  buildBlocksPerNote: 5
   buildLoopNotes: 4
   buildBlockMinInterval: 0.055
   structureFinishedClips:

@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d901e444e91b463b92611c3eb25cdec, type: 3}
   m_Name: BuildScreenConfig
   m_EditorClassIdentifier: 
-  startRate: 6
-  fullRate: 30
-  secondsToFullRate: 5
-  flightDuration: 0.36
+  startRate: 12
+  fullRate: 75
+  secondsToFullRate: 4
+  flightDuration: 0.3
   flightRise: 260
   flightSpread: 190
   flightSpin: 260

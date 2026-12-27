@@ -149,26 +149,39 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void Plan_BuildsFromTheGroundUp_BackAndForth_AndSkipsEmptyPixels()
+        public void Plan_WideWall_RisesSectionBySection()
         {
-            var solid = new Color32(255, 0, 0, 255);
-            var empty = new Color32(0, 0, 0, 0);
-            BuildPlan plan = BuildPlan.FromPixels("Test", 5, 3, new[]
-            {
-                solid, solid, solid,
-                empty, empty, empty,
-                solid, empty, solid
-            });
+            var pixels = new Color32[15 * 6];
+            for (int index = 0; index < pixels.Length; index++)
+                pixels[index] = Red;
+            IReadOnlyList<BuildBlock> blocks = BuildPlan.FromPixels("Wall", 5, 15, pixels).Blocks;
 
-            var places = new List<Vector2Int>();
+            Assert.That(blocks.Count, Is.EqualTo(pixels.Length));
+            AssertColumns(blocks, 0, 0, 4);
+            AssertColumns(blocks, 30, 10, 14);
+            AssertColumns(blocks, 60, 5, 9);
+            Assert.That(blocks[5].Y, Is.EqualTo(1));
+            Assert.That(blocks[5].X, Is.EqualTo(4), "The next block must be beside the last one.");
+        }
+
+        [Test]
+        public void Plan_FinishesOnePartBeforeTheNext_AndKeepsDetailsWithTheirPart()
+        {
+            // A wall with a blue door and its yellow knob, then a red roof, and a cloud beside it.
+            BuildPlan plan = Draw(
+                "RRR.....",
+                "RRR.....",
+                "WWWWW..C",
+                "WBBBW.CC",
+                "WBBBW.CC",
+                "WBYBW...",
+                "WBBBW...");
+
+            string order = string.Empty;
             foreach (BuildBlock block in plan.Blocks)
-                places.Add(new Vector2Int(block.X, block.Y));
-            Assert.That(places, Is.EqualTo(new[]
-            {
-                new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0),
-                new Vector2Int(2, 2), new Vector2Int(0, 2)
-            }));
-            Assert.That(plan.Height, Is.EqualTo(3));
+                order += Letter(block.Color);
+            // The cloud is lower than the roof, but nothing holds it.
+            Assert.That(order, Is.EqualTo("WWWWWWWWWWWWW" + "BBBBYBBBBBBB" + "RRRRRR" + "CCCCC"));
         }
 
         [Test]
@@ -212,10 +225,53 @@ namespace GravityPuzzle.Tests.Editor
             for (int index = 0; index < shipped.Count; index++)
             {
                 BuildPlan plan = shipped.CreatePlan(index);
+                var places = new HashSet<Vector2Int>();
+                foreach (BuildBlock block in plan.Blocks)
+                    Assert.That(places.Add(new Vector2Int(block.X, block.Y)), Is.True, $"{plan.Name} has a block twice.");
                 Assert.That(plan.Name, Is.Not.Empty);
                 Assert.That(plan.Blocks.Count, Is.GreaterThan(20), plan.Name);
                 Assert.That(plan.CoinReward, Is.GreaterThan(0), plan.Name);
             }
+        }
+
+        private static readonly Color32 Red = new Color32(230, 40, 40, 255);
+
+        private static readonly Dictionary<char, Color32> Paints = new Dictionary<char, Color32>
+        {
+            ['.'] = new Color32(0, 0, 0, 0),
+            ['R'] = Red,
+            ['W'] = new Color32(200, 200, 200, 255),
+            ['B'] = new Color32(0, 0, 255, 255),
+            ['Y'] = new Color32(255, 255, 0, 255),
+            ['C'] = new Color32(255, 255, 255, 255)
+        };
+
+        /// <param name="rows">From the top down, one letter for each block.</param>
+        private static BuildPlan Draw(params string[] rows)
+        {
+            int width = rows[0].Length;
+            var pixels = new Color32[width * rows.Length];
+            for (int index = 0; index < pixels.Length; index++)
+                pixels[index] = Paints[rows[rows.Length - 1 - index / width][index % width]];
+            return BuildPlan.FromPixels("Test", 5, width, pixels);
+        }
+
+        private static char Letter(Color32 color)
+        {
+            foreach (KeyValuePair<char, Color32> paint in Paints)
+            {
+                if (paint.Value.Equals(color))
+                    return paint.Key;
+            }
+
+            return '?';
+        }
+
+        /// <summary>The 30 blocks from this one on must fill exactly these columns.</summary>
+        private static void AssertColumns(IReadOnlyList<BuildBlock> blocks, int first, int left, int right)
+        {
+            for (int index = first; index < first + 30; index++)
+                Assert.That(blocks[index].X, Is.InRange(left, right), $"Block {index}");
         }
 
         private PlayerBuildService CreateService()

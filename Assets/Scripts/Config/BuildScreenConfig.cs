@@ -9,13 +9,13 @@ namespace GravityPuzzle.Config
     {
         [Header("Pace While Held")]
         [Tooltip("Blocks per second when the hold begins.")]
-        [Min(.1f)] [SerializeField] private float startRate = 6f;
+        [Min(.1f)] [SerializeField] private float startRate = 12f;
         [Tooltip("Blocks per second once the hold is at full speed.")]
-        [Min(.1f)] [SerializeField] private float fullRate = 30f;
-        [Min(0f)] [SerializeField] private float secondsToFullRate = 5f;
+        [Min(.1f)] [SerializeField] private float fullRate = 75f;
+        [Min(0f)] [SerializeField] private float secondsToFullRate = 4f;
 
         [Header("Block Flight")]
-        [Min(.01f)] [SerializeField] private float flightDuration = .36f;
+        [Min(.01f)] [SerializeField] private float flightDuration = .3f;
         [Tooltip("How far the way bends up, in canvas units.")]
         [SerializeField] private float flightRise = 260f;
         [Tooltip("How far the way bends to either side, in canvas units.")]

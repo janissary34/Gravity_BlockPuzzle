@@ -38,8 +38,7 @@ namespace GravityPuzzle.Gameplay.Meta
         }
 
         /// <summary>
-        /// Every visible pixel is one block. Rows are built from the ground up and each row
-        /// starts where the one below it ended, so the next block is always next to the last one.
+        /// Every visible pixel is one block; <see cref="BuildOrder"/> decides which one comes next.
         /// </summary>
         /// <param name="pixels">Rows from the bottom up, each from left to right.</param>
         public static BuildPlan FromPixels(string name, int coinReward, int width, Color32[] pixels)
@@ -49,25 +48,11 @@ namespace GravityPuzzle.Gameplay.Meta
             if (width <= 0 || pixels.Length == 0 || pixels.Length % width != 0)
                 throw new ArgumentException($"{pixels.Length} pixels do not fill rows of {width}.", nameof(width));
 
-            int height = pixels.Length / width;
             var blocks = new List<BuildBlock>(pixels.Length);
-            bool toTheRight = true;
-            for (int y = 0; y < height; y++)
-            {
-                int before = blocks.Count;
-                for (int step = 0; step < width; step++)
-                {
-                    int x = toTheRight ? step : width - 1 - step;
-                    Color32 color = pixels[y * width + x];
-                    if (color.a > 0)
-                        blocks.Add(new BuildBlock(x, y, color));
-                }
+            foreach (int cell in BuildOrder.Resolve(width, pixels))
+                blocks.Add(new BuildBlock(cell % width, cell / width, pixels[cell]));
 
-                if (blocks.Count > before)
-                    toTheRight = !toTheRight;
-            }
-
-            return new BuildPlan(name, coinReward, width, height, blocks);
+            return new BuildPlan(name, coinReward, width, pixels.Length / width, blocks);
         }
     }
 }

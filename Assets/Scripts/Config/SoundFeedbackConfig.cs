@@ -172,7 +172,7 @@ namespace GravityPuzzle.Config
         [Tooltip("The melody of one hold, in semitones above the clip. After the last note it keeps walking over the top ones.")]
         [SerializeField] private int[] buildBlockNotes = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21 };
         [Tooltip("Blocks that share one note.")]
-        [Min(1)] [SerializeField] private int buildBlocksPerNote = 3;
+        [Min(1)] [SerializeField] private int buildBlocksPerNote = 5;
         [Tooltip("Notes at the end of the melody that keep repeating.")]
         [Min(1)] [SerializeField] private int buildLoopNotes = 4;
         [Tooltip("Minimum real-time interval between two block sounds.")]
