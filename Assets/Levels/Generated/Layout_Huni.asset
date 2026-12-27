@@ -219,7 +219,7 @@ MonoBehaviour:
     origin: {x: 4, y: 36}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 5
+    frozenMoveCount: 10
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -338,7 +338,7 @@ MonoBehaviour:
     origin: {x: 24, y: 36}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 5
+    frozenMoveCount: 10
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1043,7 +1043,7 @@ MonoBehaviour:
     origin: {x: 8, y: 8}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 7
+    frozenMoveCount: 8
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1194,7 +1194,7 @@ MonoBehaviour:
     origin: {x: 24, y: 8}
     quarterTurns: 0
     specialBlockType: 1
-    frozenMoveCount: 7
+    frozenMoveCount: 8
     iceCounterFontSize: 36
     iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
     iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
