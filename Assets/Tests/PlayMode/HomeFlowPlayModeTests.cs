@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Events;
@@ -25,6 +26,8 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string MetaKey = "GravityPuzzle.Meta.State.v1";
         private const string BuildKey = "GravityPuzzle.Build.State.v1";
         private const string LivesKey = "GravityPuzzle.Lives.State.v1";
+        private const string PreviewPathKey = "GravityPuzzle.PreviewLevelPath";
+        private const string PreviewedLevelPath = "Assets/Levels/Campaign/Level8.asset";
         private const int CarBlocks = 77;
         private const int LevelNumber = 18;
         private const float TimeoutSeconds = 30f;
@@ -46,6 +49,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private object changedConfig;
         private FieldInfo changedField;
         private object changedValue;
+        private bool offeredLives;
 
         [SetUp]
         public void SetUp()
@@ -312,7 +316,37 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return WaitForScene("Home");
             yield return null;
 
+            Assert.That(offeredLives, Is.True);
             Assert.That(Text(FindInScenes(HomeType), "playButtonText"), Is.EqualTo("Level 19"));
+        }
+
+        [UnityTest]
+        public IEnumerator WonEditorPreview_GoesHome_AndPlaysOn_WithoutLives_OrSavingTheLevel()
+        {
+            PlayerPrefs.SetString(LivesKey, "{\"missingLives\":5,\"refillStartedAt\":" +
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds() + "}");
+            // What the level editor's play button leaves behind; the first scene takes it.
+            EditorPrefs.SetString(PreviewPathKey, PreviewedLevelPath);
+            yield return LeaveAWonLevel(showHome: true);
+            Assert.That(offeredLives, Is.False, "The previewed level itself cost lives.");
+            int nextLevel = CurrentLevelNumber();
+            Assert.That(nextLevel, Is.Not.EqualTo(LevelNumber + 1), "The saved level opened, not the previewed one.");
+            yield return WaitForScene("Home");
+            yield return null;
+            Component home = FindInScenes(HomeType);
+            Assert.That(Text(home, "playButtonText"), Is.EqualTo("Level " + nextLevel));
+
+            float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
+            while (FlowState() != "Idle")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Home never took input.");
+                yield return null;
+            }
+
+            Press(Field<Component>(home, "playButton"));
+            yield return WaitForScene("Scene1");
+            Assert.That(CurrentLevelNumber(), Is.EqualTo(nextLevel));
+            Assert.That(PlayerPrefs.GetInt(LevelIndexKey), Is.EqualTo(LevelNumber - 1), "The preview changed the saved level.");
         }
 
         [UnityTest]
@@ -388,6 +422,7 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return Load(Scene1Path);
             yield return null;
             object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            offeredLives = Field<object>(board, "playerLives") != null;
             Component flow = Field<Component>(board, "winFlow");
             Change(Field<object>(flow, "config"), "showHome", showHome);
             BoardType.GetMethod("LoadNextLevelAfterWinPanel", Any).Invoke(board, null);

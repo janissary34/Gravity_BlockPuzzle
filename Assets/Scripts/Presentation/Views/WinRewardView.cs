@@ -75,7 +75,7 @@ namespace GravityPuzzle.Presentation.Views
             doubleButton.onClick.RemoveListener(HandleDoublePressed);
         }
 
-        public void Show(in LevelRewardReceipt receipt, bool offersDouble, UiFlowConfig config)
+        public void Show(in LevelRewardReceipt receipt, bool offersDouble, bool offersLives, UiFlowConfig config)
         {
             CacheLayout();
             levelText.SetText("Level {0} Completed", receipt.LevelNumber);
@@ -83,7 +83,7 @@ namespace GravityPuzzle.Presentation.Views
             blockAmountText.SetText("{0}", receipt.BlockCount);
             piggyBankAmountText.SetText("{0}", receipt.PiggyBankBefore);
             streakBar.SetFilledSteps(receipt.Streak.Before);
-            streakBar.OfferLives(config.UseLives);
+            streakBar.OfferLives(offersLives);
             streakHintText.SetText(StreakHint);
             streakHintText.rectTransform.localScale = Vector3.one;
 

@@ -129,7 +129,7 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return new WaitForSecondsRealtime(EntranceSeconds);
             Assert.That(Text("streakHintText"), Does.Contain("First Try"));
 
-            rewardView.GetType().GetMethod("Show").Invoke(rewardView, new[] { Receipt(2, 3), false, FlowConfig() });
+            rewardView.GetType().GetMethod("Show").Invoke(rewardView, new[] { Receipt(2, 3), false, true, FlowConfig() });
             yield return new WaitForSecondsRealtime(EntranceSeconds);
             Assert.That(Text("streakHintText"), Is.EqualTo("Unlimited Lives for 15 min!"));
         }
@@ -165,7 +165,7 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private void Open(int streakBefore, int streakAfter, bool offersDouble)
         {
-            flow.GetType().GetMethod("Open").Invoke(flow, new[] { Receipt(streakBefore, streakAfter), offersDouble });
+            flow.GetType().GetMethod("Open").Invoke(flow, new[] { Receipt(streakBefore, streakAfter), offersDouble, true });
         }
 
         private static object Receipt(int streakBefore, int streakAfter)

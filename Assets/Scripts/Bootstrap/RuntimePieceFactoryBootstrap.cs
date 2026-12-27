@@ -192,6 +192,7 @@ namespace GravityPuzzle.Bootstrap
                 BoosterInventoryRuntime.Current,
                 new PlayerPrefsBoosterEconomyPersistence()));
             CampaignProgressRuntime.Configure(new PlayerPrefsCampaignProgressPersistence());
+            IRewardedAdService rewardedAds = null;
             if (metaRewardConfig == null)
             {
                 Debug.LogWarning(
@@ -200,11 +201,10 @@ namespace GravityPuzzle.Bootstrap
             }
             else if (prototypeBoard != null)
             {
-                IRewardedAdService rewardedAds = RewardedAds.Create();
+                rewardedAds = RewardedAds.Create();
                 prototypeBoard.ConfigureWinFlow(
                     new PlayerMetaService(metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence()),
                     rewardedAds);
-                ConfigureLives(rewardedAds);
             }
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             if (soundFeedbackAudioSource == null)
@@ -270,6 +270,10 @@ namespace GravityPuzzle.Bootstrap
                 Debug.LogError("[LevelSequence] RuntimePieceFactoryBootstrap could not resolve a playable level.", this);
                 return;
             }
+
+            // Not before the level is selected: only then is it known to be a preview from the editor.
+            if (rewardedAds != null)
+                ConfigureLives(rewardedAds);
 
             JointSpringPresenter springPresenter = GetComponent<JointSpringPresenter>();
             if (springPresenter != null && prototypeBoard != null)

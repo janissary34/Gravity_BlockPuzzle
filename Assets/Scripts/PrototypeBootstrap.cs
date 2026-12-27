@@ -3931,7 +3931,7 @@ namespace GravityPuzzle
             if (UsesWinFlow)
             {
                 bool offersDouble = GravityLevelRuntime.IsX2RewardActiveForCurrentLevel && rewardedAds.IsAvailable;
-                winFlow.Open(levelRewardReceipt, offersDouble);
+                winFlow.Open(levelRewardReceipt, offersDouble, offersLives: playerLives != null);
                 PlayWinFanfare();
                 return;
             }
@@ -3974,9 +3974,7 @@ namespace GravityPuzzle
         private bool UsesWinFlow =>
             playerMeta != null && rewardedAds != null && winFlow != null && winFlow.IsEnabled;
 
-        // A level previewed from the editor keeps going from level to level.
-        private bool OpensHomeAfterWin =>
-            UsesWinFlow && !GravityLevelRuntime.IsEditorLevelPreview && !string.IsNullOrEmpty(winFlow.HomeSceneName);
+        private bool OpensHomeAfterWin => UsesWinFlow && !string.IsNullOrEmpty(winFlow.HomeSceneName);
 
         private bool CollectsRewardOnHome => OpensHomeAfterWin && winFlow.CollectsRewardsOnHome;
 

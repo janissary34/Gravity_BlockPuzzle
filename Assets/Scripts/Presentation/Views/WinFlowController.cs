@@ -40,6 +40,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private LevelRewardReceipt receipt;
         private bool offersDouble;
+        private bool offersLives;
         private float celebrationStart;
         private Coroutine celebrationTimer;
 
@@ -76,7 +77,7 @@ namespace GravityPuzzle.Presentation.Views
             rewardView.DoublePressed -= HandleDoublePressed;
         }
 
-        public void Open(in LevelRewardReceipt levelReceipt, bool canDouble)
+        public void Open(in LevelRewardReceipt levelReceipt, bool canDouble, bool offersLives)
         {
             WinFlowState first = config.ShowCelebration ? WinFlowState.Celebration : WinFlowState.Reward;
             if (!state.TryTransition(first))
@@ -87,6 +88,7 @@ namespace GravityPuzzle.Presentation.Views
 
             receipt = levelReceipt;
             offersDouble = canDouble;
+            this.offersLives = offersLives;
             gameObject.SetActive(true);
             if (first == WinFlowState.Reward)
             {
@@ -125,7 +127,7 @@ namespace GravityPuzzle.Presentation.Views
         {
             celebrationView.Hide();
             rewardView.gameObject.SetActive(true);
-            rewardView.Show(receipt, offersDouble, config);
+            rewardView.Show(receipt, offersDouble, offersLives, config);
             RewardOpened?.Invoke();
         }
 

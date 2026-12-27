@@ -143,8 +143,10 @@ namespace GravityPuzzle.Bootstrap
 
         private void ConfigureLives()
         {
-            screenView.OfferLives(uiFlowConfig.UseLives);
-            if (!uiFlowConfig.UseLives)
+            // Attempts in a level previewed from the editor cost nothing, so a life is not needed either.
+            bool usesLives = uiFlowConfig.UseLives && !GravityLevelRuntime.IsEditorLevelPreview;
+            screenView.OfferLives(usesLives);
+            if (!usesLives)
                 return;
 
             lives = new PlayerLivesService(
