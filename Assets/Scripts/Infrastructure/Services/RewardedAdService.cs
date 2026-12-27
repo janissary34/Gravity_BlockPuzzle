@@ -12,6 +12,19 @@ namespace GravityPuzzle.Infrastructure.Services
         void Show(Action<bool> onClosed);
     }
 
+    /// <summary>Picks the provider for this build.</summary>
+    public static class RewardedAds
+    {
+        public static IRewardedAdService Create()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            return new SimulatedRewardedAdService();
+#else
+            return new UnavailableRewardedAdService();
+#endif
+        }
+    }
+
     /// <summary>Used in release builds until an ad SDK is connected.</summary>
     public sealed class UnavailableRewardedAdService : IRewardedAdService
     {

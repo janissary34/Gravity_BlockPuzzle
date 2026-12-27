@@ -55,6 +55,14 @@ namespace GravityPuzzle.Gameplay.Meta
             return state;
         }
 
+        /// <summary>A refill that still has lives to bring back keeps its progress.</summary>
+        public static LivesState Gain(LivesState state)
+        {
+            if (state.missingLives > 0 && --state.missingLives == 0)
+                state.refillStartedAt = 0;
+            return state;
+        }
+
         /// <summary>Adds to unlimited time that is still running.</summary>
         public static LivesState GrantUnlimited(LivesState state, long now, int seconds, int longestUnlimited)
         {

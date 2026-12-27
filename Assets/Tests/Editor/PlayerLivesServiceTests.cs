@@ -136,6 +136,22 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void EarnedLife_IsAddedAtOnce_AndNeverAboveTheMaximum()
+        {
+            service.LoseLife();
+            service.LoseLife();
+            now += 10 * Minute;
+            service.GainLife();
+            Assert.That(service.Lives, Is.EqualTo(4));
+            Assert.That(service.SecondsToNextLife, Is.EqualTo(20 * Minute));
+
+            service.GainLife();
+            service.GainLife();
+            Assert.That(service.Lives, Is.EqualTo(5));
+            Assert.That(service.SecondsToNextLife, Is.Zero);
+        }
+
+        [Test]
         public void ClockSetBack_NeitherLocksThePlayerOut_NorStretchesUnlimitedTime()
         {
             service.LoseLife();

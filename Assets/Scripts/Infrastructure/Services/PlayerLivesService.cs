@@ -33,6 +33,9 @@ namespace GravityPuzzle.Infrastructure.Services
         /// <summary>Costs nothing while lives are unlimited.</summary>
         void LoseLife();
 
+        /// <summary>One life earned outside the refill.</summary>
+        void GainLife();
+
         /// <summary>Starts the unlimited time if this win reached its step of the streak bar.</summary>
         bool TryGrantStreakReward(in WinStreakResult streak);
 
@@ -99,6 +102,13 @@ namespace GravityPuzzle.Infrastructure.Services
         {
             long now = Advance();
             state = LivesRules.Lose(state, now, config.MaxLives);
+            persistence.Save(state);
+        }
+
+        public void GainLife()
+        {
+            Advance();
+            state = LivesRules.Gain(state);
             persistence.Save(state);
         }
 

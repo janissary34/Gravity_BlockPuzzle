@@ -4006,18 +4006,20 @@ namespace GravityPuzzle
                 playerMeta.RecordRetry(GravityLevelRuntime.CurrentLevelNumber);
         }
 
+        /// <summary>Whether giving up now costs a life.</summary>
+        public bool IsLifeAtStake => playerLives != null && IsTimerStarted && !isAttemptLost && !isAttemptFree;
+
         /// <summary>
         /// The attempt is over without a win. It costs one life, once, unless it began while
         /// lives were unlimited or the player never moved a piece.
         /// </summary>
         public void RecordLostAttempt()
         {
-            if (playerLives == null || !IsTimerStarted || isAttemptLost)
+            if (!IsLifeAtStake)
                 return;
 
             isAttemptLost = true;
-            if (!isAttemptFree)
-                playerLives.LoseLife();
+            playerLives.LoseLife();
         }
 
         private void DoubleLevelRewardFromWinFlow()

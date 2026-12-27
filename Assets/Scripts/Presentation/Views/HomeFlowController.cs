@@ -9,13 +9,14 @@ namespace GravityPuzzle.Presentation.Views
         Collecting,
         Idle,
         Building,
+        OutOfLives,
         Leaving
     }
 
     /// <summary>
     /// Owns what the Home screen reacts to: nothing while the loading cover is still
     /// opening, then the rewards of the won level, then the build screen as often as the
-    /// player likes and one press of the play button. The rewards are already saved, so
+    /// player likes and one press of the play button, which needs a life. The rewards are already saved, so
     /// either press cuts their collection short.
     /// </summary>
     public sealed class HomeFlowController : IDisposable
@@ -24,6 +25,8 @@ namespace GravityPuzzle.Presentation.Views
         private readonly HomeRewardCollectView collectView;
         private readonly Action startLevel;
         private readonly Action openBuildScreen;
+        private readonly Func<bool> hasLife;
+        private readonly Action showOutOfLives;
         private readonly StateMachine<HomeFlowState> state = new StateMachine<HomeFlowState>(
             HomeFlowState.Entering,
             new[]
@@ -33,11 +36,18 @@ namespace GravityPuzzle.Presentation.Views
                 new StateTransition<HomeFlowState>(HomeFlowState.Collecting, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Building),
                 new StateTransition<HomeFlowState>(HomeFlowState.Building, HomeFlowState.Idle),
+                new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.OutOfLives),
+                new StateTransition<HomeFlowState>(HomeFlowState.OutOfLives, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Leaving)
             });
 
         public HomeFlowController(
-            HomeScreenView view, HomeRewardCollectView collectView, Action startLevel, Action openBuildScreen)
+            HomeScreenView view,
+            HomeRewardCollectView collectView,
+            Action startLevel,
+            Action openBuildScreen,
+            Func<bool> hasLife,
+            Action showOutOfLives)
         {
             this.view = view != null ? view : throw new ArgumentNullException(nameof(view));
             this.collectView = collectView != null
@@ -45,6 +55,8 @@ namespace GravityPuzzle.Presentation.Views
                 : throw new ArgumentNullException(nameof(collectView));
             this.startLevel = startLevel ?? throw new ArgumentNullException(nameof(startLevel));
             this.openBuildScreen = openBuildScreen ?? throw new ArgumentNullException(nameof(openBuildScreen));
+            this.hasLife = hasLife ?? throw new ArgumentNullException(nameof(hasLife));
+            this.showOutOfLives = showOutOfLives ?? throw new ArgumentNullException(nameof(showOutOfLives));
             view.PlayPressed += HandlePlayPressed;
             view.BuildPressed += HandleBuildPressed;
             collectView.Finished += HandleCollectFinished;
@@ -61,8 +73,8 @@ namespace GravityPuzzle.Presentation.Views
                 collectView.Play();
         }
 
-        /// <summary>The player came back from the build screen.</summary>
-        public void CompleteBuilding()
+        /// <summary>The player came back from the build screen or from the out of lives popup.</summary>
+        public void ReturnToIdle()
         {
             state.TryTransition(HomeFlowState.Idle);
         }
@@ -81,8 +93,18 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandlePlayPressed()
         {
-            if (TryBecomeIdle() && state.TryTransition(HomeFlowState.Leaving))
+            if (!TryBecomeIdle())
+                return;
+
+            if (!hasLife())
+            {
+                state.TryTransition(HomeFlowState.OutOfLives);
+                showOutOfLives();
+            }
+            else if (state.TryTransition(HomeFlowState.Leaving))
+            {
                 startLevel();
+            }
         }
 
         private void HandleBuildPressed()

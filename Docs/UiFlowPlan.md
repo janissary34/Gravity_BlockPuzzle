@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **adım 1–5 ve yapı inşası (7) uygulandı.** Teklif popup'ı (6) en sona bırakıldı. Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1–5, yapı inşası (7) ve can sistemi (8) uygulandı.** Teklif popup'ı (6) en sona bırakıldı. Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -51,6 +51,7 @@ Home (HomeFlowState)
                  └─ödül yoksa─────────────────────────────────▶ Idle
                                   Collecting ─teklif yoksa────▶ Idle
                                   Idle ──madalyon──▶ Building ──X──▶ Idle
+                                  Idle ──Oyna, can yok──▶ OutOfLives ──can geldi / X──▶ Idle
 ```
 
 Kurallar:
@@ -134,17 +135,17 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 | Kumbara | Gerçek birikir (level başına +50, sınır 3000). Kırma, satın alma gelince |
 | Level sandığı | Gerçek ilerleme çubuğu; ödülü ayrıca belirlenir |
 | Blok | Gerçek. Kazanılan levelda öğütülen blok sayısı; madalyondaki yapıya basılı tutarak yerleştirilir. 14 yapı, toplam yaklaşık 3.900 blok; biten yapı coin verir |
-| Can | Sistem yok. "5 MAX" sabit görünür, level can düşürmez |
+| Can | Gerçek. 5 can, 30 dakikada 1 can dolar; ilk hamleden sonra kaybedilen deneme 1 can götürür. Seri çubuğunun 3. adımı 15 dakika sınırsız can verir. Can bitince beklenir, 900 coin ile doldurulur veya reklamla 1 can alınır (reklam SDK gelene kadar yayın sürümünde gizli) |
 | x2 ve teklif satın alma | SDK yok. Editor'de denenir, yayın sürümünde gizli kalır |
 | Günlük hediye, reklam ödülü, etkinlik, liderlik, takımlar, mağaza | "Yakında" kilitli buton |
 
 ## 7. Geri dönüş
 
 1. **Anahtar:** `UiFlowConfig` kapatılınca eski kazanma paneli ve "sıradaki level" akışı aynen çalışır.
-   `Show Home`, `Use New Loading Look` ve `Show Build` ayrı ayrı da kapatılabilir.
+   `Show Home`, `Use New Loading Look`, `Show Build` ve `Use Lives` ayrı ayrı da kapatılabilir.
 2. **Eski dosyalar durur:** `FullscreenSuccess.prefab`, `Main_Menu.unity` ve eski yükleme görünümü silinmez.
 3. **Ayrı branch:** iş `feat/ui-flow` üzerinde, her adım ayrı commit; tek adım da geri alınabilir.
-4. **Ayrı kayıt:** yeni bilgiler `GravityPuzzle.Meta.*` ve `GravityPuzzle.Build.*` anahtarlarında tutulur; level, coin ve booster kaydı etkilenmez.
+4. **Ayrı kayıt:** yeni bilgiler `GravityPuzzle.Meta.*`, `GravityPuzzle.Build.*` ve `GravityPuzzle.Lives.*` anahtarlarında tutulur; level, coin ve booster kaydı etkilenmez.
 
 ## 8. Uygulama sırası
 
@@ -155,6 +156,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 5. Home ödül toplama animasyonu.
 6. Teklif popup'ı. **En sona bırakıldı.**
 7. Yapı inşası: bloklar, inşa ekranı, yapılar.
+8. Can sistemi: canlar, geri sayım, "canın bitti" penceresi, seriden sınırsız can.
 
 Her adım derlenir halde biter; ilgili testler ve sahnenin ekran görüntüsüyle kapanır.
 Uygulama `Architecture.md` ve `Presentation.md` dosyalarını aynı değişiklikte günceller.

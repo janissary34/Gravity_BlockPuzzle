@@ -34,7 +34,13 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("2D AudioSource of the block sounds. Their pitch rises, so nothing else may use it.")]
         [SerializeField] private AudioSource buildBlockAudioSource;
 
+        [Header("Lives")]
+        [SerializeField] private LivesConfig livesConfig;
+        [SerializeField] private LivesPillView livesPill;
+        [SerializeField] private OutOfLivesPopup outOfLivesPopup;
+
         private HomeFlowController flow;
+        private IPlayerLivesService lives;
         private IPlayerBuildService build;
         private BuildScreenController buildScreen;
 
@@ -46,7 +52,8 @@ namespace GravityPuzzle.Bootstrap
             SoundFeedbackRuntime.Configure(
                 soundFeedbackConfig, soundFeedbackAudioSource, buildBlockAudioSource: buildBlockAudioSource);
             GravityLevelRuntime.ConfigureLevelSequence(levelSequence);
-            flow = new HomeFlowController(screenView, rewardCollectView, StartLevel, OpenBuildScreen);
+            flow = new HomeFlowController(
+                screenView, rewardCollectView, StartLevel, OpenBuildScreen, HasLife, ShowOutOfLives);
         }
 
         private void Start()
@@ -60,6 +67,7 @@ namespace GravityPuzzle.Bootstrap
             buildScreen = new BuildScreenController(buildScreenView, build, buildScreenConfig);
             buildScreen.Closed += HandleBuildScreenClosed;
             ShowMiddlePicture(nextLevel);
+            ConfigureLives();
 
             int levelNumber = GravityLevelRuntime.CurrentLevelNumber;
             var current = new HomeScreenState(
@@ -130,7 +138,34 @@ namespace GravityPuzzle.Bootstrap
             buildPreview.Show(build.Current, build.PlacedBlocks);
             screenView.ShowBlocks(build.BlockBalance);
             screenView.ShowCoins(GravityLevelRuntime.CurrentPlayerCoinAmount);
-            flow.CompleteBuilding();
+            flow.ReturnToIdle();
+        }
+
+        private void ConfigureLives()
+        {
+            if (!uiFlowConfig.UseLives)
+                return;
+
+            lives = new PlayerLivesService(
+                livesConfig, new PlayerPrefsLivesPersistence(), GravityLevelRuntime.TrySpendPlayerCoins);
+            livesPill.Configure(lives);
+            outOfLivesPopup.Configure(lives, RewardedAds.Create());
+        }
+
+        private bool HasLife()
+        {
+            return lives == null || lives.CanPlay;
+        }
+
+        private void ShowOutOfLives()
+        {
+            outOfLivesPopup.Open(HandleOutOfLivesClosed, HandleOutOfLivesClosed);
+        }
+
+        private void HandleOutOfLivesClosed()
+        {
+            screenView.ShowCoins(GravityLevelRuntime.CurrentPlayerCoinAmount);
+            flow.ReturnToIdle();
         }
 
         /// <summary>

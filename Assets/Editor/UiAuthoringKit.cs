@@ -221,6 +221,29 @@ namespace GravityPuzzle.Editor
             return button;
         }
 
+        internal static Image AddSliced(
+            RectTransform rect, IReadOnlyDictionary<string, Sprite> sprites, string sprite, float pixelsPerUnitMultiplier)
+        {
+            Image image = AddImage(rect, sprites[sprite], Color.white);
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = pixelsPerUnitMultiplier;
+            return image;
+        }
+
+        /// <summary>A dark pill with an icon at its left end. Its "Icon" and "Value" children are named so.</summary>
+        internal static RectTransform AddPill(
+            Transform parent, IReadOnlyDictionary<string, Sprite> sprites, string name, float width,
+            string icon, Vector2 iconSize, string value, float fontSize)
+        {
+            Image frame = AddSliced(Child(name, parent), sprites, "Slider", 2.1f);
+            frame.rectTransform.sizeDelta = new Vector2(width, 92f);
+            TMP_Text text = AddText(Child("Value", frame.rectTransform), value, "Blue", fontSize);
+            Place(text.rectTransform, Center, 26f, 2f, width - 110f, 74f);
+            Image image = AddImage(Child("Icon", frame.rectTransform), sprites[icon], Color.white);
+            Place(image.rectTransform, new Vector2(0f, .5f), 22f, 0f, iconSize.x, iconSize.y);
+            return frame.rectTransform;
+        }
+
         /// <summary>The win streak bar with its reward, StreakBarWidth by StreakBarHeight.</summary>
         internal static WinStreakBarView BuildStreakBar(
             Transform parent,

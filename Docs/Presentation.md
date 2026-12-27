@@ -254,6 +254,13 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `BuildScreenConfig`. The block sound climbs `SoundFeedbackConfig.BuildBlockNotes` during one hold on its own
   AudioSource, because changing a source's pitch would bend every other cue on it. Building gives no haptics;
   only the finished structure does.
+- **Lives**: `LivesPillView` shows the count and the time to the next life, or the infinite heart and the time
+  left; the same pill sits in Home's top bar and on the fail panel. `OutOfLivesPopup.prefab` wraps the authored
+  `Arda_UI/OutOfLives_Panel.prefab` in a canvas of its own (sorting 700: above the win flow, below the loading
+  cover). `Gravity Puzzle/UI Flow/Build Lives` rebuilds the popup and wires Scene1; the Home tool does the same
+  for Home. The confirmation panels only warn about losing a life while one is at stake.
+  `WinStreakBarView` carries the marker of the unlimited lives; its step and minutes are authored from
+  `LivesConfig`, so rebuild the win flow and Home after changing them there.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 
