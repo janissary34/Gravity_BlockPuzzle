@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace GravityPuzzle.Editor
 {
-    /// <summary>Local editor-only controls for replaying first-use booster lessons.</summary>
+    /// <summary>Local editor-only controls for replaying the booster lessons and the Home tutorial.</summary>
     internal static class BoosterTutorialDebugMenu
     {
         private const string InventoryKeyPrefix = "GravityPuzzle.BoosterInventory.";
@@ -42,6 +42,13 @@ namespace GravityPuzzle.Editor
             Debug.Log("[BoosterTutorial] Cleared booster inventory, economy claim flags, and first-use tutorial progress for local testing.");
         }
 
+        [MenuItem("Gravity Puzzle/Debug/Replay Home Tutorial")]
+        private static void ReplayHomeTutorial()
+        {
+            HomeTutorialProgress.Clear();
+            Debug.Log("[HomeTutorial] Shows again the next time Home opens with blocks to build.");
+        }
+
         [MenuItem("Gravity Puzzle/Debug/Reset Saved Level Progress")]
         private static void ResetSavedLevelProgress()
         {
@@ -56,6 +63,7 @@ namespace GravityPuzzle.Editor
         {
             ResetBoosterTutorialTestData();
             ResetSavedLevelProgress();
+            ReplayHomeTutorial();
         }
     }
 }

@@ -57,12 +57,17 @@ namespace GravityPuzzle.Presentation.Views
             this.openBuildScreen = openBuildScreen ?? throw new ArgumentNullException(nameof(openBuildScreen));
             this.hasLife = hasLife ?? throw new ArgumentNullException(nameof(hasLife));
             this.showOutOfLives = showOutOfLives ?? throw new ArgumentNullException(nameof(showOutOfLives));
+            state.Transitioned += HandleTransitioned;
             view.PlayPressed += HandlePlayPressed;
             view.BuildPressed += HandleBuildPressed;
             collectView.Finished += HandleCollectFinished;
         }
 
         public HomeFlowState State => state.Current;
+        /// <summary>True while a tutorial still leads the player somewhere else.</summary>
+        public bool IsPlayLocked { get; set; }
+
+        public event Action<HomeFlowState> StateChanged;
 
         /// <summary>The screen is fully visible.</summary>
         public void CompleteEntrance()
@@ -86,6 +91,11 @@ namespace GravityPuzzle.Presentation.Views
             collectView.Finished -= HandleCollectFinished;
         }
 
+        private void HandleTransitioned(HomeFlowState previous, HomeFlowState next)
+        {
+            StateChanged?.Invoke(next);
+        }
+
         private void HandleCollectFinished()
         {
             state.TryTransition(HomeFlowState.Idle);
@@ -93,7 +103,8 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandlePlayPressed()
         {
-            if (!TryBecomeIdle())
+            // Becoming idle can start the tutorial, so the lock is asked last.
+            if (!TryBecomeIdle() || IsPlayLocked)
                 return;
 
             if (!hasLife())

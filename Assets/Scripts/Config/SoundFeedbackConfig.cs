@@ -206,6 +206,8 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float musicJingleDuckDuration = .85f;
         [Tooltip("Seconds background music takes to fade back to normal volume after ducking.")]
         [Min(.01f)] [SerializeField] private float musicJingleDuckRecoverDuration = .35f;
+        [Tooltip("Seconds the music fades out before it starts over on the way between Home and a level.")]
+        [Min(.01f)] [SerializeField] private float musicRestartFadeDuration = .25f;
 
         [Header("Level Result & Unlocks")]
         [Tooltip("Played when the level win panel is revealed.")]
@@ -325,6 +327,7 @@ namespace GravityPuzzle.Config
         public float MusicJingleDuckMultiplier => musicJingleDuckMultiplier;
         public float MusicJingleDuckDuration => musicJingleDuckDuration;
         public float MusicJingleDuckRecoverDuration => musicJingleDuckRecoverDuration;
+        public float MusicRestartFadeDuration => musicRestartFadeDuration;
         public AudioClip[] LevelWinClips => levelWinClips;
         public float LevelWinVolume => levelWinVolume;
         public AudioClip[] LevelFailClips => levelFailClips;

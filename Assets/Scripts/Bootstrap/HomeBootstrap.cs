@@ -39,10 +39,14 @@ namespace GravityPuzzle.Bootstrap
         [SerializeField] private LivesPillView livesPill;
         [SerializeField] private OutOfLivesPopup outOfLivesPopup;
 
+        [Header("Tutorial")]
+        [SerializeField] private HomeTutorialView tutorialView;
+
         private HomeFlowController flow;
         private IPlayerLivesService lives;
         private IPlayerBuildService build;
         private BuildScreenController buildScreen;
+        private HomeTutorialController tutorial;
 
         private void Awake()
         {
@@ -51,6 +55,7 @@ namespace GravityPuzzle.Bootstrap
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             SoundFeedbackRuntime.Configure(
                 soundFeedbackConfig, soundFeedbackAudioSource, buildBlockAudioSource: buildBlockAudioSource);
+            SoundFeedbackRuntime.EnterMusicPlace(MusicPlace.Home);
             GravityLevelRuntime.ConfigureLevelSequence(levelSequence);
             flow = new HomeFlowController(
                 screenView, rewardCollectView, StartLevel, OpenBuildScreen, HasLife, ShowOutOfLives);
@@ -68,6 +73,7 @@ namespace GravityPuzzle.Bootstrap
             buildScreen.Closed += HandleBuildScreenClosed;
             ShowMiddlePicture(nextLevel);
             ConfigureLives();
+            ConfigureTutorial();
 
             int levelNumber = GravityLevelRuntime.CurrentLevelNumber;
             var current = new HomeScreenState(
@@ -106,6 +112,7 @@ namespace GravityPuzzle.Bootstrap
 
         private void OnDestroy()
         {
+            tutorial?.Dispose();
             flow?.Dispose();
             if (buildScreen != null)
             {
@@ -143,14 +150,28 @@ namespace GravityPuzzle.Bootstrap
 
         private void ConfigureLives()
         {
-            screenView.OfferLives(uiFlowConfig.UseLives);
-            if (!uiFlowConfig.UseLives)
+            // Attempts in a level previewed from the editor cost nothing, so a life is not needed either.
+            bool usesLives = uiFlowConfig.UseLives && !GravityLevelRuntime.IsEditorLevelPreview;
+            screenView.OfferLives(usesLives);
+            if (!usesLives)
                 return;
 
             lives = new PlayerLivesService(
                 livesConfig, new PlayerPrefsLivesPersistence(), GravityLevelRuntime.TrySpendPlayerCoins);
             livesPill.Configure(lives);
             outOfLivesPopup.Configure(lives, RewardedAds.Create());
+        }
+
+        private void ConfigureTutorial()
+        {
+            bool explainsBuild = uiFlowConfig.ShowBuild;
+            bool explainsLives = uiFlowConfig.UseLives;
+            if (!uiFlowConfig.ShowHomeTutorial || HomeTutorialProgress.IsFinished || !(explainsBuild || explainsLives))
+                return;
+
+            tutorialView.SetWinsForUnlimitedLives(livesConfig.StreakStep);
+            tutorial = new HomeTutorialController(
+                tutorialView, flow, buildScreen, build, explainsBuild, explainsLives, HomeTutorialProgress.SaveFinished);
         }
 
         private bool HasLife()

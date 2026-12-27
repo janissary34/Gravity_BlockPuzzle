@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **adım 1–5, yapı inşası (7) ve can sistemi (8) uygulandı.** Teklif popup'ı (6) en sona bırakıldı. Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1–5, yapı inşası (7), can sistemi (8) ve ilk tanıtım (9) uygulandı.** Teklif popup'ı (6) en sona bırakıldı. Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -157,6 +157,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 6. Teklif popup'ı. **En sona bırakıldı.**
 7. Yapı inşası: bloklar, inşa ekranı, yapılar.
 8. Can sistemi: canlar, geri sayım, "canın bitti" penceresi, seriden sınırsız can.
+9. İlk tanıtım: ilk kazanılan bölümden sonra Home'da inşayı ve canları bir kez anlatır (`Show Home Tutorial` ile kapanır). Müzik bölüm ile Home arasında geçerken baştan başlar.
 
 Her adım derlenir halde biter; ilgili testler ve sahnenin ekran görüntüsüyle kapanır.
 Uygulama `Architecture.md` ve `Presentation.md` dosyalarını aynı değişiklikte günceller.
