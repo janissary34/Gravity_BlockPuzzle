@@ -231,6 +231,7 @@ namespace GravityPuzzle.Editor
             Assign(collectData, "buildBlockTarget", medallion.Find("BlockBadge"));
             BuildSideItems(canvas, viewData, collectData);
             BuildTopBar(safeArea, viewData, out SettingsPanelButton settings);
+            Assign(collectData, "livesPill", safeArea.Find("TopBar/Lives"));
             BuildLevelProgress(safeArea, viewData);
             BuildPlayArea(safeArea, viewData, collectData, metaConfig);
             viewData.ApplyModifiedPropertiesWithoutUndo();

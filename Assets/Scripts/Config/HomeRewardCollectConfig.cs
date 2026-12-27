@@ -16,6 +16,8 @@ namespace GravityPuzzle.Config
         [Min(.01f)] [SerializeField] private float streakStepDuration = .35f;
         [Tooltip("Extra scale of the reward icon when the streak is complete.")]
         [Min(0f)] [SerializeField] private float streakRewardPunchScale = .35f;
+        [Tooltip("Extra scale of the lives when the streak gives unlimited ones.")]
+        [Min(0f)] [SerializeField] private float livesPillPunchScale = .25f;
 
         [Header("Play Button")]
         [Min(0f)] [SerializeField] private float buttonDelay = .3f;
@@ -61,6 +63,7 @@ namespace GravityPuzzle.Config
         public float LevelBarDuration => levelBarDuration;
         public float StreakStepDuration => streakStepDuration;
         public float StreakRewardPunchScale => streakRewardPunchScale;
+        public float LivesPillPunchScale => livesPillPunchScale;
         public float ButtonDelay => buttonDelay;
         public float ButtonChargeDuration => buttonChargeDuration;
         public float ButtonChargeScale => buttonChargeScale;

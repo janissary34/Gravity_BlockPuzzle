@@ -24,6 +24,8 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string LivesKey = "GravityPuzzle.Lives.State.v1";
         private const string EarnedKey = "GravityPuzzle.PlayerCoins.Earned.v1";
         private const string SpentKey = "GravityPuzzle.PlayerCoins.Spent.v2";
+        // Level 5, the one these tests play.
+        private const string BoosterRewardKey = "GravityPuzzle.BoosterEconomy.LevelReward.5";
         private const int StartCoins = 1000;
         private const int RefillCost = 900;
         private const float TimeoutSeconds = 30f;
@@ -33,7 +35,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private static readonly string[] SavedKeys =
         {
             "GravityPuzzle.Campaign.CurrentLevelIndex", EarnedKey, SpentKey,
-            "GravityPuzzle.Meta.State.v1", "GravityPuzzle.Build.State.v1", LivesKey
+            "GravityPuzzle.Meta.State.v1", "GravityPuzzle.Build.State.v1", LivesKey, BoosterRewardKey
         };
         private static readonly Type LevelRuntimeType = Type.GetType("GravityLevelRuntime, Assembly-CSharp") ??
             Game("GravityLevelRuntime");
@@ -62,6 +64,8 @@ namespace GravityPuzzle.Tests.PlayMode
             PlayerPrefs.SetInt(extra > 0 ? SpentKey : EarnedKey, Math.Abs(extra));
             PlayerPrefs.SetInt("GravityPuzzle.Campaign.CurrentLevelIndex", 4);
             PlayerPrefs.DeleteKey("GravityPuzzle.Meta.State.v1");
+            // Already claimed, so a win here grants no booster.
+            PlayerPrefs.SetInt(BoosterRewardKey, 1);
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
         }
 
@@ -144,6 +148,48 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AttemptBegunWithUnlimitedLives_IsFree_EvenIfTheyEndDuringIt()
+        {
+            SaveLives(missing: 1, unlimitedSeconds: 600);
+            yield return Open(Scene1Path);
+            Component timer = Find(TimerType);
+            yield return WaitForEntrance();
+            object board = Board();
+            board.GetType().GetMethod("StartTimer").Invoke(board, null);
+            object lives = Field<object>(board, "playerLives");
+            Assert.That(Flag(lives, "HasUnlimitedLives"), Is.True);
+
+            FieldInfo state = lives.GetType().GetField("state", Any);
+            object ended = state.GetValue(lives);
+            ended.GetType().GetField("unlimitedUntil").SetValue(ended, 0L);
+            state.SetValue(lives, ended);
+            Assert.That(Flag(lives, "HasUnlimitedLives"), Is.False);
+
+            timer.GetType().GetMethod("ShowFailPopup").Invoke(timer, null);
+            Assert.That(lives.GetType().GetProperty("Lives").GetValue(lives), Is.EqualTo(4));
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdWinInARow_StartsUnlimitedLives_ShownOnHome()
+        {
+            SaveLives(missing: 2);
+            PlayerPrefs.SetString("GravityPuzzle.Meta.State.v1", "{\"winStreak\":2}");
+            yield return Open(Scene1Path);
+            yield return WaitForEntrance();
+            object board = Board();
+            board.GetType().GetMethod("StartTimer").Invoke(board, null);
+            board.GetType().GetMethod("CompleteLevel", Any).Invoke(board, null);
+            object lives = Field<object>(board, "playerLives");
+            Assert.That(lives.GetType().GetProperty("UnlimitedSecondsLeft").GetValue(lives), Is.InRange(890, 900));
+
+            yield return Open(HomePath);
+            Component pill = Find(PillType);
+            Assert.That(Field<GameObject>(pill, "infiniteHeart").activeInHierarchy, Is.True);
+            Assert.That(Field<GameObject>(pill, "heart").activeSelf, Is.False);
+            Assert.That(Text(pill, "timeText"), Does.Match("^1[45]:"));
+        }
+
+        [UnityTest]
         public IEnumerator Retry_ThatCostsTheLastLife_LeadsToHome_WhenThePlayerGivesUp()
         {
             SaveLives(missing: 4);
@@ -194,10 +240,12 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(Text(Find(PillType), "countText"), Is.EqualTo("1"));
         }
 
-        private static void SaveLives(int missing, int refillSecondsLeft = 1500)
+        private static void SaveLives(int missing, int refillSecondsLeft = 1500, int unlimitedSeconds = 0)
         {
-            long started = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (1800 - refillSecondsLeft);
-            PlayerPrefs.SetString(LivesKey, "{\"missingLives\":" + missing + ",\"refillStartedAt\":" + started + "}");
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long started = now - (1800 - refillSecondsLeft);
+            PlayerPrefs.SetString(LivesKey, "{\"missingLives\":" + missing + ",\"refillStartedAt\":" + started +
+                ",\"unlimitedUntil\":" + (now + unlimitedSeconds) + "}");
         }
 
         private static int MissingLives()

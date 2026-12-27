@@ -143,6 +143,7 @@ namespace GravityPuzzle.Bootstrap
 
         private void ConfigureLives()
         {
+            screenView.OfferLives(uiFlowConfig.UseLives);
             if (!uiFlowConfig.UseLives)
                 return;
 

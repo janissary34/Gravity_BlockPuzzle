@@ -26,6 +26,9 @@ namespace GravityPuzzle.Editor
         internal static readonly Color BarDividerColor = new Color(.32f, .27f, .45f, 1f);
         internal const float StreakBarWidth = 880f;
         internal const float StreakBarHeight = 158f;
+        private const float StepTrackLeft = 34f;
+        private const float StepTrackWidth = 640f;
+        private const float StepTrackPadding = 8f;
 
         internal static readonly Vector2 Center = new Vector2(.5f, .5f);
         internal static readonly Vector2 Top = new Vector2(.5f, 1f);
@@ -258,6 +261,7 @@ namespace GravityPuzzle.Editor
             WinStreakBarView bar = frame.gameObject.AddComponent<WinStreakBarView>();
             var barData = new SerializedObject(bar);
             AssignAll(barData, "stepFills", BuildSteps(frame.rectTransform, sprites, metaConfig.StreakLength));
+            AddLivesMarker(frame.rectTransform, sprites, barData, metaConfig.StreakLength);
             barData.ApplyModifiedPropertiesWithoutUndo();
 
             Image reward = AddImage(Child("RewardIcon", frame.rectTransform), sprites["Icon_Timer_Frozen"], Color.white);
@@ -270,29 +274,43 @@ namespace GravityPuzzle.Editor
             return bar;
         }
 
+        /// <summary>An infinite heart at the end of the step that gives unlimited lives.</summary>
+        private static void AddLivesMarker(
+            RectTransform frame, IReadOnlyDictionary<string, Sprite> sprites, SerializedObject barData, int stepCount)
+        {
+            LivesConfig config = LivesAuthoring.LoadConfig();
+            float stepWidth = (StepTrackWidth - StepTrackPadding * 2f) / stepCount;
+            Image marker = AddImage(Child("UnlimitedLives", frame), sprites["Icon_Heart_Infinite"], Color.white);
+            Place(marker.rectTransform, new Vector2(0f, .5f),
+                StepTrackLeft + StepTrackPadding + stepWidth * config.StreakStep, 14f, 119f, 100f);
+            TMP_Text time = AddText(Child("Time", marker.rectTransform), config.StreakMinutes + "m", "Orange", 46f);
+            Place(time.rectTransform, Bottom, 0f, -8f, 130f, 56f);
+            Assign(barData, "livesMarker", marker.rectTransform);
+            barData.FindProperty("livesStep").intValue = config.StreakStep;
+            barData.FindProperty("livesMinutes").intValue = config.StreakMinutes;
+        }
+
         private static RectTransform[] BuildSteps(
             RectTransform frame, IReadOnlyDictionary<string, Sprite> sprites, int stepCount)
         {
-            const float trackWidth = 640f;
             const float trackHeight = 104f;
-            const float padding = 8f;
             Image track = AddImage(Child("Track", frame), sprites["Pill_White_Large"], BarTrackColor);
             track.type = Image.Type.Sliced;
             track.pixelsPerUnitMultiplier = 1.2f;
-            Place(track.rectTransform, new Vector2(0f, .5f), 34f + trackWidth * .5f, 0f, trackWidth, trackHeight);
+            Place(track.rectTransform, new Vector2(0f, .5f), StepTrackLeft + StepTrackWidth * .5f, 0f, StepTrackWidth, trackHeight);
 
             Image separator = AddImage(Child("Separator", frame), null, BarSeparatorColor);
-            Place(separator.rectTransform, new Vector2(0f, .5f), 34f + trackWidth + 20f, 0f, 5f, trackHeight);
+            Place(separator.rectTransform, new Vector2(0f, .5f), StepTrackLeft + StepTrackWidth + 20f, 0f, 5f, trackHeight);
 
-            float stepWidth = (trackWidth - padding * 2f) / stepCount;
+            float stepWidth = (StepTrackWidth - StepTrackPadding * 2f) / stepCount;
             var fills = new RectTransform[stepCount];
             for (int index = 0; index < stepCount; index++)
             {
-                float left = padding + index * stepWidth;
+                float left = StepTrackPadding + index * stepWidth;
                 if (index > 0)
                 {
                     Image divider = AddImage(Child("Divider " + index, track.rectTransform), null, BarDividerColor);
-                    Place(divider.rectTransform, new Vector2(0f, .5f), left, 0f, 5f, trackHeight - padding * 2f);
+                    Place(divider.rectTransform, new Vector2(0f, .5f), left, 0f, 5f, trackHeight - StepTrackPadding * 2f);
                 }
 
                 Image fill = AddImage(Child("Step " + (index + 1), track.rectTransform), sprites["Button_Blue_Pill"], Color.white);
@@ -302,7 +320,7 @@ namespace GravityPuzzle.Editor
                 rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
                 rect.pivot = new Vector2(0f, .5f);
                 rect.anchoredPosition = new Vector2(left + 5f, 0f);
-                rect.sizeDelta = new Vector2(stepWidth - 10f, trackHeight - padding * 2f);
+                rect.sizeDelta = new Vector2(stepWidth - 10f, trackHeight - StepTrackPadding * 2f);
                 fills[index] = rect;
             }
 

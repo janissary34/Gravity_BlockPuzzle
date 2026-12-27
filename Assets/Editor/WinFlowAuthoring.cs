@@ -471,6 +471,7 @@ namespace GravityPuzzle.Editor
             WinStreakBarView bar = BuildStreakBar(streak, atlas, metaConfig, out RectTransform reward);
             Place((RectTransform)bar.transform, Top, 0f, -276f, StreakBarWidth, StreakBarHeight);
 
+            Assign(view, "streakHintText", hint);
             Assign(view, "streakBar", bar);
             Assign(view, "streakRewardIcon", reward);
         }

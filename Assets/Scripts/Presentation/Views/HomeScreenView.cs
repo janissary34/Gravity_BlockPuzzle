@@ -111,6 +111,12 @@ namespace GravityPuzzle.Presentation.Views
             ShowBlocks(state.BlockBalance);
         }
 
+        /// <summary>Whether the streak bar shows the unlimited lives it can give.</summary>
+        public void OfferLives(bool isOffered)
+        {
+            streakBar.OfferLives(isOffered);
+        }
+
         public void OfferBuild(bool isOffered)
         {
             buildButton.interactable = isOffered;

@@ -1,4 +1,5 @@
 using DG.Tweening;
+using GravityPuzzle.Gameplay.Meta;
 using UnityEngine;
 
 namespace GravityPuzzle.Presentation.Views
@@ -11,6 +12,34 @@ namespace GravityPuzzle.Presentation.Views
     {
         [Tooltip("One left-pivoted fill per streak step, in order.")]
         [SerializeField] private RectTransform[] stepFills;
+
+        [Header("Unlimited Lives")]
+        [Tooltip("Marks the step that gives unlimited lives.")]
+        [SerializeField] private RectTransform livesMarker;
+        [Tooltip("Authored from LivesConfig, like the place of the marker.")]
+        [SerializeField] private int livesStep;
+        [SerializeField] private int livesMinutes;
+
+        public RectTransform LivesMarker => livesMarker;
+        public int LivesMinutes => livesMinutes;
+
+        /// <summary>Hidden while attempts cost no lives.</summary>
+        public void OfferLives(bool isOffered)
+        {
+            livesMarker.gameObject.SetActive(isOffered);
+        }
+
+        /// <summary>Whether this win gave the unlimited lives shown on the bar.</summary>
+        public bool EarnsLives(in WinStreakResult streak)
+        {
+            return livesMarker.gameObject.activeSelf && LivesRules.EarnsUnlimited(streak, livesStep);
+        }
+
+        /// <summary>Steps this win fills until it reaches the marker.</summary>
+        public int StepsToLives(in WinStreakResult streak)
+        {
+            return livesStep - streak.Before;
+        }
 
         public void SetFilledSteps(int count)
         {

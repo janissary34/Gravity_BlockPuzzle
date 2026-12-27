@@ -118,6 +118,23 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OnlyTheWinThatReachesTheMarkedStep_AnnouncesUnlimitedLives()
+        {
+            object bar = View<object>("streakBar");
+            object livesConfig = AssetDatabase.LoadMainAssetAtPath("Assets/Config/LivesConfig.asset");
+            Assert.That(Value(bar, "livesStep"), Is.EqualTo(Value(livesConfig, "streakStep")), "Rebuild the win flow.");
+            Assert.That(Value(bar, "livesMinutes"), Is.EqualTo(Value(livesConfig, "streakMinutes")), "Rebuild the win flow.");
+
+            Open(streakBefore: 1, streakAfter: 2, offersDouble: false);
+            yield return new WaitForSecondsRealtime(EntranceSeconds);
+            Assert.That(Text("streakHintText"), Does.Contain("First Try"));
+
+            rewardView.GetType().GetMethod("Show").Invoke(rewardView, new[] { Receipt(2, 3), false, FlowConfig() });
+            yield return new WaitForSecondsRealtime(EntranceSeconds);
+            Assert.That(Text("streakHintText"), Is.EqualTo("Unlimited Lives for 15 min!"));
+        }
+
+        [UnityTest]
         public IEnumerator BrokenStreak_ShowsAnEmptyBar_AndClaimIsCentredWithoutAnAd()
         {
             Open(streakBefore: 0, streakAfter: 0, offersDouble: false);
@@ -148,9 +165,23 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private void Open(int streakBefore, int streakAfter, bool offersDouble)
         {
+            flow.GetType().GetMethod("Open").Invoke(flow, new[] { Receipt(streakBefore, streakAfter), offersDouble });
+        }
+
+        private static object Receipt(int streakBefore, int streakAfter)
+        {
             object streak = Activator.CreateInstance(StreakType, streakBefore, streakAfter, streakAfter, false);
-            object receipt = Activator.CreateInstance(ReceiptType, 16, 40, 78, streak, 1300, 1350);
-            flow.GetType().GetMethod("Open").Invoke(flow, new[] { receipt, offersDouble });
+            return Activator.CreateInstance(ReceiptType, 16, 40, 78, streak, 1300, 1350);
+        }
+
+        private static object FlowConfig()
+        {
+            return AssetDatabase.LoadMainAssetAtPath(ConfigPath);
+        }
+
+        private static object Value(object owner, string field)
+        {
+            return owner.GetType().GetField(field, Any).GetValue(owner);
         }
 
         private void Tap()

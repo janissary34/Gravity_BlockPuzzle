@@ -35,6 +35,8 @@ namespace GravityPuzzle.Presentation.Views
         [Header("Win Streak")]
         [SerializeField] private WinStreakBarView streakBar;
         [SerializeField] private RectTransform streakRewardIcon;
+        [Tooltip("Receives the unlimited lives of the streak bar.")]
+        [SerializeField] private RectTransform livesPill;
 
         [Header("Piggy Bank")]
         [SerializeField] private RectTransform piggyBankIcon;
@@ -158,6 +160,12 @@ namespace GravityPuzzle.Presentation.Views
             sequence.Insert(0f, streakBar.CreateFill(streak.Before, streak.After, config.StreakStepDuration));
             if (streak.IsRewardEarned)
                 Punch(streakRewardIcon, config.StreakStepDuration, config.StreakRewardPunchScale);
+            if (streakBar.EarnsLives(streak))
+            {
+                float reached = config.StreakStepDuration * streakBar.StepsToLives(streak);
+                Punch(streakBar.LivesMarker, reached, config.StreakRewardPunchScale);
+                Punch(livesPill, reached, config.LivesPillPunchScale);
+            }
         }
 
         private void AddPlayButton()
@@ -286,6 +294,8 @@ namespace GravityPuzzle.Presentation.Views
             sequence = null;
             playSlot.localScale = Vector3.one;
             streakRewardIcon.localScale = Vector3.one;
+            streakBar.LivesMarker.localScale = Vector3.one;
+            livesPill.localScale = Vector3.one;
             piggyBankIcon.localScale = Vector3.one;
             blockTarget.localScale = Vector3.one;
             buttonFlash.gameObject.SetActive(false);

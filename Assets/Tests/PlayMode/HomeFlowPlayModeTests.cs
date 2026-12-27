@@ -24,6 +24,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
         private const string MetaKey = "GravityPuzzle.Meta.State.v1";
         private const string BuildKey = "GravityPuzzle.Build.State.v1";
+        private const string LivesKey = "GravityPuzzle.Lives.State.v1";
         private const int CarBlocks = 77;
         private const int LevelNumber = 18;
         private const float TimeoutSeconds = 30f;
@@ -41,6 +42,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private int? savedLevelIndex;
         private string savedMeta;
         private string savedBuild;
+        private string savedLives;
         private object changedConfig;
         private FieldInfo changedField;
         private object changedValue;
@@ -51,6 +53,8 @@ namespace GravityPuzzle.Tests.PlayMode
             savedLevelIndex = PlayerPrefs.HasKey(LevelIndexKey) ? PlayerPrefs.GetInt(LevelIndexKey) : (int?)null;
             savedMeta = PlayerPrefs.HasKey(MetaKey) ? PlayerPrefs.GetString(MetaKey) : null;
             savedBuild = PlayerPrefs.HasKey(BuildKey) ? PlayerPrefs.GetString(BuildKey) : null;
+            savedLives = PlayerPrefs.HasKey(LivesKey) ? PlayerPrefs.GetString(LivesKey) : null;
+            PlayerPrefs.DeleteKey(LivesKey);
             PlayerPrefs.SetInt(LevelIndexKey, LevelNumber - 1);
             PlayerPrefs.SetString(MetaKey, "{\"winStreak\":2,\"piggyBankCoins\":1300,\"collectedBlocks\":100}");
             SaveBuild(placed: 10);
@@ -80,6 +84,10 @@ namespace GravityPuzzle.Tests.PlayMode
                 PlayerPrefs.SetString(BuildKey, savedBuild);
             else
                 PlayerPrefs.DeleteKey(BuildKey);
+            if (savedLives != null)
+                PlayerPrefs.SetString(LivesKey, savedLives);
+            else
+                PlayerPrefs.DeleteKey(LivesKey);
             PlayerPrefs.Save();
         }
 

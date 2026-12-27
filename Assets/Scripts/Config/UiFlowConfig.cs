@@ -73,6 +73,8 @@ namespace GravityPuzzle.Config
         [Tooltip("Extra scale of the reward icon when the streak is complete.")]
         [Min(0f)] [SerializeField] private float streakRewardPunchScale = .35f;
         [Min(.01f)] [SerializeField] private float streakRewardPunchDuration = .45f;
+        [Tooltip("Extra scale of the line that tells about the unlimited lives.")]
+        [Min(0f)] [SerializeField] private float livesHintPunchScale = .18f;
 
         [Header("Piggy Bank")]
         [Min(0f)] [SerializeField] private float piggyCoinDelay = .5f;
@@ -121,6 +123,7 @@ namespace GravityPuzzle.Config
         public float StreakFillDuration => streakFillDuration;
         public float StreakRewardPunchScale => streakRewardPunchScale;
         public float StreakRewardPunchDuration => streakRewardPunchDuration;
+        public float LivesHintPunchScale => livesHintPunchScale;
         public float PiggyCoinDelay => piggyCoinDelay;
         public float PiggyCoinStagger => piggyCoinStagger;
         public float PiggyCoinFallDuration => piggyCoinFallDuration;
