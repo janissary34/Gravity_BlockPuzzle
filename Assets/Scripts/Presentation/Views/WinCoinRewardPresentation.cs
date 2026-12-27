@@ -14,7 +14,7 @@ namespace GravityPuzzle.Presentation.Views
     /// from the panel icon to the HUD. Each arrival counts the counter toward the
     /// new balance, punches it, plays a small gold sparkle and a coin sound.
     /// Lives on an always-active full-screen layer drawn above the win panel,
-    /// so its images are prewarmed at scene load.
+    /// so its images are prewarmed at scene load. The Home screen flies its coins with it too.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class WinCoinRewardPresentation : MonoBehaviour
@@ -69,7 +69,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void OnDisable()
         {
-            Finish();
+            Complete();
             LowerHud();
         }
 
@@ -125,11 +125,12 @@ namespace GravityPuzzle.Presentation.Views
         /// <summary>
         /// Flies the claim coins to the HUD. Returns the seconds until the last
         /// coin has landed (0 when nothing plays), so the caller can wait on time
-        /// instead of on a tween callback.
+        /// instead of on a tween callback. <paramref name="source"/> replaces the
+        /// authored icon the coins leave from and must be on the same canvas.
         /// </summary>
-        public float PlayClaim(int previousBalance, int newBalance)
+        public float PlayClaim(int previousBalance, int newBalance, RectTransform source = null)
         {
-            Finish();
+            Complete();
             if (config == null || coins == null)
             {
                 HoldHudAt(newBalance);
@@ -141,13 +142,13 @@ namespace GravityPuzzle.Presentation.Views
             arrivedCoins = 0;
             playing = true;
             HoldHudAt(previousBalance);
-            LaunchCoins();
+            LaunchCoins(source != null ? source : flightSource);
             return config.ClaimDuration;
         }
 
-        private void LaunchCoins()
+        private void LaunchCoins(RectTransform sourceIcon)
         {
-            Vector2 source = ToLayerPoint(flightSource, sourceCamera);
+            Vector2 source = ToLayerPoint(sourceIcon, sourceCamera);
             Vector2 target = ToLayerPoint(hudTarget, targetCamera);
             for (int index = 0; index < coins.Length; index++)
             {
@@ -223,7 +224,7 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         /// <summary>Snaps the counter to its final value and returns every image to the pool.</summary>
-        private void Finish()
+        public void Complete()
         {
             hudPunch?.Kill();
             hudPunch = null;

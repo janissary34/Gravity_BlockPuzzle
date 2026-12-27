@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **öneri, henüz uygulanmadı.** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1–5 uygulandı (temel, Good Job, kutlama, yükleme görünümü ve Home, ödül toplama).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -42,8 +42,8 @@ UI akışı `LevelComplete` durumundan sonra başlar. Her sahnenin kendi küçü
 
 ```text
 Scene1 (WinFlowState)
-  Hidden ──level temizlendi──▶ Splash ──süre / dokunma──▶ Reward ──Claim──▶ Leaving
-                                                            └──x2──▶ RewardedAd ──▶ Reward (x2) 
+  Hidden ──level temizlendi──▶ Celebration ──süre / dokunma──▶ Reward ──Claim──▶ Leaving
+                                                                 └──x2──▶ RewardedAd ──▶ Reward (x2) 
                     Leaving ──▶ SplashScreenController yükleme örtüsü ──▶ Home sahnesi
 
 Home (HomeFlowState)
@@ -56,7 +56,7 @@ Kurallar:
 
 * Coin bugünkü gibi level temizlendiği an hesaba yazılır. Animasyon yalnızca gösterimdir; uygulama kapansa da ödül kaybolmaz.
 * Geçişler tween bitişine değil süreye bağlıdır.
-* `Splash` ve `Collecting` dokununca atlanır.
+* `Celebration` ve `Collecting` dokununca atlanır.
 * Home'a taşınan bilgi (coin, puan, seri önce/sonra) kalıcı bir "ödül fişi" olarak yazılır, Home onu bir kez okur. Yeni statik durum eklenmez.
 
 ## 3. Sahne ve Canvas hiyerarşisi
@@ -67,7 +67,7 @@ Home ayrı ve hafif bir sahnedir; `Scene1` tahta havuzlarını kurduğu için me
 Scene1
 └─ WinFlow (yeni prefab; FullscreenSuccess.prefab'a dokunulmaz)
    ├─ Dim
-   ├─ WinSplash        Medallion, LogoTop, LogoBottom, Fireworks
+   ├─ CelebrationPanel Fireworks, Emblem(Medallion, Logo)
    ├─ RewardPanel      Title, Subtitle, PiggyBank(+Balloon), RewardRow(Coin, Blok), ClaimBtn, X2Btn
    ├─ WinStreakPanel   Header, Hint, Bar(5 bölme), RewardIcon
    └─ Confetti
@@ -94,12 +94,12 @@ LoadingScreen.prefab   mevcut kalıcı örtü; yeni görünüm ikinci bir alt pa
 |---|---|---|
 | `Config` | `UiFlowConfig` | **Aç/kapa anahtarı**, süreler, sahne adı |
 | `Config` | `MetaRewardConfig` | Seri uzunluğu ve ödülü, kumbara artışı ve sınırı, sandık aralığı |
-| `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
+| `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelChestRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
 | `Infrastructure/Services` | `PlayerMetaService` + kayıt arayüzü | Seri, kumbara, puan ve fişin tek sahibi |
 | `Infrastructure/Services` | `IRewardedAdService`, `IStoreService` | Reklam ve satın alma sınırı; SDK gelene kadar "yok" cevabı |
-| `Presentation/Views` | `WinSplashView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
+| `Presentation/Views` | `WinCelebrationView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectView`, `SpecialOfferView` | Yalnızca görüntü |
 | `Bootstrap` | `HomeBootstrap` | Home sahnesinin kurucusu |
-| `Assets/Editor` | `UiFlowAuthoring` | Prefab ve sahneyi menüden kurar |
+| `Assets/Editor` | `WinFlowAuthoring`, `HomeFlowAuthoring` | Prefab ve sahneleri menüden kurar |
 
 Hazır kullanılacaklar: `SplashSceneLoader`, `PanelEntrancePresentation`, `UiButtonSheenPresentation`,
 `RotatingShinePresentation`, `SettingsPopupView`, `UISafeArea`, `JuicyButton`, `IPlayerBoosterInventory`.
@@ -129,7 +129,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 
 | Özellik | Öneri |
 |---|---|
-| Win Streak | Gerçek. İlk denemede kazanınca +1; yeniden başlatma veya kaybetme sıfırlar. 5'te 1 booster |
+| Win Streak | Gerçek. İlk denemede kazanınca +1; ilk hamleden sonra "Retry" sıfırlar, devam etme (continue) sıfırlamaz. 5'te 1 booster |
 | Kumbara | Gerçek birikir (level başına +50, sınır 3000). Kırma, satın alma gelince |
 | Level sandığı | Gerçek ilerleme çubuğu; ödülü ayrıca belirlenir |
 | Blok puanı | Kazanılan levelda öğütülen blok sayısı; şimdilik yalnızca toplanır |
@@ -140,6 +140,7 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 ## 7. Geri dönüş
 
 1. **Anahtar:** `UiFlowConfig` kapatılınca eski kazanma paneli ve "sıradaki level" akışı aynen çalışır.
+   `Show Home` ve `Use New Loading Look` ayrı ayrı da kapatılabilir.
 2. **Eski dosyalar durur:** `FullscreenSuccess.prefab`, `Main_Menu.unity` ve eski yükleme görünümü silinmez.
 3. **Ayrı branch:** iş `feat/ui-flow` üzerinde, her adım ayrı commit; tek adım da geri alınabilir.
 4. **Ayrı kayıt:** yeni bilgiler `GravityPuzzle.Meta.*` anahtarlarında tutulur; level, coin ve booster kaydı etkilenmez.

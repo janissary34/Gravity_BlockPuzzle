@@ -217,6 +217,35 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   panel and one speck per confetti system for two frames behind the loading cover, then hides them. The
   entrance motion is off meanwhile, because content at zero scale is not drawn, and the panel is almost but
   not fully transparent, because a fully transparent graphic is culled.
+- **Win Flow celebration screen**: opens first with the fanfare; confetti and the raised HUD coin wait for the
+  reward screen. `WinCelebrationView` pops the medallion, the logo's first word letter by letter and its second
+  word, then fires the fireworks. The letters are cut out of the one-piece logo and share its outline, so the
+  whole logo sprite covers them once both words are in place. Draw order on the win canvas (500): fireworks 510,
+  emblem canvas 520, HUD coin 600, coin flight 610. The fireworks are instances of
+  `WinFirework.prefab`, run on unscaled time, use the hierarchy scale and are part of the panel warm-up.
+  `UiFlowConfig.ShowCelebration` off opens the rewards directly.
+- **Win Flow reward screen**: `WinFlow.prefab` replaces the panel above while `UiFlowConfig.UseNewWinFlow` is
+  on and uses the same confetti, fanfare, warm-up and coin flight. All timings are in `UiFlowConfig`. The
+  streak panel stands still from the first frame; everything else pops in from zero scale. The claim and x2
+  buttons are animated through their parent slot, because `JuicyButton` owns the scale of the button itself.
+  The screen presents a `LevelRewardReceipt`: a completed streak is shown full although the saved count has
+  already started over. `Gravity Puzzle/UI Flow/Build Win Flow` rebuilds the prefab and discards manual
+  changes to it; `WinStreakBarView` needs one step per `MetaRewardConfig.StreakLength`.
+- **Home screen**: `Gravity Puzzle/UI Flow/Build Home And Loading Look` builds `Home.unity` and the loading
+  cover's transition look from one tool and discards manual changes to both. `HomeScreenView` shows one
+  `HomeScreenState`. `LevelPreviewGraphic` draws the next level's starting pieces as a single mesh in their
+  palette colours; content hidden in a Box or Elevator is left out, so the picture gives nothing away.
+  Everything is laid out within 1044 of the 1125 reference width, which the slimmest phones still show;
+  tablets see more of the background. Objects named `(Soon)` stand for features that do not exist yet and
+  must stay without buttons and raycast targets.
+- **Home reward collection**: `HomeRewardCollectView` first shows the screen as it was before the win
+  (`HomeScreenState.Before`), then plays one sequence timed by `HomeRewardCollectConfig`; the coin flight has
+  its own `HomeCoinRewardConfig`. `Finish` puts every moved object back and shows the final state, so the
+  collection can end at any moment. The level picture is hidden until the amounts have left the middle of the
+  screen. The play button moves through `PlaySlot`, because `JuicyButton` owns the scale of the button itself.
+  Flying objects live on the nested `CollectEffects` canvas, so they do not rebuild the screen below.
+  `SparkBurstGraphic` draws its sparks as one mesh, because an overlay canvas shows no particle systems. The
+  full-screen tap area lies right above the background and takes input only while the collection runs.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 
@@ -452,4 +481,4 @@ active cell bounds, and never writes gameplay or piece state.
 
 * `SoundFeedbackConfig` owns `BackgroundMusicPlaylist` (tracks play in order and the list repeats; a single entry loops), `BackgroundMusicVolume`, and the pre-authored `BackgroundMusicSourcePrefab` (`Assets/MainPrefabs/MusicAudioSource.prefab`), as well as `LevelWinClips` and `LevelFailClips`. `RuntimePieceFactoryBootstrap` instantiates the music source once if absent and `SoundFeedbackRuntime` persists it via `DontDestroyOnLoad` across level reloads, advances tracks with a single DOTween delayed call scheduled from the remaining clip time (no polling; the track index is static so it survives level reloads, and the timer reschedules from the real position if it fires while audio was paused), governed independently of SFX mute by `GravityPuzzle.MusicEnabled` (`SettingsPopupView` / `SettingsPanelButton`). `SoundFeedbackRuntime.LevelCompleted` and `LevelFailed` briefly duck background music (`MusicJingleDuckMultiplier`, `MusicJingleDuckDuration`, `MusicJingleDuckRecoverDuration`) so win/fail jingles stay clean. `RuntimePieceFactoryBootstrap.OnApplicationPause` forwards to `SoundFeedbackRuntime.NotifyApplicationPaused`: it pauses `AudioListener` while the app is backgrounded (the project has `runInBackground` enabled) and, on return, re-evaluates the music, clock-ticking and bomb-fuse loops so sources stopped by an OS audio interruption restart.
 * `BlockShredder` triggers a subtle `DOShakePosition` micro-shake on `PrototypeBootstrap.SceneCamera` when the final remaining piece finishes shredding (`ShredderConfig.FinalPieceCameraShake*`).
-* `SplashScreenController` (`Assets/MainPrefabs/LoadingScreen.prefab`) fades its `CanvasGroup` (`FadeDurationSeconds`, default `0.15 s`) in before `LoadSceneAsync` on in-game transitions and out after `NotifyLevelReady()`. With `irisMaterial` assigned the cover closes and opens as a circle instead: its images share the `UIScreenIris` material and the global `_ScreenIrisRadius`, and its text, which that shader cannot cut, shows only while the cover is fully closed.
+* `SplashScreenController` (`Assets/MainPrefabs/LoadingScreen.prefab`) fades its `CanvasGroup` (`FadeDurationSeconds`, default `0.15 s`) in before `LoadSceneAsync` on in-game transitions and out after `NotifyLevelReady()`. With `irisMaterial` assigned the cover closes and opens as a circle instead: its images share the `UIScreenIris` material and the global `_ScreenIrisRadius`, and its text, which that shader cannot cut, shows only while the cover is fully closed. The cover has two looks: the title picture at launch and `TransitionLook` between scenes. The controller switches `TransitionLook` off with the cover, so its gears turn only while they are visible; every image added to it must be a plain `Image`, or the circle does not cut it.
