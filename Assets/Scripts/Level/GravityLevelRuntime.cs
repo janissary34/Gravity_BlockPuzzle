@@ -606,6 +606,7 @@ namespace GravityPuzzle
 
             ValidateLevelSnapshotRuntimeState(level, boardState);
 
+            boardState.PrepareHiddenPieces(level);
             boardState.InitializeRevealAreas(level);
 
             Config.TweenConfig entranceConfig = null;

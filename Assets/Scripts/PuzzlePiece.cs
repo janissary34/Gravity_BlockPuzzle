@@ -138,7 +138,8 @@ namespace GravityPuzzle
             private set => bombRemainingSeconds = value;
         }
         public float FrozenBombElapsedSeconds { get; private set; }
-        public int SourcePieceId { get; private set; } = -1;
+        public const int UnassignedPieceId = -1;
+        public int SourcePieceId { get; private set; } = UnassignedPieceId;
         /// <summary>Authored board-block units represented by this draggable piece.</summary>
         public int ProgressUnits { get; private set; } = 1;
         /// <summary>Number of visible voxel shards currently represented by this root.</summary>
@@ -2541,6 +2542,65 @@ namespace GravityPuzzle
             unlockBurstVfx = burstVfx;
         }
 
+        /// <summary>
+        /// Switches off a hidden piece that was built ahead of its reveal.
+        /// <see cref="TryResumeForReveal"/> switches it on again.
+        /// </summary>
+        public void SuspendUntilReveal()
+        {
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Brings a suspended piece to the state it would have if it were built
+        /// now. The ice count moves without its crack or thaw feedback, because
+        /// the player never saw the earlier count. Returns false when the piece's
+        /// Key or Scissor was used up meanwhile; such a piece must be built anew.
+        /// </summary>
+        public bool TryResumeForReveal(int sourcePieceId)
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            if (board != null && HasConsumedLink(board))
+                return false;
+
+            ConfigureSourcePieceId(sourcePieceId);
+            gameObject.SetActive(true);
+            if (IsFrozen)
+            {
+                int remaining = frozenUntilDestroyedCount - (board != null ? board.DestroyedPieceCount : 0);
+                if (remaining > 0)
+                {
+                    previousFrozenRemaining = remaining;
+                    UpdateIceCounter(remaining);
+                    return true;
+                }
+
+                IsFrozen = false;
+                RefreshWholePiecePresentation();
+                ClearIceVisuals();
+            }
+
+            RefreshBombState();
+            return true;
+        }
+
+        private bool HasConsumedLink(PrototypeBoard board)
+        {
+            if ((IsKey || IsKeyLocked) && board.IsKeyConsumed(KeyLinkId))
+                return true;
+
+            if (IsScissor && board.IsScissorConsumed(ScissorLinkId))
+                return true;
+
+            for (int index = 0; index < activeRopeScissorIds.Count; index++)
+            {
+                if (board.IsScissorConsumed(activeRopeScissorIds[index]))
+                    return true;
+            }
+
+            return false;
+        }
+
         private void PrepareForRuntimeSetup()
         {
             ClearIceVisuals();
@@ -2570,6 +2630,9 @@ namespace GravityPuzzle
             bombDefuseSplitMaterial = null;
             bombShredderVoxelSubdivisions = 4;
             shredderHandoffMode = ShredderHandoffMode.None;
+            // The slots already have their new size. The sizes of the previous
+            // pool life would shrink them before the new ones are read.
+            fullCollisionCellSizes = null;
             ApplyLifecyclePhysicsProfile(PieceState.Spawned);
             destructionReported = false;
             mapExitCountersCommitted = false;
@@ -2757,31 +2820,35 @@ namespace GravityPuzzle
             ShredderConfig shredderConfig = null,
             float downwardEntrySpeed = 0f)
         {
-            // Each per-cell collider write in a profile (layer, material, size,
-            // trigger, enabled) regenerates a Synchronous composite on its own.
-            // On large pieces that cost grows quadratically and froze device
-            // frames for seconds, so the whole profile shares one generation.
-            bool batchCompositeGeometry = compositeCollider != null &&
-                compositeCollider.generationType == CompositeCollider2D.GenerationType.Synchronous;
-            if (batchCompositeGeometry)
+            using (BatchCompositeGeometry())
             {
-                compositeCollider.generationType = CompositeCollider2D.GenerationType.Manual;
+                // The profile generates once at its end, so the explicit
+                // generations inside the profile would only repeat that work.
                 isBatchingCompositeGeometry = true;
-            }
-
-            try
-            {
-                ApplyLifecyclePhysicsProfileCore(state, shredderConfig, downwardEntrySpeed);
-            }
-            finally
-            {
-                if (batchCompositeGeometry)
+                try
+                {
+                    ApplyLifecyclePhysicsProfileCore(state, shredderConfig, downwardEntrySpeed);
+                }
+                finally
                 {
                     isBatchingCompositeGeometry = false;
-                    compositeCollider.GenerateGeometry();
-                    compositeCollider.generationType = CompositeCollider2D.GenerationType.Synchronous;
+                    if (compositeCollider != null)
+                        compositeCollider.GenerateGeometry();
                 }
             }
+        }
+
+        /// <summary>
+        /// Holds back the composite rebuild while many cell colliders change.
+        /// Each collider write (layer, material, size, trigger, enabled)
+        /// regenerates a Synchronous composite on its own. On large pieces that
+        /// cost grows quadratically and froze device frames, so a batch keeps
+        /// the composite Manual and restores Synchronous when it is disposed.
+        /// The caller generates the geometry it needs; a nested batch does nothing.
+        /// </summary>
+        public CompositeGeometryBatch BatchCompositeGeometry()
+        {
+            return new CompositeGeometryBatch(compositeCollider);
         }
 
         private void ApplyLifecyclePhysicsProfileCore(

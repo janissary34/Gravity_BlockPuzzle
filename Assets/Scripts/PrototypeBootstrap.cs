@@ -727,6 +727,7 @@ namespace GravityPuzzle
         private GravityLevelDefinition jointLevel;
         private readonly Dictionary<string, int> revealBatchIndexByPieceId = new Dictionary<string, int>();
         private RevealAreaCoordinator revealAreaCoordinator;
+        private readonly HiddenPieceReserve hiddenPieceReserve = new HiddenPieceReserve();
         private readonly StateMachine<GameState> gameStateMachine = new StateMachine<GameState>(
             GameState.Initialize,
             GameStateTransitionRules.Create());
@@ -1056,6 +1057,12 @@ namespace GravityPuzzle
         {
             return !string.IsNullOrWhiteSpace(areaId) &&
                    revealPresentations.ContainsKey(areaId);
+        }
+
+        /// <summary>Builds the level's hidden pieces while the loading screen covers it.</summary>
+        public void PrepareHiddenPieces(GravityLevelDefinition level)
+        {
+            hiddenPieceReserve.Prepare(level);
         }
 
         /// <summary>Called after regular level roots have been created and synchronized.</summary>
@@ -1761,11 +1768,11 @@ namespace GravityPuzzle
 
             int pieceId = BoardSnapshot.NextPieceId;
             PieceModel authoredModel = LevelBoardSnapshotBuilder.CreatePieceModel(pieceId, definition);
-            piece = RuntimePieceFactory.Create(level, definition, pieceId);
+            piece = hiddenPieceReserve.Take(level, definition, pieceId);
             if (piece == null)
             {
                 Debug.LogWarning(
-                    $"[Reveal] Hidden piece '{definition.name}' failed: RuntimePieceFactory.Create returned null (pieceId={pieceId}).",
+                    $"[Reveal] Hidden piece '{definition.name}' failed: no piece could be built (pieceId={pieceId}).",
                     this);
                 return false;
             }

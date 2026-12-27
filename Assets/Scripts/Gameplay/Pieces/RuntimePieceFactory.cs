@@ -380,7 +380,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             }
 
             RuntimePieceRoot root = rootProvider.Create(definition.name);
-            GameObject piece = root.GameObject;
+            using CompositeGeometryBatch geometryBatch = root.Piece.BatchCompositeGeometry();
             ResolveVisual(
                 definition,
                 out Color visualColor,
@@ -427,6 +427,7 @@ namespace GravityPuzzle.Gameplay.Pieces
                     "[PiecePool] RuntimePieceFactory has not been configured by RuntimePieceFactoryBootstrap.");
 
             RuntimePieceRoot root = rootProvider.Create(pieceName);
+            using CompositeGeometryBatch geometryBatch = root.Piece.BatchCompositeGeometry();
             root.Transform.SetParent(null, true);
             root.Transform.position = position;
             root.Transform.rotation = rotation;
@@ -520,6 +521,7 @@ namespace GravityPuzzle.Gameplay.Pieces
             if (piece == null)
                 return;
 
+            using CompositeGeometryBatch geometryBatch = piece.BatchCompositeGeometry();
             DOTween.Kill(piece.gameObject);
             ClearGeneratedContent(piece);
 
@@ -567,6 +569,7 @@ namespace GravityPuzzle.Gameplay.Pieces
                 throw new System.InvalidOperationException(
                     $"[PiecePool] BlockPiece prefab has {piece.PartSlotCount} part slots but hammer fragment needs {cells.Count}.");
 
+            using CompositeGeometryBatch geometryBatch = piece.BatchCompositeGeometry();
             ClearGeneratedContent(piece);
             ConfigureBody(piece);
             ConfigureComposite(composite);
@@ -712,11 +715,11 @@ namespace GravityPuzzle.Gameplay.Pieces
             return string.Join(";", keys);
         }
 
+        // The generation type belongs to the caller's CompositeGeometryBatch.
         private static void ConfigureComposite(CompositeCollider2D pieceComposite)
         {
             pieceComposite.enabled = true;
             pieceComposite.geometryType = CompositeCollider2D.GeometryType.Polygons;
-            pieceComposite.generationType = CompositeCollider2D.GenerationType.Synchronous;
             pieceComposite.edgeRadius = 0f;
         }
 
