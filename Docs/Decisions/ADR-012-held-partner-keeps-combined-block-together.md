@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-25). Amends ADR-009.
+Accepted (2026-12-25). Amends ADR-009. Amended by ADR-013: a loose piece between the
+members does not hold them up when it can come down with them.
 
 ## Context
 

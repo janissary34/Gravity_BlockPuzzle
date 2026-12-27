@@ -115,7 +115,8 @@ lane.
 
 A combined block member leaves alone (ADR-009), but only while every partner could come
 down behind it; a partner held up by a wall, another piece, a closed Box or a lock keeps
-the whole block on the board (ADR-012). When a joint-group member
+the whole block on the board (ADR-012). A loose piece below a partner is no obstacle when
+it can come down along with the block (ADR-013). When a joint-group member
 commits map exit in `BoardSimulationResolver`, `OnBeforePieceExitMap` transfers
 its spring presentation (`JointSpringPresenter.PrepareForShredder`) right before
 its joints break in `PieceJointGraph`; each carried spring snaps when reaching
@@ -125,7 +126,8 @@ is not an exit surface: a hanging branch above a partner keeps the member on
 the grid.
 
 The partner is still drawn attached while the leaving member goes down.
-`PrototypeBoard.DetachedJointPartners` lists the joints the last resolve broke;
+`PrototypeBoard.DetachedJointPartners` lists the joints the last resolve broke and the
+loose pieces that come along (ADR-013);
 `LeavingPartnerRidePresenter` (ticked from `PuzzleDragController.LateUpdate`, after
 tweens and Rigidbody interpolation) then shows the partner at its fixed joint distance
 above the leaving body. It may be drawn below its committed cells, but only as far as

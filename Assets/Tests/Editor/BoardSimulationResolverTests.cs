@@ -201,12 +201,94 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(joints.JointCount, Is.EqualTo(0));
         }
 
+        // Level 84: 10-11-12 are joined, 1 is a loose piece that rests on 12 and holds up 10.
+        [Test]
+        public void CombinedBlock_LeavesWithTheLoosePieceCaughtBetweenItsMembers()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            SetBlockedSquare(grid, 0, 0);
+
+            List<MapExitEvent> exits = ResolveBlockAroundLoosePiece(
+                grid, looseX: 4, looseWidth: 4, new FakeSimulationRules(12), out PieceJointGraph joints);
+
+            Assert.That(exits[0].PieceId, Is.EqualTo(12));
+            Assert.That(exits.ConvertAll(exit => exit.PieceId), Is.EquivalentTo(new[] { 1, 10, 11, 12 }));
+            Assert.That(joints.JointCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void CombinedBlock_StaysJoined_WhileTheLoosePieceBetweenItsMembersIsHeldUp()
+        {
+            GravityBoardGrid grid = new GravityBoardGrid(12, 20);
+            SetBlockedSquare(grid, 0, 0);
+            Assert.That(
+                ResolveBlockAroundLoosePiece(grid, looseX: 0, looseWidth: 8, new FakeSimulationRules(12), out PieceJointGraph joints),
+                Is.Empty,
+                "The loose piece also rests on the obstacle.");
+            Assert.That(joints.JointCount, Is.EqualTo(2));
+
+            FakeSimulationRules iced = new FakeSimulationRules(12);
+            iced.IceRemainingByPieceId[1] = 5;
+            Assert.That(
+                ResolveBlockAroundLoosePiece(new GravityBoardGrid(12, 20), looseX: 4, looseWidth: 4, iced, out joints),
+                Is.Empty,
+                "The loose piece is frozen in place.");
+            Assert.That(joints.JointCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TwoCombinedBlocks_HoldingEachOtherUp_LeaveTogether()
+        {
+            // 10 stands on the exit row and its partner 11 rests on 20; 20 stands there
+            // too and its partner 21 rests on 10.
+            PieceModel[] pieces =
+            {
+                CreateBlock(10, 0, 0, 4, 4), CreateBlock(11, 4, 4, 4, 4),
+                CreateBlock(20, 4, 0, 4, 4), CreateBlock(21, 0, 4, 4, 4),
+            };
+
+            List<MapExitEvent> exits = ResolveJoined(
+                new GravityBoardGrid(8, 20), pieces, new FakeSimulationRules(8), out _, (10, 11), (20, 21));
+
+            Assert.That(exits, Has.Count.EqualTo(4));
+        }
+
+        private static List<MapExitEvent> ResolveBlockAroundLoosePiece(
+            GravityBoardGrid grid,
+            int looseX,
+            int looseWidth,
+            FakeSimulationRules rules,
+            out PieceJointGraph joints)
+        {
+            PieceModel[] pieces =
+            {
+                CreateBlock(1, looseX, 4, looseWidth, 4), CreateBlock(10, 4, 8, 8, 4),
+                CreateBlock(11, 8, 4, 4, 4), CreateBlock(12, 4, 0, 8, 4),
+            };
+            return ResolveJoined(grid, pieces, rules, out joints, (10, 11), (11, 12));
+        }
+
+        private static PieceModel CreateBlock(int id, int x, int y, int width, int height)
+        {
+            return new PieceModel(id, new GridCoordinate(x, y), new GridCoordinate(0, 0), CreateBoxCells(width, height));
+        }
+
         // Joins pieces 10 and 11 and settles the board.
         private static List<MapExitEvent> ResolvePair(
             GravityBoardGrid grid,
             PieceModel[] pieces,
             FakeSimulationRules rules,
             out PieceJointGraph joints)
+        {
+            return ResolveJoined(grid, pieces, rules, out joints, (10, 11));
+        }
+
+        private static List<MapExitEvent> ResolveJoined(
+            GravityBoardGrid grid,
+            PieceModel[] pieces,
+            FakeSimulationRules rules,
+            out PieceJointGraph joints,
+            params (int A, int B)[] pairs)
         {
             List<int> ids = new List<int>();
             foreach (PieceModel piece in pieces)
@@ -216,7 +298,10 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             joints = new PieceJointGraph();
-            joints.Configure(ids, new[] { new PieceJointGraph.Joint(1, 10, 11, default, new GridCoordinate(0, 4)) });
+            PieceJointGraph.Joint[] links = new PieceJointGraph.Joint[pairs.Length];
+            for (int index = 0; index < pairs.Length; index++)
+                links[index] = new PieceJointGraph.Joint(index + 1, pairs[index].A, pairs[index].B, default, new GridCoordinate(0, 4));
+            joints.Configure(ids, links);
             LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
                 grid, new List<PieceModel>(pieces), new List<LevelBoardSnapshotIssue>());
             List<MapExitEvent> exits = new List<MapExitEvent>();

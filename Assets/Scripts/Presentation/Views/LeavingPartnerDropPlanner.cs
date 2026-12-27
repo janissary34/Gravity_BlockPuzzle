@@ -16,7 +16,7 @@ namespace GravityPuzzle.Presentation.Views
         private readonly List<PieceModel> remaining = new List<PieceModel>(8);
         private readonly List<int> vacatingIds = new List<int>(8);
 
-        /// <param name="group">The rider's current joint group, the rider included.</param>
+        /// <param name="group">The rider, its current joint group and the pieces that come down with them.</param>
         /// <param name="leaverIds">Former partners of the rider that already left the map.</param>
         /// <param name="extraRows">Fine rows the rider can still drop below its committed anchor.</param>
         /// <param name="leavesMap">True when the rider will follow the leaving member off the map.</param>

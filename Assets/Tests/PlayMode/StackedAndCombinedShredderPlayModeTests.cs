@@ -817,6 +817,94 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(upperLeft, Is.True, "The partner must still follow through the shredder on its own.");
         }
 
+        // Level 84: a loose block rests on the lowest member of a combined block and holds up
+        // its highest one. All of it comes down as one body, nothing drawn inside another.
+        [UnityTest]
+        public IEnumerator CombinedBlock_AroundALooseBlock_LeavesWithItAsOneBody([Values(0, 8)] int startRow)
+        {
+            const int LooseIndex = 3;
+            var sim = CreateMinimalSimulation(4, 8, 4);
+            object grid = Activator.CreateInstance(GridType, 16, 32);
+            var blocks = new List<(object model, object piece)>
+            {
+                CreateSimulatedBlock(50, 4, startRow, 8, 4, sim.level, sim.tweenConfig),
+                CreateSimulatedBlock(51, 8, startRow + 4, 4, 4, sim.level, sim.tweenConfig),
+                CreateSimulatedBlock(52, 4, startRow + 8, 8, 4, sim.level, sim.tweenConfig),
+                CreateSimulatedBlock(53, 4, startRow + 4, 4, 4, sim.level, sim.tweenConfig),
+            };
+
+            MethodInfo tryPlace = GridType.GetMethod("TryPlace", new[] { PieceModelType });
+            IList modelList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(PieceModelType));
+            for (int index = 0; index < blocks.Count; index++)
+            {
+                Assert.That((bool)tryPlace.Invoke(grid, new[] { blocks[index].model }), Is.True);
+                modelList.Add(blocks[index].model);
+            }
+
+            IList issueList = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(SnapshotIssueType));
+            object snapshot = Activator.CreateInstance(SnapshotType, grid, modelList, issueList);
+            BoardType.GetMethod("InitializeBoardSnapshot").Invoke(sim.board, new[] { snapshot });
+
+            object jointGraph = BoardType.GetField("pieceJointGraph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim.board);
+            Array joints = Array.CreateInstance(JointStructType, 2);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 1, 50, 51, Coord(0, 0), Coord(0, 0)), 0);
+            joints.SetValue(Activator.CreateInstance(JointStructType, 2, 51, 52, Coord(0, 0), Coord(0, 0)), 1);
+            JointGraphType.GetMethod("Configure").Invoke(jointGraph, new object[] { new[] { 50, 51, 52, 53 }, joints });
+
+            Component lowest = (Component)blocks[0].piece;
+            float startY = lowest.transform.position.y;
+            float[] offsets = new float[blocks.Count];
+            for (int index = 1; index < blocks.Count; index++)
+                offsets[index] = ((Component)blocks[index].piece).transform.position.y - startY;
+
+            float worstGap = 0f;
+            float lowestY = startY;
+            float worstOverlap = 0f;
+            bool lowestReachedCutter = false;
+            string worstPose = string.Empty;
+            RenderedPoseProbe probe = Track(new GameObject("Probe")).AddComponent<RenderedPoseProbe>();
+            probe.Sampled = () =>
+            {
+                Component loose = (Component)blocks[LooseIndex].piece;
+                Component highest = (Component)blocks[2].piece;
+                if (loose.gameObject.activeInHierarchy && highest.gameObject.activeInHierarchy)
+                    worstOverlap = Mathf.Max(worstOverlap, 1f - (highest.transform.position.y - loose.transform.position.y));
+
+                lowestReachedCutter |= GetProp(lowest, "PhysicsProfile").ToString() == "Shredding";
+                if (lowestReachedCutter)
+                    return;
+
+                lowestY = Mathf.Min(lowestY, lowest.transform.position.y);
+                for (int index = 1; index < blocks.Count; index++)
+                {
+                    float y = ((Component)blocks[index].piece).transform.position.y;
+                    float gap = Mathf.Abs(y - lowest.transform.position.y - offsets[index]);
+                    if (gap <= worstGap)
+                        continue;
+
+                    worstGap = gap;
+                    worstPose = $"lowestY={lowest.transform.position.y:F3} block{50 + index}Y={y:F3} " +
+                                $"state={GetProp(blocks[index].model, "State")}";
+                }
+            };
+
+            BoardType.GetMethod("WakeUpGravity").Invoke(sim.board, null);
+            float elapsed = 0f;
+            while (elapsed < 10f && blocks.Exists(block => ((Component)block.piece).gameObject.activeInHierarchy))
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+
+            Assert.That(blocks.Exists(block => ((Component)block.piece).gameObject.activeInHierarchy), Is.False,
+                "Every block must be shredded; none may be left holding another up.");
+            Assert.That(lowestReachedCutter, Is.True, "The lowest member never reached the cutter.");
+            Assert.That(lowestY, Is.LessThan(startY - 0.25f), "No descent was sampled.");
+            Assert.That(worstGap, Is.LessThan(0.02f), $"The blocks were drawn apart: {worstPose}");
+            float feedStep = (float)ShredderConfigType.GetProperty("FeedSpeed").GetValue(sim.shredderConfig) * Time.fixedDeltaTime;
+            Assert.That(worstOverlap, Is.LessThan(feedStep + 0.01f), "The highest member was drawn inside the loose block.");
+        }
+
         // Level 9: a tall member with partners beside it. Each one has a free way down, so
         // nothing but the joint keeps it from overtaking the member the cutter feeds slowly.
         [UnityTest]

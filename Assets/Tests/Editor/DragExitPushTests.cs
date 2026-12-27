@@ -121,7 +121,15 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(IsHeldPairEligible(partnerX: 8), Is.False, "The partner is over the floor obstacle.");
         }
 
-        private static bool IsHeldPairEligible(int partnerX)
+        [Test]
+        public void HeldMember_IsExitEligible_WhenALoosePieceBetweenTheMembersComesAlong()
+        {
+            // The partner hangs over a loose block that rests on the member itself.
+            Assert.That(IsHeldPairEligible(partnerX: 12, looseX: 12), Is.True, "The loose block stands over the open gap.");
+            Assert.That(IsHeldPairEligible(partnerX: 12, looseX: 10), Is.False, "The loose block also rests on the obstacle.");
+        }
+
+        private static bool IsHeldPairEligible(int partnerX, int? looseX = null)
         {
             GravityBoardGrid grid = new GravityBoardGrid(24, 24);
             List<GridCoordinate> cells = new List<GridCoordinate>();
@@ -133,17 +141,26 @@ namespace GravityPuzzle.Tests.Editor
             }
 
             PieceModel member = new PieceModel(1, new GridCoordinate(12, 0), new GridCoordinate(0, 0), cells);
-            PieceModel partner = new PieceModel(2, new GridCoordinate(partnerX, 4), new GridCoordinate(0, 0), cells);
-            foreach (PieceModel piece in new[] { member, partner })
+            PieceModel partner = new PieceModel(
+                2, new GridCoordinate(partnerX, looseX.HasValue ? 8 : 4), new GridCoordinate(0, 0), cells);
+            List<PieceModel> pieces = new List<PieceModel> { member, partner };
+            foreach (PieceModel piece in pieces)
             {
                 Assert.That(grid.TryPlace(piece), Is.True);
                 Assert.That(piece.TrySetState(PieceState.Dragging), Is.True);
             }
 
+            if (looseX.HasValue)
+            {
+                PieceModel loose = new PieceModel(3, new GridCoordinate(looseX.Value, 4), new GridCoordinate(0, 0), cells);
+                Assert.That(grid.TryPlace(loose), Is.True);
+                pieces.Add(loose);
+            }
+
             PieceJointGraph joints = new PieceJointGraph();
             joints.Configure(new[] { 1, 2 }, new[] { new PieceJointGraph.Joint(1, 1, 2, default, default) });
             LevelBoardSnapshot snapshot = new LevelBoardSnapshot(
-                grid, new List<PieceModel> { member, partner }, new List<LevelBoardSnapshotIssue>());
+                grid, pieces, new List<LevelBoardSnapshotIssue>());
             return new MapExitResolver(new FakeExitRules()).IsExitEligibleWhileHeld(snapshot, joints, member);
         }
 

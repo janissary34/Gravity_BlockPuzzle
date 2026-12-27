@@ -7,21 +7,26 @@ using UnityEngine;
 namespace GravityPuzzle.Presentation.Views
 {
     /// <summary>
-    /// A joint a map exit just broke: the member that stays was held to the leaving one
-    /// at this fixed distance, in fine cells.
+    /// A piece that comes down behind one a map exit just took off the board, at this
+    /// fixed distance in fine cells: a former joint partner, or a loose piece caught
+    /// between the partners (ADR-013).
     /// </summary>
     public readonly struct DetachedJointPartner
     {
-        public DetachedJointPartner(int leaderId, int riderId, GridCoordinate offsetFromLeader)
+        public DetachedJointPartner(int leaderId, int riderId, GridCoordinate offsetFromLeader, bool wasJoined)
         {
             LeaderId = leaderId;
             RiderId = riderId;
             OffsetFromLeader = offsetFromLeader;
+            WasJoined = wasJoined;
         }
 
         public int LeaderId { get; }
         public int RiderId { get; }
         public GridCoordinate OffsetFromLeader { get; }
+
+        /// <summary>False for a loose piece that only rides along.</summary>
+        public bool WasJoined { get; }
     }
 
     public enum LeavingPartnerRideStep
@@ -272,7 +277,7 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             groupPieces.Clear();
-            CollectLeavers(board, rider.SourcePieceId);
+            CollectFellowRiders(snapshot, rider.SourcePieceId);
             planner.Plan(
                 snapshot.Grid,
                 board,
@@ -285,9 +290,10 @@ namespace GravityPuzzle.Presentation.Views
             return true;
         }
 
-        // The rider's own leaders, and the members those leaders held that left as well: a member
-        // joined to the rider only through its leader has no broken joint of its own with it.
-        private void CollectLeavers(PrototypeBoard board, int riderId)
+        // The rider's own leaders and everything else that rides on them: what already left frees
+        // its cells, what is still on the board comes down together with the rider. A member joined
+        // to the rider only through its leader has no broken joint of its own with it.
+        private void CollectFellowRiders(LevelBoardSnapshot snapshot, int riderId)
         {
             leaverIds.Clear();
             for (int index = 0; index < formerPartners.Count; index++)
@@ -300,13 +306,17 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < formerPartners.Count; index++)
             {
                 DetachedJointPartner partner = formerPartners[index];
-                if (partner.RiderId != riderId &&
-                    leaverIds.IndexOf(partner.LeaderId, 0, leaderCount) >= 0 &&
-                    board.BoardSnapshot.TryGetPiece(partner.RiderId, out PieceModel member) &&
-                    !member.IsOnBoard)
+                if (partner.RiderId == riderId ||
+                    leaverIds.IndexOf(partner.LeaderId, 0, leaderCount) < 0 ||
+                    !snapshot.TryGetPiece(partner.RiderId, out PieceModel fellow))
                 {
-                    leaverIds.Add(partner.RiderId);
+                    continue;
                 }
+
+                if (!fellow.IsOnBoard)
+                    leaverIds.Add(partner.RiderId);
+                else if (fellow.State == PieceState.Placed && !groupModels.Contains(fellow))
+                    groupModels.Add(fellow);
             }
         }
 

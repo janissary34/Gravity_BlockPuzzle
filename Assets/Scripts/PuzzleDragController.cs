@@ -1136,11 +1136,15 @@ namespace GravityPuzzle
                 if (rider == null || leader == null)
                     continue;
 
-                BlockShredder.Instance?.KeepPartnersTogether(
-                    leader,
-                    rider,
-                    new Vector2(partner.OffsetFromLeader.X, partner.OffsetFromLeader.Y) /
-                    Mathf.Max(1, level.subdivisions));
+                if (partner.WasJoined)
+                {
+                    BlockShredder.Instance?.KeepPartnersTogether(
+                        leader,
+                        rider,
+                        new Vector2(partner.OffsetFromLeader.X, partner.OffsetFromLeader.Y) /
+                        Mathf.Max(1, level.subdivisions));
+                }
+
                 leavingPartnerRides.TryStart(
                     board,
                     level,

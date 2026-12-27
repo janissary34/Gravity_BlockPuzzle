@@ -13,13 +13,16 @@ namespace GravityPuzzle.Core.Simulation
     /// an exited body (ADR-011) do not obstruct it: that body leaves first.
     /// A combined member leaves alone and breaks its joints, but only while every
     /// partner could come down behind it: a partner that is held up holds it too
-    /// (ADR-012).
+    /// (ADR-012). A loose piece caught between the members does not hold them up
+    /// when it comes down along with them (ADR-013).
     /// </summary>
     public sealed class MapExitResolver
     {
         private static readonly GridCoordinate Down = new GridCoordinate(0, -1);
         private readonly IBoardRuleQueries rules;
         private readonly List<int> groupMemberIds = new List<int>();
+        // The leaving member's group, then the loose pieces that come down along with it.
+        private readonly List<int> descendingIds = new List<int>();
 
         public MapExitResolver(IBoardRuleQueries rules)
         {
@@ -83,6 +86,28 @@ namespace GravityPuzzle.Core.Simulation
                    CanPartnersFollow(snapshot, joints, piece, arePartnersHeld: true);
         }
 
+        /// <summary>
+        /// Lists the pieces that come down behind a leaving combined member: its
+        /// partners first, then the loose pieces caught between them. Empty when
+        /// the piece has no partner or a partner is held up.
+        /// </summary>
+        public void CollectFollowers(
+            LevelBoardSnapshot snapshot,
+            PieceJointGraph joints,
+            PieceModel leavingPiece,
+            List<int> results)
+        {
+            results.Clear();
+            if (!CanPartnersFollow(snapshot, joints, leavingPiece, arePartnersHeld: false))
+                return;
+
+            for (int index = 0; index < descendingIds.Count; index++)
+            {
+                if (descendingIds[index] != leavingPiece.Id)
+                    results.Add(descendingIds[index]);
+            }
+        }
+
         private bool CanPieceExit(LevelBoardSnapshot snapshot, PieceModel piece)
         {
             if (piece == null ||
@@ -125,8 +150,9 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         /// <summary>
-        /// True when no partner of the leaving member is held up by a wall, a piece
-        /// outside the group, a lock or a closed area.
+        /// True when no partner of the leaving member is held up by a wall, a lock,
+        /// a closed area or a piece that cannot come down itself. A loose piece below
+        /// a partner joins the descent, with its own partners, under the same rules.
         /// </summary>
         private bool CanPartnersFollow(
             LevelBoardSnapshot snapshot,
@@ -134,23 +160,27 @@ namespace GravityPuzzle.Core.Simulation
             PieceModel leavingPiece,
             bool arePartnersHeld)
         {
+            descendingIds.Clear();
             if (joints == null || joints.JointCount == 0)
                 return true;
 
-            joints.CollectGroupMembers(leavingPiece.Id, groupMemberIds);
-            for (int index = 0; index < groupMemberIds.Count; index++)
+            joints.CollectGroupMembers(leavingPiece.Id, descendingIds);
+            int partnerCount = descendingIds.Count;
+            // The list grows while it is read.
+            for (int index = 0; index < descendingIds.Count; index++)
             {
-                if (groupMemberIds[index] == leavingPiece.Id ||
-                    !snapshot.TryGetPiece(groupMemberIds[index], out PieceModel partner) ||
-                    !partner.IsOnBoard)
+                if (descendingIds[index] == leavingPiece.Id ||
+                    !snapshot.TryGetPiece(descendingIds[index], out PieceModel follower) ||
+                    !follower.IsOnBoard)
                 {
                     continue;
                 }
 
-                if ((!arePartnersHeld && partner.State != PieceState.Placed) ||
-                    !rules.CanAdmitToMapExit(partner) ||
-                    !IsPartnerDropClear(snapshot, partner) ||
-                    !CanReachExitRow(rules, partner))
+                bool mayBeHeld = arePartnersHeld && index < partnerCount;
+                if ((!mayBeHeld && follower.State != PieceState.Placed) ||
+                    !rules.CanAdmitToMapExit(follower) ||
+                    !IsFollowerDropClear(snapshot, joints, follower) ||
+                    !CanReachExitRow(rules, follower))
                 {
                     return false;
                 }
@@ -159,28 +189,50 @@ namespace GravityPuzzle.Core.Simulation
             return true;
         }
 
-        // Members of the group do not hold each other up here: they all come down.
-        private bool IsPartnerDropClear(LevelBoardSnapshot snapshot, PieceModel partner)
+        // Descending pieces do not hold each other up here: they all come down.
+        private bool IsFollowerDropClear(LevelBoardSnapshot snapshot, PieceJointGraph joints, PieceModel follower)
         {
-            for (int index = 0; index < partner.LocalCells.Count; index++)
+            for (int index = 0; index < follower.LocalCells.Count; index++)
             {
-                GridCoordinate cell = partner.GetWorldCell(index);
+                GridCoordinate cell = follower.GetWorldCell(index);
                 if (!rules.IsInsideShredderLane(cell.X) || rules.IsShredderFineColumnFrozen(cell.X))
                     return false;
 
                 for (int y = cell.Y - 1; y >= 0; y--)
                 {
                     GridCoordinate probe = new GridCoordinate(cell.X, y);
-                    // The cells below a member are checked for that member itself.
-                    if (snapshot.Grid.TryGetOccupantId(probe, out int occupantId) && groupMemberIds.Contains(occupantId))
+                    bool isTaken = snapshot.Grid.TryGetOccupantId(probe, out int occupantId);
+                    // The cells below a descending piece are checked for that piece itself.
+                    if (isTaken && descendingIds.Contains(occupantId))
                         break;
 
-                    if (!IsOpenForDrop(snapshot, probe, occupantId))
+                    if (IsOpenForDrop(snapshot, probe, occupantId))
+                        continue;
+
+                    if (!isTaken ||
+                        snapshot.Grid.GetCellState(probe) != GridCellState.Occupied ||
+                        !snapshot.TryGetPiece(occupantId, out _))
+                    {
                         return false;
+                    }
+
+                    AddToDescent(joints, occupantId);
+                    break;
                 }
             }
 
             return true;
+        }
+
+        private void AddToDescent(PieceJointGraph joints, int pieceId)
+        {
+            descendingIds.Add(pieceId);
+            joints.CollectGroupMembers(pieceId, groupMemberIds);
+            for (int index = 0; index < groupMemberIds.Count; index++)
+            {
+                if (!descendingIds.Contains(groupMemberIds[index]))
+                    descendingIds.Add(groupMemberIds[index]);
+            }
         }
 
         /// <summary>
