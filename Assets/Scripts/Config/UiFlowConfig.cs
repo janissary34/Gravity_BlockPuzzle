@@ -36,25 +36,25 @@ namespace GravityPuzzle.Config
         [Tooltip("Off opens the reward screen directly.")]
         [SerializeField] private bool showCelebration = true;
         [Tooltip("The reward screen opens after this time, or on a tap.")]
-        [Min(0f)] [SerializeField] private float celebrationDuration = 3.1f;
+        [Min(0f)] [SerializeField] private float celebrationDuration = 2.5f;
         [Tooltip("Taps are ignored this long, so the last move of the level cannot skip the celebration.")]
         [Min(0f)] [SerializeField] private float celebrationSkipDelay = .5f;
         [Min(0f)] [SerializeField] private float medallionDelay = .1f;
         [Min(.01f)] [SerializeField] private float medallionPopDuration = .4f;
         [Tooltip("How far the medallion grows past its size before it settles.")]
         [Min(0f)] [SerializeField] private float medallionOvershoot = 3f;
-        [Min(0f)] [SerializeField] private float logoLetterDelay = .22f;
-        [Min(0f)] [SerializeField] private float logoLetterStagger = .07f;
-        [Min(.01f)] [SerializeField] private float logoLetterPopDuration = .24f;
+        [Min(0f)] [SerializeField] private float logoLetterDelay = .18f;
+        [Min(0f)] [SerializeField] private float logoLetterStagger = .045f;
+        [Min(.01f)] [SerializeField] private float logoLetterPopDuration = .18f;
         [Min(0f)] [SerializeField] private float logoLetterOvershoot = 3f;
-        [Min(0f)] [SerializeField] private float logoWordDelay = .75f;
-        [Min(.01f)] [SerializeField] private float logoWordPopDuration = .4f;
+        [Min(0f)] [SerializeField] private float logoWordDelay = .5f;
+        [Min(.01f)] [SerializeField] private float logoWordPopDuration = .3f;
         [Min(0f)] [SerializeField] private float logoWordOvershoot = 4.5f;
-        [Min(0f)] [SerializeField] private float fireworksDelay = 1.35f;
+        [Min(0f)] [SerializeField] private float fireworksDelay = .95f;
         [Tooltip("Delay between two fireworks.")]
         [Min(0f)] [SerializeField] private float fireworkStagger = .13f;
-        [Min(0f)] [SerializeField] private float logoExitDelay = 2.45f;
-        [Min(.01f)] [SerializeField] private float logoExitDuration = .4f;
+        [Min(0f)] [SerializeField] private float logoExitDelay = 1.95f;
+        [Min(.01f)] [SerializeField] private float logoExitDuration = .32f;
 
         [Header("Reward Screen")]
         [Tooltip("The streak panel is alone on screen until the piggy bank, rewards and level text pop in.")]

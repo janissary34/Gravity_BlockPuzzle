@@ -135,12 +135,9 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(MissingLives(), Is.Zero, "Nothing was tried yet.");
 
             timer.GetType().GetMethod("OpenRetryConfirmation").Invoke(timer, null);
-            Assert.That(Warning(timer), Does.Contain("won't"));
+            Assert.That(Warning(timer), Is.EqualTo("You will lose 1 life!"), "The authored warning always stays.");
             timer.GetType().GetMethod("CloseRetryConfirmation").Invoke(timer, null);
             board.GetType().GetMethod("StartTimer").Invoke(board, null);
-            timer.GetType().GetMethod("OpenRetryConfirmation").Invoke(timer, null);
-            Assert.That(Warning(timer), Does.Contain("will lose 1 life"));
-
             timer.GetType().GetMethod("ShowFailPopup").Invoke(timer, null);
             yield return null;
             Assert.That(MissingLives(), Is.EqualTo(1));
@@ -260,9 +257,8 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private static string Warning(Component timer)
         {
-            var texts = Field<Array>(timer, "lifeWarningTexts");
-            Assert.That(texts.Length, Is.EqualTo(2));
-            object text = texts.GetValue(0);
+            Component text = Field<GameObject>(timer, "retryConfirmationPanel").transform
+                .Find("Retry_title").GetComponent("TextMeshProUGUI");
             return (string)text.GetType().GetProperty("text").GetValue(text);
         }
 

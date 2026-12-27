@@ -103,8 +103,6 @@ namespace GravityPuzzle
         [SerializeField] private SettingsPanelButton retryButtonSettingsHandler;
 
         [Header("Lives")]
-        [Tooltip("Lines of the confirmation panels that say what giving up costs.")]
-        [SerializeField] private TMP_Text[] lifeWarningTexts = new TMP_Text[0];
         [Tooltip("Lives on the fail panel. Hidden while attempts cost nothing.")]
         [SerializeField] private LivesPillView failPanelLives;
 
@@ -114,9 +112,6 @@ namespace GravityPuzzle
 
         // Global flag that other systems (like PuzzleDragController) can check to disable input
         public static bool IsGameOver { get; private set; }
-
-        private const string LifeAtStakeText = "You will lose 1 life!";
-        private const string NoLifeAtStakeText = "You won't lose a life!";
 
         private PrototypeBoard board;
         private OutOfLivesPopup outOfLivesPopup;
@@ -1008,7 +1003,6 @@ namespace GravityPuzzle
                     timerExpiryConfirmRetryButton.gameObject.SetActive(false);
                 UpdateReviveCostTexts(currentContinueCoinCost);
                 UpdateTimerExpiryConfirmationLevelText();
-                UpdateLifeWarnings();
                 timerExpiryConfirmationPanel.SetActive(true);
                 BringUiCoinAboveRevivePanel();
                 return;
@@ -1041,7 +1035,6 @@ namespace GravityPuzzle
                 if (retryChild != null)
                     retryChild.gameObject.SetActive(true);
 
-                UpdateLifeWarnings();
                 if (retryConfirmationMotion != null)
                     retryConfirmationMotion.Open();
                 else
@@ -1098,13 +1091,6 @@ namespace GravityPuzzle
         private void OpenHome()
         {
             SplashSceneLoader.LoadViaSplash(homeSceneName);
-        }
-
-        private void UpdateLifeWarnings()
-        {
-            string warning = board != null && board.IsLifeAtStake ? LifeAtStakeText : NoLifeAtStakeText;
-            for (int index = 0; index < lifeWarningTexts.Length; index++)
-                lifeWarningTexts[index].text = warning;
         }
 
         private void PauseTimerForRetryConfirmation()
