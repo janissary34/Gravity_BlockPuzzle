@@ -35,8 +35,7 @@ namespace GravityPuzzle.Gameplay.Pieces
 
         /// <summary>
         /// Hands out the piece with its state brought up to date. A piece that
-        /// was not prepared, or whose Key or Scissor was used up meanwhile, is
-        /// built now.
+        /// was not prepared is built now.
         /// </summary>
         public PuzzlePiece Take(GravityLevelDefinition level, PieceDefinition definition, int pieceId)
         {
@@ -45,10 +44,8 @@ namespace GravityPuzzle.Gameplay.Pieces
                 waiting.Remove(definition);
                 if (piece != null)
                 {
-                    if (piece.TryResumeForReveal(pieceId))
-                        return piece;
-
-                    piece.ReleaseInstance();
+                    piece.ResumeForReveal(pieceId);
+                    return piece;
                 }
             }
 

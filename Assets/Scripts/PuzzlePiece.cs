@@ -2544,7 +2544,7 @@ namespace GravityPuzzle
 
         /// <summary>
         /// Switches off a hidden piece that was built ahead of its reveal.
-        /// <see cref="TryResumeForReveal"/> switches it on again.
+        /// <see cref="ResumeForReveal"/> switches it on again.
         /// </summary>
         public void SuspendUntilReveal()
         {
@@ -2553,15 +2553,14 @@ namespace GravityPuzzle
 
         /// <summary>
         /// Brings a suspended piece to the state it would have if it were built
-        /// now. The ice count moves without its crack or thaw feedback, because
-        /// the player never saw the earlier count. Returns false when the piece's
-        /// Key or Scissor was used up meanwhile; such a piece must be built anew.
+        /// now. The ice count moves and used-up Keys and Scissors take effect
+        /// without feedback, because the player never saw the earlier state.
         /// </summary>
-        public bool TryResumeForReveal(int sourcePieceId)
+        public void ResumeForReveal(int sourcePieceId)
         {
             PrototypeBoard board = PrototypeBoard.Active;
-            if (board != null && HasConsumedLink(board))
-                return false;
+            if (board != null)
+                ReleaseConsumedLinks(board);
 
             ConfigureSourcePieceId(sourcePieceId);
             gameObject.SetActive(true);
@@ -2572,7 +2571,7 @@ namespace GravityPuzzle
                 {
                     previousFrozenRemaining = remaining;
                     UpdateIceCounter(remaining);
-                    return true;
+                    return;
                 }
 
                 IsFrozen = false;
@@ -2581,24 +2580,34 @@ namespace GravityPuzzle
             }
 
             RefreshBombState();
-            return true;
         }
 
-        private bool HasConsumedLink(PrototypeBoard board)
+        private void ReleaseConsumedLinks(PrototypeBoard board)
         {
             if ((IsKey || IsKeyLocked) && board.IsKeyConsumed(KeyLinkId))
-                return true;
-
-            if (IsScissor && board.IsScissorConsumed(ScissorLinkId))
-                return true;
-
-            for (int index = 0; index < activeRopeScissorIds.Count; index++)
             {
-                if (board.IsScissorConsumed(activeRopeScissorIds[index]))
-                    return true;
+                IsKey = false;
+                IsKeyLocked = false;
+                keyLockBadge?.ClearBadge();
             }
 
-            return false;
+            if (IsScissor && board.IsScissorConsumed(ScissorLinkId))
+            {
+                IsScissor = false;
+                ropeBadge?.ClearScissorBadge();
+            }
+
+            for (int index = activeRopeScissorIds.Count - 1; index >= 0; index--)
+            {
+                string scissorId = activeRopeScissorIds[index];
+                if (!board.IsScissorConsumed(scissorId))
+                    continue;
+
+                RemoveRopeAt(index);
+                ropeBadge?.RemoveBand(scissorId);
+            }
+
+            IsRopeLocked = activeRopeScissorIds.Count > 0;
         }
 
         private void PrepareForRuntimeSetup()
@@ -4194,9 +4203,7 @@ namespace GravityPuzzle
                 return false;
 
             EmitRopeFibers(index);
-            activeRopeScissorIds.RemoveAt(index);
-            activeRopeColors.RemoveAt(index);
-            activeRopeLayoutSlots.RemoveAt(index);
+            RemoveRopeAt(index);
             ropeBadge?.PlayBandCut(scissorId, GridFallView != null ? GridFallView.Config : null, PresentationRoot);
             if (activeRopeScissorIds.Count == 0)
                 OpenRope();
@@ -4230,6 +4237,13 @@ namespace GravityPuzzle
             if (unlockBurstVfx != null && ropeBadge != null &&
                 ropeBadge.TryGetBandWorldEnds(activeRopeScissorIds[ropeIndex], out Vector2 left, out Vector2 right))
                 unlockBurstVfx.EmitRopeFibers(left, right, activeRopeColors[ropeIndex]);
+        }
+
+        private void RemoveRopeAt(int index)
+        {
+            activeRopeScissorIds.RemoveAt(index);
+            activeRopeColors.RemoveAt(index);
+            activeRopeLayoutSlots.RemoveAt(index);
         }
 
         private void OpenRope()

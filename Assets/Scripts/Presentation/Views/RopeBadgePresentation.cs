@@ -265,6 +265,14 @@ namespace GravityPuzzle.Presentation.Views
                 .SetAutoKill(true);
         }
 
+        /// <summary>Takes a rope band away without the cut effect.</summary>
+        public void RemoveBand(string scissorId)
+        {
+            int index = FindBand(scissorId);
+            if (index >= 0)
+                bands[index].Release();
+        }
+
         /// <summary>
         /// Removes the static Scissor icon and every band (for a presentation
         /// rebuild or while frozen). Flights keep running and land on the

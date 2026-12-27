@@ -68,35 +68,36 @@ namespace GravityPuzzle.Tests.PlayMode
             {
                 Assert.That(entry.Value.gameObject.activeSelf, Is.False);
                 Assert.That(ActivePieces(), Has.No.Member(entry.Value));
-                AssertTakenLikeNew(board, entry.Key, entry.Value, expectSameInstance: true);
+                AssertTakenLikeNew(board, entry.Key, entry.Value);
             }
         }
 
         [UnityTest]
-        public IEnumerator PieceWhoseLinkWasUsedUp_IsBuiltAnew(
-            [Values("Key", "Lock", "Scissor", "Rope")] string kind)
+        public IEnumerator PieceWhoseLinkWasUsedUp_ComesOutReleased(
+            [Values("Key", "Lock", "Scissor", "Rope", "Rope with all Scissors")] string testCase)
         {
+            string kind = testCase.Split(' ')[0];
             yield return LoadLevelHiding(kind);
             object board = BoardType.GetProperty("Active", Any).GetValue(null);
             bool isKeyLock = kind == "Key" || kind == "Lock";
             KeyValuePair<object, Component> entry = Waiting(board).First(pair => IsKind(pair.Key, kind));
-            string link = kind == "Rope"
-                ? ((IEnumerable)Get(entry.Value, "activeRopeScissorIds")).Cast<string>().First()
-                : (string)Get(entry.Value, isKeyLock ? "KeyLinkId" : "ScissorLinkId");
+            List<string> links = kind == "Rope"
+                ? ((IEnumerable)Get(entry.Value, "activeRopeScissorIds")).Cast<string>().ToList()
+                : new List<string> { (string)Get(entry.Value, isKeyLock ? "KeyLinkId" : "ScissorLinkId") };
             object coordinator = Get(board, isKeyLock ? "keyLockCoordinator" : "ropeScissorCoordinator");
-            ((HashSet<string>)Get(coordinator, isKeyLock ? "consumedKeyIds" : "consumedScissorIds")).Add(link);
+            var consumed = (HashSet<string>)Get(coordinator, isKeyLock ? "consumedKeyIds" : "consumedScissorIds");
+            consumed.UnionWith(testCase == kind ? links.Take(1) : links);
 
-            AssertTakenLikeNew(board, entry.Key, entry.Value, expectSameInstance: false);
+            AssertTakenLikeNew(board, entry.Key, entry.Value);
         }
 
-        private static void AssertTakenLikeNew(object board, object definition, Component prepared, bool expectSameInstance)
+        private static void AssertTakenLikeNew(object board, object definition, Component prepared)
         {
             object level = LevelRuntimeType.GetMethod("FindLevelToPlay", Any).Invoke(null, null);
             object reserve = Get(board, "hiddenPieceReserve");
             var taken = (Component)reserve.GetType().GetMethod("Take")
                 .Invoke(reserve, new[] { level, definition, TestPieceId });
-            if (expectSameInstance)
-                Assert.That(taken, Is.SameAs(prepared));
+            Assert.That(taken, Is.SameAs(prepared));
             Assert.That(ActivePieces(), Has.Member(taken));
             Assert.That(Waiting(board).Any(pair => ReferenceEquals(pair.Key, definition)), Is.False);
             string[] takenLook = Describe(taken);
