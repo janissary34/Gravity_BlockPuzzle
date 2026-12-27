@@ -630,12 +630,12 @@ namespace GravityPuzzle
         }
 
         // Progress flights run on their own delta time, so a menu opened mid-shred
-        // must freeze them explicitly. The board's timer pause owners are the
-        // single signal for "a menu is open".
+        // must freeze them explicitly. The Freeze Timer is no menu: it stops the
+        // clock and nothing else.
         private void SyncPresentationPause()
         {
             PrototypeBoard board = PrototypeBoard.Active;
-            bool paused = board != null && board.IsTimerPaused;
+            bool paused = board != null && board.IsPlayPaused;
             if (paused == isPresentationPaused)
                 return;
 

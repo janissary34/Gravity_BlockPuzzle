@@ -157,7 +157,7 @@ namespace GravityPuzzle
             // atomic transfer prevents a one-frame resume between owners.
             bool acquiredPause = presentationPauseOwner != null
                 ? boundBoard.TryTransferTimerPause(presentationPauseOwner, this)
-                : boundBoard.TryPauseTimer(this);
+                : boundBoard.TryFreezeTimer(this);
             if (!acquiredPause)
                 return false;
 
