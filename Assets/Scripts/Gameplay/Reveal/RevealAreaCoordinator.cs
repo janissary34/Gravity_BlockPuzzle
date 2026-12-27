@@ -95,6 +95,9 @@ namespace GravityPuzzle.Gameplay.Reveal
             public int HammerHitCount;
             public readonly List<BoxContentRuntime> Contents = new List<BoxContentRuntime>();
             public float Exposure;
+            // Fully opened, but a piece this Box released earlier stands where
+            // hidden content belongs. Retried whenever the board changes.
+            public bool IsWaitingForRoom;
         }
 
         private sealed class BoxContentRuntime
@@ -557,6 +560,7 @@ namespace GravityPuzzle.Gameplay.Reveal
         public void NotifyBoardChanged()
         {
             RefreshBoxContentPresentation();
+            RetryWaitingBoxes();
             EvaluateElevators();
         }
 
@@ -662,8 +666,14 @@ namespace GravityPuzzle.Gameplay.Reveal
                     remainingBoxContent.Add(content.Definition);
             }
 
+            // Cleared first: activation re-enters RetryWaitingBoxes through the
+            // board-changed notification.
+            box.IsWaitingForRoom = false;
             if (remainingBoxContent.Count > 0 && !ActivateContent(remainingBoxContent))
+            {
+                box.IsWaitingForRoom = true;
                 return;
+            }
 
             for (int index = 0; index < box.Contents.Count; index++)
                 box.Contents[index].IsActivated = true;
@@ -674,6 +684,40 @@ namespace GravityPuzzle.Gameplay.Reveal
             AreaUnlocked?.Invoke(new RevealAreaEvent(box.Definition.areaId, RevealAreaKind.Box));
             EvaluateElevators();
             board?.WakeUpGravity();
+        }
+
+        private void RetryWaitingBoxes()
+        {
+            for (int index = 0; index < boxes.Count; index++)
+            {
+                if (boxes[index].IsWaitingForRoom && HasRoomForHiddenContent(boxes[index]))
+                    CompleteBoxUnlock(boxes[index]);
+            }
+        }
+
+        private bool HasRoomForHiddenContent(BoxRuntime box)
+        {
+            GravityBoardGrid grid = board != null && board.BoardSnapshot != null ? board.BoardSnapshot.Grid : null;
+            if (grid == null)
+                return false;
+
+            for (int index = 0; index < box.Contents.Count; index++)
+            {
+                BoxContentRuntime content = box.Contents[index];
+                if (content.IsActivated || content.Definition == null || content.Definition.cells == null)
+                    continue;
+
+                for (int cellIndex = 0; cellIndex < content.Definition.cells.Count; cellIndex++)
+                {
+                    Vector2Int cell = content.Definition.origin + QuarterTurnUtility.Rotate(
+                        content.Definition.cells[cellIndex].localCell,
+                        content.Definition.quarterTurns);
+                    if (grid.GetCellState(new GridCoordinate(cell.x, cell.y)) != GridCellState.Empty)
+                        return false;
+                }
+            }
+
+            return true;
         }
 
         private void EvaluateElevators()
@@ -862,7 +906,9 @@ namespace GravityPuzzle.Gameplay.Reveal
             if (box == null || box.State == RevealAreaState.Unlocked)
                 return;
 
+            int previouslyExposedY = ResolveExposedYExclusive(box, alignmentSubdivisions);
             box.Exposure = Mathf.Clamp01(opening);
+            bool isAnotherRowExposed = ResolveExposedYExclusive(box, alignmentSubdivisions) > previouslyExposedY;
             if (box.State == RevealAreaState.Locked && box.Exposure > 0f)
                 box.State = RevealAreaState.PartiallyRevealed;
 
@@ -890,14 +936,17 @@ namespace GravityPuzzle.Gameplay.Reveal
                 activatedAnyContent = true;
             }
 
+            if (activatedAnyContent)
+                ContentLayeringChanged?.Invoke();
+
             // Activation commits an authoritative root, but its initial grid
             // position may already have a clear exit. Wake the owned gravity
             // path once after the batch so it can plan that fall immediately.
-            if (activatedAnyContent)
-            {
-                ContentLayeringChanged?.Invoke();
+            // Activation rounds the moving shutter slightly earlier than the
+            // movement rule does, so a row that becomes passable a frame later
+            // wakes gravity as well; its content would hang there otherwise.
+            if (activatedAnyContent || isAnotherRowExposed)
                 board?.WakeUpGravity();
-            }
         }
 
         private void RegisterActivatedContent(BoxRuntime box, BoxContentRuntime content, PuzzlePiece piece)

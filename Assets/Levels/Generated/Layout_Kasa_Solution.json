@@ -1,67 +1,43 @@
 {
     "source": "",
-    "seed": 2207,
+    "seed": 7422,
     "keepsWalls": false,
-    "pieceCount": 35,
+    "pieceCount": 33,
     "wallCount": 25,
     "blockers": "4 ice, 2 bomb, 3 Box, 1 Elevator",
     "openingExits": 0,
-    "openingPieces": 21,
+    "openingPieces": 19,
     "similarityToSource": 0.0,
-    "similarityToCampaign": 0.2813335061073303,
-    "closestCampaignLevel": "Level88",
-    "similarityToVariations": 0.27811548113822939,
+    "similarityToCampaign": 0.28318628668785097,
+    "closestCampaignLevel": "Level57",
+    "similarityToVariations": 0.25984814763069155,
     "solution": [
         {
+            "piece": 15,
+            "start": {
+                "x": 4,
+                "y": 16
+            },
+            "target": {
+                "x": 0,
+                "y": 16
+            },
+            "path": "LLLL"
+        },
+        {
             "piece": 1,
             "start": {
                 "x": 8,
                 "y": 8
             },
             "target": {
-                "x": 12,
-                "y": 4
-            },
-            "path": "RRRRDDDD"
-        },
-        {
-            "piece": 2,
-            "start": {
-                "x": 20,
-                "y": 8
-            },
-            "target": {
-                "x": 8,
+                "x": 4,
                 "y": 12
             },
-            "path": "UUUULLLLLLLLLLLL"
+            "path": "UUUULLLL"
         },
         {
-            "piece": 1,
-            "start": {
-                "x": 12,
-                "y": 4
-            },
-            "target": {
-                "x": 20,
-                "y": 12
-            },
-            "path": "UUUURRRRUUUURRRR"
-        },
-        {
-            "piece": 10,
-            "start": {
-                "x": 8,
-                "y": 4
-            },
-            "target": {
-                "x": 12,
-                "y": 4
-            },
-            "path": "RRRR"
-        },
-        {
-            "piece": 2,
+            "piece": 17,
             "start": {
                 "x": 8,
                 "y": 4
@@ -75,17 +51,17 @@
         {
             "piece": 1,
             "start": {
-                "x": 20,
+                "x": 4,
                 "y": 12
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLDDDDLLLLDDDDDDDD"
+            "path": "RRRRDDDDDDDDDDDDRRRR"
         },
         {
-            "piece": 3,
+            "piece": 7,
             "start": {
                 "x": 4,
                 "y": 12
@@ -99,53 +75,17 @@
         {
             "piece": 4,
             "start": {
-                "x": 28,
+                "x": 0,
                 "y": 12
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLLLLLDDDDLLLLDDDDDDDDLLLL"
-        },
-        {
-            "piece": 19,
-            "start": {
-                "x": 4,
-                "y": 12
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "RRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 11,
-            "start": {
-                "x": 20,
-                "y": 4
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLDDDDLLLL"
+            "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
             "piece": 15,
-            "start": {
-                "x": 4,
-                "y": 12
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "RRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 8,
             "start": {
                 "x": 0,
                 "y": 12
@@ -157,7 +97,43 @@
             "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 20,
+            "piece": 23,
+            "start": {
+                "x": 0,
+                "y": 12
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 10,
+            "start": {
+                "x": 16,
+                "y": 12
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLDDDDDDDDDDDD"
+        },
+        {
+            "piece": 2,
+            "start": {
+                "x": 20,
+                "y": 8
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLDDDDLLLLDDDD"
+        },
+        {
+            "piece": 8,
             "start": {
                 "x": 28,
                 "y": 12
@@ -166,7 +142,7 @@
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLDDDDDDDDLLLLDDDDLLLLLLLL"
+            "path": "LLLLLLLLDDDDLLLLDDDDDDDDLLLL"
         },
         {
             "piece": 16,
@@ -178,10 +154,10 @@
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLDDDDDDDDLLLLDDDDLLLLLLLL"
+            "path": "LLLLLLLLDDDDLLLLDDDDDDDDLLLL"
         },
         {
-            "piece": 9,
+            "piece": 5,
             "start": {
                 "x": 32,
                 "y": 12
@@ -190,23 +166,11 @@
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLLLLLDDDDDDDDLLLLDDDDLLLLLLLL"
+            "path": "LLLLLLLLLLLLDDDDLLLLDDDDDDDDLLLL"
         },
         {
             "piece": 25,
             "start": {
-                "x": 0,
-                "y": 12
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 27,
-            "start": {
                 "x": 32,
                 "y": 12
             },
@@ -214,10 +178,22 @@
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLLLLLDDDDDDDDLLLLDDDDLLLLLLLL"
+            "path": "LLLLLLLLLLLLDDDDLLLLDDDDDDDDLLLL"
         },
         {
-            "piece": 26,
+            "piece": 18,
+            "start": {
+                "x": 20,
+                "y": 4
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLDDDDLLLL"
+        },
+        {
+            "piece": 24,
             "start": {
                 "x": 0,
                 "y": 12
@@ -229,7 +205,7 @@
             "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 12,
+            "piece": 11,
             "start": {
                 "x": 4,
                 "y": 36
@@ -241,67 +217,7 @@
             "path": "LLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 14,
-            "start": {
-                "x": 16,
-                "y": 40
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "UUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 23,
-            "start": {
-                "x": 8,
-                "y": 40
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 28,
-            "start": {
-                "x": 32,
-                "y": 12
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLLLLLDDDDDDDDLLLLDDDDLLLLLLLL"
-        },
-        {
-            "piece": 24,
-            "start": {
-                "x": 20,
-                "y": 44
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLLLLLDDDDLLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 13,
-            "start": {
-                "x": 24,
-                "y": 36
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "RRRRDDDDDDDDDDDDDDDDDDDDDDDDLLLLLLLLDDDDDDDDLLLLDDDDLLLL"
-        },
-        {
-            "piece": 21,
+            "piece": 19,
             "start": {
                 "x": 0,
                 "y": 12
@@ -313,91 +229,31 @@
             "path": "RRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 5,
-            "start": {
-                "x": 16,
-                "y": 32
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "UUUUUUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 17,
+            "piece": 9,
             "start": {
                 "x": 8,
-                "y": 32
+                "y": 36
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "UUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDRRRRDDDDDDDDRRRR"
+            "path": "LLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDRRRRDDDDDDDDRRRR"
         },
         {
-            "piece": 0,
+            "piece": 21,
             "start": {
-                "x": 16,
-                "y": 24
+                "x": 8,
+                "y": 36
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "UUUUUUUULLLLUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+            "path": "LLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 7,
-            "start": {
-                "x": 20,
-                "y": 24
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLUUUUUUUULLLLUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 6,
-            "start": {
-                "x": 12,
-                "y": 24
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "UUUUUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
-        },
-        {
-            "piece": 22,
-            "start": {
-                "x": 28,
-                "y": 12
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "LLLLLLLLDDDDDDDDLLLLDDDDLLLL"
-        },
-        {
-            "piece": 18,
-            "start": {
-                "x": 20,
-                "y": 32
-            },
-            "target": {
-                "x": 12,
-                "y": 0
-            },
-            "path": "UUUURRRRRRRRDDDDDDDDDDDDDDDDDDDDDDDDLLLLDDDDLLLLDDDDDDDDLLLLLLLL"
-        },
-        {
-            "piece": 34,
+            "piece": 3,
             "start": {
                 "x": 16,
                 "y": 32
@@ -409,7 +265,19 @@
             "path": "UUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 33,
+            "piece": 22,
+            "start": {
+                "x": 20,
+                "y": 40
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLDDDDLLLLLLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 0,
             "start": {
                 "x": 16,
                 "y": 24
@@ -421,31 +289,43 @@
             "path": "UUUUUUUUUUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 29,
+            "piece": 12,
             "start": {
-                "x": 12,
-                "y": 24
+                "x": 24,
+                "y": 36
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "RRRRUUUULLLLUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+            "path": "LLLLLLLLLLLLLLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 30,
+            "piece": 6,
             "start": {
-                "x": 20,
-                "y": 24
+                "x": 12,
+                "y": 32
             },
             "target": {
                 "x": 12,
                 "y": 0
             },
-            "path": "LLLLUUUULLLLUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+            "path": "UUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
         },
         {
-            "piece": 31,
+            "piece": 20,
+            "start": {
+                "x": 28,
+                "y": 20
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "UUUUUUUUUUUUUUUULLLLLLLLLLLLLLLLLLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 13,
             "start": {
                 "x": 12,
                 "y": 24
@@ -457,7 +337,91 @@
             "path": "UUUUUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
         },
         {
+            "piece": 26,
+            "start": {
+                "x": 32,
+                "y": 12
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLLLLLDDDDDDDDLLLLDDDDLLLLLLLL"
+        },
+        {
+            "piece": 14,
+            "start": {
+                "x": 20,
+                "y": 24
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLLLLLUUUUUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
             "piece": 32,
+            "start": {
+                "x": 16,
+                "y": 32
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "UUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 31,
+            "start": {
+                "x": 16,
+                "y": 24
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "UUUUUUUUUUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 27,
+            "start": {
+                "x": 12,
+                "y": 24
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "RRRRUUUUUUUUUUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 28,
+            "start": {
+                "x": 20,
+                "y": 24
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "LLLLUUUUUUUUUUUULLLLLLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 29,
+            "start": {
+                "x": 12,
+                "y": 24
+            },
+            "target": {
+                "x": 12,
+                "y": 0
+            },
+            "path": "UUUUUUUUUUUULLLLLLLLDDDDDDDDDDDDDDDDDDDDDDDDRRRRDDDDDDDDRRRRDDDD"
+        },
+        {
+            "piece": 30,
             "start": {
                 "x": 20,
                 "y": 24

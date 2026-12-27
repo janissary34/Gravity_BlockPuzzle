@@ -256,7 +256,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
         {
             // Content that leaves its own closed Box changes the board by itself.
             HeadlessRevealAreas areas = board.Simulator.State.RevealAreas;
-            phase.ReactsInAreas = areas.HasUncoveredClosedElevator();
+            phase.ReactsInAreas = areas.HasAreaWaitingForRoom();
             for (int index = 0; index < members.Length; index++)
                 phase.ReactsInAreas |= areas.IsHeldByClosedBox(members[index]);
 

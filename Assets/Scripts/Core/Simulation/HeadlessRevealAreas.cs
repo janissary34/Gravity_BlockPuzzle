@@ -100,9 +100,18 @@ namespace GravityPuzzle.Core.Simulation
             return boxBySlot[slot] >= 0 && !boxes[boxBySlot[slot]].IsOpen && !hasLeftBox[slot];
         }
 
-        /// <summary>True while an elevator stays shut although no piece covers it.</summary>
-        internal bool HasUncoveredClosedElevator()
+        /// <summary>
+        /// True while an area that should be open still waits for room: a
+        /// finished Box, or an elevator that no piece covers.
+        /// </summary>
+        internal bool HasAreaWaitingForRoom()
         {
+            for (int index = 0; index < boxes.Length; index++)
+            {
+                if (IsFinishedButClosed(index))
+                    return true;
+            }
+
             for (int index = 0; index < elevatorStates.Length; index++)
             {
                 if (elevatorStates[index] == AreaState.Closed && !IsCovered(board.Level.Elevators[index]))
@@ -305,6 +314,28 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         /// <summary>
+        /// Opens every finished Box whose hidden content fits by now. Returns
+        /// true when any Box opened and the board must settle again.
+        /// </summary>
+        internal bool OpenFinishedBoxes()
+        {
+            bool anyOpened = false;
+            for (int index = 0; index < boxes.Length; index++)
+            {
+                if (IsFinishedButClosed(index))
+                    anyOpened |= TryOpenBox(index);
+            }
+
+            return anyOpened;
+        }
+
+        private bool IsFinishedButClosed(int boxIndex)
+        {
+            return !boxes[boxIndex].IsOpen &&
+                   boxes[boxIndex].Removed >= board.Level.Boxes[boxIndex].TargetCount;
+        }
+
+        /// <summary>
         /// Starts opening every closed elevator that no piece covers and puts
         /// its content on the board. Content that does not fit leaves the
         /// elevator closed. Returns true when any elevator started opening.
@@ -373,8 +404,7 @@ namespace GravityPuzzle.Core.Simulation
         /// <summary>
         /// Reveals exposed content bottom row first, as the rising shutter
         /// does, because entry order decides piece ids. A finished Box then
-        /// releases whatever is left in one batch; if that does not fit the Box
-        /// never opens, as in the game.
+        /// releases whatever is left.
         /// </summary>
         private void AdvanceBox(int boxIndex)
         {
@@ -392,9 +422,18 @@ namespace GravityPuzzle.Core.Simulation
                 }
             }
 
-            if (!isFinished)
-                return;
+            if (isFinished)
+                TryOpenBox(boxIndex);
+        }
 
+        /// <summary>
+        /// Releases everything a finished Box still hides in one batch. When a
+        /// piece released earlier stands in the way, the Box stays closed and
+        /// <see cref="OpenFinishedBoxes"/> tries again, as in the game.
+        /// </summary>
+        private bool TryOpenBox(int boxIndex)
+        {
+            HeadlessRevealAreaData box = board.Level.Boxes[boxIndex];
             batchSlots.Clear();
             for (int index = 0; index < box.ContentSlots.Count; index++)
             {
@@ -403,6 +442,7 @@ namespace GravityPuzzle.Core.Simulation
             }
 
             boxes[boxIndex].IsOpen = board.TryActivateContent(batchSlots);
+            return boxes[boxIndex].IsOpen;
         }
 
         /// <summary>Collects the hidden combined block that the content entry leads.</summary>

@@ -40,8 +40,8 @@ MonoBehaviour:
     name: Block 1x2 1
     tutorialTargetId: 
     visualId: 
-    paletteId: Pink
-    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
+    paletteId: Orange
+    color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
     origin: {x: 16, y: 16}
     quarterTurns: 0
     specialBlockType: 0
@@ -127,8 +127,8 @@ MonoBehaviour:
     name: Block 2x1 2
     tutorialTargetId: 
     visualId: 
-    paletteId: Pink
-    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
+    paletteId: GreenLight
+    color: {r: 0.3, g: 1, b: 0.496, a: 1}
     origin: {x: 8, y: 24}
     quarterTurns: 0
     specialBlockType: 0
@@ -301,8 +301,8 @@ MonoBehaviour:
     name: Block 1x1 4
     tutorialTargetId: 
     visualId: 
-    paletteId: Purple
-    color: {r: 0.692, g: 0.3, b: 1, a: 1}
+    paletteId: Yellow
+    color: {r: 0.902, g: 1, b: 0.3, a: 1}
     origin: {x: 16, y: 40}
     quarterTurns: 0
     specialBlockType: 0
@@ -356,8 +356,8 @@ MonoBehaviour:
     name: Block 2x2 5
     tutorialTargetId: 
     visualId: 
-    paletteId: Yellow
-    color: {r: 0.902, g: 1, b: 0.3, a: 1}
+    paletteId: GreenLight
+    color: {r: 0.3, g: 1, b: 0.496, a: 1}
     origin: {x: 0, y: 44}
     quarterTurns: 0
     specialBlockType: 0
@@ -475,8 +475,8 @@ MonoBehaviour:
     name: Block 2x2 6
     tutorialTargetId: 
     visualId: 
-    paletteId: Yellow
-    color: {r: 0.902, g: 1, b: 0.3, a: 1}
+    paletteId: GreenLight
+    color: {r: 0.3, g: 1, b: 0.496, a: 1}
     origin: {x: 28, y: 44}
     quarterTurns: 0
     specialBlockType: 0
@@ -594,8 +594,8 @@ MonoBehaviour:
     name: Block 2x2 7
     tutorialTargetId: 
     visualId: 
-    paletteId: Yellow
-    color: {r: 0.902, g: 1, b: 0.3, a: 1}
+    paletteId: Orange
+    color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
     origin: {x: 0, y: 4}
     quarterTurns: 0
     specialBlockType: 0
@@ -713,8 +713,8 @@ MonoBehaviour:
     name: Block 2x2 8
     tutorialTargetId: 
     visualId: 
-    paletteId: Yellow
-    color: {r: 0.902, g: 1, b: 0.3, a: 1}
+    paletteId: BlueLight
+    color: {r: 0.3, g: 0.706, b: 1, a: 1}
     origin: {x: 28, y: 4}
     quarterTurns: 0
     specialBlockType: 0
@@ -832,9 +832,9 @@ MonoBehaviour:
     name: Block 2x2 9
     tutorialTargetId: 
     visualId: 
-    paletteId: BlueLight
-    color: {r: 0.3, g: 0.706, b: 1, a: 1}
-    origin: {x: 0, y: 20}
+    paletteId: Purple
+    color: {r: 0.692, g: 0.3, b: 1, a: 1}
+    origin: {x: 8, y: 44}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 0
@@ -851,157 +851,6 @@ MonoBehaviour:
     lockKeyPieceId: 
     ropeScissorPieceIds: []
     cells:
-    - localCell: {x: 0, y: 0}
-      type: 0
-    - localCell: {x: 1, y: 0}
-      type: 0
-    - localCell: {x: 2, y: 0}
-      type: 0
-    - localCell: {x: 3, y: 0}
-      type: 0
-    - localCell: {x: 0, y: 1}
-      type: 0
-    - localCell: {x: 1, y: 1}
-      type: 0
-    - localCell: {x: 2, y: 1}
-      type: 0
-    - localCell: {x: 3, y: 1}
-      type: 0
-    - localCell: {x: 0, y: 2}
-      type: 0
-    - localCell: {x: 1, y: 2}
-      type: 0
-    - localCell: {x: 2, y: 2}
-      type: 0
-    - localCell: {x: 3, y: 2}
-      type: 0
-    - localCell: {x: 0, y: 3}
-      type: 0
-    - localCell: {x: 1, y: 3}
-      type: 0
-    - localCell: {x: 2, y: 3}
-      type: 0
-    - localCell: {x: 3, y: 3}
-      type: 0
-    - localCell: {x: 4, y: 0}
-      type: 0
-    - localCell: {x: 5, y: 0}
-      type: 0
-    - localCell: {x: 6, y: 0}
-      type: 0
-    - localCell: {x: 7, y: 0}
-      type: 0
-    - localCell: {x: 4, y: 1}
-      type: 0
-    - localCell: {x: 5, y: 1}
-      type: 0
-    - localCell: {x: 6, y: 1}
-      type: 0
-    - localCell: {x: 7, y: 1}
-      type: 0
-    - localCell: {x: 4, y: 2}
-      type: 0
-    - localCell: {x: 5, y: 2}
-      type: 0
-    - localCell: {x: 6, y: 2}
-      type: 0
-    - localCell: {x: 7, y: 2}
-      type: 0
-    - localCell: {x: 4, y: 3}
-      type: 0
-    - localCell: {x: 5, y: 3}
-      type: 0
-    - localCell: {x: 6, y: 3}
-      type: 0
-    - localCell: {x: 7, y: 3}
-      type: 0
-    - localCell: {x: 4, y: 4}
-      type: 0
-    - localCell: {x: 5, y: 4}
-      type: 0
-    - localCell: {x: 6, y: 4}
-      type: 0
-    - localCell: {x: 7, y: 4}
-      type: 0
-    - localCell: {x: 4, y: 5}
-      type: 0
-    - localCell: {x: 5, y: 5}
-      type: 0
-    - localCell: {x: 6, y: 5}
-      type: 0
-    - localCell: {x: 7, y: 5}
-      type: 0
-    - localCell: {x: 4, y: 6}
-      type: 0
-    - localCell: {x: 5, y: 6}
-      type: 0
-    - localCell: {x: 6, y: 6}
-      type: 0
-    - localCell: {x: 7, y: 6}
-      type: 0
-    - localCell: {x: 4, y: 7}
-      type: 0
-    - localCell: {x: 5, y: 7}
-      type: 0
-    - localCell: {x: 6, y: 7}
-      type: 0
-    - localCell: {x: 7, y: 7}
-      type: 0
-  - pieceId: piece-10
-    name: Block 2x2 10
-    tutorialTargetId: 
-    visualId: 
-    paletteId: BlueLight
-    color: {r: 0.3, g: 0.706, b: 1, a: 1}
-    origin: {x: 28, y: 20}
-    quarterTurns: 0
-    specialBlockType: 0
-    frozenMoveCount: 0
-    iceCounterFontSize: 36
-    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
-    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    iceCounterOutlineWidth: 0.18
-    iceCounterOffset: {x: 0, y: 0}
-    bombTimerSeconds: 10
-    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
-    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    bombCounterOutlineWidth: 0.18
-    bombCounterOffset: {x: 0, y: 0}
-    lockKeyPieceId: 
-    ropeScissorPieceIds: []
-    cells:
-    - localCell: {x: 0, y: 0}
-      type: 0
-    - localCell: {x: 1, y: 0}
-      type: 0
-    - localCell: {x: 2, y: 0}
-      type: 0
-    - localCell: {x: 3, y: 0}
-      type: 0
-    - localCell: {x: 0, y: 1}
-      type: 0
-    - localCell: {x: 1, y: 1}
-      type: 0
-    - localCell: {x: 2, y: 1}
-      type: 0
-    - localCell: {x: 3, y: 1}
-      type: 0
-    - localCell: {x: 0, y: 2}
-      type: 0
-    - localCell: {x: 1, y: 2}
-      type: 0
-    - localCell: {x: 2, y: 2}
-      type: 0
-    - localCell: {x: 3, y: 2}
-      type: 0
-    - localCell: {x: 0, y: 3}
-      type: 0
-    - localCell: {x: 1, y: 3}
-      type: 0
-    - localCell: {x: 2, y: 3}
-      type: 0
-    - localCell: {x: 3, y: 3}
-      type: 0
     - localCell: {x: 4, y: 0}
       type: 0
     - localCell: {x: 5, y: 0}
@@ -1066,12 +915,163 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 3, y: 7}
       type: 0
-  - pieceId: piece-11
-    name: Block 1x2 11
+    - localCell: {x: 4, y: 4}
+      type: 0
+    - localCell: {x: 5, y: 4}
+      type: 0
+    - localCell: {x: 6, y: 4}
+      type: 0
+    - localCell: {x: 7, y: 4}
+      type: 0
+    - localCell: {x: 4, y: 5}
+      type: 0
+    - localCell: {x: 5, y: 5}
+      type: 0
+    - localCell: {x: 6, y: 5}
+      type: 0
+    - localCell: {x: 7, y: 5}
+      type: 0
+    - localCell: {x: 4, y: 6}
+      type: 0
+    - localCell: {x: 5, y: 6}
+      type: 0
+    - localCell: {x: 6, y: 6}
+      type: 0
+    - localCell: {x: 7, y: 6}
+      type: 0
+    - localCell: {x: 4, y: 7}
+      type: 0
+    - localCell: {x: 5, y: 7}
+      type: 0
+    - localCell: {x: 6, y: 7}
+      type: 0
+    - localCell: {x: 7, y: 7}
+      type: 0
+  - pieceId: piece-10
+    name: Block 2x2 10
     tutorialTargetId: 
     visualId: 
     paletteId: BlueLight
     color: {r: 0.3, g: 0.706, b: 1, a: 1}
+    origin: {x: 20, y: 44}
+    quarterTurns: 0
+    specialBlockType: 0
+    frozenMoveCount: 0
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
+    - localCell: {x: 0, y: 4}
+      type: 0
+    - localCell: {x: 1, y: 4}
+      type: 0
+    - localCell: {x: 2, y: 4}
+      type: 0
+    - localCell: {x: 3, y: 4}
+      type: 0
+    - localCell: {x: 0, y: 5}
+      type: 0
+    - localCell: {x: 1, y: 5}
+      type: 0
+    - localCell: {x: 2, y: 5}
+      type: 0
+    - localCell: {x: 3, y: 5}
+      type: 0
+    - localCell: {x: 0, y: 6}
+      type: 0
+    - localCell: {x: 1, y: 6}
+      type: 0
+    - localCell: {x: 2, y: 6}
+      type: 0
+    - localCell: {x: 3, y: 6}
+      type: 0
+    - localCell: {x: 0, y: 7}
+      type: 0
+    - localCell: {x: 1, y: 7}
+      type: 0
+    - localCell: {x: 2, y: 7}
+      type: 0
+    - localCell: {x: 3, y: 7}
+      type: 0
+    - localCell: {x: 4, y: 4}
+      type: 0
+    - localCell: {x: 5, y: 4}
+      type: 0
+    - localCell: {x: 6, y: 4}
+      type: 0
+    - localCell: {x: 7, y: 4}
+      type: 0
+    - localCell: {x: 4, y: 5}
+      type: 0
+    - localCell: {x: 5, y: 5}
+      type: 0
+    - localCell: {x: 6, y: 5}
+      type: 0
+    - localCell: {x: 7, y: 5}
+      type: 0
+    - localCell: {x: 4, y: 6}
+      type: 0
+    - localCell: {x: 5, y: 6}
+      type: 0
+    - localCell: {x: 6, y: 6}
+      type: 0
+    - localCell: {x: 7, y: 6}
+      type: 0
+    - localCell: {x: 4, y: 7}
+      type: 0
+    - localCell: {x: 5, y: 7}
+      type: 0
+    - localCell: {x: 6, y: 7}
+      type: 0
+    - localCell: {x: 7, y: 7}
+      type: 0
+  - pieceId: piece-11
+    name: Block 1x2 11
+    tutorialTargetId: 
+    visualId: 
+    paletteId: Yellow
+    color: {r: 0.902, g: 1, b: 0.3, a: 1}
     origin: {x: 16, y: 24}
     quarterTurns: 0
     specialBlockType: 1
@@ -1157,8 +1157,8 @@ MonoBehaviour:
     name: Block 2x2 12
     tutorialTargetId: 
     visualId: 
-    paletteId: Purple
-    color: {r: 0.692, g: 0.3, b: 1, a: 1}
+    paletteId: Pink
+    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
     origin: {x: 8, y: 4}
     quarterTurns: 0
     specialBlockType: 0
@@ -1578,8 +1578,8 @@ MonoBehaviour:
     name: Block 2x2 15
     tutorialTargetId: 
     visualId: 
-    paletteId: GreenLight
-    color: {r: 0.3, g: 1, b: 0.496, a: 1}
+    paletteId: Yellow
+    color: {r: 0.902, g: 1, b: 0.3, a: 1}
     origin: {x: 28, y: 12}
     quarterTurns: 0
     specialBlockType: 0
@@ -1697,9 +1697,9 @@ MonoBehaviour:
     name: Block 2x2 16
     tutorialTargetId: 
     visualId: 
-    paletteId: GreenLight
-    color: {r: 0.3, g: 1, b: 0.496, a: 1}
-    origin: {x: 8, y: 44}
+    paletteId: Yellow
+    color: {r: 0.902, g: 1, b: 0.3, a: 1}
+    origin: {x: 0, y: 20}
     quarterTurns: 0
     specialBlockType: 1
     frozenMoveCount: 4
@@ -1716,6 +1716,157 @@ MonoBehaviour:
     lockKeyPieceId: 
     ropeScissorPieceIds: []
     cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
+    - localCell: {x: 4, y: 0}
+      type: 0
+    - localCell: {x: 5, y: 0}
+      type: 0
+    - localCell: {x: 6, y: 0}
+      type: 0
+    - localCell: {x: 7, y: 0}
+      type: 0
+    - localCell: {x: 4, y: 1}
+      type: 0
+    - localCell: {x: 5, y: 1}
+      type: 0
+    - localCell: {x: 6, y: 1}
+      type: 0
+    - localCell: {x: 7, y: 1}
+      type: 0
+    - localCell: {x: 4, y: 2}
+      type: 0
+    - localCell: {x: 5, y: 2}
+      type: 0
+    - localCell: {x: 6, y: 2}
+      type: 0
+    - localCell: {x: 7, y: 2}
+      type: 0
+    - localCell: {x: 4, y: 3}
+      type: 0
+    - localCell: {x: 5, y: 3}
+      type: 0
+    - localCell: {x: 6, y: 3}
+      type: 0
+    - localCell: {x: 7, y: 3}
+      type: 0
+    - localCell: {x: 4, y: 4}
+      type: 0
+    - localCell: {x: 5, y: 4}
+      type: 0
+    - localCell: {x: 6, y: 4}
+      type: 0
+    - localCell: {x: 7, y: 4}
+      type: 0
+    - localCell: {x: 4, y: 5}
+      type: 0
+    - localCell: {x: 5, y: 5}
+      type: 0
+    - localCell: {x: 6, y: 5}
+      type: 0
+    - localCell: {x: 7, y: 5}
+      type: 0
+    - localCell: {x: 4, y: 6}
+      type: 0
+    - localCell: {x: 5, y: 6}
+      type: 0
+    - localCell: {x: 6, y: 6}
+      type: 0
+    - localCell: {x: 7, y: 6}
+      type: 0
+    - localCell: {x: 4, y: 7}
+      type: 0
+    - localCell: {x: 5, y: 7}
+      type: 0
+    - localCell: {x: 6, y: 7}
+      type: 0
+    - localCell: {x: 7, y: 7}
+      type: 0
+  - pieceId: piece-17
+    name: Block 2x2 17
+    tutorialTargetId: 
+    visualId: 
+    paletteId: Orange
+    color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+    origin: {x: 28, y: 20}
+    quarterTurns: 0
+    specialBlockType: 1
+    frozenMoveCount: 4
+    iceCounterFontSize: 36
+    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
+    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    iceCounterOutlineWidth: 0.18
+    iceCounterOffset: {x: 0, y: 0}
+    bombTimerSeconds: 10
+    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
+    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    bombCounterOutlineWidth: 0.18
+    bombCounterOffset: {x: 0, y: 0}
+    lockKeyPieceId: 
+    ropeScissorPieceIds: []
+    cells:
+    - localCell: {x: 0, y: 0}
+      type: 0
+    - localCell: {x: 1, y: 0}
+      type: 0
+    - localCell: {x: 2, y: 0}
+      type: 0
+    - localCell: {x: 3, y: 0}
+      type: 0
+    - localCell: {x: 0, y: 1}
+      type: 0
+    - localCell: {x: 1, y: 1}
+      type: 0
+    - localCell: {x: 2, y: 1}
+      type: 0
+    - localCell: {x: 3, y: 1}
+      type: 0
+    - localCell: {x: 0, y: 2}
+      type: 0
+    - localCell: {x: 1, y: 2}
+      type: 0
+    - localCell: {x: 2, y: 2}
+      type: 0
+    - localCell: {x: 3, y: 2}
+      type: 0
+    - localCell: {x: 0, y: 3}
+      type: 0
+    - localCell: {x: 1, y: 3}
+      type: 0
+    - localCell: {x: 2, y: 3}
+      type: 0
+    - localCell: {x: 3, y: 3}
+      type: 0
     - localCell: {x: 4, y: 0}
       type: 0
     - localCell: {x: 5, y: 0}
@@ -1780,163 +1931,12 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 3, y: 7}
       type: 0
-    - localCell: {x: 4, y: 4}
-      type: 0
-    - localCell: {x: 5, y: 4}
-      type: 0
-    - localCell: {x: 6, y: 4}
-      type: 0
-    - localCell: {x: 7, y: 4}
-      type: 0
-    - localCell: {x: 4, y: 5}
-      type: 0
-    - localCell: {x: 5, y: 5}
-      type: 0
-    - localCell: {x: 6, y: 5}
-      type: 0
-    - localCell: {x: 7, y: 5}
-      type: 0
-    - localCell: {x: 4, y: 6}
-      type: 0
-    - localCell: {x: 5, y: 6}
-      type: 0
-    - localCell: {x: 6, y: 6}
-      type: 0
-    - localCell: {x: 7, y: 6}
-      type: 0
-    - localCell: {x: 4, y: 7}
-      type: 0
-    - localCell: {x: 5, y: 7}
-      type: 0
-    - localCell: {x: 6, y: 7}
-      type: 0
-    - localCell: {x: 7, y: 7}
-      type: 0
-  - pieceId: piece-17
-    name: Block 2x2 17
-    tutorialTargetId: 
-    visualId: 
-    paletteId: GreenLight
-    color: {r: 0.3, g: 1, b: 0.496, a: 1}
-    origin: {x: 20, y: 44}
-    quarterTurns: 0
-    specialBlockType: 1
-    frozenMoveCount: 4
-    iceCounterFontSize: 36
-    iceCounterTextColor: {r: 0, g: 0, b: 0, a: 1}
-    iceCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    iceCounterOutlineWidth: 0.18
-    iceCounterOffset: {x: 0, y: 0}
-    bombTimerSeconds: 10
-    bombCounterTextColor: {r: 0.95, g: 0.18, b: 0.12, a: 1}
-    bombCounterOutlineColor: {r: 1, g: 1, b: 1, a: 1}
-    bombCounterOutlineWidth: 0.18
-    bombCounterOffset: {x: 0, y: 0}
-    lockKeyPieceId: 
-    ropeScissorPieceIds: []
-    cells:
-    - localCell: {x: 0, y: 0}
-      type: 0
-    - localCell: {x: 1, y: 0}
-      type: 0
-    - localCell: {x: 2, y: 0}
-      type: 0
-    - localCell: {x: 3, y: 0}
-      type: 0
-    - localCell: {x: 0, y: 1}
-      type: 0
-    - localCell: {x: 1, y: 1}
-      type: 0
-    - localCell: {x: 2, y: 1}
-      type: 0
-    - localCell: {x: 3, y: 1}
-      type: 0
-    - localCell: {x: 0, y: 2}
-      type: 0
-    - localCell: {x: 1, y: 2}
-      type: 0
-    - localCell: {x: 2, y: 2}
-      type: 0
-    - localCell: {x: 3, y: 2}
-      type: 0
-    - localCell: {x: 0, y: 3}
-      type: 0
-    - localCell: {x: 1, y: 3}
-      type: 0
-    - localCell: {x: 2, y: 3}
-      type: 0
-    - localCell: {x: 3, y: 3}
-      type: 0
-    - localCell: {x: 0, y: 4}
-      type: 0
-    - localCell: {x: 1, y: 4}
-      type: 0
-    - localCell: {x: 2, y: 4}
-      type: 0
-    - localCell: {x: 3, y: 4}
-      type: 0
-    - localCell: {x: 0, y: 5}
-      type: 0
-    - localCell: {x: 1, y: 5}
-      type: 0
-    - localCell: {x: 2, y: 5}
-      type: 0
-    - localCell: {x: 3, y: 5}
-      type: 0
-    - localCell: {x: 0, y: 6}
-      type: 0
-    - localCell: {x: 1, y: 6}
-      type: 0
-    - localCell: {x: 2, y: 6}
-      type: 0
-    - localCell: {x: 3, y: 6}
-      type: 0
-    - localCell: {x: 0, y: 7}
-      type: 0
-    - localCell: {x: 1, y: 7}
-      type: 0
-    - localCell: {x: 2, y: 7}
-      type: 0
-    - localCell: {x: 3, y: 7}
-      type: 0
-    - localCell: {x: 4, y: 4}
-      type: 0
-    - localCell: {x: 5, y: 4}
-      type: 0
-    - localCell: {x: 6, y: 4}
-      type: 0
-    - localCell: {x: 7, y: 4}
-      type: 0
-    - localCell: {x: 4, y: 5}
-      type: 0
-    - localCell: {x: 5, y: 5}
-      type: 0
-    - localCell: {x: 6, y: 5}
-      type: 0
-    - localCell: {x: 7, y: 5}
-      type: 0
-    - localCell: {x: 4, y: 6}
-      type: 0
-    - localCell: {x: 5, y: 6}
-      type: 0
-    - localCell: {x: 6, y: 6}
-      type: 0
-    - localCell: {x: 7, y: 6}
-      type: 0
-    - localCell: {x: 4, y: 7}
-      type: 0
-    - localCell: {x: 5, y: 7}
-      type: 0
-    - localCell: {x: 6, y: 7}
-      type: 0
-    - localCell: {x: 7, y: 7}
-      type: 0
   - pieceId: piece-18
     name: Block 2x2 18
     tutorialTargetId: 
     visualId: 
-    paletteId: Pink
-    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
+    paletteId: BlueLight
+    color: {r: 0.3, g: 0.706, b: 1, a: 1}
     origin: {x: 4, y: 40}
     quarterTurns: 0
     specialBlockType: 6
@@ -2055,8 +2055,8 @@ MonoBehaviour:
     name: Block 2x2 19
     tutorialTargetId: 
     visualId: 
-    paletteId: Pink
-    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
+    paletteId: Purple
+    color: {r: 0.692, g: 0.3, b: 1, a: 1}
     origin: {x: 24, y: 40}
     quarterTurns: 0
     specialBlockType: 6
@@ -2175,8 +2175,8 @@ MonoBehaviour:
     name: Block 1x2 20
     tutorialTargetId: 
     visualId: 
-    paletteId: Purple
-    color: {r: 0.692, g: 0.3, b: 1, a: 1}
+    paletteId: BlueLight
+    color: {r: 0.3, g: 0.706, b: 1, a: 1}
     origin: {x: 12, y: 16}
     quarterTurns: 0
     specialBlockType: 0
@@ -2349,8 +2349,8 @@ MonoBehaviour:
     name: Block 2x2 22
     tutorialTargetId: 
     visualId: 
-    paletteId: Orange
-    color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+    paletteId: Pink
+    color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
     origin: {x: 4, y: 16}
     quarterTurns: 0
     specialBlockType: 0
@@ -2468,8 +2468,8 @@ MonoBehaviour:
     name: Block 2x2 23
     tutorialTargetId: 
     visualId: 
-    paletteId: Orange
-    color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+    paletteId: BlueLight
+    color: {r: 0.3, g: 0.706, b: 1, a: 1}
     origin: {x: 24, y: 16}
     quarterTurns: 0
     specialBlockType: 0
@@ -2585,7 +2585,7 @@ MonoBehaviour:
       type: 0
   joints: []
   boxes:
-  - areaId: 47f59b59-7394-4cf7-af22-2f01c5260fba
+  - areaId: 548d0132-da58-45cf-96d7-c19454c6e333
     name: Box 1
     bounds:
       origin: {x: 0, y: 32}
@@ -2593,7 +2593,7 @@ MonoBehaviour:
     editorLocked: 1
     hiddenPieces:
     - pieceId: piece-24
-      name: Block 2x2 24
+      name: Block 1x2 24
       tutorialTargetId: 
       visualId: 
       paletteId: GreenLight
@@ -2679,40 +2679,8 @@ MonoBehaviour:
         type: 0
       - localCell: {x: 3, y: 7}
         type: 0
-      - localCell: {x: 4, y: 4}
-        type: 0
-      - localCell: {x: 5, y: 4}
-        type: 0
-      - localCell: {x: 6, y: 4}
-        type: 0
-      - localCell: {x: 7, y: 4}
-        type: 0
-      - localCell: {x: 4, y: 5}
-        type: 0
-      - localCell: {x: 5, y: 5}
-        type: 0
-      - localCell: {x: 6, y: 5}
-        type: 0
-      - localCell: {x: 7, y: 5}
-        type: 0
-      - localCell: {x: 4, y: 6}
-        type: 0
-      - localCell: {x: 5, y: 6}
-        type: 0
-      - localCell: {x: 6, y: 6}
-        type: 0
-      - localCell: {x: 7, y: 6}
-        type: 0
-      - localCell: {x: 4, y: 7}
-        type: 0
-      - localCell: {x: 5, y: 7}
-        type: 0
-      - localCell: {x: 6, y: 7}
-        type: 0
-      - localCell: {x: 7, y: 7}
-        type: 0
-    targetShredCount: 5
-  - areaId: 6e79a70f-5517-4029-8412-66d5d2520f38
+    targetShredCount: 7
+  - areaId: 55fbb3f6-6192-4a86-ba37-bab9fa170fd0
     name: Box 2
     bounds:
       origin: {x: 28, y: 32}
@@ -2720,12 +2688,12 @@ MonoBehaviour:
     editorLocked: 1
     hiddenPieces:
     - pieceId: piece-25
-      name: Block 2x2 25
+      name: Block 1x2 25
       tutorialTargetId: 
       visualId: 
-      paletteId: GreenLight
-      color: {r: 0.3, g: 1, b: 0.496, a: 1}
-      origin: {x: 28, y: 32}
+      paletteId: Orange
+      color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+      origin: {x: 32, y: 32}
       quarterTurns: 0
       specialBlockType: 5
       frozenMoveCount: 0
@@ -2742,37 +2710,37 @@ MonoBehaviour:
       lockKeyPieceId: 
       ropeScissorPieceIds: []
       cells:
-      - localCell: {x: 4, y: 0}
+      - localCell: {x: 0, y: 0}
         type: 0
-      - localCell: {x: 5, y: 0}
+      - localCell: {x: 1, y: 0}
         type: 0
-      - localCell: {x: 6, y: 0}
+      - localCell: {x: 2, y: 0}
         type: 0
-      - localCell: {x: 7, y: 0}
+      - localCell: {x: 3, y: 0}
         type: 0
-      - localCell: {x: 4, y: 1}
+      - localCell: {x: 0, y: 1}
         type: 0
-      - localCell: {x: 5, y: 1}
+      - localCell: {x: 1, y: 1}
         type: 0
-      - localCell: {x: 6, y: 1}
+      - localCell: {x: 2, y: 1}
         type: 0
-      - localCell: {x: 7, y: 1}
+      - localCell: {x: 3, y: 1}
         type: 0
-      - localCell: {x: 4, y: 2}
+      - localCell: {x: 0, y: 2}
         type: 0
-      - localCell: {x: 5, y: 2}
+      - localCell: {x: 1, y: 2}
         type: 0
-      - localCell: {x: 6, y: 2}
+      - localCell: {x: 2, y: 2}
         type: 0
-      - localCell: {x: 7, y: 2}
+      - localCell: {x: 3, y: 2}
         type: 0
-      - localCell: {x: 4, y: 3}
+      - localCell: {x: 0, y: 3}
         type: 0
-      - localCell: {x: 5, y: 3}
+      - localCell: {x: 1, y: 3}
         type: 0
-      - localCell: {x: 6, y: 3}
+      - localCell: {x: 2, y: 3}
         type: 0
-      - localCell: {x: 7, y: 3}
+      - localCell: {x: 3, y: 3}
         type: 0
       - localCell: {x: 0, y: 4}
         type: 0
@@ -2806,41 +2774,9 @@ MonoBehaviour:
         type: 0
       - localCell: {x: 3, y: 7}
         type: 0
-      - localCell: {x: 4, y: 4}
-        type: 0
-      - localCell: {x: 5, y: 4}
-        type: 0
-      - localCell: {x: 6, y: 4}
-        type: 0
-      - localCell: {x: 7, y: 4}
-        type: 0
-      - localCell: {x: 4, y: 5}
-        type: 0
-      - localCell: {x: 5, y: 5}
-        type: 0
-      - localCell: {x: 6, y: 5}
-        type: 0
-      - localCell: {x: 7, y: 5}
-        type: 0
-      - localCell: {x: 4, y: 6}
-        type: 0
-      - localCell: {x: 5, y: 6}
-        type: 0
-      - localCell: {x: 6, y: 6}
-        type: 0
-      - localCell: {x: 7, y: 6}
-        type: 0
-      - localCell: {x: 4, y: 7}
-        type: 0
-      - localCell: {x: 5, y: 7}
-        type: 0
-      - localCell: {x: 6, y: 7}
-        type: 0
-      - localCell: {x: 7, y: 7}
-        type: 0
-    targetShredCount: 5
+    targetShredCount: 4
   elevators:
-  - areaId: 039f516a-309b-4f20-a4d4-afa71cbdf06e
+  - areaId: 860a8fa7-8916-4cc9-826d-ace6085c3bb5
     name: Elevator 1
     bounds:
       origin: {x: 8, y: 16}
@@ -2851,8 +2787,8 @@ MonoBehaviour:
       name: Block 2x2 26
       tutorialTargetId: 
       visualId: 
-      paletteId: Orange
-      color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+      paletteId: Purple
+      color: {r: 0.692, g: 0.3, b: 1, a: 1}
       origin: {x: 8, y: 16}
       quarterTurns: 0
       specialBlockType: 0
@@ -2970,8 +2906,8 @@ MonoBehaviour:
       name: Block 2x2 27
       tutorialTargetId: 
       visualId: 
-      paletteId: Orange
-      color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
+      paletteId: Yellow
+      color: {r: 0.902, g: 1, b: 0.3, a: 1}
       origin: {x: 20, y: 16}
       quarterTurns: 0
       specialBlockType: 0
@@ -3089,8 +3025,8 @@ MonoBehaviour:
       name: Block 1x2 28
       tutorialTargetId: 
       visualId: 
-      paletteId: BlueLight
-      color: {r: 0.3, g: 0.706, b: 1, a: 1}
+      paletteId: Pink
+      color: {r: 1, g: 0.3, b: 0.51000017, a: 1}
       origin: {x: 16, y: 16}
       quarterTurns: 0
       specialBlockType: 0
@@ -3176,8 +3112,8 @@ MonoBehaviour:
       name: Block 1x1 29
       tutorialTargetId: 
       visualId: 
-      paletteId: BlueLight
-      color: {r: 0.3, g: 0.706, b: 1, a: 1}
+      paletteId: GreenLight
+      color: {r: 0.3, g: 1, b: 0.496, a: 1}
       origin: {x: 8, y: 20}
       quarterTurns: 0
       specialBlockType: 0
@@ -3231,8 +3167,8 @@ MonoBehaviour:
       name: Block 1x1 30
       tutorialTargetId: 
       visualId: 
-      paletteId: BlueLight
-      color: {r: 0.3, g: 0.706, b: 1, a: 1}
+      paletteId: Orange
+      color: {r: 1, g: 0.6958391, b: 0.2980392, a: 1}
       origin: {x: 24, y: 20}
       quarterTurns: 0
       specialBlockType: 0

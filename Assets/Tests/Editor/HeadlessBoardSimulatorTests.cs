@@ -411,6 +411,39 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(run.TryDrag("on-wall", -4, 0), Is.False, "Content that left may not go back in.");
         }
 
+        /// <summary>
+        /// The hidden tall piece has a foot below the loose piece. The loose
+        /// piece is exposed first and drops onto the place of that foot.
+        /// </summary>
+        [Test]
+        public void FinishedBoxWhoseContentHasNoRoom_OpensAsSoonAsTheRoomIsFree()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 6);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("first", 12, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("second", 12, 4));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("third", 12, 8));
+            for (int column = 0; column < 3; column++)
+                HeadlessTestLevels.AddWall(level, column, 0);
+            PieceDefinition tall = HeadlessTestLevels.CreateBlock("tall", 4, 4, 1, 3);
+            for (int y = 0; y < HeadlessTestLevels.Subdivisions; y++)
+            for (int x = 0; x < HeadlessTestLevels.Subdivisions; x++)
+                tall.cells.Add(new PieceCellDefinition(new UnityEngine.Vector2Int(HeadlessTestLevels.Subdivisions + x, y), PieceCellType.Block));
+            HeadlessTestLevels.AddBox(level, 3, 1, 1, 2, 3, HeadlessTestLevels.CreateBlock("loose", 8, 8), tall);
+            HeadlessRun run = new HeadlessRun(level);
+
+            run.Settle();
+
+            Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "first", "second", "third" }));
+            Assert.That(run.Find("loose").Anchor, Is.EqualTo(new GridCoordinate(8, 4)), "It stands where the foot belongs.");
+            Assert.That(run.Find("tall"), Is.Null);
+            Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
+
+            Assert.That(run.TryDrag("loose", 4, 0), Is.True);
+            run.Settle();
+            Assert.That(run.Find("tall"), Is.Not.Null, "The Box tries again once its place is free.");
+            Assert.That(run.Find("tall").Anchor, Is.EqualTo(new GridCoordinate(4, 4)), "It appears at its authored place.");
+        }
+
         [Test]
         public void ContentEnteringAfterItsKeyOrCount_StartsFree()
         {

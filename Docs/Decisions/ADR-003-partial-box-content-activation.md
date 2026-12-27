@@ -31,6 +31,10 @@ While a Tunnel is not fully unlocked:
 
 After full unlock, all remaining definitions activate and every Box-specific movement, gravity, targetability, and presentation restriction is released.
 
+A final rupture can find its remaining content without room: a content piece that was exposed and dropped earlier may rest on cells that a still hidden definition needs. The Tunnel then stays closed with its counter at zero and waits. The coordinator tries the final activation again on every board change, but only once all cells of the inactive definitions are empty, so nothing is polled and no partial batch is placed. `HeadlessRevealAreas` follows the same rule; without it the Tunnel would never open and the level could not be won.
+
+Gravity wakes whenever the shutter exposes another row, not only when content activates. Activation rounds the moving shutter slightly earlier than the movement rule does; without the second wake-up, content that activated a frame before its row became passable would hang in the opening.
+
 ## State transitions
 
 | Event | Content record | Gameplay root | Preview / rendering | Movement and gravity |
@@ -41,6 +45,7 @@ After full unlock, all remaining definitions activate and every Box-specific mov
 | Gravity commits an exit | Activated outside Tunnel | Same root | Normal root presentation permanently restored | Normal gravity and input apply; no re-entry before full unlock |
 | Shutter advances | Unchanged | Same root | Other previews update normally | No lifecycle reset or duplicate activation |
 | Final rupture | Remaining inactive records activate | Existing roots preserved | Final callback clears Tunnel presentation leases | All Tunnel restrictions release after final activation |
+| Final rupture without room | Remaining records stay inactive | Existing roots preserved | Tunnel stays closed at zero | Restrictions stay until a later board change frees every needed cell |
 
 ## Consequences
 

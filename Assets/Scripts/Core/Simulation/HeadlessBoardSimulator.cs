@@ -59,9 +59,11 @@ namespace GravityPuzzle.Core.Simulation
             List<MapExitEvent> committedExits,
             out bool hitIterationLimit)
         {
-            // The game re-evaluates its elevators on every occupancy change,
-            // before gravity: one can open while the player still holds a piece.
+            // The game re-evaluates finished Boxes and its elevators on every
+            // occupancy change, before gravity: one can open while the player
+            // still holds a piece.
             State.RevealAreas.RefreshLeftContent();
+            State.RevealAreas.OpenFinishedBoxes();
             State.RevealAreas.OpenClearedElevators();
             do
             {
@@ -84,6 +86,7 @@ namespace GravityPuzzle.Core.Simulation
             // Finish first: an elevator that starts opening now must stay in
             // its opening phase for the whole next cascade.
             bool anyFinished = State.RevealAreas.CompleteOpeningElevators();
+            anyFinished |= State.RevealAreas.OpenFinishedBoxes();
             bool anyStarted = State.RevealAreas.OpenClearedElevators();
             return anyCounted || anyFinished || anyStarted || State.ReleaseConsumedLinks();
         }
