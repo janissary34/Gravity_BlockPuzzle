@@ -20,7 +20,10 @@ namespace GravityPuzzle.Tests.PlayMode
     {
         private const string PrefabPath = "Assets/MainPrefabs/UI/WinFlow.prefab";
         private const string ConfigPath = "Assets/Config/Presentation/UiFlowConfig.asset";
+        private const string SoundConfigPath = "Assets/Config/Presentation/SoundFeedbackConfig.asset";
         private const float EntranceSeconds = 2f;
+        // Shorter than the time all fireworks would need without the skip.
+        private const float LongestBurstSeconds = 1.2f;
         private const BindingFlags Any =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
@@ -80,6 +83,35 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(rewardsOpened, Is.EqualTo(1));
             Assert.That(rewardView.gameObject.activeInHierarchy, Is.True);
             Assert.That(Celebration<RectTransform>("emblem").gameObject.activeSelf, Is.False, "The logo stayed over the rewards.");
+        }
+
+        [UnityTest]
+        public IEnumerator Fireworks_AreHeardFromTheFirstBurst_UntilTheCelebrationIsSkipped()
+        {
+            AudioSource source = ListenOnlyTo("fireworkBurstClips");
+            try
+            {
+                ShowCelebration(true);
+                Open(streakBefore: 0, streakAfter: 1, offersDouble: false);
+                ParticleSystem first = Celebration<ParticleSystem[]>("fireworks")[0];
+                float deadline = Time.realtimeSinceStartup + Config<float>("celebrationDuration");
+                while (!first.isPlaying && Time.realtimeSinceStartup < deadline)
+                {
+                    Assert.That(source.isPlaying, Is.False, "A burst was heard before the first firework.");
+                    yield return null;
+                }
+
+                Assert.That(first.isPlaying, Is.True, "No fireworks.");
+                Assert.That(source.isPlaying, Is.True, "The first firework is silent.");
+
+                Tap();
+                yield return new WaitForSecondsRealtime(LongestBurstSeconds);
+                Assert.That(source.isPlaying, Is.False, "Bursts went on after the celebration was skipped.");
+            }
+            finally
+            {
+                CallSound("Release", source);
+            }
         }
 
         [UnityTest]
@@ -206,6 +238,32 @@ namespace GravityPuzzle.Tests.PlayMode
             var value = celebrationView.GetType().GetField(field, Any).GetValue(celebrationView) as T;
             Assert.That(value, Is.Not.Null, $"WinCelebrationView.{field} is not assigned in the prefab.");
             return value;
+        }
+
+        /// <summary>Configures the sounds so that nothing but the given clips can be heard.</summary>
+        private AudioSource ListenOnlyTo(string clipsField)
+        {
+            Object config = Object.Instantiate(AssetDatabase.LoadMainAssetAtPath(SoundConfigPath));
+            foreach (FieldInfo field in config.GetType().GetFields(Any))
+            {
+                if (field.FieldType == typeof(AudioClip[]) && field.Name != clipsField)
+                    field.SetValue(config, Array.Empty<AudioClip>());
+            }
+
+            var source = canvas.AddComponent<AudioSource>();
+            // A new source counts as playing, even without a clip.
+            source.Stop();
+            CallSound("Configure", config, source);
+            return source;
+        }
+
+        private static void CallSound(string method, params object[] arguments)
+        {
+            MethodInfo call = Type.GetType(
+                "GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime, Assembly-CSharp", true).GetMethod(method);
+            // The remaining sources are optional.
+            Array.Resize(ref arguments, call.GetParameters().Length);
+            call.Invoke(null, arguments);
         }
 
         private int FilledSteps()

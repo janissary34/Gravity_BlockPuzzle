@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using GravityPuzzle.Config;
+using GravityPuzzle.Infrastructure.Services;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -54,7 +55,7 @@ namespace GravityPuzzle.Presentation.Views
             {
                 ParticleSystem firework = fireworks[index];
                 sequence.InsertCallback(
-                    config.FireworksDelay + index * config.FireworkStagger, () => firework.Play(true));
+                    config.FireworksDelay + index * config.FireworkStagger, () => Fire(firework));
             }
 
             sequence.Insert(config.LogoExitDelay,
@@ -79,6 +80,12 @@ namespace GravityPuzzle.Presentation.Views
         {
             target.localScale = Vector3.zero;
             sequence.Insert(delay, target.DOScale(1f, duration).SetEase(Ease.OutBack, overshoot));
+        }
+
+        private static void Fire(ParticleSystem firework)
+        {
+            firework.Play(true);
+            SoundFeedbackRuntime.FireworkBurst();
         }
 
         private void ShowFinishedLogo()

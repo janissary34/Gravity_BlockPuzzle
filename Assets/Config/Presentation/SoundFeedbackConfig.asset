@@ -172,6 +172,12 @@ MonoBehaviour:
   levelWinClips:
   - {fileID: 8300000, guid: 6c1965c0ce57145888c107feaf373868, type: 3}
   levelWinVolume: 1
+  fireworkBurstClips:
+  - {fileID: 8300000, guid: 61e80826f7bc4f5ab0b376c15e5128a2, type: 3}
+  - {fileID: 8300000, guid: 3436e6bf8a754b20b6b24195dae3aa40, type: 3}
+  - {fileID: 8300000, guid: 220516f77300410eb74441b795900a92, type: 3}
+  - {fileID: 8300000, guid: 68f11c160bc443e79ed7d7c41c62ccc2, type: 3}
+  fireworkBurstVolume: 0.6
   levelFailClips:
   - {fileID: 8300000, guid: ac887302e90d34de183312308f3e4d26, type: 3}
   levelFailVolume: 0.85

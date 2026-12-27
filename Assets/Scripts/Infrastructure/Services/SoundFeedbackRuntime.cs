@@ -68,6 +68,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastScissorCutFrame = -1;
         private static int lastLevelFailFrame = -1;
         private static int lastLevelWinFrame = -1;
+        private static int lastFireworkBurstFrame = -1;
         private static int lastFeatureUnlockFrame = -1;
         private static int lastLevelEntranceFrame = -1;
         // Float error must not add a cue that would start as the last piece lands.
@@ -125,6 +126,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence buildBlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence structureFinishes = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelWins = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence fireworkBursts = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelFails = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence featureUnlocks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelEntrances = new ShuffledClipSequence();
@@ -292,6 +294,7 @@ namespace GravityPuzzle.Infrastructure.Services
             lastScissorCutFrame = -1;
             lastLevelFailFrame = -1;
             lastLevelWinFrame = -1;
+            lastFireworkBurstFrame = -1;
             lastFeatureUnlockFrame = -1;
             lastLevelEntranceFrame = -1;
             lastBombShredFrame = -1;
@@ -337,6 +340,7 @@ namespace GravityPuzzle.Infrastructure.Services
             nextBuildBlockSoundTime = 0f;
             structureFinishes.Reset(config != null ? config.StructureFinishedClips : null);
             levelWins.Reset(config != null ? config.LevelWinClips : null);
+            fireworkBursts.Reset(config != null ? config.FireworkBurstClips : null);
             levelFails.Reset(config != null ? config.LevelFailClips : null);
             featureUnlocks.Reset(config != null ? config.FeatureUnlockClips : null);
             levelEntrances.Reset(config != null ? config.LevelEntranceClips : null);
@@ -943,6 +947,20 @@ namespace GravityPuzzle.Infrastructure.Services
             float volume = config != null ? config.LevelWinVolume : 1f;
             Play(clip, volume);
             DuckBackgroundMusic();
+        }
+
+        /// <summary>Plays with each firework of the win celebration; several in one frame play once.</summary>
+        public static void FireworkBurst()
+        {
+            if (config == null)
+                return;
+
+            int frame = Time.frameCount;
+            if (frame == lastFireworkBurstFrame)
+                return;
+
+            lastFireworkBurstFrame = frame;
+            Play(fireworkBursts.Next(), config.FireworkBurstVolume);
         }
 
         /// <summary>Plays once when the level fail popup is revealed and briefly ducks background music.</summary>

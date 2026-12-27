@@ -13,6 +13,7 @@ namespace GravityPuzzle.Tests.Editor
     {
         private const string TweenConfigPath = "Assets/TweenConfig.asset";
         private const string SoundConfigPath = "Assets/Config/Presentation/SoundFeedbackConfig.asset";
+        private const string FireworkPrefabPath = "Assets/MainPrefabs/UI/WinFirework.prefab";
 
         [Test]
         public void RocketLatchPause_IsLongEnoughForEveryLatchClip()
@@ -48,6 +49,40 @@ namespace GravityPuzzle.Tests.Editor
                 Assert.That(clip.length, Is.InRange(tween.RocketImpactFlightDuration - .2f, tween.RocketImpactFlightDuration),
                     $"'{clip.name}' does not match the flight time.");
             }
+        }
+
+        [Test]
+        public void FireworkBurstClips_StartWithTheBurst_AndEndWithItsSparks()
+        {
+            SoundFeedbackConfig sound = AssetDatabase.LoadAssetAtPath<SoundFeedbackConfig>(SoundConfigPath);
+            var firework = AssetDatabase.LoadAssetAtPath<GameObject>(FireworkPrefabPath);
+            Assert.That(firework, Is.Not.Null, FireworkPrefabPath);
+            float sparkLifetime = firework.GetComponent<ParticleSystem>().main.startLifetime.constantMax;
+
+            Assert.That(sound.FireworkBurstClips.Length, Is.GreaterThan(1), "One clip alone sounds like a machine gun.");
+            foreach (AudioClip clip in sound.FireworkBurstClips)
+            {
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clip.length, Is.LessThanOrEqualTo(sparkLifetime + .01f), $"'{clip.name}' outlasts the sparks.");
+                Assert.That(AttackSecond(clip), Is.LessThan(.02f), $"'{clip.name}' is late for its burst.");
+            }
+        }
+
+        /// <summary>When the clip first reaches half of its peak.</summary>
+        private static float AttackSecond(AudioClip clip)
+        {
+            Assert.That(clip.LoadAudioData(), Is.True, $"'{clip.name}' could not be loaded.");
+            var samples = new float[clip.samples * clip.channels];
+            Assert.That(clip.GetData(samples, 0), Is.True, $"'{clip.name}' could not be read.");
+            float peak = 0f;
+            foreach (float sample in samples)
+                peak = Mathf.Max(peak, Mathf.Abs(sample));
+            Assert.That(peak, Is.GreaterThan(0f), $"'{clip.name}' is silent.");
+
+            int attack = 0;
+            while (Mathf.Abs(samples[attack]) < peak * .5f)
+                attack++;
+            return attack / clip.channels / (float)clip.frequency;
         }
     }
 }

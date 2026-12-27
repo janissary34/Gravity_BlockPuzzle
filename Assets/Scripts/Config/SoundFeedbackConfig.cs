@@ -213,6 +213,9 @@ namespace GravityPuzzle.Config
         [Tooltip("Played when the level win panel is revealed.")]
         [SerializeField] private AudioClip[] levelWinClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float levelWinVolume = 1f;
+        [Tooltip("Played once per firework of the win celebration. Each clip is one burst that starts at once.")]
+        [SerializeField] private AudioClip[] fireworkBurstClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float fireworkBurstVolume = .6f;
         [Tooltip("Played when the level fail popup is revealed.")]
         [SerializeField] private AudioClip[] levelFailClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float levelFailVolume = .85f;
@@ -330,6 +333,8 @@ namespace GravityPuzzle.Config
         public float MusicRestartFadeDuration => musicRestartFadeDuration;
         public AudioClip[] LevelWinClips => levelWinClips;
         public float LevelWinVolume => levelWinVolume;
+        public AudioClip[] FireworkBurstClips => fireworkBurstClips;
+        public float FireworkBurstVolume => fireworkBurstVolume;
         public AudioClip[] LevelFailClips => levelFailClips;
         public float LevelFailVolume => levelFailVolume;
         public AudioClip[] FeatureUnlockClips => featureUnlockClips;
