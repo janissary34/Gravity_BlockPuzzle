@@ -22,13 +22,15 @@ namespace GravityPuzzle.Presentation.Views
         }
 
         private const int CornerCount = 4;
+        private const int MaxCornerSegments = 16;
+        private static readonly Vector3[] positionBuffer = new Vector3[CornerCount * (MaxCornerSegments + 1)];
 
         [SerializeField, Min(.001f)] private float lineWidth = .045f;
         [SerializeField] private Color lineColor = Color.white;
         [SerializeField] private int sortingOrderOffset = 2;
         [Tooltip("World-space radius of the brick art's outer corners. Applied only to corners on the piece silhouette.")]
         [SerializeField, Min(0f)] private float cornerRadius = .18f;
-        [SerializeField, Range(1, 16)] private int cornerSegments = 6;
+        [SerializeField, Range(1, MaxCornerSegments)] private int cornerSegments = 6;
 
         private LineRenderer line;
         private int activeSortingOrder;
@@ -178,12 +180,7 @@ namespace GravityPuzzle.Presentation.Views
             float halfWidth = cell.Size.x * .5f;
             float halfHeight = cell.Size.y * .5f;
             float radius = Mathf.Min(cornerRadius, Mathf.Min(halfWidth, halfHeight));
-            int segments = Mathf.Max(1, cornerSegments);
-
-            int count = 0;
-            for (int corner = 0; corner < CornerCount; corner++)
-                count += IsRounded(roundedCorners, corner, radius) ? segments + 1 : 1;
-            line.positionCount = count;
+            int segments = Mathf.Clamp(cornerSegments, 1, MaxCornerSegments);
 
             Vector2 center = cell.Center;
             int index = 0;
@@ -199,7 +196,7 @@ namespace GravityPuzzle.Presentation.Views
 
                 if (!IsRounded(roundedCorners, corner, radius))
                 {
-                    line.SetPosition(index++, new Vector3(point.x, point.y, z));
+                    positionBuffer[index++] = new Vector3(point.x, point.y, z);
                     continue;
                 }
 
@@ -210,12 +207,15 @@ namespace GravityPuzzle.Presentation.Views
                 for (int segment = 0; segment <= segments; segment++)
                 {
                     float angle = startAngle - (Mathf.PI * .5f) * segment / segments;
-                    line.SetPosition(index++, new Vector3(
+                    positionBuffer[index++] = new Vector3(
                         arcCenter.x + Mathf.Cos(angle) * radius,
                         arcCenter.y + Mathf.Sin(angle) * radius,
-                        z));
+                        z);
                 }
             }
+
+            line.positionCount = index;
+            line.SetPositions(positionBuffer);
         }
 
         private static bool IsRounded(RoundedCorners roundedCorners, int corner, float radius)

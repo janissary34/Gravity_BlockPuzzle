@@ -2125,9 +2125,12 @@ namespace GravityPuzzle
         /// </summary>
         public void SetBoosterTargeted(bool isTargeted)
         {
-            isBoosterTargeted = isTargeted;
             if (!isTargeted)
                 SetBoosterHoverHighlighted(false);
+            if (isBoosterTargeted == isTargeted)
+                return;
+
+            isBoosterTargeted = isTargeted;
             ApplyOutlinePresentation();
         }
 
@@ -2231,13 +2234,23 @@ namespace GravityPuzzle
         {
             if (!hasTargetingForegroundApplied)
             {
+                // Most of a pooled piece's slots are unused and disabled.
+                // Sorting them too cost about 10 ms per board on a phone.
                 GetComponentsInChildren(true, targetingForegroundRenderers);
                 targetingForegroundOriginalSortingOrders.Clear();
+                int visibleCount = 0;
                 for (int i = 0; i < targetingForegroundRenderers.Count; i++)
                 {
                     SpriteRenderer renderer = targetingForegroundRenderers[i];
-                    targetingForegroundOriginalSortingOrders.Add(renderer != null ? renderer.sortingOrder : 0);
+                    if (!renderer.enabled)
+                        continue;
+
+                    targetingForegroundRenderers[visibleCount++] = renderer;
+                    targetingForegroundOriginalSortingOrders.Add(renderer.sortingOrder);
                 }
+
+                targetingForegroundRenderers.RemoveRange(
+                    visibleCount, targetingForegroundRenderers.Count - visibleCount);
 
                 GetComponentsInChildren(true, targetingForegroundTexts);
                 targetingForegroundTextOriginalSortingOrders.Clear();
