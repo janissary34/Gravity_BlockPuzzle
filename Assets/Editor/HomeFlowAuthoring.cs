@@ -140,7 +140,8 @@ namespace GravityPuzzle.Editor
 
                 AddGears(look);
                 Image block = AddImage(Child("Block", look), atlas["Rainbow"], Color.white);
-                Place(block.rectTransform, Center, 0f, 262f, 440f, 492f);
+                // High enough that the turning teeth never reach it.
+                Place(block.rectTransform, Center, 0f, 445f, 440f, 492f);
 
                 TMP_Text text = AddText(Child("Text", look), "Loading...", "Blue", 110f);
                 Place(text.rectTransform, Center, 0f, -390f, 900f, 160f);
