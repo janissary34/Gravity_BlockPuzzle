@@ -31,6 +31,9 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private GameObject[] startupLook;
         [Tooltip("Shown between screens. Inactive while the cover is open, so nothing on it animates unseen.")]
         [SerializeField] private GameObject transitionLook;
+        [Tooltip("Share of their speed the gears turn at until the old scene is gone. Replacing it holds one frame, which only shows on something that moves fast.")]
+        [SerializeField, Range(0f, 1f)] private float gearStartSpeed = .2f;
+        [SerializeField, Min(0f)] private float gearSpinUpSeconds = .3f;
 
         [Header("Circle Transition")]
         [Tooltip("UIScreenIris material. When set, in-game transitions close and open as a circle instead of fading.")]
@@ -46,10 +49,11 @@ namespace GravityPuzzle.Presentation.Views
         private const float IrisOpenRadius = 1.06f;
         // The first frames after a load are long; without a cap the circle would jump open.
         private const float MaxIrisFrameSeconds = 1f / 30f;
+        private const float LevelReadyTimeoutSeconds = 5f;
         private static readonly int IrisRadiusId = Shader.PropertyToID("_ScreenIrisRadius");
 
         private Graphic[] uncutGraphics;
-        private const float LevelReadyTimeoutSeconds = 5f;
+        private RotatingShinePresentation gears;
         private float irisRadius;
         private Coroutine activeTransitionRoutine;
         private bool isLevelReady;
@@ -75,6 +79,9 @@ namespace GravityPuzzle.Presentation.Views
 
             if (fadeCanvasGroup == null)
                 fadeCanvasGroup = GetComponent<CanvasGroup>();
+
+            if (transitionLook != null)
+                gears = transitionLook.GetComponentInChildren<RotatingShinePresentation>(true);
 
             if (rootCanvas != null)
                 rootCanvas.sortingOrder = 999;
@@ -227,12 +234,15 @@ namespace GravityPuzzle.Presentation.Views
             }
 
             SetProgress(1f);
+            if (IsTransitionLookShown && gears != null)
+                gears.SetSpeed(1f, gearSpinUpSeconds);
 
             // The level is built over many frames; the limit only frees a scene that never answers.
             float waitTimeout = LevelReadyTimeoutSeconds;
             while (!isLevelReady && waitTimeout > 0f)
             {
                 waitTimeout -= Time.unscaledDeltaTime;
+                elapsedSeconds += Time.unscaledDeltaTime;
                 yield return null;
             }
 
@@ -242,7 +252,6 @@ namespace GravityPuzzle.Presentation.Views
                 yield return null;
             }
 
-                elapsedSeconds += Time.unscaledDeltaTime;
             // Brief frame buffer so the newly initialized board renders cleanly
             yield return null;
             yield return OpenCover();
@@ -278,6 +287,8 @@ namespace GravityPuzzle.Presentation.Views
 
             bool usesTransitionLook = isTransition && flowConfig != null && flowConfig.UseNewLoadingLook;
             transitionLook.SetActive(usesTransitionLook);
+            if (usesTransitionLook && gears != null)
+                gears.SetSpeed(gearStartSpeed, 0f);
             for (int index = 0; index < startupLook.Length; index++)
                 startupLook[index].SetActive(!usesTransitionLook);
         }

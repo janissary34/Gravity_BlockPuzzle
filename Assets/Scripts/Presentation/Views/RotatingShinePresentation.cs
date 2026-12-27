@@ -15,6 +15,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private Quaternion[] authoredRotations;
         private Sequence rotationSequence;
+        private Tween speedTween;
 
         private void Awake()
         {
@@ -33,6 +34,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void OnDestroy()
         {
+            speedTween?.Kill();
             rotationSequence?.Kill();
         }
 
@@ -65,8 +67,34 @@ namespace GravityPuzzle.Presentation.Views
             }
         }
 
+        /// <summary>
+        /// Turns at this share of the authored speed. Each time it is shown it starts at full
+        /// speed again.
+        /// </summary>
+        public void SetSpeed(float speed, float changeDuration)
+        {
+            if (rotationSequence == null)
+                return;
+
+            speedTween?.Kill();
+            speedTween = null;
+            if (changeDuration <= 0f)
+            {
+                rotationSequence.timeScale = speed;
+                return;
+            }
+
+            speedTween = DOTween
+                .To(() => rotationSequence.timeScale, value => rotationSequence.timeScale = value, speed, changeDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLink(gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
         private void StopAndRestore()
         {
+            speedTween?.Kill();
+            speedTween = null;
             rotationSequence?.Kill();
             rotationSequence = null;
             RestoreAuthoredRotations();
