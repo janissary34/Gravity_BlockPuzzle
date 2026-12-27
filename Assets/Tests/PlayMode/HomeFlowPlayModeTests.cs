@@ -23,6 +23,9 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string SplashPath = "Assets/Scenes/Splash.unity";
         private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
         private const string MetaKey = "GravityPuzzle.Meta.State.v1";
+        private const string BuildKey = "GravityPuzzle.Build.State.v1";
+        private const string LivesKey = "GravityPuzzle.Lives.State.v1";
+        private const int CarBlocks = 77;
         private const int LevelNumber = 18;
         private const float TimeoutSeconds = 30f;
         private const BindingFlags Any =
@@ -38,6 +41,8 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private int? savedLevelIndex;
         private string savedMeta;
+        private string savedBuild;
+        private string savedLives;
         private object changedConfig;
         private FieldInfo changedField;
         private object changedValue;
@@ -47,8 +52,12 @@ namespace GravityPuzzle.Tests.PlayMode
         {
             savedLevelIndex = PlayerPrefs.HasKey(LevelIndexKey) ? PlayerPrefs.GetInt(LevelIndexKey) : (int?)null;
             savedMeta = PlayerPrefs.HasKey(MetaKey) ? PlayerPrefs.GetString(MetaKey) : null;
+            savedBuild = PlayerPrefs.HasKey(BuildKey) ? PlayerPrefs.GetString(BuildKey) : null;
+            savedLives = PlayerPrefs.HasKey(LivesKey) ? PlayerPrefs.GetString(LivesKey) : null;
+            PlayerPrefs.DeleteKey(LivesKey);
             PlayerPrefs.SetInt(LevelIndexKey, LevelNumber - 1);
-            PlayerPrefs.SetString(MetaKey, "{\"winStreak\":2,\"piggyBankCoins\":1300}");
+            PlayerPrefs.SetString(MetaKey, "{\"winStreak\":2,\"piggyBankCoins\":1300,\"collectedBlocks\":100}");
+            SaveBuild(placed: 10);
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
             changedConfig = null;
         }
@@ -71,6 +80,14 @@ namespace GravityPuzzle.Tests.PlayMode
                 PlayerPrefs.SetString(MetaKey, savedMeta);
             else
                 PlayerPrefs.DeleteKey(MetaKey);
+            if (savedBuild != null)
+                PlayerPrefs.SetString(BuildKey, savedBuild);
+            else
+                PlayerPrefs.DeleteKey(BuildKey);
+            if (savedLives != null)
+                PlayerPrefs.SetString(LivesKey, savedLives);
+            else
+                PlayerPrefs.DeleteKey(LivesKey);
             PlayerPrefs.Save();
         }
 
@@ -88,12 +105,88 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(Text(home, "coinText"),
                 Is.EqualTo(LevelRuntimeType.GetProperty("CurrentPlayerCoinAmount", Any).GetValue(null).ToString()));
             Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(18f / 50f).Within(.001f));
-            Component preview = FindInScenes(Game("Presentation.Views.LevelPreviewGraphic"));
-            Assert.That((int)preview.GetType().GetProperty("CellCount").GetValue(preview), Is.GreaterThan(0));
+            Assert.That(Text(home, "blockCountText"), Is.EqualTo("90"));
+            var structure = Field<Component>(FindInScenes(BootstrapType), "buildPreview");
+            Assert.That(structure.GetType().GetProperty("BuiltBlocks").GetValue(structure), Is.EqualTo(10));
 
             Press(Field<Component>(home, "playButton"));
             yield return WaitForScene("Scene1");
             Assert.That(CurrentLevelNumber(), Is.EqualTo(LevelNumber));
+        }
+
+        [UnityTest]
+        public IEnumerator BuildSwitchedOff_HomeShowsTheNextLevelInstead()
+        {
+            void SwitchOff(Scene scene, LoadSceneMode mode) => Change(
+                Field<object>(FindInScenes(BootstrapType), "uiFlowConfig"), "showBuild", false);
+            SceneManager.sceneLoaded += SwitchOff;
+            yield return OpenHome();
+            SceneManager.sceneLoaded -= SwitchOff;
+
+            Component preview = FindInScenes(Game("Presentation.Views.LevelPreviewGraphic"));
+            Assert.That((int)preview.GetType().GetProperty("CellCount").GetValue(preview), Is.GreaterThan(0));
+            Component home = FindInScenes(HomeType);
+            Assert.That(Field<GameObject>(home, "blockBadge").activeSelf, Is.False);
+            object button = Field<Component>(home, "buildButton");
+            Assert.That(button.GetType().GetProperty("interactable").GetValue(button), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingTheBuildButton_BuildsUntilItIsReleased_AndIsSaved()
+        {
+            yield return OpenHome();
+            Component home = FindInScenes(HomeType);
+            Assert.That(TopmostAt(Field<Component>(home, "buildButton")), Is.EqualTo("Medallion"));
+            Press(Field<Component>(home, "buildButton"));
+            Assert.That(FlowState(), Is.EqualTo("Building"));
+            yield return null;
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component hold = Field<Component>(screen, "holdButton");
+            Assert.That(TopmostAt(hold), Is.EqualTo("HoldButton"));
+
+            Hold(hold, true);
+            yield return new WaitForSecondsRealtime(.8f);
+            Hold(hold, false);
+            int placed = JsonUtility.FromJson<SavedBuild>(PlayerPrefs.GetString(BuildKey)).placedBlocks;
+            Assert.That(placed, Is.GreaterThan(12));
+            yield return new WaitForSecondsRealtime(.6f);
+            Assert.That(Text(screen, "progressText"), Is.EqualTo(placed + "/" + CarBlocks), "Blocks kept coming or got lost.");
+
+            Press(Field<Component>(screen, "closeButton"));
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            Assert.That(screen.gameObject.activeSelf, Is.False);
+            yield return null;
+            Assert.That(Text(home, "blockCountText"), Is.EqualTo((100 - placed).ToString()));
+        }
+
+        [UnityTest]
+        public IEnumerator LastBlock_PaysTheCoins_AndLeadsToTheNextStructure()
+        {
+            SaveBuild(placed: CarBlocks - 2);
+            yield return OpenHome();
+            int coins = Balance();
+            Component home = FindInScenes(HomeType);
+            Press(Field<Component>(home, "buildButton"));
+            yield return null;
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component hold = Field<Component>(screen, "holdButton");
+            Hold(hold, true);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!Field<GameObject>(screen, "finishedArea").activeSelf)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The structure was never finished.");
+                yield return null;
+            }
+
+            Assert.That(Balance(), Is.EqualTo(coins + 100));
+            Press(Field<Component>(screen, "continueButton"));
+            yield return null;
+            Assert.That(Text(screen, "titleText"), Is.EqualTo("House"));
+            Assert.That(Text(screen, "progressText"), Does.StartWith("0/"));
+
+            Press(Field<Component>(screen, "closeButton"));
+            yield return null;
+            Assert.That(Text(home, "coinText"), Is.EqualTo((coins + 100).ToString()));
         }
 
         [UnityTest]
@@ -322,10 +415,43 @@ namespace GravityPuzzle.Tests.PlayMode
             AssertShown(home, LevelNumber, Balance(), 1300);
             Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(LevelNumber / 50f).Within(.001f));
             Component collect = FindInScenes(CollectType);
-            foreach (string part in new[] { "playSlot", "piggyBankIcon", "blockTarget", "streakRewardIcon", "levelPreview" })
+            foreach (string part in new[] { "playSlot", "piggyBankIcon", "buildBlockTarget", "streakRewardIcon", "middlePicture" })
                 Assert.That(Field<RectTransform>(collect, part).localScale, Is.EqualTo(Vector3.one), part);
             foreach (string part in new[] { "buttonFlash", "piggyCoin", "block", "coinAmountText", "blockAmountText" })
                 Assert.That(Field<Component>(collect, part).gameObject.activeSelf, Is.False, part);
+        }
+
+        [Serializable]
+        private struct SavedBuild
+        {
+            public int placedBlocks;
+        }
+
+        /// <summary>The first structure with this many of its blocks in place.</summary>
+        private static void SaveBuild(int placed)
+        {
+            PlayerPrefs.SetString(BuildKey, "{\"placedBlocks\":" + placed + ",\"spentBlocks\":" + placed + "}");
+        }
+
+        private static void Hold(Component button, bool isDown)
+        {
+            button.GetType().GetMethod(isDown ? "OnPointerDown" : "OnPointerUp").Invoke(button, new object[] { null });
+        }
+
+        /// <summary>Name of the graphic a tap on the middle of this one would reach.</summary>
+        private static string TopmostAt(Component target)
+        {
+            const string ui = ", UnityEngine.UI";
+            Type systemType = Type.GetType("UnityEngine.EventSystems.EventSystem" + ui, true);
+            Type pointerType = Type.GetType("UnityEngine.EventSystems.PointerEventData" + ui, true);
+            Type resultType = Type.GetType("UnityEngine.EventSystems.RaycastResult" + ui, true);
+            object system = systemType.GetProperty("current").GetValue(null);
+            object pointer = Activator.CreateInstance(pointerType, system);
+            pointerType.GetProperty("position").SetValue(pointer, (Vector2)target.transform.position);
+            var hits = (IList)Activator.CreateInstance(typeof(System.Collections.Generic.List<>).MakeGenericType(resultType));
+            systemType.GetMethod("RaycastAll").Invoke(system, new[] { pointer, hits });
+            Assert.That(hits.Count, Is.GreaterThan(0), "Nothing takes the tap on " + target.name);
+            return ((GameObject)resultType.GetProperty("gameObject").GetValue(hits[0])).name;
         }
 
         private static bool TapReaches(Component collect)

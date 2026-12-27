@@ -233,19 +233,34 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   changes to it; `WinStreakBarView` needs one step per `MetaRewardConfig.StreakLength`.
 - **Home screen**: `Gravity Puzzle/UI Flow/Build Home And Loading Look` builds `Home.unity` and the loading
   cover's transition look from one tool and discards manual changes to both. `HomeScreenView` shows one
-  `HomeScreenState`. `LevelPreviewGraphic` draws the next level's starting pieces as a single mesh in their
-  palette colours; content hidden in a Box or Elevator is left out, so the picture gives nothing away.
+  `HomeScreenState`. The medallion is the button of the build screen and shows the current structure. With
+  `UiFlowConfig.ShowBuild` off, `LevelPreviewGraphic` draws the next level's starting pieces there as a single
+  mesh in their palette colours; content hidden in a Box or Elevator is left out.
   Everything is laid out within 1044 of the 1125 reference width, which the slimmest phones still show;
   tablets see more of the background. Objects named `(Soon)` stand for features that do not exist yet and
   must stay without buttons and raycast targets.
 - **Home reward collection**: `HomeRewardCollectView` first shows the screen as it was before the win
   (`HomeScreenState.Before`), then plays one sequence timed by `HomeRewardCollectConfig`; the coin flight has
   its own `HomeCoinRewardConfig`. `Finish` puts every moved object back and shows the final state, so the
-  collection can end at any moment. The level picture is hidden until the amounts have left the middle of the
+  collection can end at any moment. The picture in the medallion is hidden until the amounts have left the middle of the
   screen. The play button moves through `PlaySlot`, because `JuicyButton` owns the scale of the button itself.
   Flying objects live on the nested `CollectEffects` canvas, so they do not rebuild the screen below.
   `SparkBurstGraphic` draws its sparks as one mesh, because an overlay canvas shows no particle systems. The
   full-screen tap area lies right above the background and takes input only while the collection runs.
+- **Build screen**: part of `Home.unity`, on a nested canvas. `BuildStructureGraphic` draws the whole structure
+  as one mesh, missing blocks as a faint blueprint; `BuildFlightGraphic` lies on the same rect and draws the
+  blocks in the air and their landing pop, so no block is a GameObject. Flights land in launch order, and the
+  counter and the bar follow the landings, not the saved progress. Pace, flight and celebration are tuned in
+  `BuildScreenConfig`. The block sound climbs `SoundFeedbackConfig.BuildBlockNotes` during one hold on its own
+  AudioSource, because changing a source's pitch would bend every other cue on it. Building gives no haptics;
+  only the finished structure does.
+- **Lives**: `LivesPillView` shows the count and the time to the next life, or the infinite heart and the time
+  left; the same pill sits in Home's top bar and on the fail panel. `OutOfLivesPopup.prefab` wraps the authored
+  `Arda_UI/OutOfLives_Panel.prefab` in a canvas of its own (sorting 700: above the win flow, below the loading
+  cover). `Gravity Puzzle/UI Flow/Build Lives` rebuilds the popup and wires Scene1; the Home tool does the same
+  for Home. The confirmation panels only warn about losing a life while one is at stake.
+  `WinStreakBarView` carries the marker of the unlimited lives; its step and minutes are authored from
+  `LivesConfig`, so rebuild the win flow and Home after changing them there.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 

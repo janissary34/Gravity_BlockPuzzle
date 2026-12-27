@@ -16,6 +16,9 @@ namespace GravityPuzzle.Presentation.Views
     [DisallowMultipleComponent]
     public sealed class WinRewardView : MonoBehaviour
     {
+        private const string StreakHint = "Beat Levels on your First Try!";
+        private const string LivesHint = "Unlimited Lives for {0} min!";
+
         [Header("Title")]
         [SerializeField] private RectTransform[] titleLetters;
         [SerializeField] private TMP_Text levelText;
@@ -46,6 +49,8 @@ namespace GravityPuzzle.Presentation.Views
         [Header("Win Streak")]
         [SerializeField] private WinStreakBarView streakBar;
         [SerializeField] private RectTransform streakRewardIcon;
+        [Tooltip("Says how to fill the bar, or what this win gave.")]
+        [SerializeField] private TMP_Text streakHintText;
 
         private Vector2 claimSlotPosition;
         private Vector3[] coinStartPositions;
@@ -78,6 +83,9 @@ namespace GravityPuzzle.Presentation.Views
             blockAmountText.SetText("{0}", receipt.BlockCount);
             piggyBankAmountText.SetText("{0}", receipt.PiggyBankBefore);
             streakBar.SetFilledSteps(receipt.Streak.Before);
+            streakBar.OfferLives(config.UseLives);
+            streakHintText.SetText(StreakHint);
+            streakHintText.rectTransform.localScale = Vector3.one;
 
             OfferButtons(offersDouble);
             PlayEntrance(receipt, config);
@@ -136,7 +144,20 @@ namespace GravityPuzzle.Presentation.Views
                         Vector3.one * config.StreakRewardPunchScale, config.StreakRewardPunchDuration, 2));
             }
 
+            if (streakBar.EarnsLives(receipt.Streak))
+                AnnounceLives(receipt.Streak, config);
+
             DropPiggyBankCoins(receipt.PiggyBankBefore, receipt.PiggyBankAfter, config);
+        }
+
+        private void AnnounceLives(in WinStreakResult streak, UiFlowConfig config)
+        {
+            float reached = config.StreakFillDelay + config.StreakFillDuration * streakBar.StepsToLives(streak);
+            entrance.Insert(reached, streakBar.LivesMarker.DOPunchScale(
+                Vector3.one * config.StreakRewardPunchScale, config.StreakRewardPunchDuration, 2));
+            entrance.InsertCallback(reached, () => streakHintText.SetText(LivesHint, streakBar.LivesMinutes));
+            entrance.Insert(reached, streakHintText.rectTransform.DOPunchScale(
+                Vector3.one * config.LivesHintPunchScale, config.StreakRewardPunchDuration, 2));
         }
 
         private void Pop(RectTransform target, float delay, float duration, UiFlowConfig config)

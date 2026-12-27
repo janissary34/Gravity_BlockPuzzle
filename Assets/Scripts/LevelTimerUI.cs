@@ -102,6 +102,12 @@ namespace GravityPuzzle
         [Tooltip("Legacy settings handler on the replay icon. It is closed before the retry panel opens.")]
         [SerializeField] private SettingsPanelButton retryButtonSettingsHandler;
 
+        [Header("Lives")]
+        [Tooltip("Lines of the confirmation panels that say what giving up costs.")]
+        [SerializeField] private TMP_Text[] lifeWarningTexts = new TMP_Text[0];
+        [Tooltip("Lives on the fail panel. Hidden while attempts cost nothing.")]
+        [SerializeField] private LivesPillView failPanelLives;
+
         [Header("Scene Navigation")]
         [Tooltip("Name of your Main Menu scene. Leave blank to reload current level directly.")]
         public string mainMenuSceneName = "";
@@ -109,7 +115,13 @@ namespace GravityPuzzle
         // Global flag that other systems (like PuzzleDragController) can check to disable input
         public static bool IsGameOver { get; private set; }
 
+        private const string LifeAtStakeText = "You will lose 1 life!";
+        private const string NoLifeAtStakeText = "You won't lose a life!";
+
         private PrototypeBoard board;
+        private OutOfLivesPopup outOfLivesPopup;
+        private IPlayerLivesService playerLives;
+        private string homeSceneName;
         private int lastDisplayedSecond = -1;
         private bool timerPresentationLocked;
         private bool timerUrgencyFrameVisible;
@@ -249,6 +261,19 @@ namespace GravityPuzzle
                 closeRetryConfirmationButton.onClick.AddListener(CloseRetryConfirmation);
 
             SetTimerVisible(false);
+
+            // The game can also start right in a level, without passing Home.
+            RequireLife(ResumeLevel);
+        }
+
+        /// <summary>Supplied by the scene composition root; without it attempts cost nothing.</summary>
+        public void ConfigureLives(IPlayerLivesService lives, OutOfLivesPopup popup, string homeScene)
+        {
+            playerLives = lives;
+            outOfLivesPopup = popup;
+            homeSceneName = homeScene;
+            if (failPanelLives != null)
+                failPanelLives.Configure(lives);
         }
 
         private void Update()
@@ -531,6 +556,8 @@ namespace GravityPuzzle
         {
             IsGameOver = true;
             continueOfferIsActive = false;
+            if (board != null)
+                board.RecordLostAttempt();
 
             if (keepOnPlayingPanel != null)
                 keepOnPlayingPanel.SetActive(false);
@@ -549,6 +576,8 @@ namespace GravityPuzzle
                 if (!failPopupPanel.activeSelf)
                     SoundFeedbackRuntime.LevelFailed();
                 failPanelContent?.Apply(board, LevelProgressManager.Instance);
+                if (failPanelLives != null)
+                    failPanelLives.gameObject.SetActive(playerLives != null);
                 failPopupPanel.SetActive(true);
             }
             else
@@ -979,6 +1008,7 @@ namespace GravityPuzzle
                     timerExpiryConfirmRetryButton.gameObject.SetActive(false);
                 UpdateReviveCostTexts(currentContinueCoinCost);
                 UpdateTimerExpiryConfirmationLevelText();
+                UpdateLifeWarnings();
                 timerExpiryConfirmationPanel.SetActive(true);
                 BringUiCoinAboveRevivePanel();
                 return;
@@ -1011,6 +1041,7 @@ namespace GravityPuzzle
                 if (retryChild != null)
                     retryChild.gameObject.SetActive(true);
 
+                UpdateLifeWarnings();
                 if (retryConfirmationMotion != null)
                     retryConfirmationMotion.Open();
                 else
@@ -1028,16 +1059,52 @@ namespace GravityPuzzle
         // Hook this up to your "Retry" button's OnClick event in the inspector
         public void OnRetryClicked()
         {
-            ResumeTimerForRetryConfirmation();
-            IsGameOver = false;
             PrototypeBoard activeBoard = PrototypeBoard.Active;
             if (activeBoard != null)
                 activeBoard.RecordRetry();
+            RequireLife(RestartLevel);
+        }
+
+        private void RestartLevel()
+        {
+            ResumeTimerForRetryConfirmation();
+            IsGameOver = false;
             // Tell the runtime to skip the main menu and immediately start this level again
             GravityLevelRuntime.RequestRestart();
             // Reload the current level from scratch
             Scene activeScene = SceneManager.GetActiveScene();
-            GravityPuzzle.Infrastructure.Services.SplashSceneLoader.LoadViaSplash(activeScene.name);
+            SplashSceneLoader.LoadViaSplash(activeScene.name);
+        }
+
+        /// <summary>Goes on at once, or only after a player without lives got one. Otherwise Home opens.</summary>
+        private void RequireLife(System.Action onLifeReady)
+        {
+            if (playerLives == null || playerLives.CanPlay)
+            {
+                onLifeReady();
+                return;
+            }
+
+            // Until a level starts over, the board behind the popup takes no input.
+            IsGameOver = true;
+            outOfLivesPopup.Open(onLifeReady, OpenHome);
+        }
+
+        private void ResumeLevel()
+        {
+            IsGameOver = false;
+        }
+
+        private void OpenHome()
+        {
+            SplashSceneLoader.LoadViaSplash(homeSceneName);
+        }
+
+        private void UpdateLifeWarnings()
+        {
+            string warning = board != null && board.IsLifeAtStake ? LifeAtStakeText : NoLifeAtStakeText;
+            for (int index = 0; index < lifeWarningTexts.Length; index++)
+                lifeWarningTexts[index].text = warning;
         }
 
         private void PauseTimerForRetryConfirmation()
@@ -1071,6 +1138,8 @@ namespace GravityPuzzle
         // Hook this up to your "Main Menu" button's OnClick event in the inspector
         public void OnMainMenuClicked()
         {
+            if (board != null)
+                board.RecordLostAttempt();
             IsGameOver = false;
             GravityLevelRuntime.RequestRestart();
             if (!string.IsNullOrEmpty(mainMenuSceneName))

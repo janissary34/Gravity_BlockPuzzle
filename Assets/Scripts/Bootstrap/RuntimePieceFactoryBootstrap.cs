@@ -105,6 +105,13 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("Win streak and piggy bank balance. Empty keeps the previous win panel.")]
         [SerializeField] private MetaRewardConfig metaRewardConfig;
 
+        [Header("Lives")]
+        [Tooltip("Decides whether attempts cost lives. Empty means they do not.")]
+        [SerializeField] private UiFlowConfig uiFlowConfig;
+        [SerializeField] private LivesConfig livesConfig;
+        [SerializeField] private LevelTimerUI levelTimerUI;
+        [SerializeField] private OutOfLivesPopup outOfLivesPopup;
+
         [Tooltip("2D AudioSource that plays the sound cues. Uses the AudioSource on this object when empty.")]
         [SerializeField] private AudioSource soundFeedbackAudioSource;
 
@@ -153,13 +160,16 @@ namespace GravityPuzzle.Bootstrap
         private int shownCoinAmount;
         private bool isReady;
 
-        private static IRewardedAdService CreateRewardedAdService()
+        private void ConfigureLives(IRewardedAdService rewardedAds)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            return new SimulatedRewardedAdService();
-#else
-            return new UnavailableRewardedAdService();
-#endif
+            if (uiFlowConfig == null || !uiFlowConfig.UseLives || GravityLevelRuntime.IsEditorLevelPreview)
+                return;
+
+            var lives = new PlayerLivesService(
+                livesConfig, new PlayerPrefsLivesPersistence(), GravityLevelRuntime.TrySpendPlayerCoins);
+            prototypeBoard.ConfigureLives(lives);
+            outOfLivesPopup.Configure(lives, rewardedAds);
+            levelTimerUI.ConfigureLives(lives, outOfLivesPopup, uiFlowConfig.HomeSceneName);
         }
 
         private void Awake()
@@ -190,9 +200,11 @@ namespace GravityPuzzle.Bootstrap
             }
             else if (prototypeBoard != null)
             {
+                IRewardedAdService rewardedAds = RewardedAds.Create();
                 prototypeBoard.ConfigureWinFlow(
                     new PlayerMetaService(metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence()),
-                    CreateRewardedAdService());
+                    rewardedAds);
+                ConfigureLives(rewardedAds);
             }
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             if (soundFeedbackAudioSource == null)

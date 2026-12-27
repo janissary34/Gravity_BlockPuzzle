@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29c11110ec1ce4c91a640fe4819f2858, type: 3}
+  m_Name: BuildStructureCatalog
+  m_EditorClassIdentifier: 
+  structures:
+  - displayName: Car
+    picture: {fileID: 2800000, guid: b34c29880b5d34994990b6e3dd023b68, type: 3}
+    coinReward: 100
+  - displayName: House
+    picture: {fileID: 2800000, guid: d6d807b60de934d6f8bdc2b770233647, type: 3}
+    coinReward: 150
+  - displayName: Castle
+    picture: {fileID: 2800000, guid: 6038e4bae03b7401990219d4c8f76e32, type: 3}
+    coinReward: 200
+  - displayName: Sailboat
+    picture: {fileID: 2800000, guid: 53ab6546038ab47b8812fdf67625c3e9, type: 3}
+    coinReward: 250
+  - displayName: Rocket
+    picture: {fileID: 2800000, guid: de3ae62a22616496d896694500bc0b0e, type: 3}
+    coinReward: 300
+  - displayName: Train
+    picture: {fileID: 2800000, guid: aee3f33cfda3441fd840e972a070836e, type: 3}
+    coinReward: 350
+  - displayName: Airplane
+    picture: {fileID: 2800000, guid: 4960e3f9fca46459ea1a3756dad70f9b, type: 3}
+    coinReward: 400
+  - displayName: Windmill
+    picture: {fileID: 2800000, guid: a03cc653dd27540fa88de41fa0303ae9, type: 3}
+    coinReward: 450
+  - displayName: Lighthouse
+    picture: {fileID: 2800000, guid: 1f8fc1da128b849f99879721af8b310c, type: 3}
+    coinReward: 500
+  - displayName: Robot
+    picture: {fileID: 2800000, guid: d3d8b1074b5da462780af05469ed1b50, type: 3}
+    coinReward: 550
+  - displayName: Ferris Wheel
+    picture: {fileID: 2800000, guid: 1bc999de9bdd04b7280a25d47155e1fb, type: 3}
+    coinReward: 600
+  - displayName: Pirate Ship
+    picture: {fileID: 2800000, guid: 8f084d9093bb54a1ba78a36c5a4a6112, type: 3}
+    coinReward: 650
+  - displayName: Cruise Ship
+    picture: {fileID: 2800000, guid: 02fb71ab743624e468f560baa0f94bf8, type: 3}
+    coinReward: 700
+  - displayName: Palace
+    picture: {fileID: 2800000, guid: 41ff1ed4d24b64757910734e19b71182, type: 3}
+    coinReward: 750

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using DG.Tweening;
 using DG.Tweening.Core;
 using GravityPuzzle.Config;
+using GravityPuzzle.Gameplay.Meta;
 using UnityEngine;
 
 namespace GravityPuzzle.Infrastructure.Services
@@ -30,6 +31,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static AudioSource source;
         private static AudioSource clockTickingSource;
         private static AudioSource shredderComboSource;
+        private static AudioSource buildBlockSource;
         private static AudioSource bombFuseBurningSource;
         private static AudioSource pieceLandingSource;
         private static AudioSource freezeTimerSequenceSource;
@@ -100,6 +102,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence shredderPieceCompletions = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence barFills = new ShuffledClipSequence();
         private static float nextBarFillSoundTime;
+        private static float nextBuildBlockSoundTime;
         private static readonly ShuffledClipSequence iceBlockHits = new ShuffledClipSequence();
         private static float nextIceBlockHitSoundTime;
         private static readonly ShuffledClipSequence iceCounterSteps = new ShuffledClipSequence();
@@ -110,6 +113,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private static readonly ShuffledClipSequence bombShreds = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence coinsCollected = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence scissorCuts = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence buildBlocks = new ShuffledClipSequence();
+        private static readonly ShuffledClipSequence structureFinishes = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelWins = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence levelFails = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence featureUnlocks = new ShuffledClipSequence();
@@ -127,6 +132,7 @@ namespace GravityPuzzle.Infrastructure.Services
             source = null;
             clockTickingSource = null;
             shredderComboSource = null;
+            buildBlockSource = null;
             bombFuseBurningSource = null;
             pieceLandingSource = null;
             freezeTimerSequenceSource = null;
@@ -145,6 +151,7 @@ namespace GravityPuzzle.Infrastructure.Services
             nextIceBlockHitSoundTime = 0f;
             nextLockedPieceTapSoundTime = 0f;
             nextBarFillSoundTime = 0f;
+            nextBuildBlockSoundTime = 0f;
             lastBombShredFrame = -1;
         }
 
@@ -196,7 +203,8 @@ namespace GravityPuzzle.Infrastructure.Services
             AudioSource bombFuseAudioSource = null,
             AudioSource pieceLandingAudioSource = null,
             AudioSource musicAudioSource = null,
-            AudioSource freezeTimerSequenceAudioSource = null)
+            AudioSource freezeTimerSequenceAudioSource = null,
+            AudioSource buildBlockAudioSource = null)
         {
             if (clockTickingSource != null && clockTickingSource != clockTickSource && clockTickingSource.isPlaying)
                 clockTickingSource.Stop();
@@ -218,6 +226,7 @@ namespace GravityPuzzle.Infrastructure.Services
             if (clockTickingSource != null)
                 clockTickingSource.pitch = 1f;
             shredderComboSource = shredderComboAudioSource;
+            buildBlockSource = buildBlockAudioSource;
             bombFuseBurningSource = bombFuseAudioSource;
             if (bombFuseBurningSource != null)
                 bombFuseBurningSource.pitch = 1f;
@@ -314,6 +323,9 @@ namespace GravityPuzzle.Infrastructure.Services
             bombShreds.Reset(config != null ? config.BombShredClips : null);
             coinsCollected.Reset(config != null ? config.CoinCollectedClips : null);
             scissorCuts.Reset(config != null ? config.ScissorCutClips : null);
+            buildBlocks.Reset(config != null ? config.BuildBlockClips : null);
+            nextBuildBlockSoundTime = 0f;
+            structureFinishes.Reset(config != null ? config.StructureFinishedClips : null);
             levelWins.Reset(config != null ? config.LevelWinClips : null);
             levelFails.Reset(config != null ? config.LevelFailClips : null);
             featureUnlocks.Reset(config != null ? config.FeatureUnlockClips : null);
@@ -434,7 +446,8 @@ namespace GravityPuzzle.Infrastructure.Services
             AudioSource shredderComboAudioSource = null,
             AudioSource bombFuseAudioSource = null,
             AudioSource pieceLandingAudioSource = null,
-            AudioSource freezeTimerSequenceAudioSource = null)
+            AudioSource freezeTimerSequenceAudioSource = null,
+            AudioSource buildBlockAudioSource = null)
         {
             if (source == audioSource)
             {
@@ -444,6 +457,9 @@ namespace GravityPuzzle.Infrastructure.Services
 
             if (shredderComboAudioSource != null && shredderComboSource == shredderComboAudioSource)
                 shredderComboSource = null;
+
+            if (buildBlockAudioSource != null && buildBlockSource == buildBlockAudioSource)
+                buildBlockSource = null;
 
             if (pieceLandingAudioSource != null && pieceLandingSource == pieceLandingAudioSource)
                 pieceLandingSource = null;
@@ -1006,6 +1022,35 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
         /// <summary>
+        /// Plays a block of the structure being built. The longer the hold, the higher the
+        /// note, on a source of its own so other cues keep their pitch.
+        /// </summary>
+        /// <param name="blockInHold">One for the first block of a hold.</param>
+        public static void BuildBlockLanded(int blockInHold)
+        {
+            float now = Time.unscaledTime;
+            if (config == null || buildBlockSource == null || now < nextBuildBlockSoundTime)
+                return;
+
+            nextBuildBlockSoundTime = now + config.BuildBlockMinInterval;
+            IReadOnlyList<int> notes = config.BuildBlockNotes;
+            if (notes.Count > 0)
+            {
+                int note = BuildMelody.ResolveNote(
+                    (Mathf.Max(1, blockInHold) - 1) / config.BuildBlocksPerNote, notes.Count, config.BuildLoopNotes);
+                buildBlockSource.pitch = Mathf.Pow(2f, notes[note] / 12f);
+            }
+
+            Play(buildBlockSource, buildBlocks.Next(), config.BuildBlockVolume);
+        }
+
+        public static void StructureFinished()
+        {
+            if (config != null)
+                Play(structureFinishes.Next(), config.StructureFinishedVolume);
+        }
+
+        /// <summary>
         /// Plays the piece-completed cue once per frame. Completions that follow
         /// each other within the combo window rise in pitch on the dedicated
         /// combo source, so other one-shots on the shared source keep their pitch.
@@ -1225,6 +1270,13 @@ namespace GravityPuzzle.Infrastructure.Services
                 shredderComboSource.mute = !enabled;
                 if (!enabled)
                     shredderComboSource.Stop();
+            }
+
+            if (buildBlockSource != null)
+            {
+                buildBlockSource.mute = !enabled;
+                if (!enabled)
+                    buildBlockSource.Stop();
             }
 
             if (pieceLandingSource != null)

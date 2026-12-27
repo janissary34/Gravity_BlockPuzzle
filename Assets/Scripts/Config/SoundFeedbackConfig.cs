@@ -165,6 +165,22 @@ namespace GravityPuzzle.Config
         [SerializeField] private AudioClip[] coinCollectedClips = new AudioClip[0];
         [Range(0f, 1f)] [SerializeField] private float coinCollectedVolume = .8f;
 
+        [Header("Build Screen")]
+        [Tooltip("Played as a block lands in the structure being built. It is pitched, so a short tonal clip works best.")]
+        [SerializeField] private AudioClip[] buildBlockClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float buildBlockVolume = .7f;
+        [Tooltip("The melody of one hold, in semitones above the clip. After the last note it keeps walking over the top ones.")]
+        [SerializeField] private int[] buildBlockNotes = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21 };
+        [Tooltip("Blocks that share one note.")]
+        [Min(1)] [SerializeField] private int buildBlocksPerNote = 3;
+        [Tooltip("Notes at the end of the melody that keep repeating.")]
+        [Min(1)] [SerializeField] private int buildLoopNotes = 4;
+        [Tooltip("Minimum real-time interval between two block sounds.")]
+        [Min(0f)] [SerializeField] private float buildBlockMinInterval = .055f;
+        [Tooltip("Played when a structure is finished.")]
+        [SerializeField] private AudioClip[] structureFinishedClips = new AudioClip[0];
+        [Range(0f, 1f)] [SerializeField] private float structureFinishedVolume = .9f;
+
         [Header("Shredder")]
         [Tooltip("Played once when the shredder finishes a whole piece. Keep it short (under ~0.3 s) so back-to-back completions stay distinct.")]
         [SerializeField] private AudioClip[] shredderPieceCompletedClips = new AudioClip[0];
@@ -289,6 +305,14 @@ namespace GravityPuzzle.Config
         public float BombShredVolume => bombShredVolume;
         public AudioClip[] CoinCollectedClips => coinCollectedClips;
         public float CoinCollectedVolume => coinCollectedVolume;
+        public AudioClip[] BuildBlockClips => buildBlockClips;
+        public float BuildBlockVolume => buildBlockVolume;
+        public IReadOnlyList<int> BuildBlockNotes => buildBlockNotes;
+        public int BuildBlocksPerNote => Mathf.Max(1, buildBlocksPerNote);
+        public int BuildLoopNotes => Mathf.Max(1, buildLoopNotes);
+        public float BuildBlockMinInterval => buildBlockMinInterval;
+        public AudioClip[] StructureFinishedClips => structureFinishedClips;
+        public float StructureFinishedVolume => structureFinishedVolume;
         public AudioClip[] ShredderPieceCompletedClips => shredderPieceCompletedClips;
         public float ShredderPieceCompletedVolume => shredderPieceCompletedVolume;
         public float ShredderComboSemitoneStep => shredderComboSemitoneStep;
