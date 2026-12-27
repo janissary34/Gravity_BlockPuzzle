@@ -17,6 +17,8 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool showHome = true;
         [Tooltip("On collects the coins and the other rewards on the Home screen. Off flies the coins on the reward screen and opens Home with everything already counted.")]
         [SerializeField] private bool collectRewardsOnHome = true;
+        [Tooltip("On shows the structure the player builds in the middle of Home and opens the build screen. Off shows the next level there.")]
+        [SerializeField] private bool showBuild = true;
         [Tooltip("Off shows the start-up picture on every loading cover. The game always starts with that picture.")]
         [SerializeField] private bool useNewLoadingLook = true;
         [Tooltip("The new look stays fully closed at least this long, so its text never just flashes.")]
@@ -82,6 +84,7 @@ namespace GravityPuzzle.Config
         public bool UseNewWinFlow => useNewWinFlow;
         public bool ShowHome => showHome;
         public bool CollectRewardsOnHome => collectRewardsOnHome;
+        public bool ShowBuild => showBuild;
         public bool UseNewLoadingLook => useNewLoadingLook;
         public float LoadingLookMinimumSeconds => Mathf.Max(0f, loadingLookMinimumSeconds);
         public string HomeSceneName => homeSceneName;

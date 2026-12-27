@@ -8,19 +8,22 @@ namespace GravityPuzzle.Presentation.Views
         Entering,
         Collecting,
         Idle,
+        Building,
         Leaving
     }
 
     /// <summary>
     /// Owns what the Home screen reacts to: nothing while the loading cover is still
-    /// opening, then the rewards of the won level, then one press of the play button.
-    /// The rewards are already saved; pressing play cuts their collection short.
+    /// opening, then the rewards of the won level, then the build screen as often as the
+    /// player likes and one press of the play button. The rewards are already saved, so
+    /// either press cuts their collection short.
     /// </summary>
     public sealed class HomeFlowController : IDisposable
     {
         private readonly HomeScreenView view;
         private readonly HomeRewardCollectView collectView;
         private readonly Action startLevel;
+        private readonly Action openBuildScreen;
         private readonly StateMachine<HomeFlowState> state = new StateMachine<HomeFlowState>(
             HomeFlowState.Entering,
             new[]
@@ -28,17 +31,22 @@ namespace GravityPuzzle.Presentation.Views
                 new StateTransition<HomeFlowState>(HomeFlowState.Entering, HomeFlowState.Collecting),
                 new StateTransition<HomeFlowState>(HomeFlowState.Entering, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Collecting, HomeFlowState.Idle),
+                new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Building),
+                new StateTransition<HomeFlowState>(HomeFlowState.Building, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Leaving)
             });
 
-        public HomeFlowController(HomeScreenView view, HomeRewardCollectView collectView, Action startLevel)
+        public HomeFlowController(
+            HomeScreenView view, HomeRewardCollectView collectView, Action startLevel, Action openBuildScreen)
         {
             this.view = view != null ? view : throw new ArgumentNullException(nameof(view));
             this.collectView = collectView != null
                 ? collectView
                 : throw new ArgumentNullException(nameof(collectView));
             this.startLevel = startLevel ?? throw new ArgumentNullException(nameof(startLevel));
+            this.openBuildScreen = openBuildScreen ?? throw new ArgumentNullException(nameof(openBuildScreen));
             view.PlayPressed += HandlePlayPressed;
+            view.BuildPressed += HandleBuildPressed;
             collectView.Finished += HandleCollectFinished;
         }
 
@@ -53,9 +61,16 @@ namespace GravityPuzzle.Presentation.Views
                 collectView.Play();
         }
 
+        /// <summary>The player came back from the build screen.</summary>
+        public void CompleteBuilding()
+        {
+            state.TryTransition(HomeFlowState.Idle);
+        }
+
         public void Dispose()
         {
             view.PlayPressed -= HandlePlayPressed;
+            view.BuildPressed -= HandleBuildPressed;
             collectView.Finished -= HandleCollectFinished;
         }
 
@@ -66,13 +81,21 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandlePlayPressed()
         {
-            if (state.Current == HomeFlowState.Entering || state.Current == HomeFlowState.Leaving)
-                return;
+            if (TryBecomeIdle() && state.TryTransition(HomeFlowState.Leaving))
+                startLevel();
+        }
 
+        private void HandleBuildPressed()
+        {
+            if (TryBecomeIdle() && state.TryTransition(HomeFlowState.Building))
+                openBuildScreen();
+        }
+
+        private bool TryBecomeIdle()
+        {
             if (state.Current == HomeFlowState.Collecting)
                 collectView.Finish();
-            if (state.TryTransition(HomeFlowState.Leaving))
-                startLevel();
+            return state.Current == HomeFlowState.Idle;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using GravityPuzzle.Gameplay.Meta;
 using TMPro;
 using UnityEngine;
@@ -15,6 +16,8 @@ namespace GravityPuzzle.Presentation.Views
         public readonly int PiggyBankCoins;
         public readonly int PiggyBankCapacity;
         public readonly LevelChestProgress Chest;
+        /// <summary>Blocks that wait to be built in.</summary>
+        public readonly int BlockBalance;
 
         public HomeScreenState(
             int levelNumber,
@@ -22,7 +25,8 @@ namespace GravityPuzzle.Presentation.Views
             int winStreak,
             int piggyBankCoins,
             int piggyBankCapacity,
-            LevelChestProgress chest)
+            LevelChestProgress chest,
+            int blockBalance)
         {
             LevelNumber = levelNumber;
             CoinBalance = coinBalance;
@@ -30,6 +34,7 @@ namespace GravityPuzzle.Presentation.Views
             PiggyBankCoins = piggyBankCoins;
             PiggyBankCapacity = piggyBankCapacity;
             Chest = chest;
+            BlockBalance = blockBalance;
         }
 
         /// <summary>What the screen showed before a level was won.</summary>
@@ -41,11 +46,12 @@ namespace GravityPuzzle.Presentation.Views
                 receipt.Streak.Before,
                 receipt.PiggyBankBefore,
                 PiggyBankCapacity,
-                chest);
+                chest,
+                Mathf.Max(0, BlockBalance - receipt.BlockCount));
         }
     }
 
-    /// <summary>Main menu screen. Shows the state it is given and reports the play button.</summary>
+    /// <summary>Main menu screen. Shows the state it is given and reports the play and build buttons.</summary>
     [DisallowMultipleComponent]
     public sealed class HomeScreenView : MonoBehaviour
     {
@@ -69,24 +75,70 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private RectTransform piggyBankFill;
         [SerializeField] private TMP_Text piggyBankText;
 
+        [Header("Build")]
+        [SerializeField] private Button buildButton;
+        [Tooltip("Hidden together with the button's input when there is nothing to build on this screen.")]
+        [SerializeField] private GameObject blockBadge;
+        [SerializeField] private TMP_Text blockCountText;
+        [Tooltip("Pulses while blocks wait to be built in.")]
+        [SerializeField] private RectTransform blockIcon;
+        [Min(0f)] [SerializeField] private float blockIconPulse = .16f;
+        [Min(.01f)] [SerializeField] private float blockIconPulseDuration = .5f;
+
+        private Tween blockIconTween;
+
         public event Action PlayPressed;
+        public event Action BuildPressed;
 
         private void OnEnable()
         {
             playButton.onClick.AddListener(HandlePlayPressed);
+            buildButton.onClick.AddListener(HandleBuildPressed);
         }
 
         private void OnDisable()
         {
             playButton.onClick.RemoveListener(HandlePlayPressed);
+            buildButton.onClick.RemoveListener(HandleBuildPressed);
         }
 
         public void Show(in HomeScreenState state)
         {
             ShowLevel(state.LevelNumber, state.Chest);
-            coinText.SetText("{0}", state.CoinBalance);
+            ShowCoins(state.CoinBalance);
             ShowPiggyBank(state.PiggyBankCoins, state.PiggyBankCapacity);
             streakBar.SetFilledSteps(state.WinStreak);
+            ShowBlocks(state.BlockBalance);
+        }
+
+        public void OfferBuild(bool isOffered)
+        {
+            buildButton.interactable = isOffered;
+            blockBadge.SetActive(isOffered);
+        }
+
+        public void ShowCoins(int balance)
+        {
+            coinText.SetText("{0}", balance);
+        }
+
+        public void ShowBlocks(int balance)
+        {
+            blockCountText.SetText("{0}", balance);
+            bool isPulsing = balance > 0 && blockIcon.gameObject.activeInHierarchy;
+            if (isPulsing == blockIconTween.IsActive())
+                return;
+
+            if (!isPulsing)
+            {
+                blockIconTween.Kill();
+                blockIcon.localScale = Vector3.one;
+                return;
+            }
+
+            blockIconTween = blockIcon.DOScale(1f + blockIconPulse, blockIconPulseDuration)
+                .SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo)
+                .SetUpdate(true).SetLink(blockIcon.gameObject, LinkBehaviour.KillOnDisable);
         }
 
         public void ShowLevel(int levelNumber, LevelChestProgress chest)
@@ -119,6 +171,11 @@ namespace GravityPuzzle.Presentation.Views
         private void HandlePlayPressed()
         {
             PlayPressed?.Invoke();
+        }
+
+        private void HandleBuildPressed()
+        {
+            BuildPressed?.Invoke();
         }
     }
 }

@@ -30,7 +30,7 @@ namespace GravityPuzzle.Tests.Editor
             HomeScreenView view = host.AddComponent<HomeScreenView>();
             HomeRewardCollectView collect = host.AddComponent<HomeRewardCollectView>();
             int starts = 0;
-            using (var flow = new HomeFlowController(view, collect, () => starts++))
+            using (var flow = new HomeFlowController(view, collect, () => starts++, () => { }))
             {
                 PressPlay(view);
                 Assert.That(starts, Is.Zero, "The button worked behind the loading cover.");
@@ -49,7 +49,7 @@ namespace GravityPuzzle.Tests.Editor
             HomeScreenView view = host.AddComponent<HomeScreenView>();
             HomeRewardCollectView collect = host.AddComponent<HomeRewardCollectView>();
             int starts = 0;
-            var flow = new HomeFlowController(view, collect, () => starts++);
+            var flow = new HomeFlowController(view, collect, () => starts++, () => { });
             flow.CompleteEntrance();
             flow.Dispose();
             PressPlay(view);
@@ -60,7 +60,7 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void ScreenBeforeAWin_TakesTheRewardsOffAgain()
         {
-            var after = new HomeScreenState(8, 500, 0, 350, 3000, new LevelChestProgress(50, 8f / 50f));
+            var after = new HomeScreenState(8, 500, 0, 350, 3000, new LevelChestProgress(50, 8f / 50f), 90);
             var receipt = new LevelRewardReceipt(7, 80, 64, new WinStreakResult(4, 5, 0, true), 300, 350);
 
             HomeScreenState before = after.Before(receipt, new LevelChestProgress(50, 7f / 50f));
@@ -71,6 +71,7 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(before.PiggyBankCoins, Is.EqualTo(300));
             Assert.That(before.PiggyBankCapacity, Is.EqualTo(3000));
             Assert.That(before.Chest.Fraction, Is.EqualTo(7f / 50f));
+            Assert.That(before.BlockBalance, Is.EqualTo(26));
         }
 
         [Test]

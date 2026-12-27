@@ -82,15 +82,8 @@ namespace GravityPuzzle.Presentation.Views
             Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(brickSprite);
             for (int index = 0; index < cells.Count; index++)
             {
-                Vector2 min = origin + (Vector2)(cells[index].Position - bounds.min) * size;
-                Color32 vertexColor = cells[index].Color * color;
-                int first = index * 4;
-                vertexHelper.AddVert(min, vertexColor, new Vector4(uv.x, uv.y));
-                vertexHelper.AddVert(min + new Vector2(0f, size), vertexColor, new Vector4(uv.x, uv.w));
-                vertexHelper.AddVert(min + new Vector2(size, size), vertexColor, new Vector4(uv.z, uv.w));
-                vertexHelper.AddVert(min + new Vector2(size, 0f), vertexColor, new Vector4(uv.z, uv.y));
-                vertexHelper.AddTriangle(first, first + 1, first + 2);
-                vertexHelper.AddTriangle(first + 2, first + 3, first);
+                Vector2 center = origin + (cells[index].Position - bounds.min + new Vector2(.5f, .5f)) * size;
+                UiQuadMesh.Add(vertexHelper, center, size * .5f, cells[index].Color * color, uv);
             }
         }
 

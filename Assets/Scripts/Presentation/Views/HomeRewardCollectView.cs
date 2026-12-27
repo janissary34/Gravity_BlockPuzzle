@@ -14,7 +14,7 @@ namespace GravityPuzzle.Presentation.Views
     /// <summary>
     /// Collects the rewards of the level just won: the bars fill, a coin drops into the piggy
     /// bank, the play button turns into the next level, coins fly to the counter and blocks to
-    /// their tab. Everything is saved before it starts, so it can end at any moment; it ends on
+    /// the structure they build. Everything is saved before it starts, so it can end at any moment; it ends on
     /// time or on a tap, never on a tween.
     /// </summary>
     [DisallowMultipleComponent]
@@ -51,16 +51,21 @@ namespace GravityPuzzle.Presentation.Views
 
         [Header("Blocks")]
         [SerializeField] private RectTransform block;
-        [SerializeField] private RectTransform blockTarget;
+        [Tooltip("Where the blocks go while Home offers building.")]
+        [SerializeField] private RectTransform buildBlockTarget;
+        [Tooltip("Where they go while it does not.")]
+        [SerializeField] private RectTransform tabBlockTarget;
         [SerializeField] private TMP_Text blockAmountText;
         [SerializeField] private SparkBurstGraphic blockSparks;
 
-        [Header("Next Level Picture")]
-        [SerializeField] private RectTransform levelPreview;
+        [Header("Picture In The Middle")]
+        [Tooltip("Holds the structure or the next level.")]
+        [SerializeField] private RectTransform middlePicture;
 
         private LevelRewardReceipt receipt;
         private HomeScreenState before;
         private HomeScreenState after;
+        private RectTransform blockTarget;
         private Vector3 piggyCoinPosition;
         private Vector3 blockPosition;
         private Vector2 coinAmountPosition;
@@ -75,15 +80,17 @@ namespace GravityPuzzle.Presentation.Views
         public bool HasReward { get; private set; }
 
         /// <summary>Shows the screen as it was before the win, while the loading cover hides it.</summary>
-        public void Prepare(in LevelRewardReceipt levelReceipt, in HomeScreenState previous, in HomeScreenState current)
+        public void Prepare(
+            in LevelRewardReceipt levelReceipt, in HomeScreenState previous, in HomeScreenState current, bool offersBuild)
         {
             receipt = levelReceipt;
             before = previous;
             after = current;
+            blockTarget = offersBuild ? buildBlockTarget : tabBlockTarget;
             HasReward = true;
             screen.Show(before);
             // The amounts and the coins need the middle of the screen first.
-            levelPreview.localScale = Vector3.zero;
+            middlePicture.localScale = Vector3.zero;
         }
 
         public void Play()
@@ -101,7 +108,7 @@ namespace GravityPuzzle.Presentation.Views
             AddBlocks();
             float duration = AddCoins();
             sequence.Insert(config.PreviewDelay,
-                levelPreview.DOScale(1f, config.PreviewPopDuration).SetEase(config.PopEase));
+                middlePicture.DOScale(1f, config.PreviewPopDuration).SetEase(config.PopEase));
             timer = StartCoroutine(FinishOnTime(Mathf.Max(duration, sequence.Duration())));
         }
 
@@ -227,18 +234,20 @@ namespace GravityPuzzle.Presentation.Views
             float leave = config.BlockDelay + config.PopDuration + config.BlockHold;
             float arrival = leave + config.BlockFlightDuration;
             Vector3 target = blockTarget.position;
-            // Different easing per axis bends the way down to the tab.
+            // Different easing per axis bends the way.
             sequence.Insert(leave, block.DOMoveX(target.x, config.BlockFlightDuration).SetEase(Ease.OutQuad));
             sequence.Insert(leave, block.DOMoveY(target.y, config.BlockFlightDuration).SetEase(Ease.InQuad));
             sequence.Insert(leave, block.DOScale(config.ArrivalScale, config.BlockFlightDuration).SetEase(Ease.InQuad));
             sequence.InsertCallback(arrival, ReceiveBlock);
             Punch(blockTarget, arrival, config.ArrivalPunchScale);
+            blockSparks.rectTransform.position = target;
             sequence.Insert(arrival, blockSparks.CreateBurst(config.ArrivalSparkDuration));
         }
 
         private void ReceiveBlock()
         {
             block.gameObject.SetActive(false);
+            screen.ShowBlocks(after.BlockBalance);
             SoundFeedbackRuntime.PieceDropped();
         }
 
@@ -269,7 +278,7 @@ namespace GravityPuzzle.Presentation.Views
 
         private void ResetEffects()
         {
-            levelPreview.localScale = Vector3.one;
+            middlePicture.localScale = Vector3.one;
             // Not played yet, so nothing else has moved.
             if (sequence == null)
                 return;

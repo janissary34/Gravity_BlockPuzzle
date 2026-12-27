@@ -21,7 +21,7 @@ namespace GravityPuzzle.Editor
     /// between screens. The
     /// cover's start-up picture stays untouched for the UiFlowConfig switch.
     /// </summary>
-    internal static class HomeFlowAuthoring
+    internal static partial class HomeFlowAuthoring
     {
         private const string ScenePath = "Assets/Scenes/Home.unity";
         private const string LoadingPrefabPath = "Assets/MainPrefabs/LoadingScreen.prefab";
@@ -90,6 +90,7 @@ namespace GravityPuzzle.Editor
             ImportSingleSprite(ArtPath + "Spark.png");
             ImportSlicedSprite(ArtPath + "ButtonFlash.png", 100);
             ImportTiledSprite(ArtPath + "BrickPattern.png");
+            AddBuildSounds();
 
             BuildLoadingLook();
             BuildScene();
@@ -219,12 +220,14 @@ namespace GravityPuzzle.Editor
 
             HomeScreenView view = safeArea.gameObject.AddComponent<HomeScreenView>();
             var viewData = new SerializedObject(view);
-            LevelPreviewGraphic preview = BuildMedallion(canvas);
-            preview.transform.parent.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
+            RectTransform medallion = BuildMedallion(
+                canvas, viewData, out LevelPreviewGraphic preview, out BuildStructureGraphic structure);
+            medallion.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
             HomeRewardCollectView collect = BuildCollectView(canvas, view);
             collect.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
             var collectData = new SerializedObject(collect);
-            Assign(collectData, "levelPreview", preview.rectTransform);
+            Assign(collectData, "middlePicture", preview.transform.parent);
+            Assign(collectData, "buildBlockTarget", medallion.Find("BlockBadge"));
             BuildSideItems(canvas, viewData, collectData);
             BuildTopBar(safeArea, viewData, out SettingsPanelButton settings);
             BuildLevelProgress(safeArea, viewData);
@@ -233,7 +236,8 @@ namespace GravityPuzzle.Editor
             BuildCollectEffects(canvas, safeArea, tabs, collectData);
             collectData.ApplyModifiedPropertiesWithoutUndo();
             BuildSettingsPanel(canvas, settings);
-            BuildBootstrap(view, collect, preview, metaConfig);
+            BuildScreenView buildScreen = BuildBuildScreen(canvas, out BuildScreenConfig buildConfig);
+            BuildBootstrap(view, collect, preview, structure, buildScreen, buildConfig, metaConfig);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -333,21 +337,6 @@ namespace GravityPuzzle.Editor
             TMP_Text target = AddText(Child("TargetLevel", gift.rectTransform), "Lv. 50", "Orange", 50f);
             Place(target.rectTransform, new Vector2(.5f, 0f), 0f, 8f, 180f, 74f);
             Assign(viewData, "chestLevelText", target);
-        }
-
-        private static LevelPreviewGraphic BuildMedallion(RectTransform canvas)
-        {
-            RectTransform medallion = Child("NextLevel", canvas);
-            Place(medallion, Center, 0f, 128f, 690f, 690f);
-            Image ring = AddImage(Child("Ring", medallion), LoadSprite(MedallionPath), Color.white);
-            Stretch(ring.rectTransform);
-            LevelPreviewGraphic preview = Child("LevelPreview", medallion).gameObject.AddComponent<LevelPreviewGraphic>();
-            preview.raycastTarget = false;
-            Place(preview.rectTransform, Center, 0f, 0f, 452f, 452f);
-            var data = new SerializedObject(preview);
-            Assign(data, "brickSprite", LoadSprites(BrickSheetPath)[BrickSpriteName]);
-            data.ApplyModifiedPropertiesWithoutUndo();
-            return preview;
         }
 
         private static void BuildSideItems(
@@ -485,16 +474,16 @@ namespace GravityPuzzle.Editor
             blockSparks.color = HighlightColor;
             Place(blockSparks.rectTransform, Bottom, targetPosition.x, targetPosition.y, 90f, 90f);
             Assign(collectData, "blockSparks", blockSparks);
-            Assign(collectData, "blockTarget", target);
+            Assign(collectData, "tabBlockTarget", target);
 
             // Below the amounts, so the coins never hide a number.
             BuildCoinFlight(effects, coinPill, collectData);
             TMP_Text coinAmount = AddAmount(effects, "CoinAmount", 0f, 215f);
             Assign(collectData, "coinAmountText", coinAmount);
-            TMP_Text blockAmount = AddAmount(effects, "BlockAmount", -30f, -90f);
+            TMP_Text blockAmount = AddAmount(effects, "BlockAmount", 0f, 40f);
             Assign(collectData, "blockAmountText", blockAmount);
             Image block = AddImage(Child("Block", effects), atlas["Rainbow"], Color.white);
-            Place(block.rectTransform, Center, -30f, -210f, 152f, 170f);
+            Place(block.rectTransform, Center, 0f, -80f, 152f, 170f);
             block.gameObject.SetActive(false);
             Assign(collectData, "block", block.rectTransform);
 
@@ -623,12 +612,13 @@ namespace GravityPuzzle.Editor
         }
 
         private static void BuildBootstrap(
-            HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview, MetaRewardConfig metaConfig)
+            HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview,
+            BuildStructureGraphic structure, BuildScreenView buildScreen, BuildScreenConfig buildConfig,
+            MetaRewardConfig metaConfig)
         {
             var root = new GameObject("HomeBootstrap");
-            AudioSource audioSource = root.AddComponent<AudioSource>();
-            audioSource.playOnAwake = false;
-            audioSource.spatialBlend = 0f;
+            AudioSource audioSource = AddAudioSource(root);
+            AudioSource buildBlockSource = AddAudioSource(root);
             var tweenData = new SerializedObject(root.AddComponent<TweenBootstrap>());
             Assign(tweenData, "tweenConfig", AssetDatabase.LoadAssetAtPath<TweenConfig>(TweenConfigPath));
             tweenData.ApplyModifiedPropertiesWithoutUndo();
@@ -644,7 +634,20 @@ namespace GravityPuzzle.Editor
             Assign(data, "rewardCollectView", collect);
             Assign(data, "levelPreview", preview);
             Assign(data, "soundFeedbackAudioSource", audioSource);
+            Assign(data, "buildStructureCatalog", BuildStructureAuthoring.Refresh());
+            Assign(data, "buildScreenConfig", buildConfig);
+            Assign(data, "buildPreview", structure);
+            Assign(data, "buildScreenView", buildScreen);
+            Assign(data, "buildBlockAudioSource", buildBlockSource);
             data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static AudioSource AddAudioSource(GameObject root)
+        {
+            AudioSource audioSource = root.AddComponent<AudioSource>();
+            audioSource.playOnAwake = false;
+            audioSource.spatialBlend = 0f;
+            return audioSource;
         }
 
         private static void AddToBuildSettings()

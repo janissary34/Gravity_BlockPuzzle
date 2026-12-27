@@ -144,6 +144,16 @@ MonoBehaviour:
   - {fileID: 8300000, guid: ed84ee7cce8764a4eb8e2650c50bcc42, type: 3}
   - {fileID: 8300000, guid: fbe2c874fd60d4503b0f185e87a5d27b, type: 3}
   coinCollectedVolume: 0.8
+  buildBlockClips:
+  - {fileID: 8300000, guid: 5c31dfcfb237543e0a5ae50a83a36836, type: 3}
+  buildBlockVolume: 0.7
+  buildBlockNotes: 00000000020000000400000007000000090000000c0000000e000000100000001300000015000000
+  buildBlocksPerNote: 3
+  buildLoopNotes: 4
+  buildBlockMinInterval: 0.055
+  structureFinishedClips:
+  - {fileID: 8300000, guid: 6c1965c0ce57145888c107feaf373868, type: 3}
+  structureFinishedVolume: 0.9
   shredderPieceCompletedClips:
   - {fileID: 8300000, guid: 0fb1da01b345a411c84b6367fc0c2e69, type: 3}
   shredderPieceCompletedVolume: 1

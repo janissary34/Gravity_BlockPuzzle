@@ -194,6 +194,16 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void Melody_ClimbsOnce_ThenWalksOverTheTopNotes()
+        {
+            var notes = new List<int>();
+            for (int step = 0; step < 12; step++)
+                notes.Add(BuildMelody.ResolveNote(step, 5, 3));
+
+            Assert.That(notes, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 3, 2, 3, 4, 3, 2, 3 }));
+        }
+
+        [Test]
         public void Catalog_EveryStructureCanBeBuilt()
         {
             var shipped = AssetDatabase.LoadAssetAtPath<BuildStructureCatalog>("Assets/Config/BuildStructureCatalog.asset");

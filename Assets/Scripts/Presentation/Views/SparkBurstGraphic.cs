@@ -62,14 +62,7 @@ namespace GravityPuzzle.Presentation.Views
                 float life = Mathf.Lerp(.55f, 1f, Noise(index, 3));
                 float left = Mathf.Clamp01(1f - progress / life);
                 float half = Mathf.Lerp(minSize, maxSize, Noise(index, 4)) * .5f * Mathf.Sqrt(left);
-                Color32 vertexColor = color;
-                int first = vertexHelper.currentVertCount;
-                vertexHelper.AddVert(position + new Vector2(-half, -half), vertexColor, new Vector4(uv.x, uv.y));
-                vertexHelper.AddVert(position + new Vector2(-half, half), vertexColor, new Vector4(uv.x, uv.w));
-                vertexHelper.AddVert(position + new Vector2(half, half), vertexColor, new Vector4(uv.z, uv.w));
-                vertexHelper.AddVert(position + new Vector2(half, -half), vertexColor, new Vector4(uv.z, uv.y));
-                vertexHelper.AddTriangle(first, first + 1, first + 2);
-                vertexHelper.AddTriangle(first + 2, first + 3, first);
+                UiQuadMesh.Add(vertexHelper, position, half, color, uv);
             }
         }
 
