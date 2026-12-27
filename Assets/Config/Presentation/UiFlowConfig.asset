@@ -13,6 +13,15 @@ MonoBehaviour:
   m_Name: UiFlowConfig
   m_EditorClassIdentifier: 
   useNewWinFlow: 1
+  celebrationDuration: 2.5
+  logoLetterDelay: 0.18
+  logoLetterStagger: 0.045
+  logoLetterPopDuration: 0.18
+  logoWordDelay: 0.5
+  logoWordPopDuration: 0.3
+  fireworksDelay: 0.95
+  logoExitDelay: 1.95
+  logoExitDuration: 0.32
   contentDelay: 0.3
   contentPopDuration: 0.2
   popEase: 27
