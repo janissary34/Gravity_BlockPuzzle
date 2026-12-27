@@ -1,4 +1,6 @@
 using GravityPuzzle.Config;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using GravityPuzzle.Gameplay.Pieces;
 using GravityPuzzle.Gameplay.Reveal;
@@ -158,7 +160,8 @@ namespace GravityPuzzle.Bootstrap
         private FinalPieceInvitePresenter finalPieceInvitePresenter;
         private TimeExpiredPresenter timeExpiredPresenter;
         private int shownCoinAmount;
-        private bool isReady;
+        // Null until Awake has found everything a level needs.
+        private IEnumerator levelLoading;
 
         private void ConfigureLives(IRewardedAdService rewardedAds)
         {
@@ -253,17 +256,6 @@ namespace GravityPuzzle.Bootstrap
             GravityLevelRuntime.ConfigureBoardPresentationConfig(boardPresentationConfig);
             GravityLevelRuntime.ConfigureLevelRuntimeRoot(levelRuntimeRoot);
 
-            if (revealPresentationConfig != null)
-            {
-                Transform revealParent = poolParent != null ? poolParent : transform;
-                RevealAreaPool.Configure(
-                    revealPresentationConfig.boxPrefab,
-                    revealPresentationConfig.boxPoolCapacity,
-                    revealPresentationConfig.elevatorPrefab,
-                    revealPresentationConfig.elevatorPoolCapacity,
-                    revealParent);
-            }
-
             RegisterRevealPresentations();
             GravityLevelDefinition selectedLevel = GravityLevelRuntime.FindLevelToPlay();
             if (selectedLevel == null)
@@ -302,6 +294,62 @@ namespace GravityPuzzle.Bootstrap
                 return;
             }
 
+            levelLoading = LoadLevel(selectedLevel);
+        }
+
+        /// <summary>
+        /// Loads the level in small steps. Behind the loading cover a frame ends once its share of
+        /// time is spent, so the cover keeps moving. Without a cover nothing hides the scene, and
+        /// the level must stand in its first frame.
+        /// </summary>
+        private IEnumerator Start()
+        {
+            if (levelLoading == null)
+                yield break;
+
+            SplashScreenController cover = SplashScreenController.Instance;
+            bool isHidden = cover != null && cover.IsCovering;
+            // Activating the scene has filled this frame already.
+            if (isHidden)
+                yield return null;
+
+            double frameEnd = Time.realtimeSinceStartupAsDouble + poolConfig.LoadingSecondsPerFrame;
+            while (levelLoading.MoveNext())
+            {
+                if (!isHidden || Time.realtimeSinceStartupAsDouble < frameEnd)
+                    continue;
+
+                yield return null;
+                frameEnd = Time.realtimeSinceStartupAsDouble + poolConfig.LoadingSecondsPerFrame;
+            }
+        }
+
+        private IEnumerator LoadLevel(GravityLevelDefinition level)
+        {
+            IEnumerator pools = FillPools(level);
+            while (pools.MoveNext())
+                yield return null;
+
+            if (prototypeBoard != null && BlockShredder.Instance != null)
+                finalPieceInvitePresenter = new FinalPieceInvitePresenter(prototypeBoard, BlockShredder.Instance);
+            TweenConfig tweenConfig = blockPiecePrefab.GetComponent<PieceGridFallView>().Config;
+            if (prototypeBoard != null)
+                timeExpiredPresenter = new TimeExpiredPresenter(
+                    prototypeBoard, BoosterTargetingPresentation.Active, tweenConfig);
+            IEnumerator start = PrototypeBootstrap.StartForActiveScene();
+            while (start.MoveNext())
+                yield return null;
+
+            WarmUpShredderFeed();
+            WarmUpRevealAreas();
+            if (difficultyTagRoot != null && difficultyTagRoot.activeInHierarchy)
+                new DifficultyTagEntrance(difficultyTagRoot, difficultyTagImage, tweenConfig).Play();
+            ambientParticles?.Play(gameplayCamera);
+        }
+
+        /// <summary>Creates the level's effects and then one pooled object in each step.</summary>
+        private IEnumerator FillPools(GravityLevelDefinition selectedLevel)
+        {
             if (poolConfig.PrewarmedShaders != null && !poolConfig.PrewarmedShaders.isWarmedUp)
                 poolConfig.PrewarmedShaders.WarmUp();
 
@@ -315,8 +363,12 @@ namespace GravityPuzzle.Bootstrap
                 blockPiecePrefab,
                 parent,
                 pieceCapacity);
-            piecePool.Prewarm();
             poolService.Register<PuzzlePiece>(piecePool);
+            var prewarms = new List<Func<bool>> { piecePool.PrewarmNext };
+            ConfigureRevealAreaPool(selectedLevel, parent);
+            prewarms.Add(RevealAreaPool.PrewarmNext);
+            if (LevelProgressManager.Instance != null)
+                prewarms.Add(LevelProgressManager.Instance.PrewarmNextFlight);
             RuntimePieceFactory.SetRootProvider(new PooledRuntimePieceRootProvider(poolService));
             RuntimePieceFactory.SetVisualConfig(pieceVisualConfig);
             int iceEffectCapacity = CountIcePieces(selectedLevel);
@@ -385,14 +437,36 @@ namespace GravityPuzzle.Bootstrap
                         voxelShardPrefab,
                         parent,
                         voxelCapacity);
-                    voxelPool.Prewarm();
+                    prewarms.Add(voxelPool.PrewarmNext);
                     poolService.Register<VoxelShard>(voxelPool);
                     VoxelBlockBuilder.SetPoolService(poolService, poolConfig.VoxelSubdivisions);
                 }
             }
 
             WarnForUnresolvedVisualIds(selectedLevel);
-            isReady = true;
+
+            for (int index = 0; index < prewarms.Count; index++)
+            {
+                while (prewarms[index]())
+                    yield return null;
+            }
+        }
+
+        private void ConfigureRevealAreaPool(GravityLevelDefinition level, Transform parent)
+        {
+            if (revealPresentationConfig == null)
+                return;
+
+            int boxes = level.boxes != null ? level.boxes.Count : 0;
+            int elevators = level.elevators != null ? level.elevators.Count : 0;
+            // The warm-up of the reveal effects borrows one more box.
+            int boxCapacity = boxes + elevators > 0 ? boxes + 1 : 0;
+            RevealAreaPool.Configure(
+                revealPresentationConfig.boxPrefab,
+                Mathf.Min(boxCapacity, revealPresentationConfig.boxPoolCapacity),
+                revealPresentationConfig.elevatorPrefab,
+                Mathf.Min(elevators, revealPresentationConfig.elevatorPoolCapacity),
+                parent);
         }
 
         private void OnApplicationPause(bool paused)
@@ -620,25 +694,6 @@ namespace GravityPuzzle.Bootstrap
             }
 
             return count;
-        }
-
-        private void Start()
-        {
-            if (!isReady)
-                return;
-
-            if (prototypeBoard != null && BlockShredder.Instance != null)
-                finalPieceInvitePresenter = new FinalPieceInvitePresenter(prototypeBoard, BlockShredder.Instance);
-            TweenConfig tweenConfig = blockPiecePrefab.GetComponent<PieceGridFallView>().Config;
-            if (prototypeBoard != null)
-                timeExpiredPresenter = new TimeExpiredPresenter(
-                    prototypeBoard, BoosterTargetingPresentation.Active, tweenConfig);
-            PrototypeBootstrap.StartForActiveScene();
-            WarmUpShredderFeed();
-            WarmUpRevealAreas();
-            if (difficultyTagRoot != null && difficultyTagRoot.activeInHierarchy)
-                new DifficultyTagEntrance(difficultyTagRoot, difficultyTagImage, tweenConfig).Play();
-            ambientParticles?.Play(gameplayCamera);
         }
 
         private void WarmUpShredderFeed()

@@ -9,6 +9,7 @@ namespace GravityPuzzle.Gameplay.Reveal
         private static GameObjectPool<BoxRevealAreaView> boxPool;
         private static GameObjectPool<ElevatorRevealAreaView> elevatorPool;
 
+        /// <summary>Sets up empty pools; <see cref="PrewarmNext"/> fills them.</summary>
         public static void Configure(
             BoxRevealAreaView boxPrefab,
             int boxCapacity,
@@ -21,7 +22,6 @@ namespace GravityPuzzle.Gameplay.Reveal
             if (boxPrefab != null && boxCapacity > 0)
             {
                 boxPool = new GameObjectPool<BoxRevealAreaView>(boxPrefab, parent, boxCapacity);
-                boxPool.Prewarm();
             }
             else
             {
@@ -31,12 +31,18 @@ namespace GravityPuzzle.Gameplay.Reveal
             if (elevatorPrefab != null && elevatorCapacity > 0)
             {
                 elevatorPool = new GameObjectPool<ElevatorRevealAreaView>(elevatorPrefab, parent, elevatorCapacity);
-                elevatorPool.Prewarm();
             }
             else
             {
                 elevatorPool = null;
             }
+        }
+
+        /// <summary>Creates one missing view. Returns false once both pools are full.</summary>
+        public static bool PrewarmNext()
+        {
+            return (boxPool != null && boxPool.PrewarmNext()) ||
+                   (elevatorPool != null && elevatorPool.PrewarmNext());
         }
 
         public static bool TryRentBox(out BoxRevealAreaView box)

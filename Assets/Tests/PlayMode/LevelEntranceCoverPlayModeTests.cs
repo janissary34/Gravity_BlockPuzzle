@@ -82,6 +82,7 @@ namespace GravityPuzzle.Tests.PlayMode
             PropertyInfo running = BoardType.GetProperty("IsLevelRunning");
             FieldInfo cue = BoardType.GetField("levelEntranceSoundSequence", InstanceFlags);
 
+            int buildFrames = 0;
             int coveredFrames = 0;
             object board = null;
             while (Time.realtimeSinceStartup < deadline)
@@ -89,7 +90,12 @@ namespace GravityPuzzle.Tests.PlayMode
                 yield return null;
                 board = activeBoard.GetValue(null);
                 if (board == null || !(bool)running.GetValue(board))
+                {
+                    buildFrames++;
+                    Assert.That((bool)covering.GetValue(cover), Is.True, "The cover opened on an unfinished level.");
                     continue;
+                }
+
                 if (!(bool)covering.GetValue(cover))
                     break;
 
@@ -103,6 +109,8 @@ namespace GravityPuzzle.Tests.PlayMode
                         .Invoke(cover, null));
             }
 
+            Assert.That(buildFrames, Is.GreaterThan(1),
+                "The level was built in one frame, which stops everything that moves on the cover.");
             Assert.That(coveredFrames, Is.GreaterThan(CoveredFramesBeforeOpening),
                 "The level did not stay held until the cover had opened.");
             Assert.That(cue.GetValue(board), Is.Not.Null, "The cue did not start when the cover opened.");

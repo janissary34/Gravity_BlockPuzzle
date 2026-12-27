@@ -142,7 +142,8 @@ namespace GravityPuzzle.Presentation.Views
             if (mapCompositeCollider != null)
             {
                 mapCompositeCollider.geometryType = CompositeCollider2D.GeometryType.Polygons;
-                mapCompositeCollider.generationType = CompositeCollider2D.GenerationType.Synchronous;
+                // Synchronous would merge the whole outline again after every cell.
+                mapCompositeCollider.generationType = CompositeCollider2D.GenerationType.Manual;
                 mapCompositeCollider.edgeRadius = 0f;
                 mapCompositeCollider.enabled = true;
             }
@@ -360,6 +361,7 @@ namespace GravityPuzzle.Presentation.Views
                 throw new InvalidOperationException("[LevelRuntimeRoot] Map CompositeCollider2D is not assigned.");
 
             mapCompositeCollider.GenerateGeometry();
+            mapCompositeCollider.generationType = CompositeCollider2D.GenerationType.Synchronous;
         }
 
         private void ResetVisualSlots()

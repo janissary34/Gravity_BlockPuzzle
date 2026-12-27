@@ -329,7 +329,15 @@ namespace GravityPuzzle
                 flyingProgressVoxelPrefab,
                 poolParent,
                 poolConfig.ProgressVoxelCapacity);
-            flyingProgressVoxelPool.Prewarm();
+        }
+
+        /// <summary>
+        /// Creates one flying block. The scene composition root calls it until it returns false,
+        /// before the level starts.
+        /// </summary>
+        public bool PrewarmNextFlight()
+        {
+            return flyingProgressVoxelPool != null && flyingProgressVoxelPool.PrewarmNext();
         }
 
         private void EnsureSliderReference()

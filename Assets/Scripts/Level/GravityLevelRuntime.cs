@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using GravityPuzzle.Config;
 using GravityPuzzle.Core.Grid;
@@ -517,12 +518,16 @@ namespace GravityPuzzle
             return Array.Empty<GravityLevelDefinition>();
         }
 
-        public static void Build(GravityLevelDefinition level)
+        /// <summary>
+        /// Builds the level step by step, so the caller may let a frame pass after each one. The
+        /// level is complete only when all steps have run.
+        /// </summary>
+        public static IEnumerator Build(GravityLevelDefinition level)
         {
             if (level == null)
             {
                 Debug.LogError("[LevelRuntime] Cannot build a null level.");
-                return;
+                yield break;
             }
 
             level.LockUnlockedBoxes();
@@ -532,14 +537,14 @@ namespace GravityPuzzle
                 Debug.LogError(
                     "[LevelRuntime] Scene gameplay dependencies were not configured. " +
                     "Assign PrototypeBoard and PuzzleDragController on RuntimePieceFactoryBootstrap.");
-                return;
+                yield break;
             }
 
             if (configuredLevelRuntimeRoot == null)
             {
                 Debug.LogError(
                     "[LevelRuntime] RuntimePieceFactoryBootstrap is missing its authored Level Runtime Root reference.");
-                return;
+                yield break;
             }
 
             if (!TryValidateShredderPools(level, BlockShredder.Instance != null
@@ -549,7 +554,7 @@ namespace GravityPuzzle
                 // Do not initialize the board snapshot until every required
                 // runtime object is available. A partial level build leaves no
                 // pieces to count and would otherwise be interpreted as a win.
-                return;
+                yield break;
             }
 
             float halfHeight = level.boardRows * .5f;
@@ -585,12 +590,14 @@ namespace GravityPuzzle
             foreach (PinDefinition pin in level.pins)
                 CreatePin(level, pin);
 
+            boardState.BeginPieceCreation();
             List<PuzzlePiece> runtimePieces = new List<PuzzlePiece>(level.pieces.Count);
             for (int pieceIndex = 0; pieceIndex < level.pieces.Count; pieceIndex++)
             {
                 PuzzlePiece piece = RuntimePieceFactory.Create(level, level.pieces[pieceIndex], pieceIndex);
                 if (piece != null)
                     runtimePieces.Add(piece);
+                yield return null;
             }
 
             // Generated part slots are the runtime visual footprint. Reconcile
@@ -606,7 +613,11 @@ namespace GravityPuzzle
 
             ValidateLevelSnapshotRuntimeState(level, boardState);
 
-            boardState.PrepareHiddenPieces(level);
+            IEnumerator hiddenPieces = boardState.PrepareHiddenPieces(level);
+            while (hiddenPieces.MoveNext())
+                yield return null;
+
+            boardState.EndPieceCreation();
             boardState.InitializeRevealAreas(level);
 
             Config.TweenConfig entranceConfig = null;

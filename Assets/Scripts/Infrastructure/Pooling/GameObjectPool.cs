@@ -27,12 +27,24 @@ namespace GravityPuzzle.Infrastructure.Pooling
         // Called only during composition-root prewarm, before gameplay starts.
         public void Prewarm()
         {
-            for (int index = available.Count + rented.Count; index < Capacity; index++)
+            while (PrewarmNext())
             {
-                T instance = Object.Instantiate(prefab, parent);
-                instance.gameObject.SetActive(false);
-                available.Push(instance);
             }
+        }
+
+        /// <summary>
+        /// Creates one missing instance, so the composition root can spread the prewarm over
+        /// frames. Returns false once the pool is full.
+        /// </summary>
+        public bool PrewarmNext()
+        {
+            if (available.Count + rented.Count >= Capacity)
+                return false;
+
+            T instance = Object.Instantiate(prefab, parent);
+            instance.gameObject.SetActive(false);
+            available.Push(instance);
+            return true;
         }
 
         public bool TryRent(out T item)

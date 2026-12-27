@@ -49,6 +49,7 @@ namespace GravityPuzzle.Presentation.Views
         private static readonly int IrisRadiusId = Shader.PropertyToID("_ScreenIrisRadius");
 
         private Graphic[] uncutGraphics;
+        private const float LevelReadyTimeoutSeconds = 5f;
         private float irisRadius;
         private Coroutine activeTransitionRoutine;
         private bool isLevelReady;
@@ -227,8 +228,8 @@ namespace GravityPuzzle.Presentation.Views
 
             SetProgress(1f);
 
-            // Wait until the level runtime signals it is ready (or 0.5s safety timeout)
-            float waitTimeout = 0.5f;
+            // The level is built over many frames; the limit only frees a scene that never answers.
+            float waitTimeout = LevelReadyTimeoutSeconds;
             while (!isLevelReady && waitTimeout > 0f)
             {
                 waitTimeout -= Time.unscaledDeltaTime;
@@ -241,6 +242,7 @@ namespace GravityPuzzle.Presentation.Views
                 yield return null;
             }
 
+                elapsedSeconds += Time.unscaledDeltaTime;
             // Brief frame buffer so the newly initialized board renders cleanly
             yield return null;
             yield return OpenCover();

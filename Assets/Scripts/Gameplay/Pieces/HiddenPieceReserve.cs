@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using GravityPuzzle.Core.Grid;
 
@@ -14,22 +15,22 @@ namespace GravityPuzzle.Gameplay.Pieces
         private readonly Dictionary<PieceDefinition, PuzzlePiece> waiting =
             new Dictionary<PieceDefinition, PuzzlePiece>();
 
-        public void Prepare(GravityLevelDefinition level)
+        /// <summary>Builds one hidden piece in each step.</summary>
+        public IEnumerator Prepare(GravityLevelDefinition level)
         {
             waiting.Clear();
             if (level == null)
-                return;
+                yield break;
 
-            if (level.boxes != null)
+            foreach (PieceDefinition definition in HiddenPieces(level))
             {
-                for (int index = 0; index < level.boxes.Count; index++)
-                    Prepare(level, level.boxes[index]?.hiddenPieces);
-            }
+                if (!LevelBoardSnapshotBuilder.HasBlockCells(definition) || waiting.ContainsKey(definition))
+                    continue;
 
-            if (level.elevators != null)
-            {
-                for (int index = 0; index < level.elevators.Count; index++)
-                    Prepare(level, level.elevators[index]?.hiddenPieces);
+                PuzzlePiece piece = RuntimePieceFactory.Create(level, definition, PuzzlePiece.UnassignedPieceId);
+                piece.SuspendUntilReveal();
+                waiting.Add(definition, piece);
+                yield return null;
             }
         }
 
@@ -52,20 +53,28 @@ namespace GravityPuzzle.Gameplay.Pieces
             return RuntimePieceFactory.Create(level, definition, pieceId);
         }
 
-        private void Prepare(GravityLevelDefinition level, IReadOnlyList<PieceDefinition> definitions)
+        private static IEnumerable<PieceDefinition> HiddenPieces(GravityLevelDefinition level)
         {
-            if (definitions == null)
-                return;
-
-            for (int index = 0; index < definitions.Count; index++)
+            if (level.boxes != null)
             {
-                PieceDefinition definition = definitions[index];
-                if (!LevelBoardSnapshotBuilder.HasBlockCells(definition) || waiting.ContainsKey(definition))
-                    continue;
+                for (int index = 0; index < level.boxes.Count; index++)
+                {
+                    if (level.boxes[index]?.hiddenPieces == null)
+                        continue;
+                    foreach (PieceDefinition definition in level.boxes[index].hiddenPieces)
+                        yield return definition;
+                }
+            }
 
-                PuzzlePiece piece = RuntimePieceFactory.Create(level, definition, PuzzlePiece.UnassignedPieceId);
-                piece.SuspendUntilReveal();
-                waiting.Add(definition, piece);
+            if (level.elevators != null)
+            {
+                for (int index = 0; index < level.elevators.Count; index++)
+                {
+                    if (level.elevators[index]?.hiddenPieces == null)
+                        continue;
+                    foreach (PieceDefinition definition in level.elevators[index].hiddenPieces)
+                        yield return definition;
+                }
             }
         }
     }

@@ -46,11 +46,12 @@ namespace GravityPuzzle
 
         /// <summary>
         /// Invoked by the scene composition root after inspector-provided configs and pools are ready.
+        /// The caller may let a frame pass after each step.
         /// </summary>
-        internal static void StartForActiveScene()
+        internal static IEnumerator StartForActiveScene()
         {
             if (sceneStartupHandled)
-                return;
+                yield break;
 
             sceneStartupHandled = true;
 
@@ -63,12 +64,15 @@ namespace GravityPuzzle
                 bool waitsForCover = board != null && cover != null && cover.IsCovering;
                 if (waitsForCover)
                     board.HoldLevelEntranceForCover();
-                StartAuthoredLevel(authoredLevel);
+                IEnumerator build = GravityLevelRuntime.Build(authoredLevel);
+                while (build.MoveNext())
+                    yield return null;
+                ConfigurePuzzleColliders();
                 if (board != null)
                     board.WarmUpWinPresentation();
                 if (cover != null)
                     cover.NotifyLevelReady(waitsForCover ? board.ReleaseLevelEntranceFromCover : (System.Action)null);
-                return;
+                yield break;
             }
 
             Debug.LogError("[Bootstrap] No authored level was resolved. Assign a populated Level Sequence to Runtime Piece Factory Bootstrap.");
@@ -95,7 +99,11 @@ namespace GravityPuzzle
 
         internal static void StartAuthoredLevel(GravityLevelDefinition level)
         {
-            GravityLevelRuntime.Build(level);
+            IEnumerator build = GravityLevelRuntime.Build(level);
+            while (build.MoveNext())
+            {
+            }
+
             ConfigurePuzzleColliders();
         }
 
@@ -691,6 +699,9 @@ namespace GravityPuzzle
         private BoosterFirstUseTutorialCoordinator boosterFirstUseTutorial;
         private int timerExpiryContinueCount;
         private readonly HashSet<object> timerPauseOwners = new HashSet<object>();
+        // The level's pieces are created over several frames; until all stand, the board must
+        // not read the missing ones as cleared.
+        private bool areLevelPiecesMissing;
         // The pause owners that stop nothing but the clocks.
         private readonly HashSet<object> timerFreezeOwners = new HashSet<object>();
         private readonly HashSet<object> idleHintPauseOwners = new HashSet<object>();
@@ -855,9 +866,10 @@ namespace GravityPuzzle
         public bool IsIdleHintActive => idleHintCoordinator.IsHintActive;
         public IdleHintCoordinator.IdleHintPhase IdleHintPhase => idleHintCoordinator.Phase;
         public float IdleHintElapsed => idleHintCoordinator.InactivityElapsed;
-        public bool IsEntranceInputLocked => IsLevelRunning &&
+        public bool IsEntranceInputLocked => areLevelPiecesMissing || IsLevelRunning &&
             (entranceHeldByCover || (entranceInputLockActive && Time.time < entranceUnlockTime));
-        public bool IsLevelRunning => GameState == GameState.Ready || GameState == GameState.Playing;
+        public bool IsLevelRunning =>
+            !areLevelPiecesMissing && (GameState == GameState.Ready || GameState == GameState.Playing);
         public bool HasFailed => boardFailed;
         public bool WasTimerExpiryFailure { get; private set; }
         /// <summary>
@@ -1078,9 +1090,9 @@ namespace GravityPuzzle
         }
 
         /// <summary>Builds the level's hidden pieces while the loading screen covers it.</summary>
-        public void PrepareHiddenPieces(GravityLevelDefinition level)
+        public IEnumerator PrepareHiddenPieces(GravityLevelDefinition level)
         {
-            hiddenPieceReserve.Prepare(level);
+            return hiddenPieceReserve.Prepare(level);
         }
 
         /// <summary>Called after regular level roots have been created and synchronized.</summary>
@@ -1263,6 +1275,17 @@ namespace GravityPuzzle
             exitedFootprints?.Clear();
             if (TryTransitionGameState(GameState.Ready))
                 idleHintCoordinator.ArmAndReset();
+        }
+
+        /// <summary>Nothing runs on the board until <see cref="EndPieceCreation"/>.</summary>
+        public void BeginPieceCreation()
+        {
+            areLevelPiecesMissing = true;
+        }
+
+        public void EndPieceCreation()
+        {
+            areLevelPiecesMissing = false;
         }
 
         /// <summary>
