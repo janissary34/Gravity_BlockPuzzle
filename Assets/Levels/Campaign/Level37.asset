@@ -122,38 +122,6 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 1, y: 9}
       type: 0
-    - localCell: {x: -2, y: 2}
-      type: 0
-    - localCell: {x: -1, y: 2}
-      type: 0
-    - localCell: {x: 0, y: 2}
-      type: 0
-    - localCell: {x: 1, y: 2}
-      type: 0
-    - localCell: {x: -2, y: 3}
-      type: 0
-    - localCell: {x: -1, y: 3}
-      type: 0
-    - localCell: {x: 0, y: 3}
-      type: 0
-    - localCell: {x: 1, y: 3}
-      type: 0
-    - localCell: {x: -2, y: 4}
-      type: 0
-    - localCell: {x: -1, y: 4}
-      type: 0
-    - localCell: {x: 0, y: 4}
-      type: 0
-    - localCell: {x: 1, y: 4}
-      type: 0
-    - localCell: {x: -2, y: 5}
-      type: 0
-    - localCell: {x: -1, y: 5}
-      type: 0
-    - localCell: {x: 0, y: 5}
-      type: 0
-    - localCell: {x: 1, y: 5}
-      type: 0
   - pieceId: 
     name: Piece 2
     tutorialTargetId: 

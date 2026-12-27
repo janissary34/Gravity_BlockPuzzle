@@ -161,7 +161,7 @@ MonoBehaviour:
     visualId: 
     paletteId: Yellow
     color: {r: 0.902, g: 1, b: 0.3, a: 1}
-    origin: {x: 12, y: 6}
+    origin: {x: 12, y: 30}
     quarterTurns: 0
     specialBlockType: 0
     frozenMoveCount: 4
