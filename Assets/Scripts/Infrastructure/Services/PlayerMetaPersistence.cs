@@ -12,6 +12,8 @@ namespace GravityPuzzle.Infrastructure.Services
         public int collectedBlocks;
         [Tooltip("Level that was given up at least once since it was last beaten; zero when none.")]
         public int retriedLevelNumber;
+        [Tooltip("The last won level's rewards until the Home screen has shown them.")]
+        public SavedRewardReceipt unshownReceipt;
     }
 
     /// <summary>

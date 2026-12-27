@@ -1,6 +1,6 @@
 # UI Akışı Planı: Kazanma → Ödül → Yükleme → Ana Menü → Teklif
 
-Durum: **adım 1–4 uygulandı (temel, Good Job, kutlama, yükleme görünümü ve Home).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
+Durum: **adım 1–5 uygulandı (temel, Good Job, kutlama, yükleme görünümü ve Home, ödül toplama).** Referans: Thread Fever ekran kaydı (20 sn), kare kare ölçüldü.
 Yazılı açıklama ile video çeliştiğinde video esas alındı.
 
 ## 1. Videodan ölçülen akış
@@ -97,7 +97,7 @@ LoadingScreen.prefab   mevcut kalıcı örtü; yeni görünüm ikinci bir alt pa
 | `Gameplay/Meta` | `WinStreakRules`, `PiggyBankRules`, `LevelChestRules`, `LevelRewardReceipt` | Saf C# kurallar, testli |
 | `Infrastructure/Services` | `PlayerMetaService` + kayıt arayüzü | Seri, kumbara, puan ve fişin tek sahibi |
 | `Infrastructure/Services` | `IRewardedAdService`, `IStoreService` | Reklam ve satın alma sınırı; SDK gelene kadar "yok" cevabı |
-| `Presentation/Views` | `WinCelebrationView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectPresentation`, `SpecialOfferView` | Yalnızca görüntü |
+| `Presentation/Views` | `WinCelebrationView`, `WinRewardView`, `WinStreakBarView`, `HomeScreenView`, `HomeRewardCollectView`, `SpecialOfferView` | Yalnızca görüntü |
 | `Bootstrap` | `HomeBootstrap` | Home sahnesinin kurucusu |
 | `Assets/Editor` | `WinFlowAuthoring`, `HomeFlowAuthoring` | Prefab ve sahneleri menüden kurar |
 

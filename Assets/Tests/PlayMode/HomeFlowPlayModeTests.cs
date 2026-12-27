@@ -33,6 +33,8 @@ namespace GravityPuzzle.Tests.PlayMode
             Game("GravityLevelRuntime");
         private static readonly Type CoverType = Game("Presentation.Views.SplashScreenController");
         private static readonly Type HomeType = Game("Presentation.Views.HomeScreenView");
+        private static readonly Type CollectType = Game("Presentation.Views.HomeRewardCollectView");
+        private static readonly Type BootstrapType = Game("Bootstrap.HomeBootstrap");
 
         private int? savedLevelIndex;
         private string savedMeta;
@@ -95,6 +97,84 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WonLevel_CollectsItsRewards_OnTime_AndOnlyOnce()
+        {
+            SaveUnshownReceipt(LevelNumber - 1);
+            yield return OpenHome();
+            Component home = FindInScenes(HomeType);
+            AssertShown(home, level: 17, coins: Balance() - 40, piggyBank: 1250);
+            Assert.That(FlowState(), Is.EqualTo("Collecting"));
+
+            float started = Time.realtimeSinceStartup;
+            while (FlowState() == "Collecting")
+            {
+                Assert.That(Time.realtimeSinceStartup - started, Is.LessThan(6f), "The collection never ended.");
+                yield return null;
+            }
+
+            Assert.That(Time.realtimeSinceStartup - started, Is.GreaterThan(1.5f), "The collection was cut short.");
+            AssertCollected(home);
+
+            yield return OpenHome();
+            Assert.That(FlowState(), Is.EqualTo("Idle"), "The same rewards were collected again.");
+            AssertCollected(FindInScenes(HomeType));
+        }
+
+        [UnityTest]
+        public IEnumerator TapDuringTheCollection_ShowsItsResultAtOnce([Values(0f, .45f, 1.4f)] float after)
+        {
+            SaveUnshownReceipt(LevelNumber - 1);
+            yield return OpenHome();
+            yield return new WaitForSecondsRealtime(after);
+            Component collect = FindInScenes(CollectType);
+            Assert.That(TapReaches(collect), Is.True, "Something covers the tap area.");
+
+            CollectType.GetMethod("OnPointerDown").Invoke(collect, new object[] { null });
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            yield return null;
+            AssertCollected(FindInScenes(HomeType));
+            Assert.That(TapReaches(collect), Is.False, "The tap area stayed in the way.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayDuringTheCollection_StartsTheNextLevel()
+        {
+            SaveUnshownReceipt(LevelNumber - 1);
+            yield return OpenHome();
+            yield return new WaitForSecondsRealtime(.6f);
+            Press(Field<Component>(FindInScenes(HomeType), "playButton"));
+
+            yield return WaitForScene("Scene1");
+            Assert.That(CurrentLevelNumber(), Is.EqualTo(LevelNumber));
+        }
+
+        [UnityTest]
+        public IEnumerator ReceiptOfAnotherLevel_IsNotCollected()
+        {
+            SaveUnshownReceipt(LevelNumber - 5);
+            yield return OpenHome();
+
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            AssertCollected(FindInScenes(HomeType));
+        }
+
+        [UnityTest]
+        public IEnumerator CollectionSwitchedOff_HomeOpensWithEverythingCounted()
+        {
+            SaveUnshownReceipt(LevelNumber - 1);
+            // After the scene's Awake and before its Start.
+            void SwitchOff(Scene scene, LoadSceneMode mode) => Change(
+                Field<object>(FindInScenes(BootstrapType), "uiFlowConfig"), "collectRewardsOnHome", false);
+            SceneManager.sceneLoaded += SwitchOff;
+            yield return OpenHome();
+            SceneManager.sceneLoaded -= SwitchOff;
+
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            AssertCollected(FindInScenes(HomeType));
+            Assert.That(PlayerPrefs.GetString(MetaKey), Does.Contain("\"levelNumber\":0"), "The receipt still waits.");
+        }
+
+        [UnityTest]
         public IEnumerator FeaturesThatDoNotExistYet_TakeNoInput()
         {
             yield return Load(HomePath);
@@ -140,6 +220,31 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return null;
 
             Assert.That(Text(FindInScenes(HomeType), "playButtonText"), Is.EqualTo("Level 19"));
+        }
+
+        [UnityTest]
+        public IEnumerator Claim_FliesTheCoinsOnTheRewardScreen_OnlyWhenHomeDoesNotCollectThem(
+            [Values(true, false)] bool collectOnHome)
+        {
+            yield return Load(Scene1Path);
+            yield return null;
+            object board = BoardType.GetProperty("Active", Any).GetValue(null);
+            Change(Field<object>(Field<Component>(board, "winFlow"), "config"), "collectRewardsOnHome", collectOnHome);
+            BoardType.GetField("awardedCoinReward", Any).SetValue(board, 40);
+            var flight = Field<Component>(board, "winCoinRewardPresentation");
+            FieldInfo playing = flight.GetType().GetField("playing", Any);
+
+            BoardType.GetMethod("LoadNextLevelFromWinPanel", Any, null, Type.EmptyTypes, null).Invoke(board, null);
+            bool flew = false;
+            float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
+            while (SceneManager.GetActiveScene().name != "Home")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Home never opened.");
+                flew |= flight != null && (bool)playing.GetValue(flight);
+                yield return null;
+            }
+
+            Assert.That(flew, Is.EqualTo(!collectOnHome));
         }
 
         [UnityTest]
@@ -195,6 +300,51 @@ namespace GravityPuzzle.Tests.PlayMode
             BoardType.GetMethod("LoadNextLevelAfterWinPanel", Any).Invoke(board, null);
         }
 
+        /// <summary>A won level that led to the saved piggy bank, with 40 coins in the balance.</summary>
+        private static void SaveUnshownReceipt(int wonLevel)
+        {
+            PlayerPrefs.SetString(MetaKey,
+                "{\"winStreak\":2,\"piggyBankCoins\":1300,\"unshownReceipt\":{\"levelNumber\":" + wonLevel +
+                ",\"coinReward\":40,\"blockCount\":64,\"streakBefore\":1,\"streakAfter\":2,\"streakStored\":2," +
+                "\"piggyBankBefore\":1250,\"piggyBankAfter\":1300}}");
+        }
+
+        private static void AssertShown(Component home, int level, int coins, int piggyBank)
+        {
+            Assert.That(Text(home, "playButtonText"), Is.EqualTo("Level " + level));
+            Assert.That(Text(home, "levelTagText"), Is.EqualTo("Lv. " + level));
+            Assert.That(Text(home, "coinText"), Is.EqualTo(coins.ToString()));
+            Assert.That(Text(home, "piggyBankText"), Is.EqualTo(piggyBank + "/3000"));
+        }
+
+        private static void AssertCollected(Component home)
+        {
+            AssertShown(home, LevelNumber, Balance(), 1300);
+            Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(LevelNumber / 50f).Within(.001f));
+            Component collect = FindInScenes(CollectType);
+            foreach (string part in new[] { "playSlot", "piggyBankIcon", "blockTarget", "streakRewardIcon", "levelPreview" })
+                Assert.That(Field<RectTransform>(collect, part).localScale, Is.EqualTo(Vector3.one), part);
+            foreach (string part in new[] { "buttonFlash", "piggyCoin", "block", "coinAmountText", "blockAmountText" })
+                Assert.That(Field<Component>(collect, part).gameObject.activeSelf, Is.False, part);
+        }
+
+        private static bool TapReaches(Component collect)
+        {
+            var graphic = Field<Component>(collect, "tapArea");
+            return (bool)graphic.GetType().GetProperty("raycastTarget").GetValue(graphic);
+        }
+
+        private static int Balance()
+        {
+            return (int)LevelRuntimeType.GetProperty("CurrentPlayerCoinAmount", Any).GetValue(null);
+        }
+
+        private static string FlowState()
+        {
+            object flow = Field<object>(FindInScenes(BootstrapType), "flow");
+            return flow.GetType().GetProperty("State").GetValue(flow).ToString();
+        }
+
         /// <summary>Changed in memory only; the asset on disk keeps its value.</summary>
         private void Change(object config, string field, object value)
         {
@@ -202,6 +352,13 @@ namespace GravityPuzzle.Tests.PlayMode
             changedField = config.GetType().GetField(field, Any);
             changedValue = changedField.GetValue(config);
             changedField.SetValue(config, value);
+        }
+
+        /// <summary>Returns once the scene's Start has run.</summary>
+        private static IEnumerator OpenHome()
+        {
+            yield return Load(HomePath);
+            yield return null;
         }
 
         private static AsyncOperation Load(string path)

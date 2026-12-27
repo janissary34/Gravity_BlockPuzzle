@@ -54,6 +54,10 @@ namespace GravityPuzzle.Presentation.Views
         public bool IsEnabled => config != null && config.UseNewWinFlow && rewardView != null && celebrationView != null;
         /// <summary>Scene behind the rewards; null when the next level follows directly.</summary>
         public string HomeSceneName => config.ShowHome ? config.HomeSceneName : null;
+        /// <summary>False flies the coins on the reward screen.</summary>
+        public bool CollectsRewardsOnHome => config.ShowHome && config.CollectRewardsOnHome;
+        /// <summary>Lets the player read the doubled coins before the screen leaves.</summary>
+        public float DoubledCoinsHold => config.DoubledCoinsHold;
 
         public WinFlowState State => state.Current;
         public RectTransform CoinSource => rewardView.CoinIcon;

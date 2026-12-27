@@ -17,7 +17,8 @@ using static GravityPuzzle.Editor.UiAuthoringKit;
 namespace GravityPuzzle.Editor
 {
     /// <summary>
-    /// Builds the Home scene and the look the loading cover shows between screens. The
+    /// Builds the Home scene with its reward collection and the look the loading cover shows
+    /// between screens. The
     /// cover's start-up picture stays untouched for the UiFlowConfig switch.
     /// </summary>
     internal static class HomeFlowAuthoring
@@ -34,6 +35,9 @@ namespace GravityPuzzle.Editor
         private const string PieceVisualsPath = "Assets/PieceVisualConfig.asset";
         private const string SoundConfigPath = "Assets/Config/Presentation/SoundFeedbackConfig.asset";
         private const string HapticConfigPath = "Assets/HapticFeedbackConfig.asset";
+        private const string CollectConfigPath = "Assets/Config/Presentation/HomeRewardCollectConfig.asset";
+        private const string CoinFlightConfigPath = "Assets/Config/Presentation/HomeCoinRewardConfig.asset";
+        private const string SparklePath = "Assets/Art/glow2-sprite.png";
 
         private const string LoadingLookName = "TransitionLook";
         private const int IconCellSize = 200;
@@ -46,6 +50,8 @@ namespace GravityPuzzle.Editor
         private static readonly Color LoadingGearColor = new Color(.76f, .69f, 1f, 1f);
         private static readonly Color TrackColor = new Color(.12f, .07f, .32f, 1f);
         private static readonly Color LockedTint = new Color(.82f, .8f, .95f, .85f);
+        private static readonly Color AmountColor = new Color(1f, .95f, .78f, 1f);
+        private static readonly Color SparkleColor = new Color(1f, .83f, .46f, .8f);
         private static readonly Color LockedTextColor = new Color(.78f, .74f, .95f, 1f);
 
         /// <summary>Cells of HomeIcons.png; the grey ones stand for features that do not exist yet.</summary>
@@ -81,6 +87,8 @@ namespace GravityPuzzle.Editor
             ImportPieces(ArtPath + "HomeIcons.png", Icons);
             ImportSingleSprite(ArtPath + "HomeBackground.png");
             ImportSingleSprite(ArtPath + "SoftLight.png");
+            ImportSingleSprite(ArtPath + "Spark.png");
+            ImportSlicedSprite(ArtPath + "ButtonFlash.png", 100);
             ImportTiledSprite(ArtPath + "BrickPattern.png");
 
             BuildLoadingLook();
@@ -213,13 +221,19 @@ namespace GravityPuzzle.Editor
             var viewData = new SerializedObject(view);
             LevelPreviewGraphic preview = BuildMedallion(canvas);
             preview.transform.parent.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
-            BuildSideItems(canvas, viewData);
+            HomeRewardCollectView collect = BuildCollectView(canvas, view);
+            collect.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
+            var collectData = new SerializedObject(collect);
+            Assign(collectData, "levelPreview", preview.rectTransform);
+            BuildSideItems(canvas, viewData, collectData);
             BuildTopBar(safeArea, viewData, out SettingsPanelButton settings);
             BuildLevelProgress(safeArea, viewData);
-            BuildPlayArea(safeArea, viewData, metaConfig);
+            BuildPlayArea(safeArea, viewData, collectData, metaConfig);
             viewData.ApplyModifiedPropertiesWithoutUndo();
+            BuildCollectEffects(canvas, safeArea, tabs, collectData);
+            collectData.ApplyModifiedPropertiesWithoutUndo();
             BuildSettingsPanel(canvas, settings);
-            BuildBootstrap(view, preview, metaConfig);
+            BuildBootstrap(view, collect, preview, metaConfig);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -336,7 +350,8 @@ namespace GravityPuzzle.Editor
             return preview;
         }
 
-        private static void BuildSideItems(RectTransform canvas, SerializedObject viewData)
+        private static void BuildSideItems(
+            RectTransform canvas, SerializedObject viewData, SerializedObject collectData)
         {
             const float x = 428f;
             const float top = 470f;
@@ -350,6 +365,7 @@ namespace GravityPuzzle.Editor
             Place(piggy, Center, x, top, 170f, 200f);
             Image chest = AddImage(Child("Icon", piggy), icons["PiggyBank"], Color.white);
             Place(chest.rectTransform, Center, 0f, 28f, 158f, 158f);
+            Assign(collectData, "piggyBankIcon", chest.rectTransform);
             Image frame = AddSliced(Child("Bar", piggy), "Slider", 3.4f);
             Place(frame.rectTransform, Bottom, 0f, 26f, 184f, 58f);
             RectTransform track = Child("Track", frame.rectTransform);
@@ -393,21 +409,163 @@ namespace GravityPuzzle.Editor
             Place(text.rectTransform, Center, -pictureOffset, 1f, 140f, 46f);
         }
 
-        private static void BuildPlayArea(RectTransform safeArea, SerializedObject viewData, MetaRewardConfig metaConfig)
+        private static void BuildPlayArea(
+            RectTransform safeArea, SerializedObject viewData, SerializedObject collectData, MetaRewardConfig metaConfig)
         {
             const float streakScale = .68f;
-            WinStreakBarView streak = BuildStreakBar(safeArea, atlas, metaConfig, out _);
+            WinStreakBarView streak = BuildStreakBar(safeArea, atlas, metaConfig, out RectTransform rewardIcon);
             streak.name = "WinStreak";
             Place((RectTransform)streak.transform, Bottom, 0f, 738f, StreakBarWidth, StreakBarHeight);
             streak.transform.localScale = new Vector3(streakScale, streakScale, 1f);
             Assign(viewData, "streakBar", streak);
+            Assign(collectData, "streakBar", streak);
+            Assign(collectData, "streakRewardIcon", rewardIcon);
 
-            Image face = AddSliced(Child("PlayButton", safeArea), "Button_Green_Large", .72f);
-            Place(face.rectTransform, Bottom, 0f, 528f, 580f, 236f);
+            RectTransform slot = Child("PlaySlot", safeArea);
+            Place(slot, Bottom, 0f, 528f, 580f, 236f);
+            Image face = AddSliced(Child("PlayButton", slot), "Button_Green_Large", .72f);
+            Stretch(face.rectTransform);
             TMP_Text text = AddText(Child("Text", face.rectTransform), "Level 1", "Green", 104f);
             Place(text.rectTransform, Center, 0f, 8f, 520f, 150f);
             Assign(viewData, "playButton", AddButton(face));
             Assign(viewData, "playButtonText", text);
+
+            Image flash = AddImage(Child("Flash", slot), LoadSprite(ArtPath + "ButtonFlash.png"), Color.white);
+            flash.type = Image.Type.Sliced;
+            flash.pixelsPerUnitMultiplier = .9f;
+            Stretch(flash.rectTransform);
+            // The sprite's soft edge lies outside the button.
+            flash.rectTransform.offsetMin = new Vector2(-34f, -30f);
+            flash.rectTransform.offsetMax = new Vector2(34f, 38f);
+            flash.gameObject.SetActive(false);
+            Assign(collectData, "playSlot", slot);
+            Assign(collectData, "buttonFlash", flash);
+        }
+
+        /// <summary>The tap area lies right above the background, so every button stays in front of it.</summary>
+        private static HomeRewardCollectView BuildCollectView(RectTransform canvas, HomeScreenView screen)
+        {
+            Image tapArea = AddImage(Child("RewardCollect", canvas), null, Color.clear);
+            Stretch(tapArea.rectTransform);
+            HomeRewardCollectView collect = tapArea.gameObject.AddComponent<HomeRewardCollectView>();
+            var data = new SerializedObject(collect);
+            Assign(data, "config", LoadOrCreate<HomeRewardCollectConfig>(CollectConfigPath));
+            Assign(data, "screen", screen);
+            Assign(data, "tapArea", tapArea);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return collect;
+        }
+
+        /// <summary>Everything that flies, on a canvas of its own so the screen below is not rebuilt.</summary>
+        private static void BuildCollectEffects(
+            RectTransform canvas, RectTransform safeArea, RectTransform tabs, SerializedObject collectData)
+        {
+            RectTransform effects = Child("CollectEffects", canvas);
+            Stretch(effects);
+            effects.gameObject.AddComponent<Canvas>();
+            Sprite spark = LoadSprite(ArtPath + "Spark.png");
+            Transform slot = safeArea.Find("PlaySlot");
+            Transform piggy = canvas.Find("PiggyBank");
+            Transform coinPill = safeArea.Find("TopBar/Coins");
+
+            // Follows the button's place, which hangs from the bottom of the screen.
+            SparkBurstGraphic buttonSparks = AddSparks(effects, "ButtonSparks", spark, 64, 30f, 66f, 140f);
+            Place(buttonSparks.rectTransform, Bottom, 0f, ((RectTransform)slot).anchoredPosition.y, 590f, 240f);
+            Assign(collectData, "buttonSparks", buttonSparks);
+
+            Vector2 piggyPosition = ((RectTransform)piggy).anchoredPosition + new Vector2(0f, 28f);
+            SparkBurstGraphic piggySparks = AddSparks(effects, "PiggySparks", spark, 14, 36f, 72f, 100f);
+            piggySparks.color = HighlightColor;
+            Place(piggySparks.rectTransform, Center, piggyPosition.x, piggyPosition.y, 90f, 90f);
+            Assign(collectData, "piggySparks", piggySparks);
+
+            Transform target = tabs.Find("Quest (Soon)");
+            Vector2 targetPosition = ((RectTransform)target).anchoredPosition;
+            SparkBurstGraphic blockSparks = AddSparks(effects, "BlockSparks", spark, 16, 38f, 78f, 110f);
+            blockSparks.color = HighlightColor;
+            Place(blockSparks.rectTransform, Bottom, targetPosition.x, targetPosition.y, 90f, 90f);
+            Assign(collectData, "blockSparks", blockSparks);
+            Assign(collectData, "blockTarget", target);
+
+            // Below the amounts, so the coins never hide a number.
+            BuildCoinFlight(effects, coinPill, collectData);
+            TMP_Text coinAmount = AddAmount(effects, "CoinAmount", 0f, 215f);
+            Assign(collectData, "coinAmountText", coinAmount);
+            TMP_Text blockAmount = AddAmount(effects, "BlockAmount", -30f, -90f);
+            Assign(collectData, "blockAmountText", blockAmount);
+            Image block = AddImage(Child("Block", effects), atlas["Rainbow"], Color.white);
+            Place(block.rectTransform, Center, -30f, -210f, 152f, 170f);
+            block.gameObject.SetActive(false);
+            Assign(collectData, "block", block.rectTransform);
+
+            Image piggyCoin = AddImage(Child("PiggyCoin", effects), atlas["Coin"], Color.white);
+            Place(piggyCoin.rectTransform, Center, piggyPosition.x - 140f, piggyPosition.y + 6f, 116f, 116f);
+            TMP_Text piggyText = AddText(Child("Amount", piggyCoin.rectTransform), "+50", "BlueDark", 58f);
+            Place(piggyText.rectTransform, Bottom, 0f, -10f, 170f, 66f);
+            piggyCoin.gameObject.SetActive(false);
+            Assign(collectData, "piggyCoin", piggyCoin.rectTransform);
+            Assign(collectData, "piggyCoinText", piggyText);
+
+        }
+
+        private static void BuildCoinFlight(RectTransform effects, Transform coinPill, SerializedObject collectData)
+        {
+            CoinRewardPresentationConfig config = LoadOrCreate<CoinRewardPresentationConfig>(CoinFlightConfigPath, asset =>
+            {
+                var tuning = new SerializedObject(asset);
+                tuning.FindProperty("coinCount").intValue = 8;
+                tuning.FindProperty("burstRadius").floatValue = 100f;
+                tuning.FindProperty("burstDuration").floatValue = .28f;
+                tuning.FindProperty("flightStagger").floatValue = .09f;
+                tuning.ApplyModifiedPropertiesWithoutUndo();
+            });
+            RectTransform layer = Child("CoinFlight", effects);
+            Stretch(layer);
+            RectTransform source = Child("CoinSource", effects);
+            Place(source, Center, 0f, 130f, 10f, 10f);
+            Image coin = AddImage(Child("Coin", layer), atlas["Coin"], Color.white);
+            Place(coin.rectTransform, Center, 0f, 0f, 104f, 104f);
+            coin.gameObject.SetActive(false);
+            Image sparkle = AddImage(Child("Sparkle", layer), LoadSprite(SparklePath), SparkleColor);
+            Place(sparkle.rectTransform, Center, 0f, 0f, 190f, 190f);
+            sparkle.gameObject.SetActive(false);
+
+            WinCoinRewardPresentation flight = layer.gameObject.AddComponent<WinCoinRewardPresentation>();
+            var data = new SerializedObject(flight);
+            Assign(data, "config", config);
+            Assign(data, "flightSource", source);
+            Assign(data, "hudTarget", coinPill.Find("Icon"));
+            Assign(data, "hudAmountText", coinPill.Find("Value").GetComponent<TMP_Text>());
+            Assign(data, "coinTemplate", coin);
+            Assign(data, "sparkleTemplate", sparkle);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            Assign(collectData, "coinFlight", flight);
+            Assign(collectData, "coinFlightConfig", config);
+            Assign(collectData, "coinSource", source);
+        }
+
+        private static TMP_Text AddAmount(RectTransform effects, string name, float x, float y)
+        {
+            TMP_Text text = AddText(Child(name, effects), "+0", "Orange", 112f);
+            text.color = AmountColor;
+            Place(text.rectTransform, Center, x, y, 420f, 140f);
+            text.gameObject.SetActive(false);
+            return text;
+        }
+
+        private static SparkBurstGraphic AddSparks(
+            RectTransform effects, string name, Sprite spark, int count, float minSize, float maxSize, float travel)
+        {
+            SparkBurstGraphic sparks = Child(name, effects).gameObject.AddComponent<SparkBurstGraphic>();
+            sparks.raycastTarget = false;
+            var data = new SerializedObject(sparks);
+            Assign(data, "sparkSprite", spark);
+            data.FindProperty("sparkCount").intValue = count;
+            data.FindProperty("minSize").floatValue = minSize;
+            data.FindProperty("maxSize").floatValue = maxSize;
+            data.FindProperty("travel").floatValue = travel;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return sparks;
         }
 
         private static RectTransform BuildTabs(RectTransform canvas)
@@ -464,7 +622,8 @@ namespace GravityPuzzle.Editor
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void BuildBootstrap(HomeScreenView view, LevelPreviewGraphic preview, MetaRewardConfig metaConfig)
+        private static void BuildBootstrap(
+            HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview, MetaRewardConfig metaConfig)
         {
             var root = new GameObject("HomeBootstrap");
             AudioSource audioSource = root.AddComponent<AudioSource>();
@@ -482,6 +641,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "soundFeedbackConfig", AssetDatabase.LoadAssetAtPath<SoundFeedbackConfig>(SoundConfigPath));
             Assign(data, "hapticFeedbackConfig", AssetDatabase.LoadAssetAtPath<HapticFeedbackConfig>(HapticConfigPath));
             Assign(data, "screenView", view);
+            Assign(data, "rewardCollectView", collect);
             Assign(data, "levelPreview", preview);
             Assign(data, "soundFeedbackAudioSource", audioSource);
             data.ApplyModifiedPropertiesWithoutUndo();

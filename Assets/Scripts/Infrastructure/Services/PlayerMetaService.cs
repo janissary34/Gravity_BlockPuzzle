@@ -16,10 +16,17 @@ namespace GravityPuzzle.Infrastructure.Services
 
         /// <summary>Saves everything a won level adds and returns it for presentation.</summary>
         LevelRewardReceipt CompleteLevel(int levelNumber, int coinReward, int blockCount);
+
+        /// <summary>The won level paid out more coins after all; the waiting receipt has to say so.</summary>
+        void UpdateUnshownCoinReward(int coinReward);
+
+        /// <summary>Hands out the last won level's receipt once, for the screen that shows it.</summary>
+        bool TryTakeUnshownReceipt(out LevelRewardReceipt receipt);
     }
 
     /// <summary>
-    /// The sole owner of the win streak, the piggy bank and the collected block total.
+    /// The sole owner of the win streak, the piggy bank, the collected block total and the
+    /// receipt that waits for the Home screen.
     /// Coins stay with GravityLevelRuntime and boosters with the booster inventory.
     /// </summary>
     public sealed class PlayerMetaService : IPlayerMetaService
@@ -65,13 +72,39 @@ namespace GravityPuzzle.Infrastructure.Services
             state.piggyBankCoins = PiggyBankRules.Fill(
                 piggyBankBefore, config.PiggyBankCoinsPerLevel, config.PiggyBankCapacity);
             state.collectedBlocks = (int)Math.Min(int.MaxValue, (long)state.collectedBlocks + Math.Max(0, blockCount));
+            var receipt = new LevelRewardReceipt(
+                levelNumber, coinReward, blockCount, streak, piggyBankBefore, state.piggyBankCoins);
+            state.unshownReceipt = SavedRewardReceipt.From(receipt);
             persistence.Save(state);
 
             if (streak.IsRewardEarned)
                 boosterInventory.Grant(booster, config.StreakRewardAmount);
 
-            return new LevelRewardReceipt(
-                levelNumber, coinReward, blockCount, streak, piggyBankBefore, state.piggyBankCoins);
+            return receipt;
+        }
+
+        public void UpdateUnshownCoinReward(int coinReward)
+        {
+            if (!state.unshownReceipt.IsWaiting)
+                return;
+
+            state.unshownReceipt.coinReward = coinReward;
+            persistence.Save(state);
+        }
+
+        public bool TryTakeUnshownReceipt(out LevelRewardReceipt receipt)
+        {
+            SavedRewardReceipt saved = state.unshownReceipt;
+            if (!saved.IsWaiting)
+            {
+                receipt = default;
+                return false;
+            }
+
+            state.unshownReceipt = default;
+            persistence.Save(state);
+            receipt = saved.ToReceipt();
+            return true;
         }
 
         // Granting a booster also unlocks it, so a locked one must never be the reward.

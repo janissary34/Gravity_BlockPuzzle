@@ -98,6 +98,15 @@ namespace GravityPuzzle.Editor
             importer.SaveAndReimport();
         }
 
+        /// <summary>A picture whose edge of the given width keeps its size when it is stretched.</summary>
+        internal static void ImportSlicedSprite(string path, int border)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            ConfigureUiTexture(importer, SpriteImportMode.Single);
+            importer.spriteBorder = Vector4.one * border;
+            importer.SaveAndReimport();
+        }
+
         /// <summary>A picture that repeats without seams when a tiled Image shows it.</summary>
         internal static void ImportTiledSprite(string path)
         {
@@ -124,13 +133,15 @@ namespace GravityPuzzle.Editor
             return "Letter " + (index + 1);
         }
 
-        internal static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        /// <param name="tune">Sets the starting values of a new asset; an existing one keeps its own.</param>
+        internal static T LoadOrCreate<T>(string path, System.Action<T> tune = null) where T : ScriptableObject
         {
             T asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset != null)
                 return asset;
 
             asset = ScriptableObject.CreateInstance<T>();
+            tune?.Invoke(asset);
             AssetDatabase.CreateAsset(asset, path);
             return asset;
         }

@@ -15,6 +15,8 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool useNewWinFlow = true;
         [Tooltip("Off goes from the rewards straight to the next level. Needs the new win flow.")]
         [SerializeField] private bool showHome = true;
+        [Tooltip("On collects the coins and the other rewards on the Home screen. Off flies the coins on the reward screen and opens Home with everything already counted.")]
+        [SerializeField] private bool collectRewardsOnHome = true;
         [Tooltip("Off shows the start-up picture on every loading cover. The game always starts with that picture.")]
         [SerializeField] private bool useNewLoadingLook = true;
         [Tooltip("The new look stays fully closed at least this long, so its text never just flashes.")]
@@ -58,6 +60,8 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float titleLetterStagger = .09f;
         [Min(.01f)] [SerializeField] private float titleLetterPopDuration = .22f;
         [Min(0f)] [SerializeField] private float buttonsDelay = 1.1f;
+        [Tooltip("The doubled coins stay readable this long when the coins are collected on the Home screen.")]
+        [Min(0f)] [SerializeField] private float doubledCoinsHold = .7f;
 
         [Header("Win Streak")]
         [Min(0f)] [SerializeField] private float streakFillDelay = .35f;
@@ -77,6 +81,7 @@ namespace GravityPuzzle.Config
 
         public bool UseNewWinFlow => useNewWinFlow;
         public bool ShowHome => showHome;
+        public bool CollectRewardsOnHome => collectRewardsOnHome;
         public bool UseNewLoadingLook => useNewLoadingLook;
         public float LoadingLookMinimumSeconds => Mathf.Max(0f, loadingLookMinimumSeconds);
         public string HomeSceneName => homeSceneName;
@@ -105,6 +110,7 @@ namespace GravityPuzzle.Config
         public float TitleLetterStagger => titleLetterStagger;
         public float TitleLetterPopDuration => titleLetterPopDuration;
         public float ButtonsDelay => buttonsDelay;
+        public float DoubledCoinsHold => doubledCoinsHold;
         public float StreakFillDelay => streakFillDelay;
         public float StreakFillDuration => streakFillDuration;
         public float StreakRewardPunchScale => streakRewardPunchScale;

@@ -21,6 +21,7 @@ namespace GravityPuzzle.Bootstrap
 
         [Header("Scene")]
         [SerializeField] private HomeScreenView screenView;
+        [SerializeField] private HomeRewardCollectView rewardCollectView;
         [SerializeField] private LevelPreviewGraphic levelPreview;
         [Tooltip("2D AudioSource that plays the button clicks.")]
         [SerializeField] private AudioSource soundFeedbackAudioSource;
@@ -34,7 +35,7 @@ namespace GravityPuzzle.Bootstrap
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             SoundFeedbackRuntime.Configure(soundFeedbackConfig, soundFeedbackAudioSource);
             GravityLevelRuntime.ConfigureLevelSequence(levelSequence);
-            flow = new HomeFlowController(screenView, StartLevel);
+            flow = new HomeFlowController(screenView, rewardCollectView, StartLevel);
         }
 
         private void Start()
@@ -46,13 +47,25 @@ namespace GravityPuzzle.Bootstrap
             IPlayerMetaService meta = new PlayerMetaService(
                 metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence());
             int levelNumber = GravityLevelRuntime.CurrentLevelNumber;
-            screenView.Show(new HomeScreenState(
+            var current = new HomeScreenState(
                 levelNumber,
                 GravityLevelRuntime.CurrentPlayerCoinAmount,
                 meta.WinStreak,
                 meta.PiggyBankCoins,
                 metaRewardConfig.PiggyBankCapacity,
-                LevelChestRules.Resolve(levelNumber, metaRewardConfig.LevelChestInterval)));
+                LevelChestRules.Resolve(levelNumber, metaRewardConfig.LevelChestInterval));
+            // Taken in any case, so it cannot come back later.
+            if (meta.TryTakeUnshownReceipt(out LevelRewardReceipt receipt) &&
+                uiFlowConfig.CollectRewardsOnHome && LeadsTo(receipt, levelNumber))
+            {
+                HomeScreenState before = current.Before(
+                    receipt, LevelChestRules.Resolve(receipt.LevelNumber, metaRewardConfig.LevelChestInterval));
+                rewardCollectView.Prepare(receipt, before, current);
+            }
+            else
+            {
+                screenView.Show(current);
+            }
 
             SplashScreenController cover = SplashScreenController.Instance;
             if (cover != null && cover.IsCovering)
@@ -71,6 +84,15 @@ namespace GravityPuzzle.Bootstrap
         {
             flow?.Dispose();
             SoundFeedbackRuntime.Release(soundFeedbackAudioSource);
+        }
+
+        /// <summary>
+        /// False for a receipt left over from another path. The campaign starts over after its last level.
+        /// </summary>
+        private static bool LeadsTo(in LevelRewardReceipt receipt, int levelNumber)
+        {
+            int levelCount = Mathf.Max(1, GravityLevelRuntime.CampaignLevelCount);
+            return receipt.LevelNumber % levelCount + 1 == levelNumber;
         }
 
         private void StartLevel()

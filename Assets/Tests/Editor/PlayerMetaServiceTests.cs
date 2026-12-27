@@ -81,6 +81,52 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void WonLevel_LeavesItsReceipt_ForOneShowing_EvenAfterARestart()
+        {
+            service.CompleteLevel(1, 40, 60);
+            LevelRewardReceipt won = service.CompleteLevel(2, 45, 70);
+            var restarted = new PlayerMetaService(config, boosters, persistence);
+
+            Assert.That(restarted.TryTakeUnshownReceipt(out LevelRewardReceipt shown), Is.True);
+            Assert.That(shown.LevelNumber, Is.EqualTo(2));
+            Assert.That(shown.CoinReward, Is.EqualTo(45));
+            Assert.That(shown.BlockCount, Is.EqualTo(70));
+            Assert.That(shown.Streak.Before, Is.EqualTo(won.Streak.Before));
+            Assert.That(shown.Streak.After, Is.EqualTo(won.Streak.After));
+            Assert.That(shown.Streak.Stored, Is.EqualTo(won.Streak.Stored));
+            Assert.That(shown.PiggyBankBefore, Is.EqualTo(won.PiggyBankBefore));
+            Assert.That(shown.PiggyBankAfter, Is.EqualTo(won.PiggyBankAfter));
+
+            Assert.That(restarted.TryTakeUnshownReceipt(out _), Is.False);
+            Assert.That(new PlayerMetaService(config, boosters, persistence).TryTakeUnshownReceipt(out _), Is.False);
+            Assert.That(persistence.State.winStreak, Is.EqualTo(2), "Showing the receipt changed the progress.");
+        }
+
+        [Test]
+        public void DoubledCoins_ReachTheWaitingReceipt_AndNothingElse()
+        {
+            service.UpdateUnshownCoinReward(90);
+            Assert.That(service.TryTakeUnshownReceipt(out _), Is.False);
+
+            service.CompleteLevel(1, 45, 60);
+            service.UpdateUnshownCoinReward(90);
+
+            Assert.That(service.TryTakeUnshownReceipt(out LevelRewardReceipt shown), Is.True);
+            Assert.That(shown.CoinReward, Is.EqualTo(90));
+            Assert.That(shown.BlockCount, Is.EqualTo(60));
+        }
+
+        [Test]
+        public void ProgressSavedBeforeReceiptsExisted_HasNoneWaiting()
+        {
+            persistence.State = JsonUtility.FromJson<PlayerMetaState>("{\"winStreak\":2,\"piggyBankCoins\":1300}");
+            var reopened = new PlayerMetaService(config, boosters, persistence);
+
+            Assert.That(reopened.WinStreak, Is.EqualTo(2));
+            Assert.That(reopened.TryTakeUnshownReceipt(out _), Is.False);
+        }
+
+        [Test]
         public void Retry_BreaksTheStreak_AndThatLevelNoLongerCounts()
         {
             service.CompleteLevel(1, 40, 60);

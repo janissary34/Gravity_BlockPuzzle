@@ -238,6 +238,14 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   Everything is laid out within 1044 of the 1125 reference width, which the slimmest phones still show;
   tablets see more of the background. Objects named `(Soon)` stand for features that do not exist yet and
   must stay without buttons and raycast targets.
+- **Home reward collection**: `HomeRewardCollectView` first shows the screen as it was before the win
+  (`HomeScreenState.Before`), then plays one sequence timed by `HomeRewardCollectConfig`; the coin flight has
+  its own `HomeCoinRewardConfig`. `Finish` puts every moved object back and shows the final state, so the
+  collection can end at any moment. The level picture is hidden until the amounts have left the middle of the
+  screen. The play button moves through `PlaySlot`, because `JuicyButton` owns the scale of the button itself.
+  Flying objects live on the nested `CollectEffects` canvas, so they do not rebuild the screen below.
+  `SparkBurstGraphic` draws its sparks as one mesh, because an overlay canvas shows no particle systems. The
+  full-screen tap area lies right above the background and takes input only while the collection runs.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 

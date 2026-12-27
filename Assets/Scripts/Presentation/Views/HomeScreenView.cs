@@ -31,6 +31,18 @@ namespace GravityPuzzle.Presentation.Views
             PiggyBankCapacity = piggyBankCapacity;
             Chest = chest;
         }
+
+        /// <summary>What the screen showed before a level was won.</summary>
+        public HomeScreenState Before(in LevelRewardReceipt receipt, LevelChestProgress chest)
+        {
+            return new HomeScreenState(
+                receipt.LevelNumber,
+                Mathf.Max(0, CoinBalance - receipt.CoinReward),
+                receipt.Streak.Before,
+                receipt.PiggyBankBefore,
+                PiggyBankCapacity,
+                chest);
+        }
     }
 
     /// <summary>Main menu screen. Shows the state it is given and reports the play button.</summary>
@@ -71,19 +83,31 @@ namespace GravityPuzzle.Presentation.Views
 
         public void Show(in HomeScreenState state)
         {
-            playButtonText.SetText("Level {0}", state.LevelNumber);
-            levelTagText.SetText("Lv. {0}", state.LevelNumber);
-            chestLevelText.SetText("Lv. {0}", state.Chest.TargetLevel);
+            ShowLevel(state.LevelNumber, state.Chest);
             coinText.SetText("{0}", state.CoinBalance);
-            piggyBankText.SetText("{0}/{1}", state.PiggyBankCoins, state.PiggyBankCapacity);
+            ShowPiggyBank(state.PiggyBankCoins, state.PiggyBankCapacity);
             streakBar.SetFilledSteps(state.WinStreak);
+        }
 
-            SetFill(chestFill, state.Chest.Fraction);
-            levelTag.anchorMin = new Vector2(state.Chest.Fraction, levelTag.anchorMin.y);
-            levelTag.anchorMax = new Vector2(state.Chest.Fraction, levelTag.anchorMax.y);
-            SetFill(piggyBankFill, state.PiggyBankCapacity > 0
-                ? Mathf.Clamp01(state.PiggyBankCoins / (float)state.PiggyBankCapacity)
-                : 0f);
+        public void ShowLevel(int levelNumber, LevelChestProgress chest)
+        {
+            playButtonText.SetText("Level {0}", levelNumber);
+            levelTagText.SetText("Lv. {0}", levelNumber);
+            chestLevelText.SetText("Lv. {0}", chest.TargetLevel);
+            ShowChestFraction(chest.Fraction);
+        }
+
+        public void ShowChestFraction(float fraction)
+        {
+            SetFill(chestFill, fraction);
+            levelTag.anchorMin = new Vector2(fraction, levelTag.anchorMin.y);
+            levelTag.anchorMax = new Vector2(fraction, levelTag.anchorMax.y);
+        }
+
+        public void ShowPiggyBank(int coins, int capacity)
+        {
+            piggyBankText.SetText("{0}/{1}", coins, capacity);
+            SetFill(piggyBankFill, capacity > 0 ? Mathf.Clamp01(coins / (float)capacity) : 0f);
         }
 
         private static void SetFill(RectTransform fill, float fraction)

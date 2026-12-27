@@ -3951,7 +3951,7 @@ namespace GravityPuzzle
         private void PresentWinReward()
         {
             RestartWinParticleEffects();
-            if (winCoinRewardPresentation != null)
+            if (winCoinRewardPresentation != null && !CollectsRewardOnHome)
                 winCoinRewardPresentation.RaiseHudAboveOverlay();
         }
 
@@ -3959,6 +3959,12 @@ namespace GravityPuzzle
         // panel stays in charge.
         private bool UsesWinFlow =>
             playerMeta != null && rewardedAds != null && winFlow != null && winFlow.IsEnabled;
+
+        // A level previewed from the editor keeps going from level to level.
+        private bool OpensHomeAfterWin =>
+            UsesWinFlow && !GravityLevelRuntime.IsEditorLevelPreview && !string.IsNullOrEmpty(winFlow.HomeSceneName);
+
+        private bool CollectsRewardOnHome => OpensHomeAfterWin && winFlow.CollectsRewardsOnHome;
 
         private GameObject ActiveWinPanel => UsesWinFlow ? winFlow.gameObject : winPanel;
 
@@ -3995,10 +4001,11 @@ namespace GravityPuzzle
             int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount - awardedCoinReward;
             GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
             awardedCoinReward *= 2;
+            playerMeta.UpdateUnshownCoinReward(awardedCoinReward);
             if (winCoinRewardPresentation != null)
                 winCoinRewardPresentation.HoldHudAt(previousBalance);
             winFlow.ShowDoubledCoins(awardedCoinReward);
-            LoadNextLevelFromWinPanel();
+            LoadNextLevelFromWinPanel(CollectsRewardOnHome ? winFlow.DoubledCoinsHold : 0f);
         }
 
         /// <summary>Rolls the HUD coin counter down after a spend. False when nothing presents it.</summary>
@@ -4071,6 +4078,11 @@ namespace GravityPuzzle
 
         private void LoadNextLevelFromWinPanel()
         {
+            LoadNextLevelFromWinPanel(holdSeconds: 0f);
+        }
+
+        private void LoadNextLevelFromWinPanel(float holdSeconds)
+        {
             if (nextLevelTransitionPending)
                 return;
 
@@ -4078,18 +4090,21 @@ namespace GravityPuzzle
             if (nextLevelButton != null)
                 nextLevelButton.interactable = false;
 
-            StartCoroutine(ExecuteNextLevelFromWinPanel());
+            StartCoroutine(ExecuteNextLevelFromWinPanel(holdSeconds));
         }
 
-        private IEnumerator ExecuteNextLevelFromWinPanel()
+        private IEnumerator ExecuteNextLevelFromWinPanel(float holdSeconds)
         {
             // Give a crisp, brief window (0.12s) so the button's click feedback
             // completes naturally rather than killing tweens abruptly on frame 0.
-            yield return new WaitForSecondsRealtime(0.12f);
+            yield return new WaitForSecondsRealtime(0.12f + holdSeconds);
 
             // The reward is already credited; the claim only waits, on time,
-            // for the symbolic coins to reach the HUD counter.
-            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
+            // for the symbolic coins to reach the HUD counter. With Home behind
+            // the rewards the coins are collected there instead.
+            if (CollectsRewardOnHome)
+                awardedCoinReward = 0;
+            else if (winCoinRewardPresentation != null && awardedCoinReward > 0)
             {
                 int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
                 float claimDuration = winCoinRewardPresentation.PlayClaim(
@@ -4235,12 +4250,8 @@ namespace GravityPuzzle
                 return;
             }
 
-            // A level previewed from the editor keeps going from level to level.
-            string homeScene = UsesWinFlow && !GravityLevelRuntime.IsEditorLevelPreview
-                ? winFlow.HomeSceneName
-                : null;
             SplashSceneLoader.LoadViaSplash(
-                string.IsNullOrEmpty(homeScene) ? SceneManager.GetActiveScene().name : homeScene);
+                OpensHomeAfterWin ? winFlow.HomeSceneName : SceneManager.GetActiveScene().name);
         }
 
         /// <summary>
