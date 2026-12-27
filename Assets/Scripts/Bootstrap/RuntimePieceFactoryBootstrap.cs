@@ -236,6 +236,7 @@ namespace GravityPuzzle.Bootstrap
                 activePieceLandingAudioSource,
                 persistentMusicSource,
                 activeFreezeTimerSequenceAudioSource);
+            SoundFeedbackRuntime.EnterMusicPlace(MusicPlace.Level);
 
             if (gameplayCamera == null)
             {

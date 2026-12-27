@@ -8,6 +8,14 @@ using UnityEngine;
 
 namespace GravityPuzzle.Infrastructure.Services
 {
+    /// <summary>Where the player is as far as the background music cares.</summary>
+    public enum MusicPlace
+    {
+        None,
+        Level,
+        Home
+    }
+
     /// <summary>
     /// Process-wide presentation adapter for sound cues and global mute state, mirroring <see cref="HapticFeedbackRuntime"/>.
     /// It owns no gameplay state. The scene bootstrap supplies the config and the AudioSource that plays the cues.
@@ -67,6 +75,7 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastBombShredFrame = -1;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
+        private static MusicPlace musicPlace;
         private static int backgroundMusicTrackIndex;
         private static Tween backgroundMusicTrackTimer;
         private static readonly TweenCallback backgroundMusicTrackTimerCallback = OnBackgroundMusicTrackTimer;
@@ -138,6 +147,7 @@ namespace GravityPuzzle.Infrastructure.Services
             freezeTimerSequenceSource = null;
             backgroundMusicSource = null;
             backgroundMusicTrackIndex = 0;
+            musicPlace = MusicPlace.None;
             KillBackgroundMusicTrackTimer();
             KillMusicDuckSequence();
             preferenceLoaded = false;
@@ -1331,6 +1341,41 @@ namespace GravityPuzzle.Infrastructure.Services
                 .SetUpdate(true)
                 .SetLink(backgroundMusicSource.gameObject, LinkBehaviour.KillOnDisable)
                 .SetAutoKill(true);
+        }
+
+        /// <summary>
+        /// Starts the music over when the player comes from the other place. Levels that follow
+        /// each other, retries included, keep it playing.
+        /// </summary>
+        public static void EnterMusicPlace(MusicPlace place)
+        {
+            bool cameFromElsewhere = musicPlace != MusicPlace.None && musicPlace != place;
+            musicPlace = place;
+            if (!cameFromElsewhere || backgroundMusicSource == null)
+                return;
+
+            if (!backgroundMusicSource.isPlaying)
+            {
+                StartBackgroundMusicOver();
+                return;
+            }
+
+            musicDuckSequence?.Kill();
+            musicDuckSequence = DOTween.Sequence()
+                .Append(DOTween.To(musicDuckGetter, musicDuckSetter, 0f, config != null ? config.MusicRestartFadeDuration : .25f)
+                    .SetEase(Ease.OutQuad))
+                .AppendCallback(StartBackgroundMusicOver)
+                .SetUpdate(true)
+                .SetLink(backgroundMusicSource.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private static void StartBackgroundMusicOver()
+        {
+            backgroundMusicTrackIndex = 0;
+            backgroundMusicSource.Stop();
+            ApplyBackgroundMusicDuckFactor(1f);
+            UpdateBackgroundMusicPlayback();
         }
 
         private static void KillMusicDuckSequence()

@@ -51,6 +51,7 @@ namespace GravityPuzzle.Bootstrap
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
             SoundFeedbackRuntime.Configure(
                 soundFeedbackConfig, soundFeedbackAudioSource, buildBlockAudioSource: buildBlockAudioSource);
+            SoundFeedbackRuntime.EnterMusicPlace(MusicPlace.Home);
             GravityLevelRuntime.ConfigureLevelSequence(levelSequence);
             flow = new HomeFlowController(
                 screenView, rewardCollectView, StartLevel, OpenBuildScreen, HasLife, ShowOutOfLives);
