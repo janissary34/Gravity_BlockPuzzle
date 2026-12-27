@@ -132,4 +132,4 @@ Bunlar tek oyunun ölçümleridir, hedef olarak kopyalanmaz.
 4. Her zirveden sonra, o zirveden belirgin biçimde kolay bir nefes level'ı gelir.
 5. Bölüm sonundaki zirve, önceki bölümün zirvesinden yüksek olur. En yoğun level'lar son bölümdedir ve sonuncusu zirvedir.
 6. Arka arkaya iki level aynı mekanik setini veya aynı tür haritayı kullanmaz.
-7. Yeni level kampanyaya girmeden önce çözücüden ve kilitlenme testinden geçer: rastgele, dikkatsiz ve kasıtlı kötü oynayışların hiçbiri kazanılamaz bir tahtada bitmemelidir.
+7. Her level çözücüden ve kilitlenme testinden geçer. Kilitlenme oranı, rastgele, dikkatsiz, düzenli ve parçaları yukarı taşıyan simüle oynayışların kazanılamaz bir tahtada biten payıdır; bilerek sıkıştıran oynayış bu orana girmez. %2'ye kadar olan oran kabul edilir ve level bunun için değiştirilmez; %2'nin üstü düzeltilir. Düzeltme en kısa çözümü belirgin kısaltıyorsa önce onay alınır.
