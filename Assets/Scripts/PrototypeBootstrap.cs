@@ -785,6 +785,9 @@ namespace GravityPuzzle
         [Tooltip("Yeni kazanma akışı. Boşsa veya UiFlowConfig'de kapalıysa yukarıdaki Win Panel kullanılır.")]
         [SerializeField] private WinFlowController winFlow;
         private IPlayerMetaService playerMeta;
+        private IPlayerLivesService playerLives;
+        private bool isAttemptFree;
+        private bool isAttemptLost;
         private IRewardedAdService rewardedAds;
         private LevelRewardReceipt levelRewardReceipt;
 
@@ -3000,6 +3003,7 @@ namespace GravityPuzzle
                 return;
 
             IsTimerStarted = true;
+            isAttemptFree = playerLives != null && playerLives.HasUnlimitedLives;
             idleHintCoordinator.ClearAndDisarm();
             bombElapsedSeconds = 0f;
             RefreshActiveBombUrgencyOnTimerStart();
@@ -3714,6 +3718,7 @@ namespace GravityPuzzle
                     GravityLevelRuntime.CurrentLevelNumber,
                     awardedCoinReward,
                     progress != null ? progress.TotalAuthoredBlockUnits : 0);
+                playerLives?.TryGrantStreakReward(levelRewardReceipt.Streak);
             }
             TryTransitionGameState(GameState.LevelComplete);
             winPanelRevealPending = true;
@@ -3984,14 +3989,35 @@ namespace GravityPuzzle
             rewardedAds = adService;
         }
 
+        /// <summary>Supplied by the scene composition root; without it attempts cost nothing.</summary>
+        public void ConfigureLives(IPlayerLivesService livesService)
+        {
+            playerLives = livesService;
+        }
+
         /// <summary>
         /// The player starts the level over. Before the first move nothing was tried
         /// yet, so the level still counts as a first try.
         /// </summary>
         public void RecordRetry()
         {
+            RecordLostAttempt();
             if (UsesWinFlow && IsTimerStarted)
                 playerMeta.RecordRetry(GravityLevelRuntime.CurrentLevelNumber);
+        }
+
+        /// <summary>
+        /// The attempt is over without a win. It costs one life, once, unless it began while
+        /// lives were unlimited or the player never moved a piece.
+        /// </summary>
+        public void RecordLostAttempt()
+        {
+            if (playerLives == null || !IsTimerStarted || isAttemptLost)
+                return;
+
+            isAttemptLost = true;
+            if (!isAttemptFree)
+                playerLives.LoseLife();
         }
 
         private void DoubleLevelRewardFromWinFlow()

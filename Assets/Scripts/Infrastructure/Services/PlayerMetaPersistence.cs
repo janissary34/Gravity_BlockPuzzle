@@ -30,27 +30,7 @@ namespace GravityPuzzle.Infrastructure.Services
     {
         public const string StateKey = "GravityPuzzle.Meta.State.v1";
 
-        public PlayerMetaState Load()
-        {
-            string json = PlayerPrefs.GetString(StateKey, string.Empty);
-            if (string.IsNullOrEmpty(json))
-                return default;
-
-            try
-            {
-                return JsonUtility.FromJson<PlayerMetaState>(json);
-            }
-            catch (ArgumentException exception)
-            {
-                Debug.LogWarning($"[PlayerMeta] Saved progress could not be read and starts over: {exception.Message}");
-                return default;
-            }
-        }
-
-        public void Save(PlayerMetaState state)
-        {
-            PlayerPrefs.SetString(StateKey, JsonUtility.ToJson(state));
-            PlayerPrefs.Save();
-        }
+        public PlayerMetaState Load() => PlayerPrefsRecord.Load<PlayerMetaState>(StateKey);
+        public void Save(PlayerMetaState state) => PlayerPrefsRecord.Save(StateKey, state);
     }
 }

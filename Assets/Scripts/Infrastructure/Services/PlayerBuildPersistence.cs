@@ -24,27 +24,7 @@ namespace GravityPuzzle.Infrastructure.Services
     {
         public const string StateKey = "GravityPuzzle.Build.State.v1";
 
-        public PlayerBuildState Load()
-        {
-            string json = PlayerPrefs.GetString(StateKey, string.Empty);
-            if (string.IsNullOrEmpty(json))
-                return default;
-
-            try
-            {
-                return JsonUtility.FromJson<PlayerBuildState>(json);
-            }
-            catch (ArgumentException exception)
-            {
-                Debug.LogWarning($"[PlayerBuild] Saved progress could not be read and starts over: {exception.Message}");
-                return default;
-            }
-        }
-
-        public void Save(PlayerBuildState state)
-        {
-            PlayerPrefs.SetString(StateKey, JsonUtility.ToJson(state));
-            PlayerPrefs.Save();
-        }
+        public PlayerBuildState Load() => PlayerPrefsRecord.Load<PlayerBuildState>(StateKey);
+        public void Save(PlayerBuildState state) => PlayerPrefsRecord.Save(StateKey, state);
     }
 }
