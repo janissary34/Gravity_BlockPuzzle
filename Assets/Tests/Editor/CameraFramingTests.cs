@@ -145,7 +145,7 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(config, Is.Not.Null);
             Assert.That(config.TopHudGapInGridCells, Is.EqualTo(0.45f).Within(1e-4f));
             Assert.That(config.ShredderToBoosterGapInGridCells, Is.InRange(0.45f, 1.5f));
-            Assert.That(config.FrameSideAllowance, Is.GreaterThanOrEqualTo(0.85f));
+            Assert.That(config.FrameSideAllowance, Is.InRange(0.55f, 0.7f));
             Assert.That(config.DifficultyTagTopViewportInset, Is.GreaterThan(config.BoardTopViewportInset));
 
             float[] aspects = { 9f / 21f, 1125f / 2436f, 9f / 16f };

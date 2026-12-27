@@ -88,7 +88,7 @@ MonoBehaviour:
   difficultyTagTopViewportInset: 0.145
   boardBottomViewportInset: 0.13
   frameTopAllowance: 0.55
-  frameSideAllowance: 0.9
+  frameSideAllowance: 0.6
   topHudGapInGridCells: 0.45
   shredderToBoosterGapInGridCells: 0.5
   centerBoardAndShredderVertically: 1

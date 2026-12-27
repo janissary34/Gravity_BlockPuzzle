@@ -734,17 +734,13 @@ namespace GravityPuzzle
 
         private static float ResolveEffectiveTopViewportInset(GravityLevelDefinition level)
         {
-            float baseInset = .23f;
-            if (configuredBoardPresentationConfig != null)
-            {
-                bool showsTag = level != null && level.difficulty.ShowsDifficultyTag();
-                baseInset = configuredBoardPresentationConfig.ResolveTopViewportInset(showsTag);
-            }
+            if (configuredBoardPresentationConfig == null)
+                return .23f;
 
-            if (ShouldUseRuntimeSafeAreaForCameraFit(level))
-                baseInset = Mathf.Min(.45f, baseInset + SafeAreaTopViewportInset());
-
-            return baseInset;
+            // The top HUD is anchored to the physical screen edge and already
+            // sits below the notch, so its authored inset includes the cutout.
+            bool showsTag = level != null && level.difficulty.ShowsDifficultyTag();
+            return configuredBoardPresentationConfig.ResolveTopViewportInset(showsTag);
         }
 
         private static float ResolveEffectiveBottomViewportInset(GravityLevelDefinition level)
@@ -2988,13 +2984,6 @@ namespace GravityPuzzle
         private static float SafeAreaHeightFraction()
         {
             return Screen.height > 0 ? Screen.safeArea.height / Screen.height : 1f;
-        }
-
-        private static float SafeAreaTopViewportInset()
-        {
-            return Screen.height > 0
-                ? Mathf.Clamp((Screen.height - Screen.safeArea.yMax) / Screen.height, 0f, .2f)
-                : 0f;
         }
 
         private static float SafeAreaBottomViewportInset()
