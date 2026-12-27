@@ -8,6 +8,15 @@ using UnityEngine;
 
 namespace GravityPuzzle.Infrastructure.Services
 {
+    /// <summary>Why the background music is lowered. Several reasons may hold at once.</summary>
+    [Flags]
+    public enum MusicQuietReason
+    {
+        None = 0,
+        WinScreens = 1,
+        LoadingCover = 2
+    }
+
     /// <summary>Where the player is as far as the background music cares.</summary>
     public enum MusicPlace
     {
@@ -75,6 +84,10 @@ namespace GravityPuzzle.Infrastructure.Services
         private static int lastBombShredFrame = -1;
         private static float backgroundMusicDuckFactor = 1f;
         private static Sequence musicDuckSequence;
+        // Multiplies the duck factor, so a jingle on the win screen recovers to the quiet level.
+        private static float musicQuietFactor = 1f;
+        private static MusicQuietReason musicQuietReasons;
+        private static Tween musicQuietTween;
         private static MusicPlace musicPlace;
         private static int backgroundMusicTrackIndex;
         private static Tween backgroundMusicTrackTimer;
@@ -84,6 +97,8 @@ namespace GravityPuzzle.Infrastructure.Services
         private const float BackgroundMusicTrackMinTimerSeconds = .05f;
         private static readonly DOGetter<float> musicDuckGetter = () => backgroundMusicDuckFactor;
         private static readonly DOSetter<float> musicDuckSetter = ApplyBackgroundMusicDuckFactor;
+        private static readonly DOGetter<float> musicQuietGetter = () => musicQuietFactor;
+        private static readonly DOSetter<float> musicQuietSetter = ApplyMusicQuietFactor;
         private static readonly ShuffledClipSequence buttonClicks = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceDrops = new ShuffledClipSequence();
         private static readonly ShuffledClipSequence pieceLandings = new ShuffledClipSequence();
@@ -169,6 +184,10 @@ namespace GravityPuzzle.Infrastructure.Services
             musicPlace = MusicPlace.None;
             KillBackgroundMusicTrackTimer();
             KillMusicDuckSequence();
+            musicQuietTween?.Kill();
+            musicQuietTween = null;
+            musicQuietFactor = 1f;
+            musicQuietReasons = MusicQuietReason.None;
             preferenceLoaded = false;
             musicPreferenceLoaded = false;
             volumeLoaded = false;
@@ -1496,6 +1515,46 @@ namespace GravityPuzzle.Infrastructure.Services
         }
 
         /// <summary>
+        /// Lowers the music while any reason is set and brings it back when the last one is
+        /// cleared. Other sounds keep their volume.
+        /// </summary>
+        public static void SetMusicQuiet(MusicQuietReason reason, bool isQuiet)
+        {
+            MusicQuietReason reasons = isQuiet ? musicQuietReasons | reason : musicQuietReasons & ~reason;
+            if (reasons == musicQuietReasons)
+                return;
+
+            bool wasQuiet = musicQuietReasons != MusicQuietReason.None;
+            musicQuietReasons = reasons;
+            bool becomesQuiet = reasons != MusicQuietReason.None;
+            if (becomesQuiet == wasQuiet)
+                return;
+
+            musicQuietTween?.Kill();
+            musicQuietTween = null;
+            float factor = becomesQuiet ? (config != null ? config.MusicQuietMultiplier : .25f) : 1f;
+            if (backgroundMusicSource == null || !backgroundMusicSource.isPlaying)
+            {
+                ApplyMusicQuietFactor(factor);
+                return;
+            }
+
+            musicQuietTween = DOTween
+                .To(musicQuietGetter, musicQuietSetter, factor, config != null ? config.MusicQuietFadeDuration : .5f)
+                .SetEase(Ease.InOutSine)
+                .SetUpdate(true)
+                .SetLink(backgroundMusicSource.gameObject, LinkBehaviour.KillOnDisable)
+                .SetAutoKill(true);
+        }
+
+        private static void ApplyMusicQuietFactor(float factor)
+        {
+            musicQuietFactor = Mathf.Clamp01(factor);
+            if (backgroundMusicSource != null)
+                backgroundMusicSource.volume = ComputeBackgroundMusicVolume();
+        }
+
+        /// <summary>
         /// Starts the music over when the player comes from the other place. Levels that follow
         /// each other, retries included, keep it playing.
         /// </summary>
@@ -1503,6 +1562,8 @@ namespace GravityPuzzle.Infrastructure.Services
         {
             bool cameFromElsewhere = musicPlace != MusicPlace.None && musicPlace != place;
             musicPlace = place;
+            // The win screens are gone with their scene.
+            SetMusicQuiet(MusicQuietReason.WinScreens, false);
             if (!cameFromElsewhere || backgroundMusicSource == null)
                 return;
 
@@ -1546,7 +1607,8 @@ namespace GravityPuzzle.Infrastructure.Services
 
         private static float ComputeBackgroundMusicVolume()
         {
-            return (config != null ? config.BackgroundMusicVolume : .35f) * backgroundMusicDuckFactor * MusicVolume;
+            return (config != null ? config.BackgroundMusicVolume : .35f) *
+                   backgroundMusicDuckFactor * musicQuietFactor * MusicVolume;
         }
 
         private static void UpdateBackgroundMusicPlayback()

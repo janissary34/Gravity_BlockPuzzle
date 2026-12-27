@@ -3953,6 +3953,7 @@ namespace GravityPuzzle
         private void ShowWinPanel()
         {
             winPresentationWarmUp.Finish();
+            SoundFeedbackRuntime.SetMusicQuiet(MusicQuietReason.WinScreens, true);
             if (UsesWinFlow)
             {
                 bool offersDouble = GravityLevelRuntime.IsX2RewardActiveForCurrentLevel && rewardedAds.IsAvailable;

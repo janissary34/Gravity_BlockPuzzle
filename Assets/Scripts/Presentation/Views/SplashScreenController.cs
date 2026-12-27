@@ -169,6 +169,7 @@ namespace GravityPuzzle.Presentation.Views
                 rootCanvas.sortingOrder = 999;
             }
 
+            SoundFeedbackRuntime.SetMusicQuiet(MusicQuietReason.LoadingCover, true);
             if (fadeIn)
                 SoundFeedbackRuntime.CoverClosing();
 
@@ -206,6 +207,7 @@ namespace GravityPuzzle.Presentation.Views
                     fadeCanvasGroup.blocksRaycasts = false;
                 }
                 HideCover();
+                SoundFeedbackRuntime.SetMusicQuiet(MusicQuietReason.LoadingCover, false);
                 activeTransitionRoutine = null;
                 yield break;
             }
@@ -247,6 +249,7 @@ namespace GravityPuzzle.Presentation.Views
         private IEnumerator OpenCover()
         {
             SoundFeedbackRuntime.CoverOpening();
+            SoundFeedbackRuntime.SetMusicQuiet(MusicQuietReason.LoadingCover, false);
             if (fadeCanvasGroup != null)
             {
                 if (irisMaterial != null)

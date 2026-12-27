@@ -96,6 +96,8 @@ namespace GravityPuzzle.Tests.PlayMode
                 coveredFrames++;
                 Assert.That(cue.GetValue(board), Is.Null, "The placement cue played behind the loading cover.");
                 Assert.That((bool)locked.GetValue(board), Is.True, "Input opened behind the loading cover.");
+                if (coveredFrames <= CoveredFramesBeforeOpening)
+                    Assert.That(MusicQuietFactor(), Is.LessThan(.5f), "The music is loud behind the loading cover.");
                 if (coveredFrames == CoveredFramesBeforeOpening)
                     cover.StartCoroutine((IEnumerator)CoverType.GetMethod("OpenCover", InstanceFlags)
                         .Invoke(cover, null));
@@ -109,12 +111,19 @@ namespace GravityPuzzle.Tests.PlayMode
             while ((bool)locked.GetValue(board) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.That((bool)locked.GetValue(board), Is.False, "The placement never ended.");
+            Assert.That(MusicQuietFactor(), Is.EqualTo(1f).Within(.001f), "The music did not come back with the level.");
 
             // Only the short authored fade-out may outlast the last piece.
             float placementEnd = Time.time;
             while (cue.GetValue(board) != null && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.That(Time.time - placementEnd, Is.LessThan(.3f), "The cue outlasted the placement.");
+        }
+
+        private static float MusicQuietFactor()
+        {
+            return (float)Type.GetType("GravityPuzzle.Infrastructure.Services.SoundFeedbackRuntime, Assembly-CSharp", true)
+                .GetField("musicQuietFactor", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
         }
 
         private static MonoBehaviour CurrentCover()

@@ -210,6 +210,40 @@ namespace GravityPuzzle.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Music_IsQuietOnTheWinScreens_UntilTheNextSceneIsUncovered()
+        {
+            PlayerPrefs.SetInt(TutorialKey, 1);
+            yield return Load("Scene1");
+            yield return new WaitForSecondsRealtime(1f);
+            AudioSource music = Music();
+            float full = music.volume;
+            Assert.That(full, Is.GreaterThan(0f));
+
+            Component board = Find("PrototypeBoard");
+            board.GetType().GetMethod("ShowWinPanel", Any).Invoke(board, null);
+            // Longer than the duck of the fanfare, which must not bring the music back.
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.That(music.volume, Is.LessThan(full * .5f), "The music is loud on the win screens.");
+
+            KeepCoverQuiet(true);
+            yield return Load("Home");
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.That(music.volume, Is.LessThan(full * .5f), "The music is loud behind the loading cover.");
+
+            KeepCoverQuiet(false);
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.That(music.isPlaying, Is.True);
+            Assert.That(music.volume, Is.EqualTo(full).Within(.001f), "The music did not come back.");
+        }
+
+        private static void KeepCoverQuiet(bool isQuiet)
+        {
+            object cover = Enum.Parse(Game("Infrastructure.Services.MusicQuietReason"), "LoadingCover");
+            Game("Infrastructure.Services.SoundFeedbackRuntime").GetMethod("SetMusicQuiet")
+                .Invoke(null, new[] { cover, isQuiet });
+        }
+
         private static AudioSource Music()
         {
             return (AudioSource)Game("Infrastructure.Services.SoundFeedbackRuntime")

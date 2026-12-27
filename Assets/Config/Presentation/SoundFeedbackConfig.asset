@@ -169,6 +169,8 @@ MonoBehaviour:
   musicJingleDuckMultiplier: 0.2
   musicJingleDuckDuration: 0.85
   musicJingleDuckRecoverDuration: 0.35
+  musicQuietMultiplier: 0.25
+  musicQuietFadeDuration: 0.5
   levelWinClips:
   - {fileID: 8300000, guid: 6c1965c0ce57145888c107feaf373868, type: 3}
   levelWinVolume: 1
