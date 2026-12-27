@@ -51,6 +51,7 @@ namespace GravityPuzzle.Presentation.Views
 
             pace = new HoldBuildPace(config.StartRate, config.FullRate, config.SecondsToFullRate);
             finishDuration = config.FlightDuration + config.CelebrationDelay;
+            state.Transitioned += HandleTransitioned;
             view.HoldStarted += HandleHoldStarted;
             view.HoldEnded += HandleHoldEnded;
             view.ContinuePressed += HandleContinuePressed;
@@ -60,6 +61,9 @@ namespace GravityPuzzle.Presentation.Views
 
         public BuildScreenState State => state.Current;
 
+        public event Action<BuildScreenState> StateChanged;
+        /// <summary>The screen is on and shows its structure.</summary>
+        public event Action Opened;
         /// <summary>The player left the screen.</summary>
         public event Action Closed;
 
@@ -70,6 +74,7 @@ namespace GravityPuzzle.Presentation.Views
 
             view.Open();
             ShowCurrent();
+            Opened?.Invoke();
         }
 
         public void Dispose()
@@ -80,6 +85,11 @@ namespace GravityPuzzle.Presentation.Views
             view.ContinuePressed -= HandleContinuePressed;
             view.ClosePressed -= HandleClosePressed;
             view.Ticked -= HandleTicked;
+        }
+
+        private void HandleTransitioned(BuildScreenState previous, BuildScreenState next)
+        {
+            StateChanged?.Invoke(next);
         }
 
         private void HandleHoldStarted()

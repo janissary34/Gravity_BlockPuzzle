@@ -239,8 +239,9 @@ namespace GravityPuzzle.Editor
             collectData.ApplyModifiedPropertiesWithoutUndo();
             BuildSettingsPanel(canvas, settings);
             BuildScreenView buildScreen = BuildBuildScreen(canvas, out BuildScreenConfig buildConfig);
+            HomeTutorialView tutorial = BuildTutorial(canvas, medallion, safeArea.Find("TopBar/Lives"), buildScreen);
             OutOfLivesPopup outOfLives = LivesAuthoring.AddPopup(canvas);
-            BuildBootstrap(view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives);
+            BuildBootstrap(view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives, tutorial);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -604,7 +605,7 @@ namespace GravityPuzzle.Editor
         private static void BuildBootstrap(
             HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview,
             BuildStructureGraphic structure, BuildScreenView buildScreen, BuildScreenConfig buildConfig,
-            MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives)
+            MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives, HomeTutorialView tutorial)
         {
             var root = new GameObject("HomeBootstrap");
             AudioSource audioSource = AddAudioSource(root);
@@ -632,6 +633,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "livesConfig", LivesAuthoring.LoadConfig());
             Assign(data, "livesPill", view.GetComponentInChildren<LivesPillView>(true));
             Assign(data, "outOfLivesPopup", outOfLives);
+            Assign(data, "tutorialView", tutorial);
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 

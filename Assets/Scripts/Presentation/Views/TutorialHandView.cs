@@ -17,6 +17,13 @@ namespace GravityPuzzle.Presentation.Views
     {
         public static TutorialHandView Active { get; private set; }
 
+        // Where the sprite's fingertip lies from its centre, as drawn and turned for buttons.
+        private static readonly Vector2 NaturalFingertip = new Vector2(-54f, 48f);
+        private static readonly Vector2 TurnedFingertip = new Vector2(-36f, -63f);
+        private const float TurnedAngle = 102f;
+        // Past this part of the screen the hand comes from the other side.
+        private const float EdgePart = .75f;
+
         [Header("Authored References")]
         [SerializeField] private RectTransform handRoot;
         [SerializeField] private RectTransform rippleRoot;
@@ -168,6 +175,62 @@ namespace GravityPuzzle.Presentation.Views
             SetVisible(true);
             handRoot.SetAsLastSibling();
 
+            Vector2 localTarget = FindLocalCenter(target, parent);
+
+            Vector2 anchor = parent != null ? parent.pivot : new Vector2(0.5f, 0.5f);
+            handRoot.anchorMin = anchor;
+            handRoot.anchorMax = anchor;
+            handRoot.pivot = new Vector2(0.5f, 0.5f);
+
+            // New hand sprite points up-left (~(-54, +48) fingertip from sprite center).
+            // Rotating +102 deg tilts the finger ~30 deg toward -X (pointing down-left) above the button.
+            handRoot.localRotation = Quaternion.Euler(0f, 0f, 102f);
+            if (rippleRoot != null)
+                rippleRoot.anchoredPosition = new Vector2(-54f, 48f);
+
+            // Offset aligns the rotated fingertip (~(-36, -63) in parent space) over the button center.
+            Vector2 buttonHandCenter = localTarget + new Vector2(36f, 63f);
+            Vector2 buttonTapDirection = new Vector2(-36f, -63f).normalized;
+            float approachDistance = Mathf.Max(20f, approachOffset.magnitude * 0.65f);
+            PlayLoop(buttonHandCenter, -buttonTapDirection * approachDistance, buttonTapDirection * pressDistance);
+        }
+
+        /// <summary>
+        /// Points at a control from the side where the hand fits on the screen: from above, but
+        /// from below at the top, and from the left at the right edge.
+        /// </summary>
+        /// <param name="pressSeconds">How long each press stays down.</param>
+        public void PointAt(RectTransform target, float pressSeconds = 0f)
+        {
+            var parent = (RectTransform)handRoot.parent;
+            SetVisible(true);
+            Vector2 localTarget = FindLocalCenter(target, parent);
+            Vector2 place = Rect.PointToNormalized(parent.rect, localTarget);
+            bool isFromBelow = place.y > EdgePart;
+            float side = place.x > EdgePart ? -1f : 1f;
+
+            Vector2 fingertip = isFromBelow ? NaturalFingertip : TurnedFingertip;
+            fingertip = new Vector2(fingertip.x * side, fingertip.y) * authoredScale.x;
+            handRoot.anchorMin = handRoot.anchorMax = parent.pivot;
+            handRoot.pivot = new Vector2(.5f, .5f);
+            handRoot.localRotation = Quaternion.Euler(0f, 0f, isFromBelow ? 0f : TurnedAngle * side);
+            if (rippleRoot != null)
+                rippleRoot.anchoredPosition = NaturalFingertip;
+
+            Vector2 direction = fingertip.normalized;
+            float approachDistance = approachOffset.magnitude * authoredScale.x;
+            PlayLoop(
+                localTarget - fingertip, -direction * approachDistance, direction * pressDistance, pressSeconds);
+            handRoot.localScale = new Vector3(authoredScale.x * side, authoredScale.y, authoredScale.z);
+        }
+
+        public void StopPointing()
+        {
+            SetVisible(false);
+        }
+
+        private Vector2 FindLocalCenter(RectTransform target, RectTransform parent)
+        {
             Canvas handCanvas = handRoot.GetComponentInParent<Canvas>();
             Camera handCam = null;
             if (handCanvas != null && handCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
@@ -203,22 +266,7 @@ namespace GravityPuzzle.Presentation.Views
                 }
             }
 
-            Vector2 anchor = parent != null ? parent.pivot : new Vector2(0.5f, 0.5f);
-            handRoot.anchorMin = anchor;
-            handRoot.anchorMax = anchor;
-            handRoot.pivot = new Vector2(0.5f, 0.5f);
-
-            // New hand sprite points up-left (~(-54, +48) fingertip from sprite center).
-            // Rotating +102 deg tilts the finger ~30 deg toward -X (pointing down-left) above the button.
-            handRoot.localRotation = Quaternion.Euler(0f, 0f, 102f);
-            if (rippleRoot != null)
-                rippleRoot.anchoredPosition = new Vector2(-54f, 48f);
-
-            // Offset aligns the rotated fingertip (~(-36, -63) in parent space) over the button center.
-            Vector2 buttonHandCenter = localTarget + new Vector2(36f, 63f);
-            Vector2 buttonTapDirection = new Vector2(-36f, -63f).normalized;
-            float approachDistance = Mathf.Max(20f, approachOffset.magnitude * 0.65f);
-            PlayLoop(buttonHandCenter, -buttonTapDirection * approachDistance, buttonTapDirection * pressDistance);
+            return localTarget;
         }
 
         private void ShowAtScreenPosition(Vector2 screenPosition)
@@ -261,7 +309,7 @@ namespace GravityPuzzle.Presentation.Views
             PlayLoop(boardHandCenter, -boardTapDirection * approachDistance, boardTapDirection * pressDistance);
         }
 
-        private void PlayLoop(Vector2 targetPosition, Vector2 offset, Vector2 pressDelta)
+        private void PlayLoop(Vector2 targetPosition, Vector2 offset, Vector2 pressDelta, float pressSeconds = 0f)
         {
             StopLoop();
             if (handRoot == null)
@@ -282,6 +330,7 @@ namespace GravityPuzzle.Presentation.Views
             loop.Append(handRoot.DOAnchorPos(targetPosition, approachDuration).SetEase(approachEase));
             loop.Append(handRoot.DOAnchorPos(pressedPos, pressDuration).SetEase(pressEase));
             loop.AppendCallback(PlayTapEffects);
+            loop.AppendInterval(pressSeconds);
             loop.Append(handRoot.DOAnchorPos(targetPosition, releaseDuration).SetEase(releaseEase));
             loop.AppendInterval(loopWaitDuration);
             loop.AppendCallback(() => handRoot.anchoredPosition = approachPos);
