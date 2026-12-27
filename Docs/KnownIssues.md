@@ -63,3 +63,13 @@ debris runs with the settings authored in the scene (measured in the Editor: mat
 `Sprites-Default`, 1000 particles, local space) instead of `DebrisMaterial`,
 `DebrisLifetime`, `DebrisGravityModifier` and the rest. Fixing the order changes how the
 debris looks, so it needs a visual check.
+
+## Level73 can reach a dead end
+
+Status: accepted by the level owner on 2026-12-27.
+
+About 26% of the simulated plays (without the plays that jam on purpose) end in a
+board that cannot be won, above the 2% limit in `LevelDesignSkill.md`. The joined
+two-cell pieces on both sides wedge in the narrow middle. Trimming one cell from four of
+them removes the dead end but shortens the solution from 20 to 11 moves (`03da9897`),
+so the original board was restored.

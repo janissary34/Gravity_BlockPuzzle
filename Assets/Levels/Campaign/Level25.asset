@@ -567,6 +567,38 @@ MonoBehaviour:
       type: 0
     - localCell: {x: 9, y: 15}
       type: 0
+    - localCell: {x: 6, y: 8}
+      type: 0
+    - localCell: {x: 7, y: 8}
+      type: 0
+    - localCell: {x: 8, y: 8}
+      type: 0
+    - localCell: {x: 9, y: 8}
+      type: 0
+    - localCell: {x: 6, y: 9}
+      type: 0
+    - localCell: {x: 7, y: 9}
+      type: 0
+    - localCell: {x: 8, y: 9}
+      type: 0
+    - localCell: {x: 9, y: 9}
+      type: 0
+    - localCell: {x: 6, y: 10}
+      type: 0
+    - localCell: {x: 7, y: 10}
+      type: 0
+    - localCell: {x: 8, y: 10}
+      type: 0
+    - localCell: {x: 9, y: 10}
+      type: 0
+    - localCell: {x: 6, y: 11}
+      type: 0
+    - localCell: {x: 7, y: 11}
+      type: 0
+    - localCell: {x: 8, y: 11}
+      type: 0
+    - localCell: {x: 9, y: 11}
+      type: 0
     - localCell: {x: 2, y: 8}
       type: 0
     - localCell: {x: 3, y: 8}

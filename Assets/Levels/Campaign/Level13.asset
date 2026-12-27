@@ -178,6 +178,38 @@ MonoBehaviour:
     lockKeyPieceId: 
     ropeScissorPieceIds: []
     cells:
+    - localCell: {x: 14, y: 4}
+      type: 0
+    - localCell: {x: 15, y: 4}
+      type: 0
+    - localCell: {x: 16, y: 4}
+      type: 0
+    - localCell: {x: 17, y: 4}
+      type: 0
+    - localCell: {x: 14, y: 5}
+      type: 0
+    - localCell: {x: 15, y: 5}
+      type: 0
+    - localCell: {x: 16, y: 5}
+      type: 0
+    - localCell: {x: 17, y: 5}
+      type: 0
+    - localCell: {x: 14, y: 6}
+      type: 0
+    - localCell: {x: 15, y: 6}
+      type: 0
+    - localCell: {x: 16, y: 6}
+      type: 0
+    - localCell: {x: 17, y: 6}
+      type: 0
+    - localCell: {x: 14, y: 7}
+      type: 0
+    - localCell: {x: 15, y: 7}
+      type: 0
+    - localCell: {x: 16, y: 7}
+      type: 0
+    - localCell: {x: 17, y: 7}
+      type: 0
     - localCell: {x: 14, y: 8}
       type: 0
     - localCell: {x: 15, y: 8}
