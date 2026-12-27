@@ -10,6 +10,8 @@ namespace GravityPuzzle.Infrastructure.Services
         /// <summary>Filled steps the next win builds on.</summary>
         int WinStreak { get; }
         int PiggyBankCoins { get; }
+        /// <summary>Every block won so far. What is left of them is the build service's business.</summary>
+        int CollectedBlocks { get; }
 
         /// <summary>Gives up the running attempt, so the level no longer counts as a first try.</summary>
         void RecordRetry(int levelNumber);
@@ -49,6 +51,7 @@ namespace GravityPuzzle.Infrastructure.Services
 
         public int WinStreak => state.winStreak;
         public int PiggyBankCoins => state.piggyBankCoins;
+        public int CollectedBlocks => state.collectedBlocks;
 
         public void RecordRetry(int levelNumber)
         {
