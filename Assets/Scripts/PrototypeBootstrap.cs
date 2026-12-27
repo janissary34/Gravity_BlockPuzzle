@@ -3367,8 +3367,10 @@ namespace GravityPuzzle
             DestroyedPieceCount++;
             for (int i = 0; i < pieces.Count; i++)
             {
+                // Only ice depends on the count. A refresh rebuilds the whole
+                // presentation of a piece, so the others are left alone.
                 PuzzlePiece piece = pieces[i];
-                if (piece != null && piece != destroyedPiece)
+                if (piece != null && piece != destroyedPiece && piece.IsFrozen)
                     piece.RefreshFreezeState(DestroyedPieceCount);
             }
         }

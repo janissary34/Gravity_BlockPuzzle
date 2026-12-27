@@ -136,6 +136,10 @@ namespace GravityPuzzle.Tests.PlayMode
                 float duration = Time.time - start;
                 Assert.That(IsActive(piece), Is.False, "The Rocket never removed the piece.");
                 Assert.That((int)BoardType.GetProperty("DestroyedPieceCount", Any).GetValue(board), Is.EqualTo(destroyedBefore + 1));
+
+                // The Rocket is paid for in the frame after the hit.
+                yield return null;
+                yield return null;
                 Assert.That((bool)GameType("RocketBooster").GetProperty("IsExecuting", Any).GetValue(null), Is.False);
                 Assert.That(PlayerPrefs.GetInt(RocketCountKey), Is.EqualTo(0), "The hit must spend one Rocket.");
                 Assert.That(mostShards, Is.GreaterThan(5), "The piece vanished without shards.");

@@ -74,6 +74,7 @@ namespace GravityPuzzle
         private static float cooldownUntilUnscaledTime;
         private PrototypeBoard boundBoard;
         private bool launchInProgress;
+        private bool isUseOwed;
         private RocketSmokeVfx smokeVfx;
         private BlockShardVfx shardVfx;
         private readonly RocketFlightPath tourPath = new RocketFlightPath();
@@ -183,6 +184,12 @@ namespace GravityPuzzle
 
             if (boundBoard != null)
                 boundBoard.GameStateChanged -= HandleGameStateChanged;
+
+            if (isUseOwed)
+            {
+                isUseOwed = false;
+                BoosterInventoryRuntime.Current.TryConsume(BoosterRewardType.Rocket);
+            }
 
             SetSelectionGlowVisible(false);
             CancelRocketSelection();
@@ -668,6 +675,11 @@ namespace GravityPuzzle
             ShatterPiece(piece, hitPosition);
             BreakTargetJoints(piece);
             CompleteRocketImpact(piece, hitPosition);
+
+            // Writing the new count to the device save takes milliseconds, so
+            // it stays out of the frame in which the piece breaks.
+            yield return null;
+            FinishRocketUse();
         }
 
         private void BuildTourPath(Vector2 hitPosition, float rocketHalfHeight)
@@ -736,10 +748,7 @@ namespace GravityPuzzle
         private void CompleteRocketImpact(PuzzlePiece piece, Vector2 hitPosition)
         {
             Color pieceColor = piece != null ? piece.VisualColor : Color.white;
-            BoosterButton targetButton = GetRocketBoosterButton();
-            bool consumed = targetButton != null
-                ? targetButton.TryConsumeUse()
-                : BoosterInventoryRuntime.Current.TryConsume(BoosterRewardType.Rocket);
+            isUseOwed = true;
 
             // 7. Award progress & despawn
             if (LevelProgressManager.Instance != null && piece != null)
@@ -759,7 +768,19 @@ namespace GravityPuzzle
                 piece.ReleaseInstance();
                 HapticFeedbackRuntime.RocketImpact();
             }
+        }
 
+        private void FinishRocketUse()
+        {
+            // Disabling the booster right after the hit has already paid.
+            if (!isUseOwed)
+                return;
+
+            isUseOwed = false;
+            BoosterButton targetButton = GetRocketBoosterButton();
+            bool consumed = targetButton != null
+                ? targetButton.TryConsumeUse()
+                : BoosterInventoryRuntime.Current.TryConsume(BoosterRewardType.Rocket);
             if (consumed)
             {
                 SetSelectionGlowVisible(false);
