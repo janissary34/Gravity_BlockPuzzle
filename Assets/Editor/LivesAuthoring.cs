@@ -22,7 +22,6 @@ namespace GravityPuzzle.Editor
         private const string PanelPath = "Assets/MainPrefabs/Arda_UI/OutOfLives_Panel.prefab";
         private const string ScenePath = "Assets/Scenes/Scene1.unity";
         private const string LivesConfigPath = "Assets/Config/LivesConfig.asset";
-        private const string LifeWarningName = "Retry_title";
         private const string FailPanelPillName = "Lives";
 
         // Above everything on both screens, the win flow's 610 included, and below the loading cover's 999.
@@ -150,11 +149,6 @@ namespace GravityPuzzle.Editor
             Place(pill, Bottom, 0f, 640f, pill.sizeDelta.x, pill.sizeDelta.y);
             pill.gameObject.SetActive(false);
             Assign(timerData, "failPanelLives", pill.GetComponent<LivesPillView>());
-            AssignAll(timerData, "lifeWarningTexts", new[]
-            {
-                Panel(timerData, "retryConfirmationPanel").Find(LifeWarningName).GetComponent<TMP_Text>(),
-                Panel(timerData, "timerExpiryConfirmationPanel").Find(LifeWarningName).GetComponent<TMP_Text>()
-            });
             timerData.ApplyModifiedPropertiesWithoutUndo();
 
             OutOfLivesPopup popup = FindInScene<OutOfLivesPopup>(scene);

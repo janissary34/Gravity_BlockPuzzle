@@ -264,7 +264,8 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   left; the same pill sits in Home's top bar and on the fail panel. `OutOfLivesPopup.prefab` wraps the authored
   `Arda_UI/OutOfLives_Panel.prefab` in a canvas of its own (sorting 700: above the win flow, below the loading
   cover). `Gravity Puzzle/UI Flow/Build Lives` rebuilds the popup and wires Scene1; the Home tool does the same
-  for Home. The confirmation panels only warn about losing a life while one is at stake.
+  for Home. The confirmation panels always show their authored warning, "You will lose 1 life!", also when
+  the attempt costs nothing (before the first move, or begun with unlimited lives).
   `WinStreakBarView` carries the marker of the unlimited lives; its step and minutes are authored from
   `LivesConfig`, so rebuild the win flow and Home after changing them there.
 

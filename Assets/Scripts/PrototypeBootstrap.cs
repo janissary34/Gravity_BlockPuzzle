@@ -4005,7 +4005,7 @@ namespace GravityPuzzle
         }
 
         /// <summary>Whether giving up now costs a life.</summary>
-        public bool IsLifeAtStake => playerLives != null && IsTimerStarted && !isAttemptLost && !isAttemptFree;
+        private bool IsLifeAtStake => playerLives != null && IsTimerStarted && !isAttemptLost && !isAttemptFree;
 
         /// <summary>
         /// The attempt is over without a win. It costs one life, once, unless it began while
