@@ -13,25 +13,26 @@ MonoBehaviour:
   m_Name: UiFlowConfig
   m_EditorClassIdentifier: 
   useNewWinFlow: 1
-  celebrationDuration: 2.5
+  celebrationDuration: 1.8
   logoLetterDelay: 0.18
   logoLetterStagger: 0.045
   logoLetterPopDuration: 0.18
-  logoWordDelay: 0.5
+  logoWordDelay: 0.4
   logoWordPopDuration: 0.3
-  fireworksDelay: 0.95
-  logoExitDelay: 1.95
-  logoExitDuration: 0.32
-  contentDelay: 0.3
+  fireworksDelay: 0.7
+  fireworkStagger: 0.1
+  logoExitDelay: 1.4
+  logoExitDuration: 0.25
+  contentDelay: 0.1
   contentPopDuration: 0.2
   popEase: 27
-  titleDelay: 0.4
-  titleLetterStagger: 0.09
-  titleLetterPopDuration: 0.22
-  buttonsDelay: 1.1
-  streakFillDelay: 0.35
+  titleDelay: 0.12
+  titleLetterStagger: 0.045
+  titleLetterPopDuration: 0.18
+  buttonsDelay: 0.6
+  streakFillDelay: 0.25
   streakFillDuration: 0.25
-  piggyCoinDelay: 0.5
+  piggyCoinDelay: 0.3
   piggyCoinStagger: 0.1
   piggyCoinFallDuration: 0.28
   piggyCoinFallEase: 5
