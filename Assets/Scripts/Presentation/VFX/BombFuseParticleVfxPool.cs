@@ -13,7 +13,6 @@ namespace GravityPuzzle.Presentation.VFX
     {
         void AttachAndPlay(Transform parent, Vector3 localPosition, float localScale, int sortingLayerId, int sortingOrder);
         void SetLocalPosition(Vector3 localPosition);
-        void SetPaused(bool paused);
         void SetPlaybackSpeed(float speedMultiplier);
         void StopAndDetach();
         void Release();
@@ -105,7 +104,6 @@ namespace GravityPuzzle.Presentation.VFX
             private readonly ParticleSystemRenderer[] renderers;
             private readonly int[] baseSortingOrders;
             private bool isPlaying;
-            private bool isPaused;
 
             public FuseInstance(BombFuseParticleVfxPool owner, ParticleSystem rootSystem, Transform poolParent)
             {
@@ -162,7 +160,6 @@ namespace GravityPuzzle.Presentation.VFX
                 rootSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 rootSystem.Play(true);
                 isPlaying = true;
-                isPaused = false;
             }
 
             public void ShowWarmUpParticles()
@@ -179,18 +176,6 @@ namespace GravityPuzzle.Presentation.VFX
                     return;
 
                 rootSystem.transform.localPosition = localPosition;
-            }
-
-            public void SetPaused(bool paused)
-            {
-                if (rootSystem == null || !isPlaying || isPaused == paused)
-                    return;
-
-                isPaused = paused;
-                if (paused)
-                    rootSystem.Pause(true);
-                else
-                    rootSystem.Play(true);
             }
 
             public void SetPlaybackSpeed(float speedMultiplier)
@@ -215,7 +200,6 @@ namespace GravityPuzzle.Presentation.VFX
                     return;
 
                 isPlaying = false;
-                isPaused = false;
                 SetPlaybackSpeed(1f);
                 rootSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 Transform fuseTransform = rootSystem.transform;

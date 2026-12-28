@@ -703,7 +703,6 @@ namespace GravityPuzzle
         // not read the missing ones as cleared.
         private bool areLevelPiecesMissing;
         // The pause owners that stop nothing but the clocks.
-        private readonly HashSet<object> timerFreezeOwners = new HashSet<object>();
         private readonly HashSet<object> idleHintPauseOwners = new HashSet<object>();
         private readonly IdleHintCoordinator idleHintCoordinator = new IdleHintCoordinator();
         private readonly Dictionary<string, IRevealAreaPresentation> revealPresentations =
@@ -855,11 +854,6 @@ namespace GravityPuzzle
             TimeLimit > 0f && IsTimerStarted && !boardCleared && !boardFailed &&
             !logicalWinLocked && !finalShredderOutcomeLocked;
         public bool IsTimerPaused => timerPauseOwners.Count > 0;
-        /// <summary>
-        /// A menu or a tutorial holds the game, so what moves on the board waits as well. A
-        /// Freeze Timer alone stops only the clocks.
-        /// </summary>
-        public bool IsPlayPaused => timerPauseOwners.Count > timerFreezeOwners.Count;
         public bool IsIdleHintPaused => idleHintPauseOwners.Count > 0;
         public bool IsAwaitingBoosterRewardDismissal => awaitingBoosterRewardDismissal;
         public bool HasCleared => boardCleared;
@@ -1227,7 +1221,6 @@ namespace GravityPuzzle
             deferredEntranceTweenConfig = null;
             tutorialResumeAfterEntrance = false;
             timerPauseOwners.Clear();
-            timerFreezeOwners.Clear();
             finalShredderOutcomeLocked = false;
             logicalWinLocked = false;
             WasTimerExpiryFailure = false;
@@ -3519,7 +3512,6 @@ namespace GravityPuzzle
             finalShredderOutcomeLocked = false;
             logicalWinLocked = false;
             timerPauseOwners.Clear();
-            timerFreezeOwners.Clear();
             TimeLimit = Mathf.Max(TimeLimit, seconds);
             TimeRemaining = seconds;
 
@@ -3553,19 +3545,6 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// Like <see cref="TryPauseTimer"/>, but play goes on: <see cref="IsPlayPaused"/> stays
-        /// as it is. Released by <see cref="ResumeTimer"/>.
-        /// </summary>
-        public bool TryFreezeTimer(object owner)
-        {
-            if (!TryPauseTimer(owner))
-                return false;
-
-            timerFreezeOwners.Add(owner);
-            return true;
-        }
-
-        /// <summary>
         /// Releases only the pause belonging to the supplied owner.
         /// </summary>
         public void ResumeTimer(object owner)
@@ -3574,7 +3553,6 @@ namespace GravityPuzzle
                 return;
 
             bool wasPaused = IsTimerPaused;
-            timerFreezeOwners.Remove(owner);
             if (timerPauseOwners.Remove(owner) && wasPaused && !IsTimerPaused)
                 NotifyBombUrgencyPausedChanged(false);
         }
@@ -3592,8 +3570,6 @@ namespace GravityPuzzle
 
             timerPauseOwners.Add(nextOwner);
             timerPauseOwners.Remove(currentOwner);
-            if (timerFreezeOwners.Remove(currentOwner))
-                timerFreezeOwners.Add(nextOwner);
             return true;
         }
 

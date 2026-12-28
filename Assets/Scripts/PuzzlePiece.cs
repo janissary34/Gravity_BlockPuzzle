@@ -5635,7 +5635,6 @@ namespace GravityPuzzle
                 if (paused) bombFuseGlowTween.Pause();
                 else bombFuseGlowTween.Play();
             }
-            bombFuseVfxHandle?.SetPaused(paused);
         }
 
         public void StopBombUrgencyPresentation()

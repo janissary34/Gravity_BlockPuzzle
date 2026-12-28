@@ -641,7 +641,7 @@ namespace GravityPuzzle
             // Reserve an owner-specific pause before starting presentation.
             // The animation can take several seconds, and it must not consume
             // any of the player's remaining level time.
-            if (!activeBoard.TryFreezeTimer(this))
+            if (!activeBoard.TryPauseTimer(this))
             {
                 Debug.LogWarning("[TimerBooster] Cannot play sequence: timer could not be paused.");
                 return;

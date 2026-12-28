@@ -1234,19 +1234,16 @@ public sealed class BombPresentationTests
     private sealed class FakeBombFuseParticleVfxHandle : IBombFuseParticleVfxHandle
     {
         public bool IsPlaying { get; private set; }
-        public bool IsPaused { get; private set; }
         public float PlaybackSpeed { get; private set; } = 1f;
         public Vector3 LocalPosition { get; private set; }
 
         public void AttachAndPlay(Transform parent, Vector3 localPosition, float localScale, int sortingLayerId, int sortingOrder)
         {
             IsPlaying = true;
-            IsPaused = false;
             LocalPosition = localPosition;
         }
 
         public void SetLocalPosition(Vector3 localPosition) => LocalPosition = localPosition;
-        public void SetPaused(bool paused) => IsPaused = paused;
         public void SetPlaybackSpeed(float speedMultiplier) => PlaybackSpeed = speedMultiplier;
         public void StopAndDetach() => IsPlaying = false;
         public void Release() => IsPlaying = false;

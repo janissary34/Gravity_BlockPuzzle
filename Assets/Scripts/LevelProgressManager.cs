@@ -116,7 +116,6 @@ namespace GravityPuzzle
         private TweenCallback cachedTriggerCompletedCallback;
         private bool levelCompletedTriggered;
         private int activeFlyingVoxelCount;
-        private bool isPresentationPaused;
         private bool hasAuthoredLevelTotal;
         private float nextSliderPulseTime;
         private int nextMilestoneIndex;
@@ -574,8 +573,7 @@ namespace GravityPuzzle
 
         private void Update()
         {
-            SyncPresentationPause();
-            if (isPresentationPaused || activeUiFlights.Count == 0)
+            if (activeUiFlights.Count == 0)
                 return;
 
             float deltaTime = Time.deltaTime;
@@ -634,29 +632,6 @@ namespace GravityPuzzle
                 float easedRotation = DOVirtual.EasedValue(0f, 1f, rotationProgress, Ease.OutQuad);
                 flight.Rect.localRotation = Quaternion.Euler(0f, 0f, flight.TargetRotationZ * easedRotation);
                 activeUiFlights[index] = flight;
-            }
-        }
-
-        // Progress flights run on their own delta time, so a menu opened mid-shred
-        // must freeze them explicitly. The Freeze Timer is no menu: it stops the
-        // clock and nothing else.
-        private void SyncPresentationPause()
-        {
-            PrototypeBoard board = PrototypeBoard.Active;
-            bool paused = board != null && board.IsPlayPaused;
-            if (paused == isPresentationPaused)
-                return;
-
-            isPresentationPaused = paused;
-            if (progressVoxelVfx != null)
-                progressVoxelVfx.SetPaused(paused);
-
-            if (sliderFillTween != null && sliderFillTween.IsActive())
-            {
-                if (paused)
-                    sliderFillTween.Pause();
-                else
-                    sliderFillTween.Play();
             }
         }
 
