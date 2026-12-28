@@ -300,7 +300,7 @@ namespace GravityPuzzle.Core.Simulation.Solver
             for (int index = 0; index < members.Length; index++)
             {
                 Array.Copy(otherRows, obstacleRows, fineRows);
-                board.Simulator.State.RevealAreas.AddClosedCells(members[index], obstacleRows);
+                board.Simulator.State.RevealAreas.AddClosedCells(obstacleRows);
                 for (int y = 0; y + groupHeight <= fineRows; y++)
                 {
                     phase.Free[y] = shapes[members[index]].RemoveCollisions(

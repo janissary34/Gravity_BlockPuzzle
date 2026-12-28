@@ -391,7 +391,7 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void ExposedBoxContent_IsDraggableOnlyOnAWall_AndNeverReturns()
+        public void ExposedBoxContent_IsDraggableOnlyOnAWall_AndMayGoBackIn()
         {
             GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(3, 5);
             level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
@@ -408,12 +408,31 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(run.TryDrag("on-wall", 0, 4), Is.False, "Covered rows stay closed to the content too.");
             Assert.That(run.TryDrag("on-wall", 4, 0), Is.True);
             run.Settle();
-            Assert.That(run.TryDrag("on-wall", -4, 0), Is.False, "Content that left may not go back in.");
+            Assert.That(run.TryDrag("on-wall", -4, 0), Is.True, "The opened row is board space again.");
+        }
+
+        [Test]
+        public void OpenedBoxRows_TakeOtherPieces_ExceptWhereHiddenContentStands()
+        {
+            GravityLevelDefinition level = HeadlessTestLevels.CreateLevel(4, 5);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("trigger", 0, 0));
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("beside", 12, 4));
+            for (int column = 1; column < 4; column++)
+                HeadlessTestLevels.AddWall(level, column, 0);
+            HeadlessTestLevels.AddBox(level, 2, 1, 1, 2, 2, HeadlessTestLevels.CreateBlock("tall", 4, 4, 1, 2));
+            HeadlessRun run = new HeadlessRun(level);
+            run.Settle();
+
+            Assert.That(run.TryDrag("beside", -4, 0), Is.True, "The opened, empty cell takes a piece.");
+            run.Settle();
+            Assert.That(run.TryDrag("beside", -4, 0), Is.False, "The hidden piece keeps its place.");
+            Assert.That(run.TryDrag("beside", 0, 4), Is.False, "The shut row stays closed.");
+            Assert.That(run.TryDrag("beside", 4, 0), Is.True, "The piece comes back out.");
         }
 
         /// <summary>
-        /// The hidden tall piece has a foot below the loose piece. The loose
-        /// piece is exposed first and drops onto the place of that foot.
+        /// A piece authored on top of the hidden tall piece's foot keeps the
+        /// finished Box shut until it is moved away.
         /// </summary>
         [Test]
         public void FinishedBoxWhoseContentHasNoRoom_OpensAsSoonAsTheRoomIsFree()
@@ -428,17 +447,18 @@ namespace GravityPuzzle.Tests.Editor
             for (int y = 0; y < HeadlessTestLevels.Subdivisions; y++)
             for (int x = 0; x < HeadlessTestLevels.Subdivisions; x++)
                 tall.cells.Add(new PieceCellDefinition(new UnityEngine.Vector2Int(HeadlessTestLevels.Subdivisions + x, y), PieceCellType.Block));
-            HeadlessTestLevels.AddBox(level, 3, 1, 1, 2, 3, HeadlessTestLevels.CreateBlock("loose", 8, 8), tall);
+            level.pieces.Add(HeadlessTestLevels.CreateBlock("on-foot", 8, 4));
+            HeadlessTestLevels.AddBox(level, 3, 1, 1, 2, 3, tall);
             HeadlessRun run = new HeadlessRun(level);
 
             run.Settle();
 
             Assert.That(run.ExitOrder(), Is.EqualTo(new[] { "first", "second", "third" }));
-            Assert.That(run.Find("loose").Anchor, Is.EqualTo(new GridCoordinate(8, 4)), "It stands where the foot belongs.");
+            Assert.That(run.Find("on-foot").Anchor, Is.EqualTo(new GridCoordinate(8, 4)), "It stands where the foot belongs.");
             Assert.That(run.Find("tall"), Is.Null);
             Assert.That(run.Simulator.EvaluateOutcome().IsLogicallyWon, Is.False);
 
-            Assert.That(run.TryDrag("loose", 4, 0), Is.True);
+            Assert.That(run.TryDrag("on-foot", 4, 0), Is.True);
             run.Settle();
             Assert.That(run.Find("tall"), Is.Not.Null, "The Box tries again once its place is free.");
             Assert.That(run.Find("tall").Anchor, Is.EqualTo(new GridCoordinate(4, 4)), "It appears at its authored place.");

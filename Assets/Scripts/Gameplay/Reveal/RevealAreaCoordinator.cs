@@ -94,6 +94,10 @@ namespace GravityPuzzle.Gameplay.Reveal
             // Each direct Hammer hit on the Box counts as one requirement step.
             public int HammerHitCount;
             public readonly List<BoxContentRuntime> Contents = new List<BoxContentRuntime>();
+            // Cells the authored content stands on, so nothing moves into a
+            // hidden piece that has no grid occupancy yet.
+            public readonly Dictionary<GridCoordinate, BoxContentRuntime> ContentByCell =
+                new Dictionary<GridCoordinate, BoxContentRuntime>();
             public float Exposure;
             // Fully opened, but a piece this Box released earlier stands where
             // hidden content belongs. Retried whenever the board changes.
@@ -399,9 +403,10 @@ namespace GravityPuzzle.Gameplay.Reveal
 
         /// <summary>
         /// Applies closed-box and currently-opening-elevator re-entry rules
-        /// before the board commits a candidate grid movement. Once an elevator
-        /// finishes opening (Unlocked) and despawns, its footprint becomes
-        /// normal traversable board space.
+        /// before the board commits a candidate grid movement. A closed box is
+        /// normal board space where its shutter has opened and no hidden piece
+        /// stands. Once an elevator finishes opening (Unlocked) and despawns,
+        /// its footprint becomes normal traversable board space.
         /// </summary>
         public bool CanMovePiece(PieceModel model, GridCoordinate targetAnchor)
         {
@@ -411,34 +416,12 @@ namespace GravityPuzzle.Gameplay.Reveal
             if (boxes.Count == 0 && elevators.Count == 0)
                 return true;
 
-            bool isBoxContent = TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent);
             for (int index = 0; index < boxes.Count; index++)
             {
                 BoxRuntime box = boxes[index];
-                if (box.State == RevealAreaState.Unlocked)
-                    continue;
-
-                RevealAreaBounds boxBounds = box.Definition.bounds;
-                if (isBoxContent && ReferenceEquals(box, ownerBox))
-                {
-                    if (ownerContent.HasLeftBox)
-                    {
-                        if (IntersectsArea(model, targetAnchor, boxBounds))
-                            return false;
-                        continue;
-                    }
-
-                    if (!CanContentTraversePartialBox(model, targetAnchor, box))
-                        return false;
-                    continue;
-                }
-
-                // Legacy-authored levels can already contain a normal piece in
-                // a Box footprint. Treat that piece as covered until the Box
-                // opens as well; otherwise it could move out before its shred
-                // requirement is met.
-                if (IntersectsArea(model, model.Anchor, boxBounds) ||
-                    IntersectsArea(model, targetAnchor, boxBounds))
+                // A piece already under the shutter is held there as well.
+                if (box.State != RevealAreaState.Unlocked &&
+                    (!FitsOpenBoxCells(model, targetAnchor, box) || IsUnderShutter(model, model.Anchor, box)))
                     return false;
             }
 
@@ -467,30 +450,15 @@ namespace GravityPuzzle.Gameplay.Reveal
             if (model == null)
                 return false;
 
-            if (TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent))
+            if (TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent) &&
+                ownerBox.State != RevealAreaState.Unlocked && !ownerContent.HasLeftBox)
             {
-                if (ownerBox.State == RevealAreaState.Unlocked || ownerContent.HasLeftBox)
-                    return true;
-
-                if (ownerContent.IsActivated &&
-                    IsModelFullyWithinExposedBoxRows(model, model.Anchor, ownerBox) &&
-                    IsRestingOnObstacle(model))
-                {
-                    return true;
-                }
-
-                return false;
+                return ownerContent.IsActivated &&
+                       FitsOpenBoxCells(model, model.Anchor, ownerBox) &&
+                       IsRestingOnObstacle(model);
             }
 
-            for (int index = 0; index < boxes.Count; index++)
-            {
-                BoxRuntime box = boxes[index];
-                if (box.State != RevealAreaState.Unlocked &&
-                    IntersectsArea(model, model.Anchor, box.Definition.bounds))
-                    return false;
-            }
-
-            return true;
+            return !IsCoveredByShutter(model);
         }
 
         /// <summary>
@@ -575,7 +543,7 @@ namespace GravityPuzzle.Gameplay.Reveal
 
             return box.State == RevealAreaState.Unlocked || content.HasLeftBox ||
                    (content.IsActivated &&
-                    IsModelFullyWithinExposedBoxRows(model, model.Anchor, box));
+                    FitsOpenBoxCells(model, model.Anchor, box));
         }
 
         /// <summary>Inside Tunnel roots cannot receive targeted boosters.</summary>
@@ -591,30 +559,31 @@ namespace GravityPuzzle.Gameplay.Reveal
         }
 
         /// <summary>
-        /// Returns true if the model is currently inside a closed or partially exposed Box.
-        /// Once the piece leaves the Box bounds or the Box unlocks completely, it is no longer inside.
+        /// Returns true if a closed Box still holds the model: its own content that
+        /// has not left, or any piece the shutter covers. A piece moved into the
+        /// opened part of a Box is a normal board piece.
         /// </summary>
         public bool IsPieceInBox(PieceModel model)
         {
             if (model == null || boxes.Count == 0)
                 return false;
 
-            if (TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent))
+            if (TryGetActivatedBoxContent(model.Id, out BoxRuntime ownerBox, out BoxContentRuntime ownerContent) &&
+                ownerBox.State != RevealAreaState.Unlocked && !ownerContent.HasLeftBox)
             {
-                if (ownerBox.State != RevealAreaState.Unlocked && !ownerContent.HasLeftBox)
-                    return true;
-
-                return false;
+                return true;
             }
 
+            return IsCoveredByShutter(model);
+        }
+
+        private bool IsCoveredByShutter(PieceModel model)
+        {
             for (int index = 0; index < boxes.Count; index++)
             {
                 BoxRuntime box = boxes[index];
-                if (box.State != RevealAreaState.Unlocked &&
-                    IntersectsArea(model, model.Anchor, box.Definition.bounds))
-                {
+                if (box.State != RevealAreaState.Unlocked && IsUnderShutter(model, model.Anchor, box))
                     return true;
-                }
             }
 
             return false;
@@ -815,6 +784,7 @@ namespace GravityPuzzle.Gameplay.Reveal
                     JointGroup = index,
                     Definition = box.Definition.hiddenPieces[index]
                 });
+                ReserveContentCells(box, box.Contents[box.Contents.Count - 1]);
             }
 
             AssignContentJointGroups(box);
@@ -849,6 +819,24 @@ namespace GravityPuzzle.Gameplay.Reveal
                     if (box.Contents[contentIndex].JointGroup == replace)
                         box.Contents[contentIndex].JointGroup = keep;
                 }
+            }
+        }
+
+        private static void ReserveContentCells(BoxRuntime box, BoxContentRuntime content)
+        {
+            PieceDefinition definition = content.Definition;
+            if (definition == null || definition.cells == null)
+                return;
+
+            for (int index = 0; index < definition.cells.Count; index++)
+            {
+                PieceCellDefinition cell = definition.cells[index];
+                if (cell.type != PieceCellType.Block)
+                    continue;
+
+                Vector2Int absolute = definition.origin +
+                    QuarterTurnUtility.Rotate(cell.localCell, definition.quarterTurns);
+                box.ContentByCell[new GridCoordinate(absolute.x, absolute.y)] = content;
             }
         }
 
@@ -1001,7 +989,7 @@ namespace GravityPuzzle.Gameplay.Reveal
                     }
                     else if (content.IsPresentationReleased ||
                              model.State == PieceState.Dragging ||
-                             (IsModelFullyWithinExposedBoxRows(model, model.Anchor, box) && IsRestingOnObstacle(model)))
+                             (FitsOpenBoxCells(model, model.Anchor, box) && IsRestingOnObstacle(model)))
                     {
                         ReleaseContentPresentation(box, content, piece);
                     }
@@ -1116,31 +1104,40 @@ namespace GravityPuzzle.Gameplay.Reveal
             return hasBlock;
         }
 
-        private bool CanContentTraversePartialBox(
-            PieceModel model,
-            GridCoordinate targetAnchor,
-            BoxRuntime box)
+        /// <summary>
+        /// True when every cell the piece would have inside the Box is exposed and
+        /// it enters no hidden content. A piece authored on top of hidden content
+        /// may still move off it, so the Box can open.
+        /// </summary>
+        private bool FitsOpenBoxCells(PieceModel model, GridCoordinate anchor, BoxRuntime box)
         {
-            return IsModelFullyWithinExposedBoxRows(model, targetAnchor, box);
+            if (IsUnderShutter(model, anchor, box))
+                return false;
+
+            for (int index = 0; index < model.LocalCells.Count; index++)
+            {
+                GridCoordinate cell = anchor.Offset(model.LocalCells[index]);
+                if (box.ContentByCell.TryGetValue(cell, out BoxContentRuntime hidden) &&
+                    !hidden.IsActivated && !model.Occupies(cell))
+                    return false;
+            }
+
+            return true;
         }
 
-        private bool IsModelFullyWithinExposedBoxRows(
-            PieceModel model,
-            GridCoordinate anchor,
-            BoxRuntime box)
+        private bool IsUnderShutter(PieceModel model, GridCoordinate anchor, BoxRuntime box)
         {
             RevealAreaBounds bounds = box.Definition.bounds;
             int exposedYExclusive = ResolveExposedYExclusive(box, alignmentSubdivisions);
             for (int index = 0; index < model.LocalCells.Count; index++)
             {
                 GridCoordinate cell = anchor.Offset(model.LocalCells[index]);
-                bool insideBox = cell.X >= bounds.XMin && cell.X < bounds.XMaxExclusive &&
-                                 cell.Y >= bounds.YMin && cell.Y < bounds.YMaxExclusive;
-                if (insideBox && cell.Y >= exposedYExclusive)
-                    return false;
+                if (cell.X >= bounds.XMin && cell.X < bounds.XMaxExclusive &&
+                    cell.Y >= exposedYExclusive && cell.Y < bounds.YMaxExclusive)
+                    return true;
             }
 
-            return true;
+            return false;
         }
 
         private static int ResolveExposedYExclusive(BoxRuntime box, int subdivisions)

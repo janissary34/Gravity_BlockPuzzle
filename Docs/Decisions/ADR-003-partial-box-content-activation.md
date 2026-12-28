@@ -23,9 +23,9 @@ The normal Tunnel preview remains the recessed representation of an activated it
 While a Tunnel is not fully unlocked:
 
 * no content inside the Tunnel can begin a drag;
-* an activated content piece participates in gravity only when its complete footprint is exposed; its legal path may leave the Tunnel but cannot enter a shutter-covered cell or re-enter after leaving;
+* an activated content piece participates in gravity only when its complete footprint is exposed; its legal path may leave the Tunnel but cannot enter a shutter-covered cell;
 * an activated content blocked below remains recessed, hidden, and non-draggable inside the Tunnel;
-* unrelated pieces cannot enter any portion of the Tunnel; it remains a virtual solid obstacle;
+* the opened rows are normal board space for every piece (dragged or falling), except the cells where not-yet-activated content stands; shutter-covered rows stay solid, and a piece already under the shutter (legacy authoring) is held until it is exposed, and may move off hidden content it was authored on;
 * Hammer and Rocket targeting reject every content record belonging to the still-partial Tunnel.
 * the Tunnel itself remains a Hammer/Rocket target: Hammer lowers its counter by one; Rocket completes final unlock at take-off and carries the Box view away with its counter unchanged.
 
@@ -39,10 +39,10 @@ Gravity wakes whenever the shutter exposes another row, not only when content ac
 
 | Event | Content record | Gameplay root | Preview / rendering | Movement and gravity |
 | --- | --- | --- | --- | --- |
-| Tunnel locked | Inactive | Absent | Recessed preview, shutter-covered | No interaction; Tunnel is a virtual obstacle |
+| Tunnel locked | Inactive | Absent | Recessed preview, shutter-covered | No interaction; Shut rows and hidden content cells are a virtual obstacle |
 | Shutter fully exposes a definition | Activated inside Tunnel | Rented, placed, registered, `Placed` | Preview remains recessed; real renderers hidden | Normal grid gravity may plan only a legal downward exit; input remains disabled |
 | Gravity blocked below | Activated inside Tunnel | Same root, `Placed` | Real root hidden; matching preview remains | Non-draggable and held by the grid support |
-| Gravity commits an exit | Activated outside Tunnel | Same root | Normal root presentation permanently restored | Normal gravity and input apply; no re-entry before full unlock |
+| Gravity commits an exit | Activated outside Tunnel | Same root | Normal root presentation permanently restored | Normal gravity and input apply; it may re-enter opened rows |
 | Shutter advances | Unchanged | Same root | Other previews update normally | No lifecycle reset or duplicate activation |
 | Final rupture | Remaining inactive records activate | Existing roots preserved | Final callback clears Tunnel presentation leases | All Tunnel restrictions release after final activation |
 | Final rupture without room | Remaining records stay inactive | Existing roots preserved | Tunnel stays closed at zero | Restrictions stay until a later board change frees every needed cell |
@@ -51,4 +51,4 @@ Gravity wakes whenever the shutter exposes another row, not only when content ac
 
 The shutter exposure callback is intentional and documented: it communicates a monotonic visual aperture value, while the coordinator owns all activation and gravity-rule mutations. No gameplay rule reads renderer bounds, colliders, or transforms as authority.
 
-Tunnel virtual-obstacle checks must distinguish an activated content model from unrelated models. Gravity planning continues to use the same per-candidate movement predicate, preserving the closed-Tunnel deadlock and tunnelling protections. Elevator virtual occupancy must count only not-yet-activated Tunnel definitions; activated roots are already visible in the board snapshot and must not be mirrored as stale authored occupants.
+Tunnel virtual-obstacle checks apply the same cell rule to every model (opened row and no hidden content). Gravity planning continues to use the same per-candidate movement predicate, preserving the closed-Tunnel deadlock and tunnelling protections. Elevator virtual occupancy must count only not-yet-activated Tunnel definitions; activated roots are already visible in the board snapshot and must not be mirrored as stale authored occupants.

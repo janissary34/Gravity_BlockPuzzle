@@ -39,6 +39,18 @@ namespace GravityPuzzle.Gameplay.Pieces
             return Anchor.Offset(localCells[localCellIndex]);
         }
 
+        /// <summary>True when one of the committed cells is <paramref name="cell"/>.</summary>
+        public bool Occupies(GridCoordinate cell)
+        {
+            for (int index = 0; index < localCells.Count; index++)
+            {
+                if (Anchor.Offset(localCells[index]).Equals(cell))
+                    return true;
+            }
+
+            return false;
+        }
+
         public int GetLowestWorldCellY()
         {
             if (localCells == null || localCells.Count == 0)

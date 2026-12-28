@@ -29,6 +29,8 @@ namespace GravityPuzzle.Core.Simulation
         // Box index of each piece slot, or -1 for pieces no Box ever held.
         private readonly int[] boxBySlot;
         private readonly bool[] hasLeftBox;
+        // Per Box, the content slot standing on each of its cells, or -1.
+        private readonly int[][] hiddenSlotByCell;
         private readonly List<int> batchSlots = new List<int>();
 
         private struct BoxState
@@ -44,11 +46,13 @@ namespace GravityPuzzle.Core.Simulation
             boxes = new BoxState[board.Level.Boxes.Count];
             hasLeftBox = new bool[board.Level.Pieces.Count];
             boxBySlot = new int[board.Level.Pieces.Count];
+            hiddenSlotByCell = new int[boxes.Length][];
             for (int slot = 0; slot < boxBySlot.Length; slot++)
                 boxBySlot[slot] = -1;
             for (int boxIndex = 0; boxIndex < boxes.Length; boxIndex++)
             {
                 IReadOnlyList<int> slots = board.Level.Boxes[boxIndex].ContentSlots;
+                hiddenSlotByCell[boxIndex] = MapContentCells(board.Level.Boxes[boxIndex]);
                 for (int index = 0; index < slots.Count; index++)
                     boxBySlot[slots[index]] = boxIndex;
             }
@@ -142,11 +146,11 @@ namespace GravityPuzzle.Core.Simulation
         }
 
         /// <summary>
-        /// Adds the fine cells, one bit per column, that closed Boxes keep this
-        /// piece out of. The same rule as <see cref="CanMovePiece"/>, for
-        /// callers that test many targets at once.
+        /// Adds the fine cells, one bit per column, that closed Boxes keep a
+        /// piece out of: the shut rows and the hidden content. The same rule as
+        /// <see cref="CanMovePiece"/>, for callers that test many targets at once.
         /// </summary>
-        internal void AddClosedCells(int slot, ulong[] rows)
+        internal void AddClosedCells(ulong[] rows)
         {
             for (int index = 0; index < boxes.Length; index++)
             {
@@ -154,8 +158,8 @@ namespace GravityPuzzle.Core.Simulation
                     continue;
 
                 HeadlessRevealAreaData box = board.Level.Boxes[index];
-                int passableRows = boxBySlot[slot] == index && !hasLeftBox[slot] ? GetPassableRows(index) : 0;
-                AddRows(rows, box, box.YMin + passableRows);
+                AddRows(rows, box, box.YMin + GetPassableRows(index));
+                AddHiddenContent(rows, box);
             }
         }
 
@@ -181,6 +185,11 @@ namespace GravityPuzzle.Core.Simulation
         private void AddAreaAndContent(ulong[] rows, HeadlessRevealAreaData area)
         {
             AddRows(rows, area, area.YMin);
+            AddHiddenContent(rows, area);
+        }
+
+        private void AddHiddenContent(ulong[] rows, HeadlessRevealAreaData area)
+        {
             for (int index = 0; index < area.ContentSlots.Count; index++)
             {
                 HeadlessPieceData piece = board.Level.Pieces[area.ContentSlots[index]];
@@ -209,58 +218,40 @@ namespace GravityPuzzle.Core.Simulation
         public bool CanParticipateInGravity(PieceModel piece)
         {
             return !IsInsideOwnClosedBox(piece, out int boxIndex) ||
-                   IsWithinExposedRows(piece, piece.Anchor, boxIndex);
+                   FitsOpenBoxCells(piece, piece.Anchor, boxIndex);
         }
 
         /// <summary>
         /// Content still inside its Box can be picked up only while a wall
         /// holds it up; otherwise it is about to fall on its own. Other pieces
-        /// covered by a closed Box cannot be picked up at all.
+        /// cannot be picked up while a shutter covers them.
         /// </summary>
         public bool CanBeginInteraction(PieceModel piece)
         {
             if (IsInsideOwnClosedBox(piece, out int ownBox))
-                return IsWithinExposedRows(piece, piece.Anchor, ownBox) && IsRestingOnWall(piece);
+                return FitsOpenBoxCells(piece, piece.Anchor, ownBox) && IsRestingOnWall(piece);
 
             for (int index = 0; index < boxes.Length; index++)
             {
-                if (!boxes[index].IsOpen && !IsOwnBox(piece, index) &&
-                    Intersects(piece, piece.Anchor, board.Level.Boxes[index]))
-                {
+                if (!boxes[index].IsOpen && IsUnderShutter(piece, piece.Anchor, index))
                     return false;
-                }
             }
 
             return true;
         }
 
         /// <summary>
-        /// A closed Box is solid for every piece except its own exposed
-        /// content, which may leave but not come back. A closed elevator lets
-        /// pieces in; only while its doors open may no piece enter from outside.
+        /// A closed Box is board space only where its shutter has opened and no
+        /// hidden piece stands. A closed elevator lets pieces in; only while its
+        /// doors open may no piece enter from outside.
         /// </summary>
         public bool CanMovePiece(PieceModel piece, GridCoordinate targetAnchor)
         {
             for (int index = 0; index < boxes.Length; index++)
             {
-                if (boxes[index].IsOpen)
-                    continue;
-
-                HeadlessRevealAreaData box = board.Level.Boxes[index];
-                if (!IsOwnBox(piece, index))
-                {
-                    if (Intersects(piece, piece.Anchor, box) || Intersects(piece, targetAnchor, box))
-                        return false;
-                }
-                else if (hasLeftBox[board.GetSlot(piece.Id)])
-                {
-                    if (Intersects(piece, targetAnchor, box))
-                        return false;
-                }
-                else if (!IsWithinExposedRows(piece, targetAnchor, index))
-                {
+                if (!boxes[index].IsOpen &&
+                    (!FitsOpenBoxCells(piece, targetAnchor, index) || IsUnderShutter(piece, piece.Anchor, index)))
                     return false;
-                }
             }
 
             for (int index = 0; index < elevatorStates.Length; index++)
@@ -475,11 +466,6 @@ namespace GravityPuzzle.Core.Simulation
             return topRow;
         }
 
-        private bool IsOwnBox(PieceModel piece, int boxIndex)
-        {
-            return boxBySlot[board.GetSlot(piece.Id)] == boxIndex;
-        }
-
         private bool IsInsideOwnClosedBox(PieceModel piece, out int boxIndex)
         {
             int slot = board.GetSlot(piece.Id);
@@ -487,7 +473,27 @@ namespace GravityPuzzle.Core.Simulation
             return boxIndex >= 0 && !boxes[boxIndex].IsOpen && !hasLeftBox[slot];
         }
 
-        private bool IsWithinExposedRows(PieceModel piece, GridCoordinate anchor, int boxIndex)
+        private bool FitsOpenBoxCells(PieceModel piece, GridCoordinate anchor, int boxIndex)
+        {
+            if (IsUnderShutter(piece, anchor, boxIndex))
+                return false;
+
+            HeadlessRevealAreaData box = board.Level.Boxes[boxIndex];
+            for (int index = 0; index < piece.LocalCells.Count; index++)
+            {
+                GridCoordinate cell = anchor.Offset(piece.LocalCells[index]);
+                if (!box.Contains(cell))
+                    continue;
+
+                int hiddenSlot = hiddenSlotByCell[boxIndex][(cell.Y - box.YMin) * box.Width + cell.X - box.XMin];
+                if (hiddenSlot >= 0 && !board.IsActivated(hiddenSlot) && !piece.Occupies(cell))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private bool IsUnderShutter(PieceModel piece, GridCoordinate anchor, int boxIndex)
         {
             HeadlessRevealAreaData box = board.Level.Boxes[boxIndex];
             int exposedYExclusive = box.YMin + GetPassableRows(boxIndex);
@@ -495,10 +501,30 @@ namespace GravityPuzzle.Core.Simulation
             {
                 GridCoordinate cell = anchor.Offset(piece.LocalCells[index]);
                 if (box.Contains(cell) && cell.Y >= exposedYExclusive)
-                    return false;
+                    return true;
             }
 
-            return true;
+            return false;
+        }
+
+        private int[] MapContentCells(HeadlessRevealAreaData box)
+        {
+            int[] slotByCell = new int[box.Width * box.Height];
+            for (int index = 0; index < slotByCell.Length; index++)
+                slotByCell[index] = -1;
+
+            for (int index = 0; index < box.ContentSlots.Count; index++)
+            {
+                HeadlessPieceData piece = board.Level.Pieces[box.ContentSlots[index]];
+                for (int cellIndex = 0; cellIndex < piece.LocalCells.Count; cellIndex++)
+                {
+                    GridCoordinate cell = piece.Anchor.Offset(piece.LocalCells[cellIndex]);
+                    if (box.Contains(cell))
+                        slotByCell[(cell.Y - box.YMin) * box.Width + cell.X - box.XMin] = box.ContentSlots[index];
+                }
+            }
+
+            return slotByCell;
         }
 
         /// <summary>Exposed fine rows, rounded down to whole blocks while the Box is partly shut.</summary>

@@ -236,7 +236,7 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [Test]
-        public void PartialBoxContent_RequiresFullExposure_FallsWhenReleased_AndCannotReenter()
+        public void PartialBoxContent_RequiresFullExposure_FallsWhenReleased_AndMayReenterOpenedRows()
         {
             GameObject boardGo = new GameObject("BoardGo");
             ScriptableObject level = (ScriptableObject)CreateLevelWithBox(2, 2, 2, 2, 2);
@@ -348,8 +348,12 @@ namespace GravityPuzzle.Tests.PlayMode
                     "A piece that exits the Tunnel must resume normal interaction.");
                 Assert.That((bool)CoordinatorType.GetMethod("CanMovePiece").Invoke(
                     coordinator,
-                    new[] { model, CreateCoordinate(2, 2) }), Is.False,
-                    "A piece that left a partial Box must not re-enter it.");
+                    new[] { model, CreateCoordinate(2, 2) }), Is.True,
+                    "The opened row of a partial Box is board space again.");
+                Assert.That((bool)CoordinatorType.GetMethod("CanMovePiece").Invoke(
+                    coordinator,
+                    new[] { model, CreateCoordinate(2, 3) }), Is.False,
+                    "The shut row stays closed to a piece that left.");
 
                 runtimeBoxType.GetField("State").SetValue(runtimeBox, Enum.Parse(RevealAreaStateType, "Unlocked"));
                 Assert.That((bool)CoordinatorType.GetMethod("CanUseTargetedBooster").Invoke(coordinator, new[] { model }), Is.True);

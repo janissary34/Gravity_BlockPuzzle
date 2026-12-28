@@ -14,9 +14,9 @@ namespace GravityPuzzle.Tests.Editor
 {
     public sealed class CanonicalGridSnapTests
     {
-        private static readonly MethodInfo IsModelFullyWithinExposedBoxRowsMethod =
+        private static readonly MethodInfo FitsOpenBoxCellsMethod =
             typeof(RevealAreaCoordinator).GetMethod(
-                "IsModelFullyWithinExposedBoxRows",
+                "FitsOpenBoxCells",
                 BindingFlags.Instance | BindingFlags.NonPublic);
 
         private sealed class SilentDeferredPresentation : IRevealAreaPresentation
@@ -84,7 +84,7 @@ namespace GravityPuzzle.Tests.Editor
         [Test]
         public void BoxPartialExposure_QuantizesCoarseRowsAndHandlesNonDivisibleShredCounts()
         {
-            Assert.That(IsModelFullyWithinExposedBoxRowsMethod, Is.Not.Null);
+            Assert.That(FitsOpenBoxCellsMethod, Is.Not.Null);
 
             GravityLevelDefinition level = ScriptableObject.CreateInstance<GravityLevelDefinition>();
             level.boardColumns = 5;
@@ -140,7 +140,7 @@ namespace GravityPuzzle.Tests.Editor
                 // 0.25 of 12 rows = 3 raw rows -> quantized down to 0 coarse rows (Y=16 stays closed).
                 exposureField.SetValue(runtimeBox, 0.25f);
                 Assert.That(
-                    (bool)IsModelFullyWithinExposedBoxRowsMethod.Invoke(
+                    (bool)FitsOpenBoxCellsMethod.Invoke(
                         coordinator,
                         new object[] { halfBlockCell, new GridCoordinate(0, 17), runtimeBox }),
                     Is.False);
@@ -148,7 +148,7 @@ namespace GravityPuzzle.Tests.Editor
                 // 1f / 3f of 12 rows has float product ~3.999999f; must expose 4 rows (Y=16..19), not 0 or 2.
                 exposureField.SetValue(runtimeBox, 1f / 3f);
                 Assert.That(
-                    (bool)IsModelFullyWithinExposedBoxRowsMethod.Invoke(
+                    (bool)FitsOpenBoxCellsMethod.Invoke(
                         coordinator,
                         new object[] { pieceAtBottomOfBox, new GridCoordinate(0, 16), runtimeBox }),
                     Is.True);
@@ -156,7 +156,7 @@ namespace GravityPuzzle.Tests.Editor
                 // 0.50 of 12 rows = 6 raw rows -> quantized to 4 coarse rows (Y=20..21 still blocked).
                 exposureField.SetValue(runtimeBox, 0.50f);
                 Assert.That(
-                    (bool)IsModelFullyWithinExposedBoxRowsMethod.Invoke(
+                    (bool)FitsOpenBoxCellsMethod.Invoke(
                         coordinator,
                         new object[] { halfBlockCell, new GridCoordinate(0, 21), runtimeBox }),
                     Is.False);
