@@ -47,6 +47,7 @@ MonoBehaviour:
   progressMilestoneShineDuration: 0.45
   progressMilestoneShineWidth: 0.12
   progressMilestoneShineStrength: 0.85
+  levelCompleteHoldSeconds: 0.4
   timerEntranceDuration: 0.75
   timerEntranceEase: 9
   timerFreezeFillDuration: 1.2
