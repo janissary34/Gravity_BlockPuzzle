@@ -293,6 +293,43 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void LockingArea_KeepsTopPieceThatOverlapsInteriorOnTheBoard()
+        {
+            PieceDefinition cover = CreateSingleCellPiece("Cover", new Vector2Int(1, 4));
+            PieceDefinition outside = CreateSingleCellPiece("Outside", new Vector2Int(9, 4));
+            PieceDefinition interior = CreateSingleCellPiece("Interior", new Vector2Int(1, 4));
+            PieceDefinition interiorNeighbour = CreateSingleCellPiece("InteriorNeighbour", new Vector2Int(2, 4));
+            ElevatorRevealDefinition elevator = new ElevatorRevealDefinition
+            {
+                bounds = new RevealAreaBounds { origin = new Vector2Int(0, 4), size = new Vector2Int(4, 3) }
+            };
+
+            // Unlocking appends the interior after the pieces lying on top.
+            List<PieceDefinition> boardPieces =
+                new List<PieceDefinition> { cover, outside, interior, interiorNeighbour };
+
+            int captured = GravityLevelEditorWindow.CaptureRevealAreaPieces(boardPieces, elevator, out int keptOnTop);
+
+            Assert.That(captured, Is.EqualTo(2));
+            Assert.That(keptOnTop, Is.EqualTo(1));
+            Assert.That(elevator.hiddenPieces, Is.EqualTo(new[] { interior, interiorNeighbour }));
+            Assert.That(boardPieces, Is.EqualTo(new[] { cover, outside }));
+        }
+
+        private static PieceDefinition CreateSingleCellPiece(string name, Vector2Int origin)
+        {
+            return new PieceDefinition
+            {
+                name = name,
+                origin = origin,
+                cells = new List<PieceCellDefinition>
+                {
+                    new PieceCellDefinition(Vector2Int.zero, PieceCellType.Block)
+                }
+            };
+        }
+
+        [Test]
         public void RuntimeValidator_WarnsOnOutOfBoundsRevealHiddenPiece()
         {
             GravityLevelDefinition level = CreateLevelWithElevator("elev-bounds", 0, 1, 4, 3);

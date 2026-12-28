@@ -323,11 +323,11 @@ namespace GravityPuzzle.Editor
             if (GUILayout.Button("Capture Fully Covered Board Pieces"))
             {
                 Undo.RecordObject(level, "Capture box hidden pieces");
-                int capturedPieceCount = CaptureBoxHiddenPieces(box);
+                int capturedPieceCount = CaptureRevealAreaPieces(level.pieces, box, out int keptOnTopCount);
                 MarkDirty();
                 ShowNotification(new GUIContent(
                     capturedPieceCount > 0
-                        ? $"{capturedPieceCount} piece(s) captured as Box contents."
+                        ? DescribeCapture(capturedPieceCount, keptOnTopCount, "Box contents")
                         : "No complete board pieces are inside this Box."));
             }
             if (GUILayout.Button("Delete Box"))
@@ -387,25 +387,78 @@ namespace GravityPuzzle.Editor
             GUILayout.EndVertical();
         }
 
-        private int CaptureBoxHiddenPieces(BoxRevealDefinition box)
+        /// <summary>
+        /// Moves every whole board piece inside the area into its hidden content.
+        /// Hidden pieces are placed on the grid together, so two of them may not
+        /// share a cell. Unlocking appends the interior after the pieces lying on
+        /// top, so walking backwards claims the interior first and leaves an
+        /// overlapping top piece on the board.
+        /// </summary>
+        internal static int CaptureRevealAreaPieces(
+            List<PieceDefinition> boardPieces,
+            RevealAreaDefinition area,
+            out int keptOnTopCount)
         {
-            if (box.hiddenPieces == null)
-                box.hiddenPieces = new List<PieceDefinition>();
+            keptOnTopCount = 0;
+            if (area.hiddenPieces == null)
+                area.hiddenPieces = new List<PieceDefinition>();
+
+            HashSet<Vector2Int> claimedCells = new HashSet<Vector2Int>();
+            for (int index = 0; index < area.hiddenPieces.Count; index++)
+                TryClaimBlockCells(area.hiddenPieces[index], claimedCells);
 
             List<PieceDefinition> capturedPieces = new List<PieceDefinition>();
-            for (int index = level.pieces.Count - 1; index >= 0; index--)
+            for (int index = boardPieces.Count - 1; index >= 0; index--)
             {
-                PieceDefinition piece = level.pieces[index];
-                if (!PieceIsFullyInsideRevealArea(piece, box.bounds))
+                PieceDefinition piece = boardPieces[index];
+                if (!PieceIsFullyInsideRevealArea(piece, area.bounds))
                     continue;
 
+                if (!TryClaimBlockCells(piece, claimedCells))
+                {
+                    keptOnTopCount++;
+                    continue;
+                }
+
                 capturedPieces.Insert(0, piece);
-                level.pieces.RemoveAt(index);
+                boardPieces.RemoveAt(index);
             }
 
-            if (capturedPieces.Count > 0)
-                box.hiddenPieces.AddRange(capturedPieces);
+            area.hiddenPieces.AddRange(capturedPieces);
             return capturedPieces.Count;
+        }
+
+        /// <summary>Adds the piece's block cells, or adds none when any is already claimed.</summary>
+        private static bool TryClaimBlockCells(PieceDefinition piece, HashSet<Vector2Int> claimedCells)
+        {
+            if (piece == null || piece.cells == null)
+                return true;
+
+            List<Vector2Int> blockCells = new List<Vector2Int>(piece.cells.Count);
+            for (int index = 0; index < piece.cells.Count; index++)
+            {
+                if (piece.cells[index].type != PieceCellType.Block)
+                    continue;
+
+                Vector2Int cell = piece.origin + QuarterTurnUtility.Rotate(
+                    piece.cells[index].localCell,
+                    piece.quarterTurns);
+                if (claimedCells.Contains(cell))
+                    return false;
+
+                blockCells.Add(cell);
+            }
+
+            claimedCells.UnionWith(blockCells);
+            return true;
+        }
+
+        private static string DescribeCapture(int capturedCount, int keptOnTopCount, string contentLabel)
+        {
+            string message = $"{capturedCount} piece(s) captured as {contentLabel}.";
+            return keptOnTopCount > 0
+                ? $"{message} {keptOnTopCount} overlapping piece(s) stayed on top."
+                : message;
         }
 
         private void ToggleBoxEditorLock(int boxIndex)
@@ -419,8 +472,9 @@ namespace GravityPuzzle.Editor
 
             bool locking = !box.editorLocked;
             Undo.RecordObject(level, "Toggle box editor lock");
+            int keptOnTopCount = 0;
             int capturedPieceCount = locking
-                ? CaptureBoxHiddenPieces(box)
+                ? CaptureRevealAreaPieces(level.pieces, box, out keptOnTopCount)
                 : RestoreRevealAreaInteriorPieces(box);
             box.editorLocked = locking;
             ClearSelection();
@@ -431,7 +485,7 @@ namespace GravityPuzzle.Editor
             {
                 ShowNotification(new GUIContent(
                     capturedPieceCount > 0
-                        ? $"{capturedPieceCount} piece(s) captured as Box contents."
+                        ? DescribeCapture(capturedPieceCount, keptOnTopCount, "Box contents")
                         : "No complete board pieces are inside this Box."));
             }
             else if (capturedPieceCount > 0)
@@ -452,8 +506,9 @@ namespace GravityPuzzle.Editor
 
             bool locking = !elevator.editorLocked;
             Undo.RecordObject(level, "Toggle elevator editor lock");
+            int keptOnTopCount = 0;
             int capturedPieceCount = locking
-                ? CaptureElevatorInteriorPieces(elevator)
+                ? CaptureRevealAreaPieces(level.pieces, elevator, out keptOnTopCount)
                 : RestoreRevealAreaInteriorPieces(elevator);
             elevator.editorLocked = locking;
             ClearSelection();
@@ -463,34 +518,13 @@ namespace GravityPuzzle.Editor
             if (locking && capturedPieceCount > 0)
             {
                 ShowNotification(new GUIContent(
-                    $"{capturedPieceCount} piece(s) captured as fixed Elevator interior."));
+                    DescribeCapture(capturedPieceCount, keptOnTopCount, "fixed Elevator interior")));
             }
             else if (!locking && capturedPieceCount > 0)
             {
                 ShowNotification(new GUIContent(
                     $"{capturedPieceCount} piece(s) restored to the board for editing."));
             }
-        }
-
-        private int CaptureElevatorInteriorPieces(ElevatorRevealDefinition elevator)
-        {
-            if (elevator.hiddenPieces == null)
-                elevator.hiddenPieces = new List<PieceDefinition>();
-
-            List<PieceDefinition> capturedPieces = new List<PieceDefinition>();
-            for (int index = level.pieces.Count - 1; index >= 0; index--)
-            {
-                PieceDefinition piece = level.pieces[index];
-                if (!PieceIsFullyInsideRevealArea(piece, elevator.bounds))
-                    continue;
-
-                capturedPieces.Insert(0, piece);
-                level.pieces.RemoveAt(index);
-            }
-
-            if (capturedPieces.Count > 0)
-                elevator.hiddenPieces.AddRange(capturedPieces);
-            return capturedPieces.Count;
         }
 
         private int RestoreRevealAreaInteriorPieces(RevealAreaDefinition area)
@@ -1443,6 +1477,7 @@ namespace GravityPuzzle.Editor
                 if (area == null || area.hiddenPieces == null)
                     continue;
 
+                HashSet<Vector2Int> claimedCells = new HashSet<Vector2Int>();
                 for (int pieceIndex = 0; pieceIndex < area.hiddenPieces.Count; pieceIndex++)
                 {
                     PieceDefinition piece = area.hiddenPieces[pieceIndex];
@@ -1453,6 +1488,12 @@ namespace GravityPuzzle.Editor
                     {
                         validationMessages.Add(
                             $"{kindLabel} '{area.name}' has hidden piece '{piece.name}' outside its bounds.");
+                    }
+
+                    if (!TryClaimBlockCells(piece, claimedCells))
+                    {
+                        validationMessages.Add(
+                            $"{kindLabel} '{area.name}' cannot open: hidden piece '{piece.name}' overlaps another hidden piece.");
                     }
                 }
             }
