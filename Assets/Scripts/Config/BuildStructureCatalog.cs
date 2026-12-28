@@ -6,9 +6,8 @@ using UnityEngine;
 namespace GravityPuzzle.Config
 {
     /// <summary>
-    /// The structures the player builds from collected blocks, in their order. To add one,
-    /// draw a small picture where each pixel is a block, import it readable and
-    /// uncompressed, and add it to the end of the list.
+    /// The toys the player builds from collected blocks, in their order. Gravity Puzzle/Art/
+    /// Refresh Build Structures fills it from the pictures Tools/toys draws.
     /// </summary>
     [CreateAssetMenu(fileName = "BuildStructureCatalog", menuName = "Gravity Puzzle/Config/Build Structures")]
     public sealed class BuildStructureCatalog : ScriptableObject
@@ -19,6 +18,9 @@ namespace GravityPuzzle.Config
             public string displayName = string.Empty;
             [Tooltip("One pixel is one block; transparent pixels stay empty.")]
             public Texture2D picture;
+            [Tooltip("The same toy in space: every layer from front to back, side by side.")]
+            public Texture2D solidPicture;
+            public ToyCategory category;
             [Min(0)] public int coinReward = 100;
         }
 
@@ -32,6 +34,17 @@ namespace GravityPuzzle.Config
             Structure structure = structures[index];
             return BuildPlan.FromPixels(
                 structure.displayName, structure.coinReward, structure.picture.width, structure.picture.GetPixels32());
+        }
+
+        public ToyCategory GetCategory(int index) => structures[index].category;
+
+        /// <summary>The finished structure to look at from every side.</summary>
+        public ToyVoxels CreateSolid(int index)
+        {
+            Structure structure = structures[index];
+            return ToyVoxels.FromLayers(
+                structure.displayName, structure.picture.width, structure.solidPicture.width,
+                structure.solidPicture.GetPixels32());
         }
     }
 }

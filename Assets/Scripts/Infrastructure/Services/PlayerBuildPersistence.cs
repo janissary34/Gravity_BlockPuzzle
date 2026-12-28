@@ -22,7 +22,8 @@ namespace GravityPuzzle.Infrastructure.Services
 
     public sealed class PlayerPrefsBuildPersistence : IPlayerBuildPersistence
     {
-        public const string StateKey = "GravityPuzzle.Build.State.v1";
+        /// <summary>Version 1 counted along another list of structures, so its progress is not taken over.</summary>
+        public const string StateKey = "GravityPuzzle.Build.State.v2";
 
         public PlayerBuildState Load() => PlayerPrefsRecord.Load<PlayerBuildState>(StateKey);
         public void Save(PlayerBuildState state) => PlayerPrefsRecord.Save(StateKey, state);

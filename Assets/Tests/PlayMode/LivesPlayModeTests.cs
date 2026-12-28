@@ -36,7 +36,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private static readonly string[] SavedKeys =
         {
             "GravityPuzzle.Campaign.CurrentLevelIndex", EarnedKey, SpentKey,
-            "GravityPuzzle.Meta.State.v1", "GravityPuzzle.Build.State.v1", LivesKey, BoosterRewardKey,
+            "GravityPuzzle.Meta.State.v1", "GravityPuzzle.Build.State.v2", LivesKey, BoosterRewardKey,
             TutorialKey
         };
         private static readonly Type LevelRuntimeType = Type.GetType("GravityLevelRuntime, Assembly-CSharp") ??

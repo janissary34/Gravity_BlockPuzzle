@@ -30,7 +30,7 @@ namespace GravityPuzzle.Tests.PlayMode
 
         private static readonly string[] TextKeys =
         {
-            MetaKey, "GravityPuzzle.Build.State.v1", "GravityPuzzle.Lives.State.v1"
+            MetaKey, "GravityPuzzle.Build.State.v2", "GravityPuzzle.Lives.State.v1"
         };
 
         private readonly Dictionary<string, string> savedTexts = new Dictionary<string, string>();

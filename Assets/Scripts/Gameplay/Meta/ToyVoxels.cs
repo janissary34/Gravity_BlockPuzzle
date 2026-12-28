@@ -3,83 +3,47 @@ using UnityEngine;
 
 namespace GravityPuzzle.Gameplay.Meta
 {
-    /// <summary>How a flat picture becomes a solid toy.</summary>
-    public enum ToyForm
-    {
-        /// <summary>The same picture all the way through, so the back shows it mirrored.</summary>
-        Flat,
-        /// <summary>The picture turned around its upright middle line, for tops, drums and dolls.</summary>
-        Round
-    }
-
     /// <summary>
-    /// A structure as solid blocks in space, made from its one picture. The layer in the
-    /// middle of a round toy is the picture itself. Building still counts the blocks of the picture only.
+    /// A finished toy as solid blocks in space. Only for looking at: building counts the
+    /// blocks of the front view, which is the picture of its <see cref="BuildPlan"/>.
     /// </summary>
     public sealed class ToyVoxels
     {
-        private readonly Color32[] cells;
+        private readonly Color32[] pixels;
 
         public int Width { get; }
         public int Height { get; }
         public int Depth { get; }
 
-        private ToyVoxels(int width, int height, int depth)
+        private ToyVoxels(int width, int height, int depth, Color32[] pixels)
         {
             Width = width;
             Height = height;
             Depth = depth;
-            cells = new Color32[width * height * depth];
+            this.pixels = pixels;
         }
 
-        /// <param name="thickness">Blocks from front to back of a flat toy; a round one is as deep as it is wide.</param>
-        public static ToyVoxels Create(BuildPlan plan, ToyForm form, int thickness)
+        /// <param name="width">Width of one layer.</param>
+        /// <param name="rowLength">Width of the picture that holds every layer from front to back, side by side.</param>
+        /// <param name="pixels">Rows from the bottom up, each from left to right.</param>
+        public static ToyVoxels FromLayers(string name, int width, int rowLength, Color32[] pixels)
         {
-            if (plan == null)
-                throw new ArgumentNullException(nameof(plan));
-            if (form == ToyForm.Flat && thickness < 1)
-                throw new ArgumentOutOfRangeException(nameof(thickness), thickness, $"{plan.Name} needs at least one layer.");
+            if (pixels == null)
+                throw new ArgumentNullException(nameof(pixels));
+            if (width <= 0 || rowLength < width || rowLength % width != 0)
+                throw new ArgumentException($"{name}: rows of {rowLength} do not hold layers of {width}.", nameof(rowLength));
+            if (pixels.Length == 0 || pixels.Length % rowLength != 0)
+                throw new ArgumentException($"{name}: {pixels.Length} pixels do not fill rows of {rowLength}.", nameof(pixels));
 
-            var picture = new ToyVoxels(plan.Width, plan.Height, 1);
-            foreach (BuildBlock block in plan.Blocks)
-                picture.cells[picture.IndexOf(block.X, block.Y, 0)] = block.Color;
-
-            var toy = new ToyVoxels(plan.Width, plan.Height, form == ToyForm.Round ? plan.Width : thickness);
-            for (int z = 0; z < toy.Depth; z++)
-            {
-                for (int x = 0; x < toy.Width; x++)
-                {
-                    int column = form == ToyForm.Round ? ResolveRoundColumn(x, z, toy.Width) : x;
-                    for (int y = 0; y < toy.Height; y++)
-                    {
-                        if (picture.TryGet(column, y, 0, out Color32 color))
-                            toy.cells[toy.IndexOf(x, y, z)] = color;
-                    }
-                }
-            }
-
-            return toy;
+            return new ToyVoxels(width, pixels.Length / rowLength, rowLength / width, pixels);
         }
 
-        /// <summary>False for an empty place and for any place outside the toy.</summary>
+        /// <summary>False for an empty place and for any place outside the toy. The front is z zero.</summary>
         public bool TryGet(int x, int y, int z, out Color32 color)
         {
             bool isInside = x >= 0 && x < Width && y >= 0 && y < Height && z >= 0 && z < Depth;
-            color = isInside ? cells[IndexOf(x, y, z)] : default;
+            color = isInside ? pixels[x + Width * (z + Depth * y)] : default;
             return color.a > 0;
-        }
-
-        /// <summary>The picture's column as far from the middle as this place, on the same side.</summary>
-        private static int ResolveRoundColumn(int x, int z, int width)
-        {
-            float middle = (width - 1) * .5f;
-            float distance = Mathf.Sqrt((x - middle) * (x - middle) + (z - middle) * (z - middle));
-            return Mathf.FloorToInt((x < middle ? middle - distance : middle + distance) + .5f);
-        }
-
-        private int IndexOf(int x, int y, int z)
-        {
-            return x + Width * (y + Height * z);
         }
     }
 }

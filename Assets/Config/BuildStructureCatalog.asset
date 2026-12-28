@@ -13,45 +13,138 @@ MonoBehaviour:
   m_Name: BuildStructureCatalog
   m_EditorClassIdentifier: 
   structures:
-  - displayName: Car
-    picture: {fileID: 2800000, guid: b34c29880b5d34994990b6e3dd023b68, type: 3}
+  - displayName: Spinning Top
+    picture: {fileID: 2800000, guid: a883af5373a344616884cf21ba3bf200, type: 3}
+    solidPicture: {fileID: 2800000, guid: d6bc6e1a226304b58be25306a6ef3316, type: 3}
+    category: 0
     coinReward: 100
-  - displayName: House
-    picture: {fileID: 2800000, guid: d6d807b60de934d6f8bdc2b770233647, type: 3}
+  - displayName: Stacking Rings
+    picture: {fileID: 2800000, guid: 96d96d84338fa4412b914a02bf8c6eda, type: 3}
+    solidPicture: {fileID: 2800000, guid: 219b576f063354fa09312a231919c17b, type: 3}
+    category: 0
+    coinReward: 110
+  - displayName: Wind Up Duck
+    picture: {fileID: 2800000, guid: 6c3995d6879b4492cb6751f836234285, type: 3}
+    solidPicture: {fileID: 2800000, guid: 1bc6a5d3fa2b94cd28bfbf18008492a5, type: 3}
+    category: 0
+    coinReward: 120
+  - displayName: Matryoshka
+    picture: {fileID: 2800000, guid: 2e2459623d46f46b2b212afa5a03ff3d, type: 3}
+    solidPicture: {fileID: 2800000, guid: 43fb399fa40264349a9fa4db6ef11ce4, type: 3}
+    category: 0
+    coinReward: 130
+  - displayName: Abacus
+    picture: {fileID: 2800000, guid: 692a60bde35444f65aa48febbfd0f09c, type: 3}
+    solidPicture: {fileID: 2800000, guid: f28bd1690c33246fd9363737e47902a5, type: 3}
+    category: 0
+    coinReward: 140
+  - displayName: Rocking Horse
+    picture: {fileID: 2800000, guid: 488e0bf96aad94bbf8ea3161d5204765, type: 3}
+    solidPicture: {fileID: 2800000, guid: 17cb101370dae42009213f1e5eb2f26e, type: 3}
+    category: 0
     coinReward: 150
-  - displayName: Castle
-    picture: {fileID: 2800000, guid: 6038e4bae03b7401990219d4c8f76e32, type: 3}
-    coinReward: 200
-  - displayName: Sailboat
-    picture: {fileID: 2800000, guid: 53ab6546038ab47b8812fdf67625c3e9, type: 3}
-    coinReward: 250
-  - displayName: Rocket
-    picture: {fileID: 2800000, guid: de3ae62a22616496d896694500bc0b0e, type: 3}
-    coinReward: 300
-  - displayName: Train
-    picture: {fileID: 2800000, guid: aee3f33cfda3441fd840e972a070836e, type: 3}
-    coinReward: 350
+  - displayName: Jack In The Box
+    picture: {fileID: 2800000, guid: 902563242c6af44b0a047ecf7acc6828, type: 3}
+    solidPicture: {fileID: 2800000, guid: f0094a5fde78b40e0858e103609b7801, type: 3}
+    category: 0
+    coinReward: 160
+  - displayName: Nutcracker
+    picture: {fileID: 2800000, guid: 808b910ca0b674e0b92fd177e6fdb3b9, type: 3}
+    solidPicture: {fileID: 2800000, guid: f1a98cd011b924c13b88ecb7005d1947, type: 3}
+    category: 0
+    coinReward: 170
+  - displayName: Race Car
+    picture: {fileID: 2800000, guid: 9aec9becef2544a6598fbabe8043f445, type: 3}
+    solidPicture: {fileID: 2800000, guid: 4a8096e0bc44346ed845ce469edbf6c2, type: 3}
+    category: 1
+    coinReward: 180
   - displayName: Airplane
-    picture: {fileID: 2800000, guid: 4960e3f9fca46459ea1a3756dad70f9b, type: 3}
-    coinReward: 400
-  - displayName: Windmill
-    picture: {fileID: 2800000, guid: a03cc653dd27540fa88de41fa0303ae9, type: 3}
-    coinReward: 450
-  - displayName: Lighthouse
-    picture: {fileID: 2800000, guid: 1f8fc1da128b849f99879721af8b310c, type: 3}
-    coinReward: 500
-  - displayName: Robot
-    picture: {fileID: 2800000, guid: d3d8b1074b5da462780af05469ed1b50, type: 3}
-    coinReward: 550
-  - displayName: Ferris Wheel
-    picture: {fileID: 2800000, guid: 1bc999de9bdd04b7280a25d47155e1fb, type: 3}
-    coinReward: 600
-  - displayName: Pirate Ship
-    picture: {fileID: 2800000, guid: 8f084d9093bb54a1ba78a36c5a4a6112, type: 3}
-    coinReward: 650
-  - displayName: Cruise Ship
-    picture: {fileID: 2800000, guid: 02fb71ab743624e468f560baa0f94bf8, type: 3}
-    coinReward: 700
-  - displayName: Palace
-    picture: {fileID: 2800000, guid: 41ff1ed4d24b64757910734e19b71182, type: 3}
-    coinReward: 750
+    picture: {fileID: 2800000, guid: 051f9da333bd84183832315773293d05, type: 3}
+    solidPicture: {fileID: 2800000, guid: 2e2a160a7a30c46d09f086f06051f6f3, type: 3}
+    category: 1
+    coinReward: 190
+  - displayName: Helicopter
+    picture: {fileID: 2800000, guid: 46fd6c623b70645bd899f8c6c254a370, type: 3}
+    solidPicture: {fileID: 2800000, guid: afe2139739754418ebeea6d1fa4cb0f6, type: 3}
+    category: 1
+    coinReward: 200
+  - displayName: Excavator
+    picture: {fileID: 2800000, guid: 59a70a29d425c421eaba6daed19feffa, type: 3}
+    solidPicture: {fileID: 2800000, guid: 9b71340998d98485f9311f9ddcca47df, type: 3}
+    category: 1
+    coinReward: 210
+  - displayName: Double Decker Bus
+    picture: {fileID: 2800000, guid: 07d525255f81e48a1a8adceb3b6df306, type: 3}
+    solidPicture: {fileID: 2800000, guid: 8ad931f9c3cf840e8bb24b6e185a2e04, type: 3}
+    category: 1
+    coinReward: 220
+  - displayName: Fire Truck
+    picture: {fileID: 2800000, guid: 7e511f473e07f4c3b9cc46993962c006, type: 3}
+    solidPicture: {fileID: 2800000, guid: 01c7bcc41bcbf48daa54c2c9ed53c02a, type: 3}
+    category: 1
+    coinReward: 230
+  - displayName: Train
+    picture: {fileID: 2800000, guid: 7feb4669cd8a24307820b6e1f9e63776, type: 3}
+    solidPicture: {fileID: 2800000, guid: 0b846930cfbc14e0ebf5621212408cc3, type: 3}
+    category: 1
+    coinReward: 240
+  - displayName: Maracas
+    picture: {fileID: 2800000, guid: 45e4113657c3145f79583f4880b458be, type: 3}
+    solidPicture: {fileID: 2800000, guid: 5853b18c1ac1d4c94bb06ce59517106e, type: 3}
+    category: 2
+    coinReward: 250
+  - displayName: Guitar
+    picture: {fileID: 2800000, guid: 9eb5279edc7614df2a6d8fdf355b0875, type: 3}
+    solidPicture: {fileID: 2800000, guid: 9c73f17036a68433c8db8606f7bbd991, type: 3}
+    category: 2
+    coinReward: 260
+  - displayName: Music Box
+    picture: {fileID: 2800000, guid: d3560478603234f268fb9706ed8a52e4, type: 3}
+    solidPicture: {fileID: 2800000, guid: 4fada23ed620a48db84800cb4eef4f4a, type: 3}
+    category: 2
+    coinReward: 270
+  - displayName: Drum
+    picture: {fileID: 2800000, guid: 6db16eddc01e04a46abbb283d6a9e58f, type: 3}
+    solidPicture: {fileID: 2800000, guid: 3f392b4c8eda542bb9cf7dee1f0812b5, type: 3}
+    category: 2
+    coinReward: 280
+  - displayName: Xylophone
+    picture: {fileID: 2800000, guid: 0f94e3953f9ea462696014abca28d11a, type: 3}
+    solidPicture: {fileID: 2800000, guid: b8e85748f68e24c7292dbf6fe84b1c1d, type: 3}
+    category: 2
+    coinReward: 290
+  - displayName: Piano
+    picture: {fileID: 2800000, guid: 0b9db354d4bf9471db9adc383f667ad2, type: 3}
+    solidPicture: {fileID: 2800000, guid: 906a47a2078c540d898f8075d0dbdb94, type: 3}
+    category: 2
+    coinReward: 300
+  - displayName: Accordion
+    picture: {fileID: 2800000, guid: fab5e0461b240435eb4cbcd3fb9472c4, type: 3}
+    solidPicture: {fileID: 2800000, guid: fe9df80a3a1354bf8b888d8a2c4bac49, type: 3}
+    category: 2
+    coinReward: 310
+  - displayName: Ray Gun
+    picture: {fileID: 2800000, guid: 4a33427414ff34427b5bcd4965ed52e8, type: 3}
+    solidPicture: {fileID: 2800000, guid: be493e9e2d0684b34b05041053da7a3b, type: 3}
+    category: 3
+    coinReward: 320
+  - displayName: UFO
+    picture: {fileID: 2800000, guid: 34fd1cdf077ea42388288ee895346b86, type: 3}
+    solidPicture: {fileID: 2800000, guid: 93e67459fbba146a3b7b96aac044f28f, type: 3}
+    category: 3
+    coinReward: 330
+  - displayName: Wind Up Robot
+    picture: {fileID: 2800000, guid: edcc58d75bfa9497db6ed62799398559, type: 3}
+    solidPicture: {fileID: 2800000, guid: 234496396ce844017ba20b8ad1c0d56d, type: 3}
+    category: 3
+    coinReward: 340
+  - displayName: Astronaut
+    picture: {fileID: 2800000, guid: 86077f46b8faf48518ff3709b1644465, type: 3}
+    solidPicture: {fileID: 2800000, guid: 45152a2781e2b4833aa6364b3125e246, type: 3}
+    category: 3
+    coinReward: 350
+  - displayName: Rocket
+    picture: {fileID: 2800000, guid: 7c58e74e3a8d44aecb81e3d68e87546a, type: 3}
+    solidPicture: {fileID: 2800000, guid: a92dd63238b684a9f8e5e0c56b6b4e07, type: 3}
+    category: 3
+    coinReward: 360

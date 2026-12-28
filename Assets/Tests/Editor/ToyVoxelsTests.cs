@@ -1,6 +1,9 @@
+using System.Collections.Generic;
+using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Meta;
 using GravityPuzzle.Presentation.Views;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace GravityPuzzle.Tests.Editor
@@ -11,37 +14,28 @@ namespace GravityPuzzle.Tests.Editor
         private static readonly Color32 Blue = new Color32(40, 40, 230, 255);
 
         [Test]
-        public void Flat_RepeatsThePictureInEveryLayer()
+        public void Layers_LieSideBySide_FromFrontToBack()
         {
-            ToyVoxels toy = ToyVoxels.Create(Plan(2, Red, default, Blue, Red), ToyForm.Flat, 3);
-
-            Assert.That(toy.Depth, Is.EqualTo(3));
-            for (int z = 0; z < toy.Depth; z++)
+            // Two layers of two by two; the lower row comes first.
+            ToyVoxels toy = ToyVoxels.FromLayers("Test", 2, 4, new[]
             {
-                Assert.That(toy.TryGet(0, 0, z, out Color32 color), Is.True);
-                Assert.That(color, Is.EqualTo(Red));
-                Assert.That(toy.TryGet(1, 0, z, out _), Is.False);
-                Assert.That(toy.TryGet(0, 1, z, out color), Is.True);
-                Assert.That(color, Is.EqualTo(Blue));
-            }
+                Red, default, Blue, default,
+                default, default, default, Red
+            });
+
+            Assert.That(new[] { toy.Width, toy.Height, toy.Depth }, Is.EqualTo(new[] { 2, 2, 2 }));
+            AssertBlock(toy, 0, 0, 0, Red);
+            AssertBlock(toy, 0, 0, 1, Blue);
+            AssertBlock(toy, 1, 1, 1, Red);
+            Assert.That(toy.TryGet(1, 1, 0, out _), Is.False);
+            Assert.That(toy.TryGet(2, 0, 0, out _), Is.False, "Beside a layer is not the next layer.");
+            Assert.That(toy.TryGet(0, -1, 0, out _), Is.False);
         }
 
         [Test]
-        public void Round_ShowsThePictureFromTheFrontAndFromTheSide()
+        public void Layers_ThatDoNotFit_AreRefused()
         {
-            ToyVoxels toy = ToyVoxels.Create(Plan(5, Blue, Red, Red, Red, Blue), ToyForm.Round, 0);
-
-            Assert.That(toy.Depth, Is.EqualTo(5));
-            for (int place = 0; place < 5; place++)
-            {
-                Color32 expected = place == 0 || place == 4 ? Blue : Red;
-                Assert.That(toy.TryGet(place, 0, 2, out Color32 front), Is.True);
-                Assert.That(front, Is.EqualTo(expected));
-                Assert.That(toy.TryGet(2, 0, place, out Color32 side), Is.True);
-                Assert.That(side, Is.EqualTo(expected));
-            }
-
-            Assert.That(toy.TryGet(0, 0, 0, out _), Is.False, "A round toy has no corners.");
+            Assert.That(() => ToyVoxels.FromLayers("Test", 2, 3, new Color32[3]), Throws.ArgumentException);
         }
 
         [Test]
@@ -50,7 +44,7 @@ namespace GravityPuzzle.Tests.Editor
             var mesh = new Mesh();
             try
             {
-                ToyMeshBuilder.Fill(mesh, ToyVoxels.Create(Plan(2, Red, Red), ToyForm.Flat, 1));
+                ToyMeshBuilder.Fill(mesh, ToyVoxels.FromLayers("Test", 2, 2, new[] { Red, Red }));
 
                 // Two joined blocks show ten of their twelve sides.
                 Assert.That(mesh.vertexCount, Is.EqualTo(10 * 4));
@@ -73,9 +67,65 @@ namespace GravityPuzzle.Tests.Editor
             }
         }
 
-        private static BuildPlan Plan(int width, params Color32[] pixels)
+        [Test]
+        public void Catalog_EverySolidToyLooksLikeItsPictureFromTheFront()
         {
-            return BuildPlan.FromPixels("Test", 0, width, pixels);
+            BuildStructureCatalog shipped = LoadShipped();
+            for (int index = 0; index < shipped.Count; index++)
+            {
+                BuildPlan plan = shipped.CreatePlan(index);
+                ToyVoxels toy = shipped.CreateSolid(index);
+                var picture = new Dictionary<Vector2Int, Color32>();
+                foreach (BuildBlock block in plan.Blocks)
+                    picture.Add(new Vector2Int(block.X, block.Y), block.Color);
+
+                Assert.That(toy.Height, Is.EqualTo(plan.Height), plan.Name);
+                for (int y = 0; y < toy.Height; y++)
+                for (int x = 0; x < toy.Width; x++)
+                {
+                    bool isInPicture = picture.TryGetValue(new Vector2Int(x, y), out Color32 expected);
+                    Assert.That(TryGetFront(toy, x, y, out Color32 front), Is.EqualTo(isInPicture), $"{plan.Name} {x}, {y}");
+                    Assert.That(front, Is.EqualTo(expected), $"{plan.Name} {x}, {y}");
+                }
+            }
+        }
+
+        [Test]
+        public void Catalog_FillsOneShelfAfterTheOther()
+        {
+            BuildStructureCatalog shipped = LoadShipped();
+            var shelves = new List<ToyCategory>();
+            for (int index = 0; index < shipped.Count; index++)
+            {
+                ToyCategory category = shipped.GetCategory(index);
+                if (shelves.Count == 0 || shelves[shelves.Count - 1] != category)
+                    shelves.Add(category);
+            }
+
+            Assert.That(shelves, Is.EqualTo((ToyCategory[])System.Enum.GetValues(typeof(ToyCategory))));
+        }
+
+        private static BuildStructureCatalog LoadShipped()
+        {
+            return AssetDatabase.LoadAssetAtPath<BuildStructureCatalog>("Assets/Config/BuildStructureCatalog.asset");
+        }
+
+        private static bool TryGetFront(ToyVoxels toy, int x, int y, out Color32 color)
+        {
+            for (int z = 0; z < toy.Depth; z++)
+            {
+                if (toy.TryGet(x, y, z, out color))
+                    return true;
+            }
+
+            color = default;
+            return false;
+        }
+
+        private static void AssertBlock(ToyVoxels toy, int x, int y, int z, Color32 expected)
+        {
+            Assert.That(toy.TryGet(x, y, z, out Color32 color), Is.True);
+            Assert.That(color, Is.EqualTo(expected));
         }
     }
 }

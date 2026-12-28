@@ -24,12 +24,12 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string SplashPath = "Assets/Scenes/Splash.unity";
         private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
         private const string MetaKey = "GravityPuzzle.Meta.State.v1";
-        private const string BuildKey = "GravityPuzzle.Build.State.v1";
+        private const string BuildKey = "GravityPuzzle.Build.State.v2";
         private const string LivesKey = "GravityPuzzle.Lives.State.v1";
         private const string PreviewPathKey = "GravityPuzzle.PreviewLevelPath";
         private const string PreviewedLevelPath = "Assets/Levels/Campaign/Level8.asset";
         private const string TutorialKey = "GravityPuzzle.HomeTutorial.Finished.v1";
-        private const int CarBlocks = 77;
+        private const int FirstToyBlocks = 37;
         private const int LevelNumber = 18;
         private const float TimeoutSeconds = 30f;
         private const BindingFlags Any =
@@ -159,7 +159,7 @@ namespace GravityPuzzle.Tests.PlayMode
             int placed = JsonUtility.FromJson<SavedBuild>(PlayerPrefs.GetString(BuildKey)).placedBlocks;
             Assert.That(placed, Is.GreaterThan(12));
             yield return new WaitForSecondsRealtime(.6f);
-            Assert.That(Text(screen, "progressText"), Is.EqualTo(placed + "/" + CarBlocks), "Blocks kept coming or got lost.");
+            Assert.That(Text(screen, "progressText"), Is.EqualTo(placed + "/" + FirstToyBlocks), "Blocks kept coming or got lost.");
 
             Press(Field<Component>(screen, "closeButton"));
             Assert.That(FlowState(), Is.EqualTo("Idle"));
@@ -171,7 +171,7 @@ namespace GravityPuzzle.Tests.PlayMode
         [UnityTest]
         public IEnumerator LastBlock_PaysTheCoins_AndLeadsToTheNextStructure()
         {
-            SaveBuild(placed: CarBlocks - 2);
+            SaveBuild(placed: FirstToyBlocks - 2);
             yield return OpenHome();
             int coins = Balance();
             Component home = FindInScenes(HomeType);
@@ -190,7 +190,7 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(Balance(), Is.EqualTo(coins + 100));
             Press(Field<Component>(screen, "continueButton"));
             yield return null;
-            Assert.That(Text(screen, "titleText"), Is.EqualTo("House"));
+            Assert.That(Text(screen, "titleText"), Is.EqualTo("Stacking Rings"));
             Assert.That(Text(screen, "progressText"), Does.StartWith("0/"));
 
             Press(Field<Component>(screen, "closeButton"));
