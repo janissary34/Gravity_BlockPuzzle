@@ -3,7 +3,7 @@
 ## Claude Code notu
 - AGENTS.md içindeki "Independent technical review workflow" bölümü Codex'e özeldir ve Claude Code için GEÇERSİZDİR. `agy`/Gemini incelemesi çalıştırma, bunu şart koşma.
 - AGENTS.md'deki diğer tüm mühendislik kuralları, Docs/ workflow'u ve runtime kısıtları aynen geçerlidir.
-- Unity Editor'ü çalıştıramazsın, derleme hatalarını göremezsin; hata olursa kullanıcı Console çıktısını verir.
+- Unity'yi komut satırından (`-batchmode`) çalıştırma iznin var: derleme, `env -u USERPROFILE ./Tools/run_unity_tests.sh` ile testler ve `Assets/Editor` authoring araçları (`-executeMethod`). Proje Editor'de açıkken çalıştırma; kullanıcının Editor'ünü kapatma, kapatmasını iste. Sonrasında `git status` ile Unity'nin değiştirdiği dosyaları kontrol et.
 - Dosya taşıma/silme işlemlerinde .meta dosyalarını birlikte yönet, GUID'leri değiştirme.
 - .unity ve .prefab dosyalarını doğrudan düzenleme; sadece oku. Bu değişiklikler Editor'de yapılır.
 
