@@ -12,18 +12,24 @@ namespace GravityPuzzle.Presentation.Views
         Idle,
         Building,
         Finishing,
-        Celebrating
+        Celebrating,
+        /// <summary>The finished toy also filled its shelf.</summary>
+        CelebratingShelf
     }
 
     /// <summary>
     /// Runs the build screen: a held button places blocks faster and faster, and the last
-    /// block of a structure leads to a celebration and then to the next structure. Every
-    /// block counts when it leaves the pile; its flight is only presentation.
+    /// block of a structure leads to a celebration, to a second one when it filled a shelf
+    /// of the toy shop, and then to the next structure. Every block counts when it
+    /// leaves the pile; its flight is only presentation.
     /// </summary>
     public sealed class BuildScreenController : IDisposable
     {
         private readonly BuildScreenView view;
         private readonly IPlayerBuildService build;
+        private readonly BuildStructureCatalog catalog;
+        private readonly ToyShelves shelves;
+        private readonly ToyShelfCelebrationView shelfCelebration;
         private readonly HoldBuildPace pace;
         private readonly float finishDuration;
         private readonly StateMachine<BuildScreenState> state = new StateMachine<BuildScreenState>(
@@ -36,18 +42,26 @@ namespace GravityPuzzle.Presentation.Views
                 new StateTransition<BuildScreenState>(BuildScreenState.Building, BuildScreenState.Idle),
                 new StateTransition<BuildScreenState>(BuildScreenState.Building, BuildScreenState.Finishing),
                 new StateTransition<BuildScreenState>(BuildScreenState.Finishing, BuildScreenState.Celebrating),
-                new StateTransition<BuildScreenState>(BuildScreenState.Celebrating, BuildScreenState.Idle)
+                new StateTransition<BuildScreenState>(BuildScreenState.Celebrating, BuildScreenState.Idle),
+                new StateTransition<BuildScreenState>(BuildScreenState.Celebrating, BuildScreenState.CelebratingShelf),
+                new StateTransition<BuildScreenState>(BuildScreenState.CelebratingShelf, BuildScreenState.Idle)
             });
 
         private int finishedReward;
         private float finishTimeLeft;
 
-        public BuildScreenController(BuildScreenView view, IPlayerBuildService build, BuildScreenConfig config)
+        /// <param name="shelfCelebration">Null goes on to the next structure without celebrating a full shelf.</param>
+        public BuildScreenController(
+            BuildScreenView view, IPlayerBuildService build, BuildScreenConfig config,
+            BuildStructureCatalog catalog, ToyShelves shelves, ToyShelfCelebrationView shelfCelebration)
         {
             this.view = view != null ? view : throw new ArgumentNullException(nameof(view));
             this.build = build ?? throw new ArgumentNullException(nameof(build));
             if (config == null)
                 throw new ArgumentNullException(nameof(config));
+            this.catalog = catalog != null ? catalog : throw new ArgumentNullException(nameof(catalog));
+            this.shelves = shelves ?? throw new ArgumentNullException(nameof(shelves));
+            this.shelfCelebration = shelfCelebration;
 
             pace = new HoldBuildPace(config.StartRate, config.FullRate, config.SecondsToFullRate);
             finishDuration = config.FlightDuration + config.CelebrationDelay;
@@ -57,6 +71,8 @@ namespace GravityPuzzle.Presentation.Views
             view.ContinuePressed += HandleContinuePressed;
             view.ClosePressed += HandleClosePressed;
             view.Ticked += HandleTicked;
+            if (shelfCelebration != null)
+                shelfCelebration.ContinuePressed += HandleShelfContinuePressed;
         }
 
         public BuildScreenState State => state.Current;
@@ -85,6 +101,8 @@ namespace GravityPuzzle.Presentation.Views
             view.ContinuePressed -= HandleContinuePressed;
             view.ClosePressed -= HandleClosePressed;
             view.Ticked -= HandleTicked;
+            if (shelfCelebration != null)
+                shelfCelebration.ContinuePressed -= HandleShelfContinuePressed;
         }
 
         private void HandleTransitioned(BuildScreenState previous, BuildScreenState next)
@@ -145,8 +163,29 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandleContinuePressed()
         {
-            if (state.Current == BuildScreenState.Celebrating && state.TryTransition(BuildScreenState.Idle))
-                ShowCurrent();
+            if (state.Current != BuildScreenState.Celebrating)
+                return;
+
+            int built = build.FinishedStructures;
+            ToyShelf full = shelfCelebration != null ? shelves.FindJustFilled(built) : null;
+            if (full == null)
+            {
+                if (state.TryTransition(BuildScreenState.Idle))
+                    ShowCurrent();
+            }
+            else if (state.TryTransition(BuildScreenState.CelebratingShelf))
+            {
+                shelfCelebration.Open(full, shelves.FindCurrent(built), catalog, built);
+            }
+        }
+
+        private void HandleShelfContinuePressed()
+        {
+            if (state.Current != BuildScreenState.CelebratingShelf || !state.TryTransition(BuildScreenState.Idle))
+                return;
+
+            shelfCelebration.Close();
+            ShowCurrent();
         }
 
         private void HandleClosePressed()

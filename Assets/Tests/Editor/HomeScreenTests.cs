@@ -30,7 +30,7 @@ namespace GravityPuzzle.Tests.Editor
             HomeScreenView view = host.AddComponent<HomeScreenView>();
             HomeRewardCollectView collect = host.AddComponent<HomeRewardCollectView>();
             int starts = 0;
-            using (var flow = new HomeFlowController(view, collect, () => starts++, () => { }, () => true, () => { }))
+            using (var flow = new HomeFlowController(view, collect, () => starts++, () => { }, () => { }, () => true, () => { }))
             {
                 PressPlay(view);
                 Assert.That(starts, Is.Zero, "The button worked behind the loading cover.");
@@ -52,7 +52,7 @@ namespace GravityPuzzle.Tests.Editor
             int popups = 0;
             bool hasLife = false;
             using (var flow = new HomeFlowController(
-                view, collect, () => starts++, () => { }, () => hasLife, () => popups++))
+                view, collect, () => starts++, () => { }, () => { }, () => hasLife, () => popups++))
             {
                 flow.CompleteEntrance();
                 PressPlay(view);
@@ -74,7 +74,7 @@ namespace GravityPuzzle.Tests.Editor
             HomeScreenView view = host.AddComponent<HomeScreenView>();
             HomeRewardCollectView collect = host.AddComponent<HomeRewardCollectView>();
             int starts = 0;
-            var flow = new HomeFlowController(view, collect, () => starts++, () => { }, () => true, () => { });
+            var flow = new HomeFlowController(view, collect, () => starts++, () => { }, () => { }, () => true, () => { });
             flow.CompleteEntrance();
             flow.Dispose();
             PressPlay(view);

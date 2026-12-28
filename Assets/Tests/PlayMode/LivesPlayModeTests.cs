@@ -27,6 +27,7 @@ namespace GravityPuzzle.Tests.PlayMode
         // Level 5, the one these tests play.
         private const string BoosterRewardKey = "GravityPuzzle.BoosterEconomy.LevelReward.5";
         private const string TutorialKey = "GravityPuzzle.HomeTutorial.Finished.v1";
+        private const string StoryKey = "GravityPuzzle.ToyStory.Told.v1";
         private const int StartCoins = 1000;
         private const int RefillCost = 900;
         private const float TimeoutSeconds = 30f;
@@ -37,7 +38,7 @@ namespace GravityPuzzle.Tests.PlayMode
         {
             "GravityPuzzle.Campaign.CurrentLevelIndex", EarnedKey, SpentKey,
             "GravityPuzzle.Meta.State.v1", "GravityPuzzle.Build.State.v2", LivesKey, BoosterRewardKey,
-            TutorialKey
+            TutorialKey, StoryKey
         };
         private static readonly Type LevelRuntimeType = Type.GetType("GravityLevelRuntime, Assembly-CSharp") ??
             Game("GravityLevelRuntime");
@@ -69,6 +70,7 @@ namespace GravityPuzzle.Tests.PlayMode
             // Already claimed, so a win here grants no booster.
             PlayerPrefs.SetInt(BoosterRewardKey, 1);
             PlayerPrefs.SetInt(TutorialKey, 1);
+            PlayerPrefs.SetInt(StoryKey, 1);
             LevelRuntimeType.GetMethod("ResetCampaignState", Any).Invoke(null, null);
         }
 

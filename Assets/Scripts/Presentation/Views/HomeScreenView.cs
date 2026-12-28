@@ -51,7 +51,7 @@ namespace GravityPuzzle.Presentation.Views
         }
     }
 
-    /// <summary>Main menu screen. Shows the state it is given and reports the play and build buttons.</summary>
+    /// <summary>Main menu screen. Shows the state it is given and reports the play, build and shop buttons.</summary>
     [DisallowMultipleComponent]
     public sealed class HomeScreenView : MonoBehaviour
     {
@@ -85,21 +85,29 @@ namespace GravityPuzzle.Presentation.Views
         [Min(0f)] [SerializeField] private float blockIconPulse = .16f;
         [Min(.01f)] [SerializeField] private float blockIconPulseDuration = .5f;
 
+        [Header("Toy Shop")]
+        [SerializeField] private Button shopButton;
+        [Tooltip("Shown in place of the button while the shop is switched off.")]
+        [SerializeField] private GameObject lockedShop;
+
         private Tween blockIconTween;
 
         public event Action PlayPressed;
         public event Action BuildPressed;
+        public event Action ShopPressed;
 
         private void OnEnable()
         {
             playButton.onClick.AddListener(HandlePlayPressed);
             buildButton.onClick.AddListener(HandleBuildPressed);
+            shopButton.onClick.AddListener(HandleShopPressed);
         }
 
         private void OnDisable()
         {
             playButton.onClick.RemoveListener(HandlePlayPressed);
             buildButton.onClick.RemoveListener(HandleBuildPressed);
+            shopButton.onClick.RemoveListener(HandleShopPressed);
         }
 
         public void Show(in HomeScreenState state)
@@ -121,6 +129,12 @@ namespace GravityPuzzle.Presentation.Views
         {
             buildButton.interactable = isOffered;
             blockBadge.SetActive(isOffered);
+        }
+
+        public void OfferShop(bool isOffered)
+        {
+            shopButton.gameObject.SetActive(isOffered);
+            lockedShop.SetActive(!isOffered);
         }
 
         public void ShowCoins(int balance)
@@ -182,6 +196,11 @@ namespace GravityPuzzle.Presentation.Views
         private void HandleBuildPressed()
         {
             BuildPressed?.Invoke();
+        }
+
+        private void HandleShopPressed()
+        {
+            ShopPressed?.Invoke();
         }
     }
 }

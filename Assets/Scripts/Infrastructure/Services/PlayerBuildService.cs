@@ -10,6 +10,8 @@ namespace GravityPuzzle.Infrastructure.Services
         BuildPlan Current { get; }
         int PlacedBlocks { get; }
         bool IsEverythingBuilt { get; }
+        /// <summary>Finished structures. They are built in the order of the catalog.</summary>
+        int FinishedStructures { get; }
         /// <summary>Collected blocks that are not built in yet.</summary>
         int BlockBalance { get; }
         bool CanBuild { get; }
@@ -56,6 +58,7 @@ namespace GravityPuzzle.Infrastructure.Services
         public BuildPlan Current { get; private set; }
         public int PlacedBlocks => IsEverythingBuilt ? Current.Blocks.Count : state.placedBlocks;
         public bool IsEverythingBuilt => state.structureIndex >= catalog.Count;
+        public int FinishedStructures => Math.Min(state.structureIndex, catalog.Count);
         public int BlockBalance => Math.Max(0, meta.CollectedBlocks - state.spentBlocks);
         public bool CanBuild => !IsEverythingBuilt && BlockBalance > 0;
 

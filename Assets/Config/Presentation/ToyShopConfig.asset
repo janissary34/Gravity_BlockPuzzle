@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3080e900856024d569b14278fba26323, type: 3}
+  m_Name: ToyShopConfig
+  m_EditorClassIdentifier: 
+  categoryNames:
+  - Classic Toys
+  - Vehicles
+  - Music
+  - Space
+  silhouetteColor: {r: 0, g: 0, b: 0, a: 0.55}
+  refuseAngle: 9
+  refuseDuration: 0.35
+  degreesPerScreenWidth: 300
+  startYaw: 28
+  startPitch: 14
+  lowestPitch: -35
+  highestPitch: 80
+  idleSpin: 24
+  idleSpinDelay: 2.5
+  flickFade: 0.35
+  smallestZoom: 0.8
+  largestZoom: 2.6
+  wheelZoom: 0.12
+  heightFill: 0.43
+  popDuration: 0.3
+  popEase: 27
+  fadeDuration: 0.2
+  celebrationStagger: 0.3
+  toyStagger: 0.07
+  sparkDuration: 1.1

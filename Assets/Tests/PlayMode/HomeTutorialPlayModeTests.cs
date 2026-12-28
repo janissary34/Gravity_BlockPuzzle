@@ -21,6 +21,7 @@ namespace GravityPuzzle.Tests.PlayMode
     public sealed class HomeTutorialPlayModeTests
     {
         private const string TutorialKey = "GravityPuzzle.HomeTutorial.Finished.v1";
+        private const string StoryKey = "GravityPuzzle.ToyStory.Told.v1";
         private const string MetaKey = "GravityPuzzle.Meta.State.v1";
         private const string LevelIndexKey = "GravityPuzzle.Campaign.CurrentLevelIndex";
         private const float TimeoutSeconds = 20f;
@@ -36,6 +37,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private readonly Dictionary<string, string> savedTexts = new Dictionary<string, string>();
         private int? savedLevelIndex;
         private int savedTutorial;
+        private int savedStory;
         private object flowConfig;
 
         [SetUp]
@@ -50,6 +52,8 @@ namespace GravityPuzzle.Tests.PlayMode
 
             savedLevelIndex = PlayerPrefs.HasKey(LevelIndexKey) ? PlayerPrefs.GetInt(LevelIndexKey) : (int?)null;
             savedTutorial = PlayerPrefs.GetInt(TutorialKey, 0);
+            savedStory = PlayerPrefs.GetInt(StoryKey, 0);
+            PlayerPrefs.SetInt(StoryKey, 1);
             PlayerPrefs.SetInt(LevelIndexKey, 1);
             PlayerPrefs.DeleteKey(TutorialKey);
             SaveBlocks(12);
@@ -76,6 +80,7 @@ namespace GravityPuzzle.Tests.PlayMode
             else
                 PlayerPrefs.DeleteKey(LevelIndexKey);
             PlayerPrefs.SetInt(TutorialKey, savedTutorial);
+            PlayerPrefs.SetInt(StoryKey, savedStory);
             PlayerPrefs.Save();
         }
 
@@ -127,6 +132,30 @@ namespace GravityPuzzle.Tests.PlayMode
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Play stayed locked.");
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator FirstHome_TellsTheStoryOnce_ThenGoesOn([Values(true, false)] bool isTutorialLeft)
+        {
+            PlayerPrefs.DeleteKey(StoryKey);
+            PlayerPrefs.SetInt(TutorialKey, isTutorialLeft ? 0 : 1);
+            yield return OpenHome();
+            Component home = Find("HomeScreenView");
+            Assert.That(State(), Is.EqualTo("Story"));
+            Assert.That(TapOn(Field(home, "buildButton")), Is.EqualTo("Dark"));
+            Press(Field(home, "buildButton"));
+            Press(Field(home, "shopButton"));
+            Press(Field(home, "playButton"));
+            yield return null;
+            Assert.That(State(), Is.EqualTo("Story"), "A button worked behind the story.");
+            Assert.That(PlayerPrefs.GetInt(StoryKey, 0), Is.EqualTo(0));
+
+            yield return new WaitForSecondsRealtime(TapDelay);
+            Tap(Field(home, "playButton"));
+            Assert.That(State(), Is.EqualTo(isTutorialLeft ? "OpenBuild" : "Done"));
+            Assert.That(PlayerPrefs.GetInt(StoryKey, 0), Is.EqualTo(1));
+            Assert.That(PlayerPrefs.GetInt(TutorialKey, 0), Is.EqualTo(isTutorialLeft ? 0 : 1));
+            Assert.That(TapOn(Field(home, "buildButton")), Is.EqualTo("Medallion"));
         }
 
         [UnityTest]

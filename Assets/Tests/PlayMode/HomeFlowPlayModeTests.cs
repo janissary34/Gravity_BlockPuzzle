@@ -29,6 +29,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private const string PreviewPathKey = "GravityPuzzle.PreviewLevelPath";
         private const string PreviewedLevelPath = "Assets/Levels/Campaign/Level8.asset";
         private const string TutorialKey = "GravityPuzzle.HomeTutorial.Finished.v1";
+        private const string StoryKey = "GravityPuzzle.ToyStory.Told.v1";
         private const int FirstToyBlocks = 37;
         private const int LevelNumber = 18;
         private const float TimeoutSeconds = 30f;
@@ -48,6 +49,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private string savedBuild;
         private string savedLives;
         private int savedTutorial;
+        private int savedStory;
         private object changedConfig;
         private FieldInfo changedField;
         private object changedValue;
@@ -62,6 +64,8 @@ namespace GravityPuzzle.Tests.PlayMode
             savedLives = PlayerPrefs.HasKey(LivesKey) ? PlayerPrefs.GetString(LivesKey) : null;
             PlayerPrefs.DeleteKey(LivesKey);
             savedTutorial = PlayerPrefs.GetInt(TutorialKey, 0);
+            savedStory = PlayerPrefs.GetInt(StoryKey, 0);
+            PlayerPrefs.SetInt(StoryKey, 1);
             PlayerPrefs.SetInt(TutorialKey, 1);
             PlayerPrefs.SetInt(LevelIndexKey, LevelNumber - 1);
             PlayerPrefs.SetString(MetaKey, "{\"winStreak\":2,\"piggyBankCoins\":1300,\"collectedBlocks\":100}");
@@ -97,6 +101,7 @@ namespace GravityPuzzle.Tests.PlayMode
             else
                 PlayerPrefs.DeleteKey(LivesKey);
             PlayerPrefs.SetInt(TutorialKey, savedTutorial);
+            PlayerPrefs.SetInt(StoryKey, savedStory);
             PlayerPrefs.Save();
         }
 

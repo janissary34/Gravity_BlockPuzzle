@@ -39,7 +39,10 @@ namespace GravityPuzzle.Editor
         private const string CoinFlightConfigPath = "Assets/Config/Presentation/HomeCoinRewardConfig.asset";
         private const string SparklePath = "Assets/Art/glow2-sprite.png";
 
+        private const string ShopTabName = "ToyShop";
         private const string LoadingLookName = "TransitionLook";
+        private const string LockedTabSuffix = " (Soon)";
+        private const string LockedShopTabName = "Trophy" + LockedTabSuffix;
         private const int IconCellSize = 200;
 
         private static readonly Vector2 ReferenceResolution = new Vector2(1125f, 2436f);
@@ -91,6 +94,8 @@ namespace GravityPuzzle.Editor
             ImportSlicedSprite(ArtPath + "ButtonFlash.png", 100);
             ImportTiledSprite(ArtPath + "BrickPattern.png");
             AddBuildSounds();
+            // Uses a scene of its own, so it comes before the one built here.
+            ToyThumbnailAuthoring.Refresh();
 
             BuildLoadingLook();
             BuildScene();
@@ -198,6 +203,7 @@ namespace GravityPuzzle.Editor
             LoadSharedSprites();
             LivesAuthoring.BuildPopup();
             MetaRewardConfig metaConfig = LoadOrCreate<MetaRewardConfig>(MetaConfigPath);
+            var catalog = AssetDatabase.LoadAssetAtPath<BuildStructureCatalog>(BuildStructureAuthoring.CatalogPath);
 
             BuildCamera();
             var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
@@ -209,7 +215,7 @@ namespace GravityPuzzle.Editor
             // As wide as a 4:3 tablet at this height; phones show the middle.
             Place(background.rectTransform, Center, 0f, 0f, 1827f, 2436f);
 
-            RectTransform tabs = BuildTabs(canvas);
+            RectTransform tabs = BuildTabs(canvas, catalog);
             RectTransform safeArea = Child("SafeArea", canvas);
             Stretch(safeArea);
             UISafeArea safeAreaFitter = safeArea.gameObject.AddComponent<UISafeArea>();
@@ -235,14 +241,22 @@ namespace GravityPuzzle.Editor
             Assign(collectData, "livesPill", safeArea.Find("TopBar/Lives"));
             BuildLevelProgress(safeArea, viewData);
             BuildPlayArea(safeArea, viewData, collectData, metaConfig);
+            Assign(viewData, "shopButton", tabs.Find(ShopTabName).GetComponent<Button>());
+            Assign(viewData, "lockedShop", tabs.Find(LockedShopTabName).gameObject);
             viewData.ApplyModifiedPropertiesWithoutUndo();
             BuildCollectEffects(canvas, safeArea, tabs, collectData);
             collectData.ApplyModifiedPropertiesWithoutUndo();
             BuildSettingsPanel(canvas, settings);
             BuildScreenView buildScreen = BuildBuildScreen(canvas, out BuildScreenConfig buildConfig);
-            HomeTutorialView tutorial = BuildTutorial(canvas, medallion, safeArea.Find("TopBar/Lives"), buildScreen);
+            ToyShelfCelebrationView shelfCelebration =
+                BuildShelfCelebration((RectTransform)buildScreen.transform, catalog);
+            ToyShopView toyShop = BuildToyShop(canvas, catalog);
+            HomeTutorialView tutorial = BuildTutorial(
+                canvas, medallion, safeArea.Find("TopBar/Lives"), buildScreen, catalog);
             OutOfLivesPopup outOfLives = LivesAuthoring.AddPopup(canvas);
-            BuildBootstrap(view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives, tutorial);
+            BuildBootstrap(
+                view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives, tutorial,
+                catalog, toyShop, shelfCelebration);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -549,7 +563,7 @@ namespace GravityPuzzle.Editor
             return sparks;
         }
 
-        private static RectTransform BuildTabs(RectTransform canvas)
+        private static RectTransform BuildTabs(RectTransform canvas, BuildStructureCatalog catalog)
         {
             const float height = 262f;
             RectTransform tabs = Child("Tabs", canvas);
@@ -569,6 +583,7 @@ namespace GravityPuzzle.Editor
             BuildLockedTab(tabs, "Shop", -424f);
             BuildLockedTab(tabs, "Quest", -238f);
             BuildLockedTab(tabs, "Trophy", 238f);
+            BuildShopTab(tabs, 238f, catalog);
             BuildLockedTab(tabs, "Friends", 424f);
 
             Image home = AddSliced(Child("Home", tabs), "banner2", 1.1f);
@@ -582,7 +597,7 @@ namespace GravityPuzzle.Editor
 
         private static void BuildLockedTab(RectTransform tabs, string icon, float x)
         {
-            Image image = AddImage(Child(icon + " (Soon)", tabs), icons[icon], LockedTint);
+            Image image = AddImage(Child(icon + LockedTabSuffix, tabs), icons[icon], LockedTint);
             Place(image.rectTransform, Bottom, x, 152f, 132f, 132f);
             AddLock(image.rectTransform, 54f);
         }
@@ -606,7 +621,8 @@ namespace GravityPuzzle.Editor
         private static void BuildBootstrap(
             HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview,
             BuildStructureGraphic structure, BuildScreenView buildScreen, BuildScreenConfig buildConfig,
-            MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives, HomeTutorialView tutorial)
+            MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives, HomeTutorialView tutorial,
+            BuildStructureCatalog catalog, ToyShopView toyShop, ToyShelfCelebrationView shelfCelebration)
         {
             var root = new GameObject("HomeBootstrap");
             AudioSource audioSource = AddAudioSource(root);
@@ -626,7 +642,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "rewardCollectView", collect);
             Assign(data, "levelPreview", preview);
             Assign(data, "soundFeedbackAudioSource", audioSource);
-            Assign(data, "buildStructureCatalog", BuildStructureAuthoring.Refresh());
+            Assign(data, "buildStructureCatalog", catalog);
             Assign(data, "buildScreenConfig", buildConfig);
             Assign(data, "buildPreview", structure);
             Assign(data, "buildScreenView", buildScreen);
@@ -635,6 +651,8 @@ namespace GravityPuzzle.Editor
             Assign(data, "livesPill", view.GetComponentInChildren<LivesPillView>(true));
             Assign(data, "outOfLivesPopup", outOfLives);
             Assign(data, "tutorialView", tutorial);
+            Assign(data, "toyShopView", toyShop);
+            Assign(data, "shelfCelebrationView", shelfCelebration);
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 

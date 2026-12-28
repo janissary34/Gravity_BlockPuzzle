@@ -34,6 +34,10 @@ namespace GravityPuzzle.Bootstrap
         [Tooltip("2D AudioSource of the block sounds. Their pitch rises, so nothing else may use it.")]
         [SerializeField] private AudioSource buildBlockAudioSource;
 
+        [Header("Toy Shop")]
+        [SerializeField] private ToyShopView toyShopView;
+        [SerializeField] private ToyShelfCelebrationView shelfCelebrationView;
+
         [Header("Lives")]
         [SerializeField] private LivesConfig livesConfig;
         [SerializeField] private LivesPillView livesPill;
@@ -46,6 +50,7 @@ namespace GravityPuzzle.Bootstrap
         private IPlayerLivesService lives;
         private IPlayerBuildService build;
         private BuildScreenController buildScreen;
+        private ToyShopController toyShop;
         private HomeTutorialController tutorial;
 
         private void Awake()
@@ -58,7 +63,7 @@ namespace GravityPuzzle.Bootstrap
             SoundFeedbackRuntime.EnterMusicPlace(MusicPlace.Home);
             GravityLevelRuntime.ConfigureLevelSequence(levelSequence);
             flow = new HomeFlowController(
-                screenView, rewardCollectView, StartLevel, OpenBuildScreen, HasLife, ShowOutOfLives);
+                screenView, rewardCollectView, StartLevel, OpenBuildScreen, OpenToyShop, HasLife, ShowOutOfLives);
         }
 
         private void Start()
@@ -69,8 +74,12 @@ namespace GravityPuzzle.Bootstrap
                 metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence());
             build = new PlayerBuildService(
                 buildStructureCatalog, meta, new PlayerPrefsBuildPersistence(), GravityLevelRuntime.AwardPlayerCoins);
-            buildScreen = new BuildScreenController(buildScreenView, build, buildScreenConfig);
+            ToyShelves shelves = buildStructureCatalog.CreateShelves();
+            buildScreen = new BuildScreenController(
+                buildScreenView, build, buildScreenConfig, buildStructureCatalog, shelves,
+                uiFlowConfig.ShowToyStory ? shelfCelebrationView : null);
             buildScreen.Closed += HandleBuildScreenClosed;
+            ConfigureToyShop(shelves);
             ShowMiddlePicture(nextLevel);
             ConfigureLives();
             ConfigureTutorial();
@@ -120,6 +129,12 @@ namespace GravityPuzzle.Bootstrap
                 buildScreen.Dispose();
             }
 
+            if (toyShop != null)
+            {
+                toyShop.Closed -= HandleToyShopClosed;
+                toyShop.Dispose();
+            }
+
             SoundFeedbackRuntime.Release(soundFeedbackAudioSource, buildBlockAudioSource: buildBlockAudioSource);
         }
 
@@ -148,6 +163,26 @@ namespace GravityPuzzle.Bootstrap
             flow.ReturnToIdle();
         }
 
+        private void ConfigureToyShop(ToyShelves shelves)
+        {
+            screenView.OfferShop(uiFlowConfig.ShowToyShop);
+            if (!uiFlowConfig.ShowToyShop)
+                return;
+
+            toyShop = new ToyShopController(toyShopView, build, buildStructureCatalog, shelves);
+            toyShop.Closed += HandleToyShopClosed;
+        }
+
+        private void OpenToyShop()
+        {
+            toyShop.Open();
+        }
+
+        private void HandleToyShopClosed()
+        {
+            flow.ReturnToIdle();
+        }
+
         private void ConfigureLives()
         {
             // Attempts in a level previewed from the editor cost nothing, so a life is not needed either.
@@ -164,14 +199,17 @@ namespace GravityPuzzle.Bootstrap
 
         private void ConfigureTutorial()
         {
-            bool explainsBuild = uiFlowConfig.ShowBuild;
-            bool explainsLives = uiFlowConfig.UseLives;
-            if (!uiFlowConfig.ShowHomeTutorial || HomeTutorialProgress.IsFinished || !(explainsBuild || explainsLives))
+            bool tellsStory = uiFlowConfig.ShowToyStory && !ToyStoryProgress.IsTold;
+            bool isTutorialOpen = uiFlowConfig.ShowHomeTutorial && !HomeTutorialProgress.IsFinished;
+            bool explainsBuild = isTutorialOpen && uiFlowConfig.ShowBuild;
+            bool explainsLives = isTutorialOpen && uiFlowConfig.UseLives;
+            if (!(tellsStory || explainsBuild || explainsLives))
                 return;
 
             tutorialView.SetWinsForUnlimitedLives(livesConfig.StreakStep);
             tutorial = new HomeTutorialController(
-                tutorialView, flow, buildScreen, build, explainsBuild, explainsLives, HomeTutorialProgress.SaveFinished);
+                tutorialView, flow, buildScreen, build, tellsStory, explainsBuild, explainsLives,
+                ToyStoryProgress.SaveTold, HomeTutorialProgress.SaveFinished);
         }
 
         private bool HasLife()

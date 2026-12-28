@@ -46,6 +46,7 @@ namespace GravityPuzzle.Editor
         private static void ReplayHomeTutorial()
         {
             HomeTutorialProgress.Clear();
+            ToyStoryProgress.Clear();
             Debug.Log("[HomeTutorial] Shows again the next time Home opens with blocks to build.");
         }
 

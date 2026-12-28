@@ -355,8 +355,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 00000000000000000800000000000000
-      internalID: 0
+      spriteID: 7eadee350dfd0b640800000000000000
+      internalID: 5093817264410385127
       vertices: []
       indices: 
       edges: []
@@ -376,8 +376,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 00000000000000000800000000000000
-      internalID: 0
+      spriteID: 5cfe7877575e67a90800000000000000
+      internalID: -7316408251937460283
       vertices: []
       indices: 
       edges: []
@@ -399,10 +399,10 @@ TextureImporter:
       Gift: 2451465455607798046
       House: 334154914554335797
       Key: 9198678579800050646
-      LevelGift: 0
+      LevelGift: 5093817264410385127
       Lock: -986715746925458778
       NoAds: -4819237966293310500
-      PiggyBank: 0
+      PiggyBank: -7316408251937460283
       Quest: -2392255787429818757
       Shop: 7174442348424347646
       Trophy: 621827292062257394

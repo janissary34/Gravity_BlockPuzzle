@@ -18,7 +18,8 @@ namespace GravityPuzzle.Editor
         private static readonly Color TutorialDarkColor = new Color(.03f, .015f, .12f, .94f);
 
         private static HomeTutorialView BuildTutorial(
-            RectTransform canvas, RectTransform medallion, Transform livesPill, BuildScreenView buildScreen)
+            RectTransform canvas, RectTransform medallion, Transform livesPill, BuildScreenView buildScreen,
+            BuildStructureCatalog catalog)
         {
             RectTransform root = Child("Tutorial", canvas);
             Stretch(root);
@@ -39,15 +40,14 @@ namespace GravityPuzzle.Editor
             fitterData.FindProperty("applyBottom").boolValue = false;
             fitterData.ApplyModifiedPropertiesWithoutUndo();
             Stretch(safeArea);
+            RectTransform storyTexts = AddStoryTexts(safeArea, catalog);
             RectTransform buildTexts = AddTutorialTexts(
                 safeArea, "BuildTexts", Center, 690f, "Let's Build!", "Tap here to use your blocks", out _);
             RectTransform holdTexts = AddTutorialTexts(
                 safeArea, "HoldTexts", Bottom, 830f, "Press and Hold!", "Your blocks fly into place", out _);
             RectTransform livesTexts = AddTutorialTexts(
                 safeArea, "LivesTexts", Top, -530f, "Your Lives", "", out TMP_Text livesText);
-            TMP_Text tapHint = AddText(Child("TapHint", livesTexts), "Tap to continue", "BlueDark", 56f);
-            tapHint.color = HintColor;
-            Place(tapHint.rectTransform, Center, 0f, -270f, 900f, 80f);
+            AddTapHint(livesTexts, -270f);
 
             TutorialHandView hand = AddTutorialHand(root);
             Transform controls = buildScreen.transform.Find("SafeArea");
@@ -59,6 +59,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "hand", hand);
             Assign(data, "livesText", livesText);
             data.FindProperty("steps").arraySize = System.Enum.GetValues(typeof(HomeTutorialStep)).Length;
+            AddTutorialStep(data, HomeTutorialStep.Story, null, storyTexts, true, false, endsOnTap: true);
             AddTutorialStep(data, HomeTutorialStep.OpenBuild, medallion, buildTexts, true, true);
             AddTutorialStep(data, HomeTutorialStep.Hold, holdButton, holdTexts, true, true, TutorialHoldSeconds);
             AddTutorialStep(data, HomeTutorialStep.HoldAgain, holdButton, null, false, true, TutorialHoldSeconds);
@@ -69,6 +70,43 @@ namespace GravityPuzzle.Editor
             data.ApplyModifiedPropertiesWithoutUndo();
             root.gameObject.SetActive(false);
             return root.GetComponent<HomeTutorialView>();
+        }
+
+        /// <summary>Three toys above the words.</summary>
+        private static RectTransform AddStoryTexts(RectTransform parent, BuildStructureCatalog catalog)
+        {
+            RectTransform texts = AddTutorialTexts(
+                parent, "StoryTexts", Center, -330f, "Your Toy Workshop",
+                "The blocks you shred become toys!\nBuild them one by one\nand fill the shelves of your shop.", out _);
+            // Unlike the other steps it points at nothing, so it covers what is behind it.
+            Image panel = AddSliced(Child("Panel", texts), "Panel_Blue_Large", 1.6f);
+            Place(panel.rectTransform, Center, 0f, 110f, 1040f, 1180f);
+            panel.rectTransform.SetAsFirstSibling();
+            var title = texts.Find("Title").GetComponent<TMP_Text>();
+            title.fontSize = 100f;
+            title.rectTransform.anchoredPosition += new Vector2(0f, 14f);
+            var message = texts.Find("Message").GetComponent<TMP_Text>();
+            message.fontSize = 58f;
+            // Duck, train and rocket.
+            var toys = new[] { 2, 14, catalog.Count - 1 };
+            for (int index = 0; index < toys.Length; index++)
+            {
+                Image toy = AddImage(Child("Toy " + (index + 1), texts), catalog.GetThumbnail(toys[index]), Color.white);
+                bool isMiddle = index == 1;
+                float size = isMiddle ? 370f : 280f;
+                Place(toy.rectTransform, Center, (index - 1) * 300f, 230f, size, size);
+                toy.rectTransform.pivot = Bottom;
+            }
+
+            AddTapHint(texts, -390f);
+            return texts;
+        }
+
+        private static void AddTapHint(RectTransform texts, float y)
+        {
+            TMP_Text tapHint = AddText(Child("TapHint", texts), "Tap to continue", "BlueDark", 56f);
+            tapHint.color = HintColor;
+            Place(tapHint.rectTransform, Center, 0f, y, 900f, 80f);
         }
 
         private static RectTransform AddTutorialTexts(
@@ -101,7 +139,7 @@ namespace GravityPuzzle.Editor
             SerializedObject view, HomeTutorialStep step, RectTransform target, RectTransform texts,
             bool isDimmed, bool isPointedAt, float pressSeconds = 0f, bool endsOnTap = false)
         {
-            if (target == null)
+            if (target == null && step != HomeTutorialStep.Story)
                 Debug.LogError($"[UI Flow] The tutorial step {step} has nothing to show.");
             SerializedProperty data = view.FindProperty("steps").GetArrayElementAtIndex((int)step);
             data.FindPropertyRelative("target").objectReferenceValue = target;

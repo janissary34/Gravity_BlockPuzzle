@@ -10,6 +10,7 @@ namespace GravityPuzzle.Presentation.Views
     /// <summary>What the Home tutorial can show. The view's steps are authored in this order.</summary>
     public enum HomeTutorialStep
     {
+        Story,
         OpenBuild,
         Hold,
         HoldAgain,
@@ -27,6 +28,7 @@ namespace GravityPuzzle.Presentation.Views
         [Serializable]
         private sealed class Step
         {
+            [Tooltip("Optional. Without it everything is dark behind the texts.")]
             public RectTransform target;
             [Tooltip("Optional. Shown only during this step.")]
             public RectTransform texts;
@@ -121,6 +123,13 @@ namespace GravityPuzzle.Presentation.Views
 
         private void OpenSpotlight(Step shown)
         {
+            if (shown.target == null)
+            {
+                scrim.SetSpread(0f);
+                scrim.Open(default, 0f, false);
+                return;
+            }
+
             shown.target.GetWorldCorners(corners);
             Vector2 min = scrim.rectTransform.InverseTransformPoint(corners[0]);
             Vector2 max = scrim.rectTransform.InverseTransformPoint(corners[2]);

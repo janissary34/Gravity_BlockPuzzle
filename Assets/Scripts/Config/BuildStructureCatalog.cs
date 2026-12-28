@@ -20,6 +20,8 @@ namespace GravityPuzzle.Config
             public Texture2D picture;
             [Tooltip("The same toy in space: every layer from front to back, side by side.")]
             public Texture2D solidPicture;
+            [Tooltip("The finished toy from the front corner, for the shelves of the toy shop.")]
+            public Sprite thumbnail;
             public ToyCategory category;
             [Min(0)] public int coinReward = 100;
         }
@@ -37,6 +39,18 @@ namespace GravityPuzzle.Config
         }
 
         public ToyCategory GetCategory(int index) => structures[index].category;
+
+        public string GetName(int index) => structures[index].displayName;
+
+        public Sprite GetThumbnail(int index) => structures[index].thumbnail;
+
+        public ToyShelves CreateShelves()
+        {
+            var categories = new List<ToyCategory>(structures.Count);
+            foreach (Structure structure in structures)
+                categories.Add(structure.category);
+            return new ToyShelves(categories);
+        }
 
         /// <summary>The finished structure to look at from every side.</summary>
         public ToyVoxels CreateSolid(int index)

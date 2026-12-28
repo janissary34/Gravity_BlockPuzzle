@@ -260,13 +260,21 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
 - **Solid toys**: `ToyVoxels` reads the layers of a finished toy and `ToyMeshBuilder` turns them into one mesh of
   outside faces, its front towards negative Z. The 2D renderer has no 3D lights, so `ToyBlock.shader` brings its
   own, fixed to the view. `Gravity Puzzle/Art/Render Toy Previews` renders every toy from four sides into
-  `Logs/ToyPreviews`. No game screen shows them yet.
+  `Logs/ToyPreviews`.
+- **Toy shop**: part of `Home.unity`, on a nested canvas. Its shelves show baked pictures
+  (`Art/UI/Home/ToyThumbnails.png`, set in `BuildStructureCatalog`), so nothing is rendered when it opens; an unbuilt
+  toy is the same picture multiplied with black. Shelves, boards and places are laid out by the Home tool for the
+  toys of the catalog, so rebuild Home after adding one. Only `ToyTurntable` shows a real mesh: an overlay canvas
+  has no depth, so the `ToyStage` camera draws it into `ToyView.renderTexture`. That camera is on and the texture in
+  memory only while a toy is looked at. Names, turning, zoom and timing are in `ToyShopConfig`.
+  `ToyShelfCelebrationView` lies over the build screen, uses the same shelves and shows the next one as outlines.
 - **Home tutorial**: part of `Home.unity`, on a nested canvas above the build screen. `SpotlightScrimGraphic`
   darkens everything but one round-ended opening, drawn as one mesh, and lets only the taps inside it through.
   `TutorialHandView` is the hand of the booster tutorial, copied from `InGameUI.prefab` by the Home tool;
   `PointAt` turns it to the side where it fits on the screen. Once the player builds, nothing is dark any more
   and the hand only hints, so the screen can always be left. Timings are in `HomeTutorialConfig`, texts and
-  targets on `HomeTutorialView`. `Gravity Puzzle/Debug/Replay Home Tutorial` shows it again.
+  targets on `HomeTutorialView`. The story step has no target and brings its own panel instead of an opening.
+  `Gravity Puzzle/Debug/Replay Home Tutorial` shows all of it again.
 - **Lives**: `LivesPillView` shows the count and the time to the next life, or the infinite heart and the time
   left; the same pill sits in Home's top bar and on the fail panel. `OutOfLivesPopup.prefab` wraps the authored
   `Arda_UI/OutOfLives_Panel.prefab` in a canvas of its own (sorting 700: above the win flow, below the loading

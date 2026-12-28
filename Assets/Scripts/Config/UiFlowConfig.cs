@@ -19,6 +19,10 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool collectRewardsOnHome = true;
         [Tooltip("On shows the structure the player builds in the middle of Home and opens the build screen. Off shows the next level there.")]
         [SerializeField] private bool showBuild = true;
+        [Tooltip("On opens the toy shop from its tab on Home, where the built toys stand and turn in 3D. Off keeps the tab locked.")]
+        [SerializeField] private bool showToyShop = true;
+        [Tooltip("On tells the story of the toy workshop when the player first comes to Home, and celebrates every full shelf with a look at the next one. Needs building switched on.")]
+        [SerializeField] private bool showToyStory = true;
         [Tooltip("On takes a life for every lost attempt. Off lets the player try forever. Needs Home, which shows the lives.")]
         [SerializeField] private bool useLives = true;
         [Tooltip("On explains building and lives when the player first comes to Home. Needs at least one of them switched on.")]
@@ -91,6 +95,8 @@ namespace GravityPuzzle.Config
         public bool ShowHome => showHome;
         public bool CollectRewardsOnHome => collectRewardsOnHome;
         public bool ShowBuild => showBuild;
+        public bool ShowToyShop => showToyShop && showBuild;
+        public bool ShowToyStory => showToyStory && showBuild;
         public bool UseLives => useLives && useNewWinFlow && showHome;
         public bool ShowHomeTutorial => showHomeTutorial;
         public bool UseNewLoadingLook => useNewLoadingLook;
