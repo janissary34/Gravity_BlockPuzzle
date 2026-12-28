@@ -69,7 +69,8 @@ namespace GravityPuzzle.Editor
             return ObjectNames.NicifyVariableName(name.Substring(name.IndexOf('_') + 1));
         }
 
-        private static void Import(string path)
+        /// <summary>Makes a picture readable, pixel for pixel.</summary>
+        internal static void Import(string path)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Default;

@@ -257,6 +257,11 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   `BuildScreenConfig`. The block sound climbs `SoundFeedbackConfig.BuildBlockNotes` during one hold on its own
   AudioSource, because changing a source's pitch would bend every other cue on it. Building gives no haptics;
   only the finished structure does.
+- **Solid toys**: `ToyVoxels` makes a solid toy from the one flat picture of a structure: `Flat` repeats it from
+  front to back, `Round` turns it around its upright middle line. `ToyMeshBuilder` turns that into one mesh of
+  outside faces. The 2D renderer has no 3D lights, so `ToyBlock.shader` brings its own, fixed to the view.
+  `Gravity Puzzle/Art/Render Toy Previews` renders the toys of `Assets/Art/Toys` into `Logs/ToyPreviews`. No game
+  screen shows them yet.
 - **Home tutorial**: part of `Home.unity`, on a nested canvas above the build screen. `SpotlightScrimGraphic`
   darkens everything but one round-ended opening, drawn as one mesh, and lets only the taps inside it through.
   `TutorialHandView` is the hand of the booster tutorial, copied from `InGameUI.prefab` by the Home tool;
