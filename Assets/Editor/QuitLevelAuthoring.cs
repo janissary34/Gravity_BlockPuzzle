@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using GravityPuzzle.Bootstrap;
 using GravityPuzzle.Presentation.Views;
@@ -23,13 +24,18 @@ namespace GravityPuzzle.Editor
         private const string ScenePath = "Assets/Scenes/Scene1.unity";
         // Button_Green_Large of the UI atlas with a red face.
         private const string RedButtonPath = "Assets/Art/UI/Generated/button_red_large.png";
+        private const string ExitIconPath = LayerLabPath + "Sprites/Components/Icon_PictoIcons/128/Pictoicon_Quit.Png";
         private const string ButtonName = "QuitButton";
-        private const float ButtonGap = 60f;
+        private const float ButtonGap = 40f;
 
         // Same place as the out of lives popup, which never shows at the same time.
         private const int PopupSortingOrder = 700;
 
-        private static readonly Vector2 ButtonSize = new Vector2(490f, 261f);
+        private static readonly Vector2 RimSize = new Vector2(253f, 298f);
+        // The gold disc is not in the middle of its picture.
+        private static readonly Vector2 RimCenter = new Vector2(8f, -8f);
+        private static readonly Color EdgeColor = new Color(.5f, .12f, .12f, 1f);
+        private static readonly Color IconColor = new Color(1f, .97f, .84f, 1f);
         private static readonly Vector2 TitleSize = new Vector2(580f, 200f);
 
         [MenuItem("Gravity Puzzle/UI Flow/Build Quit Level")]
@@ -66,31 +72,44 @@ namespace GravityPuzzle.Editor
                     Object.DestroyImmediate(previous.gameObject);
 
                 var toggles = (RectTransform)root.transform.Find("ButtonBG");
-                Image face = AddImage(
-                    Child(ButtonName, root.transform), AssetDatabase.LoadAssetAtPath<Sprite>(RedButtonPath), Color.white);
+                Dictionary<string, Sprite> atlas = LoadSprites(AtlasPath);
+                Image rim = AddImage(Child(ButtonName, root.transform), atlas["Icon_Coin_Gold"], Color.white);
                 float togglesBottom = toggles.anchoredPosition.y - toggles.sizeDelta.y * toggles.pivot.y;
-                Place(face.rectTransform, toggles.anchorMin, 0f,
-                    togglesBottom - ButtonGap - ButtonSize.y * .5f, ButtonSize.x, ButtonSize.y);
-                Button button = AddButton(face);
-                TMP_Text label = AddText(Child("Label", face.transform), "Quit", "Orange", 96f);
-                Place(label.rectTransform, Center, 0f, 12f, 380f, 120f);
+                Place(rim.rectTransform, toggles.anchorMin, -RimCenter.x,
+                    togglesBottom - ButtonGap - RimSize.y * .5f, RimSize.x, RimSize.y);
+                Button button = AddButton(rim);
+                AddDisc(rim.transform, atlas, "Edge", 206f, EdgeColor);
+                AddDisc(rim.transform, atlas, "Face", 178f, Color.white);
 
-                Image heart = AddImage(Child("LifeCost", face.transform), LoadSprites(AtlasPath)["Icon_Heart"], Color.white);
-                Place(heart.rectTransform, Vector2.one, -34f, -34f, 150f, 134f);
-                TMP_Text cost = AddText(Child("Amount", heart.transform), "-1", "Orange", 66f);
-                Place(cost.rectTransform, Center, -4f, 6f, 110f, 80f);
+                Image exit = AddImage(
+                    Child("Icon", rim.transform), AssetDatabase.LoadAssetAtPath<Sprite>(ExitIconPath), IconColor);
+                Place(exit.rectTransform, Center, RimCenter.x, RimCenter.y, 128f, 128f);
+                // The arrow of the picture points right.
+                exit.transform.localScale = new Vector3(-1f, 1f, 1f);
+
+                Image heart = AddImage(Child("LifeCost", rim.transform), atlas["Icon_Heart"], Color.white);
+                Place(heart.rectTransform, Center, RimCenter.x + 82f, RimCenter.y + 82f, 134f, 120f);
+                TMP_Text cost = AddText(Child("Amount", heart.transform), "-1", "Orange", 58f);
+                Place(cost.rectTransform, Center, -4f, 6f, 100f, 70f);
 
                 var data = new SerializedObject(root.GetComponent<SettingsPopupView>());
                 Assign(data, "quitButton", button);
                 data.ApplyModifiedPropertiesWithoutUndo();
                 // Shown by SettingsPopupView.OfferQuit.
-                face.gameObject.SetActive(false);
+                rim.gameObject.SetActive(false);
                 PrefabUtility.SaveAsPrefabAsset(root, SettingsPath);
             }
             finally
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        private static void AddDisc(
+            Transform rim, IReadOnlyDictionary<string, Sprite> atlas, string name, float size, Color color)
+        {
+            Image disc = AddImage(Child(name, rim), atlas["redButton"], color);
+            Place(disc.rectTransform, Center, RimCenter.x, RimCenter.y, size, size);
         }
 
         private static void BuildPopup()

@@ -245,6 +245,9 @@ namespace GravityPuzzle.Tests.PlayMode
             yield return WaitForScene("Home");
             yield return null;
             Assert.That(Text(Find(PillType), "countText"), Is.EqualTo("4"));
+            Component homeSettings = Find(Game("Presentation.Views.SettingsPopupView"));
+            Assert.That(Field<Component>(homeSettings, "quitButton").gameObject.activeSelf, Is.False,
+                "Home has no level to quit.");
         }
 
         [UnityTest]
