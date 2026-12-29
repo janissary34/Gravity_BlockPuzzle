@@ -73,10 +73,3 @@ board that cannot be won, above the 2% limit in `LevelDesignSkill.md`. The joine
 two-cell pieces on both sides wedge in the narrow middle. Trimming one cell from four of
 them removes the dead end but shortens the solution from 20 to 11 moves (`03da9897`),
 so the original board was restored.
-
-## Level 5 (`Layout_Cig`) shows mechanics before their introduction
-
-* **Since:** `344e7621` (2026-12-28) added ice, bombs, a key/lock pair and the Hard tag to the hook level.
-* **Effect:** The ice, bomb and key/lock introduction popups no longer resolve at levels 16, 23 and 66, level 5 resolves the ice popup instead, and the x2 reward button unlocks at 5 instead of 14.
-* **Evidence:** Four `FeatureMilestoneTests` cases fail (levels 5, 16, 23, 66). The solver found no solution within its default budget, which proves nothing either way.
-* **Fix:** Put an obstacle-free, easy level back at 5 (the original board is in `a3491a91`).
