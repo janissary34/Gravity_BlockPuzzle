@@ -19,9 +19,19 @@ namespace GravityPuzzle.Config
         }
     }
 
+    /// <summary>What a player without uses left can buy for coins.</summary>
+    [Serializable]
+    public struct BoosterPurchaseOffer
+    {
+        public BoosterRewardType boosterType;
+        [Min(1)] public int coinPrice;
+        [Min(1)] public int amount;
+    }
+
     /// <summary>
     /// Designer-owned configuration for booster unlock milestones, initial unlock gift
-    /// quantities, and periodic first-clear level completion rewards across the campaign.
+    /// quantities, periodic first-clear level completion rewards across the campaign
+    /// and coin prices.
     /// Runtime session and persistence state live in <c>BoosterEconomyService</c>.
     /// </summary>
     [CreateAssetMenu(fileName = "BoosterEconomyConfig", menuName = "Gravity Puzzle/Boosters/Booster Economy Config")]
@@ -82,47 +92,67 @@ namespace GravityPuzzle.Config
         };
 
         [Header("First-Clear Periodic Completion Rewards")]
+        [Tooltip("Bands may overlap; every band counts from its own first level.")]
         [SerializeField] private PeriodicRewardBand[] periodicRewardBands = new[]
         {
             new PeriodicRewardBand
             {
-                bandName = "Levels 14-25",
+                bandName = "Freeze halfway between chests (30, 50, 70, 90)",
+                minLevel = 11,
+                maxLevel = 109,
+                grants = new[]
+                {
+                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.FreezeTimer, everyNLevels = 20, grantAmount = 1 }
+                }
+            },
+            new PeriodicRewardBand
+            {
+                bandName = "Hammer (25, 45, 65, 85, 105)",
+                minLevel = 6,
+                maxLevel = 109,
+                grants = new[]
+                {
+                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Hammer, everyNLevels = 20, grantAmount = 1 }
+                }
+            },
+            new PeriodicRewardBand
+            {
+                bandName = "Rocket (53, 93)",
                 minLevel = 14,
-                maxLevel = 25,
+                maxLevel = 109,
                 grants = new[]
                 {
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.FreezeTimer, everyNLevels = 5, grantAmount = 1 },
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Hammer, everyNLevels = 6, grantAmount = 1 }
-                }
-            },
-            new PeriodicRewardBand
-            {
-                bandName = "Levels 26-45",
-                minLevel = 26,
-                maxLevel = 45,
-                grants = new[]
-                {
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.FreezeTimer, everyNLevels = 4, grantAmount = 1 },
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Hammer, everyNLevels = 5, grantAmount = 1 },
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Rocket, everyNLevels = 7, grantAmount = 1 }
-                }
-            },
-            new PeriodicRewardBand
-            {
-                bandName = "Levels 46-68",
-                minLevel = 46,
-                maxLevel = 68,
-                grants = new[]
-                {
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.FreezeTimer, everyNLevels = 3, grantAmount = 1 },
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Hammer, everyNLevels = 4, grantAmount = 1 },
-                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Rocket, everyNLevels = 6, grantAmount = 1 }
+                    new PeriodicBoosterGrant { boosterType = BoosterRewardType.Rocket, everyNLevels = 40, grantAmount = 1 }
                 }
             }
         };
 
+        [Header("Coin Prices")]
+        [Tooltip("A booster without an entry is not for sale.")]
+        [SerializeField] private BoosterPurchaseOffer[] purchaseOffers = new[]
+        {
+            new BoosterPurchaseOffer { boosterType = BoosterRewardType.FreezeTimer, coinPrice = 500, amount = 1 },
+            new BoosterPurchaseOffer { boosterType = BoosterRewardType.Hammer, coinPrice = 700, amount = 1 },
+            new BoosterPurchaseOffer { boosterType = BoosterRewardType.Rocket, coinPrice = 1900, amount = 1 }
+        };
+
         public IReadOnlyList<BoosterUnlockRule> UnlockRules => unlockRules;
         public IReadOnlyList<PeriodicRewardBand> PeriodicRewardBands => periodicRewardBands;
+
+        public bool TryGetPurchaseOffer(BoosterRewardType boosterType, out BoosterPurchaseOffer offer)
+        {
+            for (int i = 0; purchaseOffers != null && i < purchaseOffers.Length; i++)
+            {
+                if (purchaseOffers[i].boosterType != boosterType)
+                    continue;
+
+                offer = purchaseOffers[i];
+                return offer.coinPrice > 0 && offer.amount > 0;
+            }
+
+            offer = default;
+            return false;
+        }
 
         public bool TryGetUnlockRule(BoosterRewardType boosterType, out BoosterUnlockRule rule)
         {

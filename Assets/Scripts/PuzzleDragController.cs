@@ -356,6 +356,16 @@ namespace GravityPuzzle
                 return;
             }
 
+            if (subscribedBoard != null && subscribedBoard.IsDragPaused)
+            {
+                if (selectedPiece != null)
+                {
+                    CommitDragEnd(allowDropFeedback: false, allowGravityAdvance: true);
+                    activeFingerId = -1;
+                }
+                return;
+            }
+
             using (InputMarker.Auto())
             {
                 if (Input.touchCount > 0)

@@ -7,6 +7,7 @@ namespace GravityPuzzle.Presentation.Views
     {
         Entering,
         Collecting,
+        OpeningChest,
         Idle,
         Building,
         Shopping,
@@ -24,7 +25,7 @@ namespace GravityPuzzle.Presentation.Views
 
     /// <summary>
     /// Owns what the Home screen reacts to: nothing while the loading cover is still
-    /// opening, then the rewards of the won level, then the build screen and the toy shop
+    /// opening, then the rewards of the won level, then a level chest it reached, then the build screen and the toy shop
     /// as often as the player likes and one press of the play button, which needs a life. The rewards are already saved, so
     /// either press cuts their collection short.
     /// </summary>
@@ -37,6 +38,7 @@ namespace GravityPuzzle.Presentation.Views
         private readonly Action openToyShop;
         private readonly Func<bool> hasLife;
         private readonly Action showOutOfLives;
+        private Action openChest;
         private readonly StateMachine<HomeFlowState> state = new StateMachine<HomeFlowState>(
             HomeFlowState.Entering,
             new[]
@@ -44,6 +46,9 @@ namespace GravityPuzzle.Presentation.Views
                 new StateTransition<HomeFlowState>(HomeFlowState.Entering, HomeFlowState.Collecting),
                 new StateTransition<HomeFlowState>(HomeFlowState.Entering, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Collecting, HomeFlowState.Idle),
+                new StateTransition<HomeFlowState>(HomeFlowState.Entering, HomeFlowState.OpeningChest),
+                new StateTransition<HomeFlowState>(HomeFlowState.Collecting, HomeFlowState.OpeningChest),
+                new StateTransition<HomeFlowState>(HomeFlowState.OpeningChest, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Building),
                 new StateTransition<HomeFlowState>(HomeFlowState.Building, HomeFlowState.Idle),
                 new StateTransition<HomeFlowState>(HomeFlowState.Idle, HomeFlowState.Shopping),
@@ -84,16 +89,22 @@ namespace GravityPuzzle.Presentation.Views
 
         public event Action<HomeFlowState> StateChanged;
 
+        /// <summary>Opens the chest once, before Home waits for the player. ReturnToIdle ends it.</summary>
+        public void AwaitChest(Action openLevelChest)
+        {
+            openChest = openLevelChest ?? throw new ArgumentNullException(nameof(openLevelChest));
+        }
+
         /// <summary>The screen is fully visible.</summary>
         public void CompleteEntrance()
         {
             if (!collectView.HasReward)
-                state.TryTransition(HomeFlowState.Idle);
+                LeaveRewards();
             else if (state.TryTransition(HomeFlowState.Collecting))
                 collectView.Play();
         }
 
-        /// <summary>The player came back from the build screen, the toy shop or the out of lives popup.</summary>
+        /// <summary>The player came back from the level chest, the build screen, the toy shop or the out of lives popup.</summary>
         public void ReturnToIdle()
         {
             state.TryTransition(HomeFlowState.Idle);
@@ -114,7 +125,15 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandleCollectFinished()
         {
-            state.TryTransition(HomeFlowState.Idle);
+            LeaveRewards();
+        }
+
+        private void LeaveRewards()
+        {
+            if (openChest == null)
+                state.TryTransition(HomeFlowState.Idle);
+            else if (state.TryTransition(HomeFlowState.OpeningChest))
+                openChest();
         }
 
         /// <summary>Starts the next level, or tells a player without lives why it cannot.</summary>

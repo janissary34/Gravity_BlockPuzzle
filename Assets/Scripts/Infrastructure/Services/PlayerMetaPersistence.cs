@@ -14,6 +14,8 @@ namespace GravityPuzzle.Infrastructure.Services
         public int retriedLevelNumber;
         [Tooltip("The last won level's rewards until the Home screen has shown them.")]
         public SavedRewardReceipt unshownReceipt;
+        [Tooltip("Levels whose chest was opened. Null until the first one.")]
+        public int[] openedChestLevels;
     }
 
     /// <summary>

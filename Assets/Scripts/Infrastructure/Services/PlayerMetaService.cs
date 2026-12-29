@@ -16,7 +16,10 @@ namespace GravityPuzzle.Infrastructure.Services
         /// <summary>Gives up the running attempt, so the level no longer counts as a first try.</summary>
         void RecordRetry(int levelNumber);
 
-        /// <summary>Saves everything a won level adds and returns it for presentation.</summary>
+        /// <summary>
+        /// Saves everything a won level adds and returns it for presentation. The coins and
+        /// the unlimited lives of a chest on the receipt are still to be credited by their owners.
+        /// </summary>
         LevelRewardReceipt CompleteLevel(int levelNumber, int coinReward, int blockCount);
 
         /// <summary>The won level paid out more coins after all; the waiting receipt has to say so.</summary>
@@ -27,8 +30,8 @@ namespace GravityPuzzle.Infrastructure.Services
     }
 
     /// <summary>
-    /// The sole owner of the win streak, the piggy bank, the collected block total and the
-    /// receipt that waits for the Home screen.
+    /// The sole owner of the win streak, the piggy bank, the collected block total, the opened
+    /// level chests and the receipt that waits for the Home screen.
     /// Coins stay with GravityLevelRuntime and boosters with the booster inventory.
     /// </summary>
     public sealed class PlayerMetaService : IPlayerMetaService
@@ -36,13 +39,17 @@ namespace GravityPuzzle.Infrastructure.Services
         private readonly MetaRewardConfig config;
         private readonly IPlayerBoosterInventory boosterInventory;
         private readonly IPlayerMetaPersistence persistence;
+        private readonly bool opensLevelChests;
         private PlayerMetaState state;
 
+        /// <param name="opensLevelChests">False leaves the chests closed.</param>
         public PlayerMetaService(
             MetaRewardConfig config,
             IPlayerBoosterInventory boosterInventory,
-            IPlayerMetaPersistence persistence)
+            IPlayerMetaPersistence persistence,
+            bool opensLevelChests = false)
         {
+            this.opensLevelChests = opensLevelChests;
             this.config = config != null ? config : throw new ArgumentNullException(nameof(config));
             this.boosterInventory = boosterInventory ?? throw new ArgumentNullException(nameof(boosterInventory));
             this.persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
@@ -75,13 +82,16 @@ namespace GravityPuzzle.Infrastructure.Services
             state.piggyBankCoins = PiggyBankRules.Fill(
                 piggyBankBefore, config.PiggyBankCoinsPerLevel, config.PiggyBankCapacity);
             state.collectedBlocks = (int)Math.Min(int.MaxValue, (long)state.collectedBlocks + Math.Max(0, blockCount));
+            LevelChestReward chest = OpenChest(levelNumber);
             var receipt = new LevelRewardReceipt(
-                levelNumber, coinReward, blockCount, streak, piggyBankBefore, state.piggyBankCoins);
+                levelNumber, coinReward, blockCount, streak, piggyBankBefore, state.piggyBankCoins, chest);
             state.unshownReceipt = SavedRewardReceipt.From(receipt);
             persistence.Save(state);
 
             if (streak.IsRewardEarned)
                 boosterInventory.Grant(booster, config.StreakRewardAmount);
+            if (chest.BoosterAmount > 0)
+                boosterInventory.Grant(chest.BoosterType, chest.BoosterAmount);
 
             return receipt;
         }
@@ -108,6 +118,28 @@ namespace GravityPuzzle.Infrastructure.Services
             persistence.Save(state);
             receipt = saved.ToReceipt();
             return true;
+        }
+
+        /// <summary>
+        /// The campaign starts over after its last level; a chest opened before then gives only its coins.
+        /// </summary>
+        private LevelChestReward OpenChest(int levelNumber)
+        {
+            if (!opensLevelChests || !LevelChestRules.IsChestLevel(levelNumber, config.LevelChestInterval))
+                return default;
+
+            LevelChestReward chest = config.GetLevelChest(levelNumber);
+            int[] opened = state.openedChestLevels ?? Array.Empty<int>();
+            if (Array.IndexOf(opened, levelNumber) >= 0)
+                return chest.OnlyCoins();
+
+            Array.Resize(ref opened, opened.Length + 1);
+            opened[opened.Length - 1] = levelNumber;
+            state.openedChestLevels = opened;
+            // As with the streak, a locked booster must not come out of a chest.
+            return chest.BoosterAmount > 0 && !boosterInventory.IsUnlocked(chest.BoosterType)
+                ? new LevelChestReward(chest.Coins, default, 0, chest.UnlimitedLivesMinutes)
+                : chest;
         }
 
         // Granting a booster also unlocks it, so a locked one must never be the reward.

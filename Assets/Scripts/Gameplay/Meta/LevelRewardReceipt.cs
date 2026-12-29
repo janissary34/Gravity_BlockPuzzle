@@ -12,6 +12,8 @@ namespace GravityPuzzle.Gameplay.Meta
         public readonly WinStreakResult Streak;
         public readonly int PiggyBankBefore;
         public readonly int PiggyBankAfter;
+        /// <summary>On top of the coin reward; not earned on most levels.</summary>
+        public readonly LevelChestReward Chest;
 
         public LevelRewardReceipt(
             int levelNumber,
@@ -19,7 +21,8 @@ namespace GravityPuzzle.Gameplay.Meta
             int blockCount,
             WinStreakResult streak,
             int piggyBankBefore,
-            int piggyBankAfter)
+            int piggyBankAfter,
+            LevelChestReward chest = default)
         {
             LevelNumber = levelNumber;
             CoinReward = coinReward;
@@ -27,6 +30,7 @@ namespace GravityPuzzle.Gameplay.Meta
             Streak = streak;
             PiggyBankBefore = piggyBankBefore;
             PiggyBankAfter = piggyBankAfter;
+            Chest = chest;
         }
     }
 }

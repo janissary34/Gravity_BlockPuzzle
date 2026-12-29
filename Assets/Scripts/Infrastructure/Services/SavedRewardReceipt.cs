@@ -1,4 +1,5 @@
 using System;
+using GravityPuzzle.Config;
 using GravityPuzzle.Gameplay.Meta;
 
 namespace GravityPuzzle.Infrastructure.Services
@@ -17,6 +18,10 @@ namespace GravityPuzzle.Infrastructure.Services
         public bool isStreakRewardEarned;
         public int piggyBankBefore;
         public int piggyBankAfter;
+        public int chestCoins;
+        public BoosterRewardType chestBooster;
+        public int chestBoosterAmount;
+        public int chestUnlimitedLivesMinutes;
 
         public bool IsWaiting => levelNumber > 0;
 
@@ -32,7 +37,11 @@ namespace GravityPuzzle.Infrastructure.Services
                 streakStored = receipt.Streak.Stored,
                 isStreakRewardEarned = receipt.Streak.IsRewardEarned,
                 piggyBankBefore = receipt.PiggyBankBefore,
-                piggyBankAfter = receipt.PiggyBankAfter
+                piggyBankAfter = receipt.PiggyBankAfter,
+                chestCoins = receipt.Chest.Coins,
+                chestBooster = receipt.Chest.BoosterType,
+                chestBoosterAmount = receipt.Chest.BoosterAmount,
+                chestUnlimitedLivesMinutes = receipt.Chest.UnlimitedLivesMinutes
             };
         }
 
@@ -44,7 +53,8 @@ namespace GravityPuzzle.Infrastructure.Services
                 blockCount,
                 new WinStreakResult(streakBefore, streakAfter, streakStored, isStreakRewardEarned),
                 piggyBankBefore,
-                piggyBankAfter);
+                piggyBankAfter,
+                new LevelChestReward(chestCoins, chestBooster, chestBoosterAmount, chestUnlimitedLivesMinutes));
         }
     }
 }

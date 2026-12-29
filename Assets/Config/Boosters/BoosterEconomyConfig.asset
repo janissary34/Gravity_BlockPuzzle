@@ -26,39 +26,34 @@ MonoBehaviour:
     initialGrantAmount: 2
     effectDurationSeconds: 0
   periodicRewardBands:
-  - bandName: Levels 14-25
+  - bandName: Freeze halfway between chests (30, 50, 70, 90)
+    minLevel: 11
+    maxLevel: 109
+    grants:
+    - boosterType: 0
+      everyNLevels: 20
+      grantAmount: 1
+  - bandName: Hammer (25, 45, 65, 85, 105)
+    minLevel: 6
+    maxLevel: 109
+    grants:
+    - boosterType: 2
+      everyNLevels: 20
+      grantAmount: 1
+  - bandName: Rocket (53, 93)
     minLevel: 14
-    maxLevel: 25
+    maxLevel: 109
     grants:
-    - boosterType: 0
-      everyNLevels: 5
-      grantAmount: 1
-    - boosterType: 2
-      everyNLevels: 6
-      grantAmount: 1
-  - bandName: Levels 26-45
-    minLevel: 26
-    maxLevel: 45
-    grants:
-    - boosterType: 0
-      everyNLevels: 4
-      grantAmount: 1
-    - boosterType: 2
-      everyNLevels: 5
-      grantAmount: 1
     - boosterType: 1
-      everyNLevels: 7
+      everyNLevels: 40
       grantAmount: 1
-  - bandName: Levels 46-68
-    minLevel: 46
-    maxLevel: 68
-    grants:
-    - boosterType: 0
-      everyNLevels: 3
-      grantAmount: 1
-    - boosterType: 2
-      everyNLevels: 4
-      grantAmount: 1
-    - boosterType: 1
-      everyNLevels: 6
-      grantAmount: 1
+  purchaseOffers:
+  - boosterType: 0
+    coinPrice: 500
+    amount: 1
+  - boosterType: 2
+    coinPrice: 700
+    amount: 1
+  - boosterType: 1
+    coinPrice: 1900
+    amount: 1

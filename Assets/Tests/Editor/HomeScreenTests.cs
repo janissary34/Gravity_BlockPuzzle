@@ -69,6 +69,31 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
+        public void LevelChest_OpensOnce_BeforeTheButtonsWork()
+        {
+            HomeScreenView view = host.AddComponent<HomeScreenView>();
+            HomeRewardCollectView collect = host.AddComponent<HomeRewardCollectView>();
+            int starts = 0;
+            int chests = 0;
+            using (var flow = new HomeFlowController(view, collect, () => starts++, () => { }, () => { }, () => true, () => { }))
+            {
+                flow.AwaitChest(() => chests++);
+                Assert.That(chests, Is.Zero, "The chest opened behind the loading cover.");
+
+                flow.CompleteEntrance();
+                PressPlay(view);
+                Assert.That(chests, Is.EqualTo(1));
+                Assert.That(starts, Is.Zero);
+                Assert.That(flow.State, Is.EqualTo(HomeFlowState.OpeningChest));
+
+                flow.ReturnToIdle();
+                PressPlay(view);
+                Assert.That(chests, Is.EqualTo(1));
+                Assert.That(starts, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
         public void DisposedFlow_IgnoresTheButton()
         {
             HomeScreenView view = host.AddComponent<HomeScreenView>();
@@ -97,6 +122,18 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(before.PiggyBankCapacity, Is.EqualTo(3000));
             Assert.That(before.Chest.Fraction, Is.EqualTo(7f / 50f));
             Assert.That(before.BlockBalance, Is.EqualTo(26));
+        }
+
+        [Test]
+        public void ScreenWithAChest_HoldsBackOnlyItsCoins()
+        {
+            var after = new HomeScreenState(21, 740, 2, 350, 3000, new LevelChestProgress(40, .05f), 90);
+
+            HomeScreenState waiting = after.WithoutCoins(200);
+
+            Assert.That(waiting.CoinBalance, Is.EqualTo(540));
+            Assert.That(waiting.LevelNumber, Is.EqualTo(21));
+            Assert.That(waiting.BlockBalance, Is.EqualTo(90));
         }
 
         [Test]

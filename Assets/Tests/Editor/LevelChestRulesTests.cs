@@ -20,6 +20,16 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(progress.Fraction, Is.EqualTo(fraction).Within(.0001f));
         }
 
+        [TestCase(20, true)]
+        [TestCase(40, true)]
+        [TestCase(19, false)]
+        [TestCase(21, false)]
+        [TestCase(0, false)]
+        public void OnlyMultiplesOfTheIntervalOpenAChest(int level, bool opens)
+        {
+            Assert.That(LevelChestRules.IsChestLevel(level, 20), Is.EqualTo(opens));
+        }
+
         [Test]
         public void UnknownLevel_CountsAsTheFirst()
         {

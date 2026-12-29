@@ -17,3 +17,26 @@ MonoBehaviour:
   streakRewardAmount: 1
   piggyBankCoinsPerLevel: 50
   piggyBankCapacity: 3000
+  levelChestInterval: 20
+  levelChestCoins: 200
+  levelChestExtras:
+  - level: 20
+    boosterType: 0
+    boosterAmount: 1
+    unlimitedLivesMinutes: 0
+  - level: 40
+    boosterType: 2
+    boosterAmount: 1
+    unlimitedLivesMinutes: 0
+  - level: 60
+    boosterType: 0
+    boosterAmount: 0
+    unlimitedLivesMinutes: 15
+  - level: 80
+    boosterType: 2
+    boosterAmount: 1
+    unlimitedLivesMinutes: 0
+  - level: 100
+    boosterType: 1
+    boosterAmount: 1
+    unlimitedLivesMinutes: 0

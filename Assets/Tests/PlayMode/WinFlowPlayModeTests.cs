@@ -30,6 +30,8 @@ namespace GravityPuzzle.Tests.PlayMode
         private static readonly string[] LogoCues = { "logoPartClips", "logoLetterClips" };
         private static readonly Type ReceiptType =
             Type.GetType("GravityPuzzle.Gameplay.Meta.LevelRewardReceipt, Assembly-CSharp", true);
+        private static readonly Type ChestType =
+            Type.GetType("GravityPuzzle.Gameplay.Meta.LevelChestReward, Assembly-CSharp", true);
         private static readonly Type StreakType =
             Type.GetType("GravityPuzzle.Gameplay.Meta.WinStreakResult, Assembly-CSharp", true);
 
@@ -245,7 +247,8 @@ namespace GravityPuzzle.Tests.PlayMode
         private static object Receipt(int streakBefore, int streakAfter)
         {
             object streak = Activator.CreateInstance(StreakType, streakBefore, streakAfter, streakAfter, false);
-            return Activator.CreateInstance(ReceiptType, 16, 40, 78, streak, 1300, 1350);
+            return Activator.CreateInstance(
+                ReceiptType, 16, 40, 78, streak, 1300, 1350, Activator.CreateInstance(ChestType));
         }
 
         private static object FlowConfig()

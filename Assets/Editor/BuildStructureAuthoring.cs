@@ -18,8 +18,8 @@ namespace GravityPuzzle.Editor
         internal const string CatalogPath = "Assets/Config/BuildStructureCatalog.asset";
         private const string PictureFolder = "Assets/Art/Toys";
         private const string SolidSuffix = "_solid.png";
-        private const int FirstReward = 100;
-        private const int RewardStep = 10;
+        private const int FirstReward = 50;
+        private const int RewardStep = 5;
 
         [MenuItem("Gravity Puzzle/Art/Refresh Build Structures")]
         internal static void Build()

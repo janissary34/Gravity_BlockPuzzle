@@ -255,12 +255,13 @@ namespace GravityPuzzle.Editor
             ToyShelfCelebrationView shelfCelebration =
                 BuildShelfCelebration((RectTransform)buildScreen.transform, catalog);
             ToyShopView toyShop = BuildToyShop(canvas, catalog);
+            LevelChestView levelChest = BuildLevelChest(canvas);
             HomeTutorialView tutorial = BuildTutorial(
                 canvas, medallion, safeArea.Find("TopBar/Lives"), buildScreen, catalog);
             OutOfLivesPopup outOfLives = LivesAuthoring.AddPopup(canvas);
             BuildBootstrap(
                 view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives, tutorial,
-                catalog, toyShop, shelfCelebration, idleMotion);
+                catalog, toyShop, shelfCelebration, idleMotion, levelChest);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -342,9 +343,9 @@ namespace GravityPuzzle.Editor
             Assign(viewData, "levelTag", tag.rectTransform);
             Assign(viewData, "levelTagText", tagText);
 
-            Image gift = AddImage(Child("Gift", frame.rectTransform), icons["LevelGift"], Color.white);
+            Image gift = AddImage(Child("Gift", frame.rectTransform), LoadSprite(ClosedChestPath), Color.white);
             Place(gift.rectTransform, new Vector2(1f, .5f), 18f, 16f, 176f, 176f);
-            TMP_Text target = AddText(Child("TargetLevel", gift.rectTransform), "Lv. 50", "Orange", 50f);
+            TMP_Text target = AddText(Child("TargetLevel", gift.rectTransform), "Lv. 20", "Orange", 50f);
             Place(target.rectTransform, new Vector2(.5f, 0f), 0f, 8f, 180f, 74f);
             Assign(viewData, "chestLevelText", target);
         }
@@ -628,7 +629,7 @@ namespace GravityPuzzle.Editor
             BuildStructureGraphic structure, BuildScreenView buildScreen, BuildScreenConfig buildConfig,
             MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives, HomeTutorialView tutorial,
             BuildStructureCatalog catalog, ToyShopView toyShop, ToyShelfCelebrationView shelfCelebration,
-            HomeIdleMotionView idleMotion)
+            HomeIdleMotionView idleMotion, LevelChestView levelChest)
         {
             var root = new GameObject("HomeBootstrap");
             AudioSource audioSource = AddAudioSource(root);
@@ -660,6 +661,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "tutorialView", tutorial);
             Assign(data, "toyShopView", toyShop);
             Assign(data, "shelfCelebrationView", shelfCelebration);
+            Assign(data, "levelChestView", levelChest);
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -114,11 +114,11 @@ namespace GravityPuzzle.Tests.PlayMode
             Component home = FindInScenes(HomeType);
             Assert.That(Text(home, "playButtonText"), Is.EqualTo("Level 18"));
             Assert.That(Text(home, "levelTagText"), Is.EqualTo("Lv. 18"));
-            Assert.That(Text(home, "chestLevelText"), Is.EqualTo("Lv. 50"));
+            Assert.That(Text(home, "chestLevelText"), Is.EqualTo("Lv. 20"));
             Assert.That(Text(home, "piggyBankText"), Is.EqualTo("1300/3000"));
             Assert.That(Text(home, "coinText"),
                 Is.EqualTo(LevelRuntimeType.GetProperty("CurrentPlayerCoinAmount", Any).GetValue(null).ToString()));
-            Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(18f / 50f).Within(.001f));
+            Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(18f / 20f).Within(.001f));
             Assert.That(Text(home, "blockCountText"), Is.EqualTo("90"));
             var structure = Field<Component>(FindInScenes(BootstrapType), "buildPreview");
             Assert.That(structure.GetType().GetProperty("BuiltBlocks").GetValue(structure), Is.EqualTo(10));
@@ -204,7 +204,7 @@ namespace GravityPuzzle.Tests.PlayMode
                 yield return null;
             }
 
-            Assert.That(Balance(), Is.EqualTo(coins + 100));
+            Assert.That(Balance(), Is.EqualTo(coins + 50));
             Press(Field<Component>(screen, "continueButton"));
             yield return null;
             Assert.That(Text(screen, "titleText"), Is.EqualTo("Stacking Rings"));
@@ -212,7 +212,7 @@ namespace GravityPuzzle.Tests.PlayMode
 
             Press(Field<Component>(screen, "closeButton"));
             yield return null;
-            Assert.That(Text(home, "coinText"), Is.EqualTo((coins + 100).ToString()));
+            Assert.That(Text(home, "coinText"), Is.EqualTo((coins + 50).ToString()));
         }
 
         [UnityTest]
@@ -653,7 +653,7 @@ namespace GravityPuzzle.Tests.PlayMode
         private static void AssertCollected(Component home)
         {
             AssertShown(home, LevelNumber, Balance(), 1300);
-            Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(LevelNumber / 50f).Within(.001f));
+            Assert.That(Field<RectTransform>(home, "chestFill").anchorMax.x, Is.EqualTo(LevelNumber / 20f).Within(.001f));
             Component collect = FindInScenes(CollectType);
             foreach (string part in new[] { "playSlot", "piggyBankIcon", "buildBlockTarget", "streakRewardIcon", "middlePicture" })
                 Assert.That(Field<RectTransform>(collect, part).localScale, Is.EqualTo(Vector3.one), part);

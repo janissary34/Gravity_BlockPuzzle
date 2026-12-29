@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using GravityPuzzle.Config;
 using UnityEngine;
@@ -49,7 +50,7 @@ namespace GravityPuzzle.Infrastructure.Services
 
         public static void ClearAll(int maxCampaignLevel = 128)
         {
-            foreach (BoosterRewardType boosterType in System.Enum.GetValues(typeof(BoosterRewardType)))
+            foreach (BoosterRewardType boosterType in Enum.GetValues(typeof(BoosterRewardType)))
                 PlayerPrefs.DeleteKey(InitialUnlockKeyPrefix + boosterType);
 
             int upperLevel = Mathf.Max(1, maxCampaignLevel);
@@ -62,7 +63,7 @@ namespace GravityPuzzle.Infrastructure.Services
 
     /// <summary>
     /// Authoritative coordinator for booster unlock milestones, initial unlock grants,
-    /// and first-clear periodic level rewards. All quantity mutations flow through
+    /// first-clear periodic level rewards and coin purchases. All quantity mutations flow through
     /// <see cref="IPlayerBoosterInventory"/> so HUD button counts and locked states
     /// refresh automatically via <see cref="IPlayerBoosterInventory.CountChanged"/>.
     /// </summary>
@@ -75,6 +76,12 @@ namespace GravityPuzzle.Infrastructure.Services
         bool TryGetUnlockedBoosterForLevel(int levelNumber, out BoosterRewardType boosterType);
         IReadOnlyList<BoosterEconomyGrant> EnsureInitialUnlockGrantsForLevel(int currentLevel);
         IReadOnlyList<BoosterEconomyGrant> ProcessFirstTimeLevelCompletion(int completedLevel);
+
+        /// <summary>False for a booster the player cannot buy, however many coins they have.</summary>
+        bool TryGetPurchaseOffer(BoosterRewardType boosterType, out BoosterPurchaseOffer offer);
+
+        /// <summary>Pays with coins and adds the booster. False, with nothing changed, when that is not possible.</summary>
+        bool TryPurchase(BoosterRewardType boosterType);
     }
 
     public sealed class BoosterEconomyService : IBoosterEconomyService
@@ -82,19 +89,40 @@ namespace GravityPuzzle.Infrastructure.Services
         private readonly BoosterEconomyConfig config;
         private readonly IPlayerBoosterInventory inventory;
         private readonly IBoosterEconomyPersistence persistence;
+        private readonly Func<int, bool> trySpendCoins;
         private readonly List<BoosterEconomyGrant> evaluationBuffer = new List<BoosterEconomyGrant>(4);
         private readonly List<BoosterEconomyGrant> appliedBuffer = new List<BoosterEconomyGrant>(4);
 
         public BoosterEconomyConfig Config => config;
 
+        /// <param name="trySpendCoins">Null sells nothing.</param>
         public BoosterEconomyService(
             BoosterEconomyConfig config,
             IPlayerBoosterInventory inventory,
-            IBoosterEconomyPersistence persistence)
+            IBoosterEconomyPersistence persistence,
+            Func<int, bool> trySpendCoins = null)
         {
+            this.trySpendCoins = trySpendCoins;
             this.config = config;
             this.inventory = inventory;
             this.persistence = persistence;
+        }
+
+        public bool TryGetPurchaseOffer(BoosterRewardType boosterType, out BoosterPurchaseOffer offer)
+        {
+            offer = default;
+            // Granting a booster also unlocks it, so a locked one must never be sold.
+            return config != null && trySpendCoins != null && inventory != null &&
+                   inventory.IsUnlocked(boosterType) && config.TryGetPurchaseOffer(boosterType, out offer);
+        }
+
+        public bool TryPurchase(BoosterRewardType boosterType)
+        {
+            if (!TryGetPurchaseOffer(boosterType, out BoosterPurchaseOffer offer) || !trySpendCoins(offer.coinPrice))
+                return false;
+
+            inventory.Grant(boosterType, offer.amount);
+            return true;
         }
 
         public int GetUnlockLevel(BoosterRewardType boosterType)

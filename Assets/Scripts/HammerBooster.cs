@@ -247,6 +247,10 @@ namespace GravityPuzzle
             if (IsExecuting || RocketBooster.IsExecuting || IsInCooldown || RocketBooster.IsInCooldown)
                 return;
 
+            // BoosterButton opens the purchase instead.
+            if (boosterButtonRef != null && boosterButtonRef.IsForSale)
+                return;
+
             SynchronizeLevel();
             IBoosterFirstUseTutorialGate tutorialGate = BoosterFirstUseTutorialRuntime.Gate;
             if (tutorialGate != null && !tutorialGate.AllowsBoosterActivation(BoosterRewardType.Hammer))
@@ -919,6 +923,8 @@ namespace GravityPuzzle
                 return;
 
             bool hasUses = GetRemainingUseCount() > 0;
+            // A used up booster stays bright while it can be bought.
+            bool isUsable = hasUses || (boosterButtonRef != null && boosterButtonRef.IsForSale);
             bool isIntroduced = boosterButtonRef != null
                 ? boosterButtonRef.IsIntroduced
                 : (GravityLevelRuntime.CurrentLevelNumber >= BoosterButton.GetIntroductionLevel(BoosterRewardType.Hammer) &&
@@ -939,15 +945,15 @@ namespace GravityPuzzle
 
             if (buttonCanvasGroup != null)
             {
-                buttonCanvasGroup.alpha = hasUses ? 1f : 0.55f;
-                buttonCanvasGroup.interactable = hasUses;
-                buttonCanvasGroup.blocksRaycasts = hasUses;
+                buttonCanvasGroup.alpha = isUsable ? 1f : 0.55f;
+                buttonCanvasGroup.interactable = isUsable;
+                buttonCanvasGroup.blocksRaycasts = isUsable;
             }
 
             // Keep the selected button usable so a second press can cancel
             // targeting without consuming a use.
             boosterButton.interactable =
-                hasUses &&
+                isUsable &&
                 boundBoard != null &&
                 boundBoard.IsLevelRunning &&
                 !LevelTimerUI.IsGameOver;

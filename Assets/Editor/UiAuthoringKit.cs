@@ -18,6 +18,8 @@ namespace GravityPuzzle.Editor
         internal const string TweenConfigPath = "Assets/TweenConfig.asset";
         internal const string AtlasPath = "Assets/Art/CommonAssets_UI_LionPack (1).png";
         internal const string SheenPath = "Assets/Art/UI/Generated/button_sheen_gradient.png";
+        internal const string RaysPath =
+            "Assets/UltimateCleanGUIPack/Common/Sprites/Demo/Popups/Inventory/Icons UI/Radial Shine.png";
         internal const string LayerLabPath = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/";
         internal const string FontPath = LayerLabPath + "Fonts/LilitaOne-Regular_";
         internal const int UiLayer = 5;

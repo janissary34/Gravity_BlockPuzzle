@@ -37,6 +37,14 @@ namespace GravityPuzzle.Presentation.Views
             BlockBalance = blockBalance;
         }
 
+        /// <summary>The same screen while these coins are still in the level chest.</summary>
+        public HomeScreenState WithoutCoins(int coins)
+        {
+            return new HomeScreenState(
+                LevelNumber, Mathf.Max(0, CoinBalance - coins), WinStreak, PiggyBankCoins, PiggyBankCapacity, Chest,
+                BlockBalance);
+        }
+
         /// <summary>What the screen showed before a level was won.</summary>
         public HomeScreenState Before(in LevelRewardReceipt receipt, LevelChestProgress chest)
         {

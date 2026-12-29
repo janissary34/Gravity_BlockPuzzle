@@ -133,7 +133,8 @@ Projede uygunu olmayanlar ve geçici karşılıkları:
 |---|---|
 | Win Streak | Gerçek. İlk denemede kazanınca +1; ilk hamleden sonra "Retry" sıfırlar, devam etme (continue) sıfırlamaz. 5'te 1 booster |
 | Kumbara | Gerçek birikir (level başına +50, sınır 3000). Kırma, satın alma gelince |
-| Level sandığı | Gerçek ilerleme çubuğu; ödülü ayrıca belirlenir |
+| Level sandığı | Gerçek. Her 20 levelda bir 200 coin; ayrıca 20: 1 Freeze, 40: 1 Hammer, 60: 15 dakika sınırsız can, 80: 1 Hammer, 100: 1 Rocket |
+| Booster satın alma | Gerçek. Biten booster'ın butonunda artı çıkar; Freeze 500, Hammer 700, Rocket 1900 coin, birer adet |
 | Blok | Gerçek. Kazanılan levelda öğütülen blok sayısı; madalyondaki yapıya basılı tutarak yerleştirilir. 14 yapı, toplam yaklaşık 3.900 blok; biten yapı coin verir |
 | Can | Gerçek. 5 can, 30 dakikada 1 can dolar; ilk hamleden sonra kaybedilen deneme 1 can götürür. Seri çubuğunun 3. adımı 15 dakika sınırsız can verir. Can bitince beklenir, 900 coin ile doldurulur veya reklamla 1 can alınır (reklam SDK gelene kadar yayın sürümünde gizli) |
 | x2 ve teklif satın alma | SDK yok. Editor'de denenir, yayın sürümünde gizli kalır |

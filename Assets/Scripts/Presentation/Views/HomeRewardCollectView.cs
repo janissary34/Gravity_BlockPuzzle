@@ -119,6 +119,12 @@ namespace GravityPuzzle.Presentation.Views
             Finish();
         }
 
+        /// <summary>Flies the coins of an opened level chest to the counter.</summary>
+        public void CollectChestCoins(int previousBalance, int newBalance)
+        {
+            coinFlight.PlayClaim(previousBalance, newBalance, coinSource);
+        }
+
         /// <summary>Ends the collection now and shows its result.</summary>
         public void Finish()
         {

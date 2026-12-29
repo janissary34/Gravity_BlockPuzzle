@@ -250,6 +250,9 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   Flying objects live on the nested `CollectEffects` canvas, so they do not rebuild the screen below.
   `SparkBurstGraphic` draws its sparks as one mesh, because an overlay canvas shows no particle systems. The
   full-screen tap area lies right above the background and takes input only while the collection runs.
+- **Level chest**: `LevelChestView` lies over Home below the tutorial. The closed chest of the progress bar shakes,
+  its open picture takes its place, and only the rewards it held pop in side by side above it. Closing it flies the coins through the coin
+  flight of the reward collection. Timings are under "Level Chest" in `HomeRewardCollectConfig`.
 - **Home idle motion**: `HomeIdleMotionView` keeps Home alive while `HomeFlowState` is `Idle`: the play button and
   the heart beat, the middle picture breathes, the side pictures float, a few pictures wiggle in turn and
   `TwinkleGraphic` draws small lights behind it all as one mesh on a canvas of its own. `HomeBootstrap` starts and stops it with the
@@ -295,6 +298,10 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   with the quit button of `Settings_Panel.prefab`, which stays hidden until `SettingsPopupView.OfferQuit`.
   `WinStreakBarView` carries the marker of the unlimited lives; its step and minutes are authored from
   `LivesConfig`, so rebuild the win flow and Home after changing them there.
+- **Booster purchase**: `Gravity Puzzle/UI Flow/Build Booster Purchase` builds `BoosterPurchasePopup.prefab`
+  (sorting 700, like the lives popup), adds `PurchaseBadge` to the three booster button prefabs at the place of the
+  count badge, and wires Scene1. The badge replaces the count while the booster is for sale. Titles, texts and
+  pictures are on the prefab, prices in `BoosterEconomyConfig`.
 
 Presentation slots are pooled state. Every renter must receive reset sprite, material, colour, transform, sorting, mask, enabled state, and property-block state.
 

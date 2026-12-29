@@ -287,7 +287,9 @@ namespace GravityPuzzle
             bool hasUses = HasUses;
             bool isTimerActiveOrTutorial = boundBoard != null &&
                 (boundBoard.IsTimerActive || (isRequiredFirstUse && boundBoard.IsLevelRunning));
-            bool canInteract = isRequiredFirstUse ||
+            // A used up booster stays bright while it can be bought.
+            bool isForSale = boosterButtonRef != null && boosterButtonRef.IsForSale;
+            bool canInteract = isRequiredFirstUse || isForSale ||
                 (hasUses &&
                 !IsFreezeActive &&
                 boundBoard != null &&

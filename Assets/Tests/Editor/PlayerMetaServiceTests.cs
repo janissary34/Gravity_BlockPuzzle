@@ -203,5 +203,62 @@ namespace GravityPuzzle.Tests.Editor
 
             Assert.That(persistence.State.collectedBlocks, Is.EqualTo(78));
         }
+
+        [Test]
+        public void ChestLevel_GivesItsRewardsOnce_AndOnlyCoinsWhenTheCampaignStartsOver()
+        {
+            var chests = new PlayerMetaService(config, boosters, persistence, opensLevelChests: true);
+            int before = boosters.GetCount(BoosterRewardType.FreezeTimer);
+
+            Assert.That(chests.CompleteLevel(19, 40, 10).Chest.IsEarned, Is.False);
+
+            LevelChestReward first = chests.CompleteLevel(20, 40, 10).Chest;
+            Assert.That(first.Coins, Is.EqualTo(200));
+            Assert.That(first.BoosterType, Is.EqualTo(BoosterRewardType.FreezeTimer));
+            Assert.That(first.BoosterAmount, Is.EqualTo(1));
+            Assert.That(boosters.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(before + 1));
+
+            var nextSession = new PlayerMetaService(config, boosters, persistence, opensLevelChests: true);
+            Assert.That(nextSession.TryTakeUnshownReceipt(out LevelRewardReceipt saved), Is.True);
+            Assert.That(saved.Chest.Coins, Is.EqualTo(200));
+            Assert.That(saved.Chest.BoosterAmount, Is.EqualTo(1));
+
+            LevelChestReward again = nextSession.CompleteLevel(20, 40, 10).Chest;
+            Assert.That(again.Coins, Is.EqualTo(200));
+            Assert.That(again.BoosterAmount, Is.Zero);
+            Assert.That(boosters.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(before + 1));
+        }
+
+        [Test]
+        public void ChestLevel_GivesUnlimitedLivesAtSixty_AndNeverALockedBooster()
+        {
+            var chests = new PlayerMetaService(config, boosters, persistence, opensLevelChests: true);
+
+            Assert.That(chests.CompleteLevel(60, 40, 10).Chest.UnlimitedLivesMinutes, Is.EqualTo(15));
+            Assert.That(chests.CompleteLevel(100, 40, 10).Chest.BoosterAmount, Is.Zero);
+            Assert.That(boosters.IsUnlocked(BoosterRewardType.Rocket), Is.False);
+        }
+
+        [Test]
+        public void ChestsSwitchedOff_GiveNothing()
+        {
+            Assert.That(service.CompleteLevel(20, 40, 10).Chest.IsEarned, Is.False);
+        }
+
+        [Test]
+        public void AuthoredChests_StandOnChestLevelsAndHoldUnlockedBoosters()
+        {
+            var authored = UnityEditor.AssetDatabase.LoadAssetAtPath<MetaRewardConfig>("Assets/Config/MetaRewardConfig.asset");
+            var economy = UnityEditor.AssetDatabase.LoadAssetAtPath<BoosterEconomyConfig>(
+                "Assets/Config/Boosters/BoosterEconomyConfig.asset");
+
+            Assert.That(authored.LevelChestExtras.Count, Is.EqualTo(5));
+            foreach (LevelChestExtra extra in authored.LevelChestExtras)
+            {
+                Assert.That(LevelChestRules.IsChestLevel(extra.level, authored.LevelChestInterval), Is.True);
+                Assert.That(extra.boosterAmount == 0 ||
+                    economy.IsBoosterUnlockedAtLevel(extra.boosterType, extra.level), Is.True);
+            }
+        }
     }
 }

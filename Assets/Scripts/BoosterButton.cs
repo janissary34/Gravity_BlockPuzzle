@@ -1,3 +1,4 @@
+using System;
 using DG.Tweening;
 using TMPro;
 using GravityPuzzle.Config;
@@ -14,7 +15,8 @@ namespace GravityPuzzle
     /// <summary>
     /// Attach this script directly to any Booster UI Button GameObject (e.g. rocket_booster_btn, hammer_btn).
     /// Starts count at initialCount (default 3), updates child text,
-    /// decrements count by 1 when booster animation completes, and locks button when count reaches 0.
+    /// decrements count by 1 when booster animation completes. At 0 it offers a purchase when the
+    /// composition root supplied one, and locks otherwise.
     /// </summary>
     [RequireComponent(typeof(Button))]
     public class BoosterButton : MonoBehaviour, IPointerClickHandler
@@ -54,6 +56,9 @@ namespace GravityPuzzle
         [SerializeField, Tooltip("Optional GameObject containing count badge/text to hide while locked. Auto-found if null.")]
         private GameObject countRoot;
 
+        [SerializeField, Tooltip("Plus badge shown in place of the count badge while the booster is used up and can be bought.")]
+        private GameObject purchaseBadge;
+
         [Header("Selection Glow")]
         [SerializeField, Tooltip("Scene/prefab authored glow shown when introduced or selected. Auto-found if null.")]
         private GameObject selectionGlow;
@@ -76,6 +81,7 @@ namespace GravityPuzzle
         private Transform countTransform;
         private Vector3 countRestingScale;
         private Tween countPunchTween;
+        private Action<BoosterRewardType> openPurchase;
 
         public int RemainingCount
         {
@@ -96,6 +102,10 @@ namespace GravityPuzzle
             }
         }
         public bool HasUses => RemainingCount > 0;
+
+        /// <summary>Unlocked, used up and offered for coins.</summary>
+        public bool IsForSale => openPurchase != null && HasBoosterType && !HasUses && IsIntroduced;
+
         public Button ButtonComponent => button != null ? button : (button = GetComponent<Button>());
         public bool HasBoosterType
         {
@@ -297,6 +307,15 @@ namespace GravityPuzzle
             SetIdleHintHighlighted(false);
         }
 
+        /// <summary>Supplied by the scene composition root; without it a used up booster stays locked.</summary>
+        public void OfferPurchase(Action<BoosterRewardType> onOpenPurchase)
+        {
+            openPurchase = onOpenPurchase;
+            // Not awake yet: Start refreshes it.
+            if (isActiveAndEnabled)
+                RefreshButtonState();
+        }
+
         /// <summary>
         /// Resets this booster's temporary editor-preview balance. Production
         /// balances are intentionally changed only through the inventory.
@@ -366,7 +385,10 @@ namespace GravityPuzzle
 
             if (!HasUses)
             {
-                RefreshButtonState();
+                if (CanOpenPurchase())
+                    openPurchase(boosterType);
+                else
+                    RefreshButtonState();
                 return;
             }
 
@@ -392,6 +414,16 @@ namespace GravityPuzzle
             }
 
             onBoosterClicked?.Invoke();
+        }
+
+        private bool CanOpenPurchase()
+        {
+            PrototypeBoard board = PrototypeBoard.Active;
+            IBoosterFirstUseTutorialGate gate = BoosterFirstUseTutorialRuntime.Gate;
+            return IsForSale &&
+                   board != null && board.IsLevelRunning && !board.IsEntranceInputLocked &&
+                   !LevelTimerUI.IsGameOver && !HammerBooster.IsBusy && !RocketBooster.IsBusy &&
+                   (gate == null || gate.AllowsBoosterActivation(boosterType));
         }
 
         private void FindCountTextReferences()
@@ -668,6 +700,7 @@ namespace GravityPuzzle
                     unlockLevelUiText.gameObject.SetActive(true);
                 }
 
+                SetPurchaseBadgeVisible(false);
                 if (countRoot != null)
                     countRoot.SetActive(false);
                 else
@@ -696,8 +729,10 @@ namespace GravityPuzzle
             if (unlockLevelUiText != null)
                 unlockLevelUiText.gameObject.SetActive(false);
 
+            bool isForSale = IsForSale;
+            SetPurchaseBadgeVisible(isForSale);
             if (countRoot != null)
-                countRoot.SetActive(true);
+                countRoot.SetActive(!isForSale || purchaseBadge == null);
             if (countTmpText != null)
                 countTmpText.gameObject.SetActive(true);
             if (countUiText != null)
@@ -716,7 +751,7 @@ namespace GravityPuzzle
                 SetSelectionGlowVisible(false);
             }
 
-            bool canInteract = HasUses || isTutorialActive;
+            bool canInteract = HasUses || isTutorialActive || isForSale;
             if (buttonCanvasGroup != null)
             {
                 buttonCanvasGroup.alpha = canInteract ? 1f : 0.55f;
@@ -728,6 +763,12 @@ namespace GravityPuzzle
             {
                 button.interactable = canInteract;
             }
+        }
+
+        private void SetPurchaseBadgeVisible(bool isVisible)
+        {
+            if (purchaseBadge != null && purchaseBadge.activeSelf != isVisible)
+                purchaseBadge.SetActive(isVisible);
         }
 
         private bool HasLevelPreviewUses()

@@ -40,40 +40,29 @@ namespace GravityPuzzle.Tests.Editor
         }
 
         [Test]
-        public void FirstClearPeriodicRewards_FollowConfiguredBandsAcrossLevels1To68()
+        public void FirstClearPeriodicRewards_ComeAtTheConfiguredLevels()
         {
             BoosterEconomyConfig config = LoadAuthoredConfig();
-            var inventory = new MemoryInventory();
-            var persistence = new MemoryPersistence();
-            var service = new BoosterEconomyService(config, inventory, persistence);
+            var service = new BoosterEconomyService(config, new MemoryInventory(), new MemoryPersistence());
+            var levels = new Dictionary<BoosterRewardType, List<int>>
+            {
+                { BoosterRewardType.FreezeTimer, new List<int>() },
+                { BoosterRewardType.Hammer, new List<int>() },
+                { BoosterRewardType.Rocket, new List<int>() }
+            };
 
-            // Levels 1-13: no periodic completion rewards.
-            for (int level = 1; level <= 13; level++)
-                Assert.That(service.ProcessFirstTimeLevelCompletion(level).Count, Is.EqualTo(0));
+            for (int level = 1; level <= 109; level++)
+            {
+                foreach (BoosterEconomyGrant grant in service.ProcessFirstTimeLevelCompletion(level))
+                {
+                    Assert.That(grant.Amount, Is.EqualTo(1));
+                    levels[grant.BoosterType].Add(level);
+                }
+            }
 
-            // Band 14-25 (12 levels): Freeze every 5 (L18, L23 -> +2), Hammer every 6 (L19, L25 -> +2), Rocket 0.
-            for (int level = 14; level <= 25; level++)
-                service.ProcessFirstTimeLevelCompletion(level);
-
-            Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(2));
-            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(2));
-            Assert.That(inventory.GetCount(BoosterRewardType.Rocket), Is.EqualTo(0));
-
-            // Band 26-45 (20 levels): Freeze every 4 (+5), Hammer every 5 (+4), Rocket every 7 (+2).
-            for (int level = 26; level <= 45; level++)
-                service.ProcessFirstTimeLevelCompletion(level);
-
-            Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(7));
-            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(6));
-            Assert.That(inventory.GetCount(BoosterRewardType.Rocket), Is.EqualTo(2));
-
-            // Band 46-68 (23 levels): Freeze every 3 (+7), Hammer every 4 (+5), Rocket every 6 (+3).
-            for (int level = 46; level <= 68; level++)
-                service.ProcessFirstTimeLevelCompletion(level);
-
-            Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(14));
-            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(11));
-            Assert.That(inventory.GetCount(BoosterRewardType.Rocket), Is.EqualTo(5));
+            Assert.That(levels[BoosterRewardType.FreezeTimer], Is.EqualTo(new[] { 30, 50, 70, 90 }));
+            Assert.That(levels[BoosterRewardType.Hammer], Is.EqualTo(new[] { 25, 45, 65, 85, 105 }));
+            Assert.That(levels[BoosterRewardType.Rocket], Is.EqualTo(new[] { 53, 93 }));
         }
 
         [Test]
@@ -81,19 +70,75 @@ namespace GravityPuzzle.Tests.Editor
         {
             BoosterEconomyConfig config = LoadAuthoredConfig();
             var inventory = new MemoryInventory();
-            var persistence = new MemoryPersistence();
-            var service = new BoosterEconomyService(config, inventory, persistence);
+            var service = new BoosterEconomyService(config, inventory, new MemoryPersistence());
 
-            for (int level = 1; level <= 68; level++)
+            for (int level = 1; level <= 109; level++)
             {
                 service.EnsureInitialUnlockGrantsForLevel(level);
                 service.ProcessFirstTimeLevelCompletion(level);
             }
 
-            // Initial unlocks (+2 each at L4, L6, L10) + periodic completions (+14 Freeze, +11 Hammer, +5 Rocket).
-            Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(16));
-            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(13));
-            Assert.That(inventory.GetCount(BoosterRewardType.Rocket), Is.EqualTo(7));
+            // Two of each when they unlock, the rest on the way.
+            Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(6));
+            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(7));
+            Assert.That(inventory.GetCount(BoosterRewardType.Rocket), Is.EqualTo(4));
+        }
+
+        [TestCase(BoosterRewardType.FreezeTimer, 500)]
+        [TestCase(BoosterRewardType.Hammer, 700)]
+        [TestCase(BoosterRewardType.Rocket, 1900)]
+        public void Purchase_TakesThePriceAndAddsOneBooster(BoosterRewardType booster, int price)
+        {
+            int coins = price + 10;
+            var inventory = new MemoryInventory();
+            inventory.Grant(booster, 1);
+            BoosterEconomyService shop = CreateShop(inventory, amount =>
+            {
+                if (coins < amount)
+                    return false;
+                coins -= amount;
+                return true;
+            });
+
+            Assert.That(shop.TryPurchase(booster), Is.True);
+            Assert.That(coins, Is.EqualTo(10));
+            Assert.That(inventory.GetCount(booster), Is.EqualTo(2));
+
+            Assert.That(shop.TryPurchase(booster), Is.False, "Too few coins buy nothing.");
+            Assert.That(coins, Is.EqualTo(10));
+            Assert.That(inventory.GetCount(booster), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Purchase_NeverSellsALockedBooster()
+        {
+            int spent = 0;
+            var inventory = new MemoryInventory();
+            BoosterEconomyService shop = CreateShop(inventory, amount =>
+            {
+                spent += amount;
+                return true;
+            });
+
+            Assert.That(shop.TryGetPurchaseOffer(BoosterRewardType.Rocket, out _), Is.False);
+            Assert.That(shop.TryPurchase(BoosterRewardType.Rocket), Is.False);
+            Assert.That(spent, Is.Zero);
+            Assert.That(inventory.IsUnlocked(BoosterRewardType.Rocket), Is.False);
+        }
+
+        [Test]
+        public void Purchase_IsOffWithoutAWayToPay()
+        {
+            var inventory = new MemoryInventory();
+            inventory.Grant(BoosterRewardType.Hammer, 1);
+
+            Assert.That(CreateShop(inventory, null).TryPurchase(BoosterRewardType.Hammer), Is.False);
+            Assert.That(inventory.GetCount(BoosterRewardType.Hammer), Is.EqualTo(1));
+        }
+
+        private BoosterEconomyService CreateShop(IPlayerBoosterInventory inventory, Func<int, bool> trySpendCoins)
+        {
+            return new BoosterEconomyService(LoadAuthoredConfig(), inventory, new MemoryPersistence(), trySpendCoins);
         }
 
         [Test]
@@ -104,13 +149,13 @@ namespace GravityPuzzle.Tests.Editor
             var persistence = new MemoryPersistence();
             var service = new BoosterEconomyService(config, inventory, persistence);
 
-            // Level 18 is the 5th level in band 14-25 -> +1 FreezeTimer on first clear.
-            IReadOnlyList<BoosterEconomyGrant> first = service.ProcessFirstTimeLevelCompletion(18);
+            // Level 30 gives a Freeze Timer on its first clear.
+            IReadOnlyList<BoosterEconomyGrant> first = service.ProcessFirstTimeLevelCompletion(30);
             Assert.That(first.Count, Is.EqualTo(1));
             Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(1));
 
             // Replay must grant nothing.
-            IReadOnlyList<BoosterEconomyGrant> replay = service.ProcessFirstTimeLevelCompletion(18);
+            IReadOnlyList<BoosterEconomyGrant> replay = service.ProcessFirstTimeLevelCompletion(30);
             Assert.That(replay.Count, Is.EqualTo(0));
             Assert.That(inventory.GetCount(BoosterRewardType.FreezeTimer), Is.EqualTo(1));
         }

@@ -39,6 +39,9 @@ namespace GravityPuzzle.Infrastructure.Services
         /// <summary>Starts the unlimited time if this win reached its step of the streak bar.</summary>
         bool TryGrantStreakReward(in WinStreakResult streak);
 
+        /// <summary>Unlimited lives earned outside the streak bar. They add to a running unlimited time.</summary>
+        void GrantUnlimitedMinutes(int minutes);
+
         /// <summary>Fills up all lives for coins. False when none is missing or the coins do not suffice.</summary>
         bool TryBuyRefill();
     }
@@ -46,6 +49,8 @@ namespace GravityPuzzle.Infrastructure.Services
     /// <summary>The sole owner of the lives. Coins stay with GravityLevelRuntime.</summary>
     public sealed class PlayerLivesService : IPlayerLivesService
     {
+        private const int SecondsPerMinute = 60;
+
         private readonly LivesConfig config;
         private readonly IPlayerLivesPersistence persistence;
         private readonly Func<int, bool> trySpendCoins;
@@ -117,10 +122,14 @@ namespace GravityPuzzle.Infrastructure.Services
             if (!LivesRules.EarnsUnlimited(streak, config.StreakStep))
                 return false;
 
-            long now = Advance();
-            state = LivesRules.GrantUnlimited(state, now, config.StreakSeconds, config.LongestUnlimitedSeconds);
-            persistence.Save(state);
+            GrantUnlimited(config.StreakSeconds);
             return true;
+        }
+
+        public void GrantUnlimitedMinutes(int minutes)
+        {
+            if (minutes > 0)
+                GrantUnlimited(minutes * SecondsPerMinute);
         }
 
         public bool TryBuyRefill()
@@ -133,6 +142,13 @@ namespace GravityPuzzle.Infrastructure.Services
             state.refillStartedAt = 0;
             persistence.Save(state);
             return true;
+        }
+
+        private void GrantUnlimited(int seconds)
+        {
+            long now = Advance();
+            state = LivesRules.GrantUnlimited(state, now, seconds, config.LongestUnlimitedSeconds);
+            persistence.Save(state);
         }
 
         private long Advance()

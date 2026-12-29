@@ -162,6 +162,20 @@ namespace GravityPuzzle.Tests.Editor
             Assert.That(service.UnlimitedSecondsLeft, Is.EqualTo(60 * Minute));
         }
 
+        [Test]
+        public void UnlimitedMinutes_AddToARunningTime_UpToTheLongest()
+        {
+            service.GrantUnlimitedMinutes(0);
+            Assert.That(service.HasUnlimitedLives, Is.False);
+
+            service.GrantUnlimitedMinutes(15);
+            Assert.That(service.UnlimitedSecondsLeft, Is.EqualTo(15 * Minute));
+            service.GrantUnlimitedMinutes(15);
+            Assert.That(service.UnlimitedSecondsLeft, Is.EqualTo(30 * Minute));
+            service.GrantUnlimitedMinutes(600);
+            Assert.That(service.UnlimitedSecondsLeft, Is.EqualTo(60 * Minute));
+        }
+
         private PlayerLivesService CreateService()
         {
             return new PlayerLivesService(config, persistence, TrySpend, () => now);

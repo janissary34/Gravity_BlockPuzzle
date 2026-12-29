@@ -39,6 +39,9 @@ namespace GravityPuzzle.Bootstrap
         [SerializeField] private ToyShopView toyShopView;
         [SerializeField] private ToyShelfCelebrationView shelfCelebrationView;
 
+        [Header("Level Chest")]
+        [SerializeField] private LevelChestView levelChestView;
+
         [Header("Lives")]
         [SerializeField] private LivesConfig livesConfig;
         [SerializeField] private LivesPillView livesPill;
@@ -100,8 +103,16 @@ namespace GravityPuzzle.Bootstrap
                 LevelChestRules.Resolve(levelNumber, metaRewardConfig.LevelChestInterval),
                 build.BlockBalance);
             // Taken in any case, so it cannot come back later.
-            if (meta.TryTakeUnshownReceipt(out LevelRewardReceipt receipt) &&
-                uiFlowConfig.CollectRewardsOnHome && LeadsTo(receipt, levelNumber))
+            bool isFromLevel = meta.TryTakeUnshownReceipt(out LevelRewardReceipt receipt) &&
+                LeadsTo(receipt, levelNumber);
+            if (isFromLevel && receipt.Chest.IsEarned)
+            {
+                LevelChestReward chest = receipt.Chest;
+                current = current.WithoutCoins(chest.Coins);
+                flow.AwaitChest(() => levelChestView.Open(chest, lives != null, () => HandleChestClosed(chest)));
+            }
+
+            if (isFromLevel && uiFlowConfig.CollectRewardsOnHome)
             {
                 HomeScreenState before = current.Before(
                     receipt, LevelChestRules.Resolve(receipt.LevelNumber, metaRewardConfig.LevelChestInterval));
@@ -166,6 +177,14 @@ namespace GravityPuzzle.Bootstrap
                 buildPreview.Show(build.Current, build.PlacedBlocks);
             else if (nextLevel != null)
                 levelPreview.Show(nextLevel, pieceVisualConfig);
+        }
+
+        private void HandleChestClosed(LevelChestReward chest)
+        {
+            int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+            if (chest.Coins > 0)
+                rewardCollectView.CollectChestCoins(balance - chest.Coins, balance);
+            flow.ReturnToIdle();
         }
 
         private void OpenBuildScreen()

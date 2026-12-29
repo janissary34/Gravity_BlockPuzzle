@@ -704,6 +704,7 @@ namespace GravityPuzzle
         private bool areLevelPiecesMissing;
         // The pause owners that stop nothing but the clocks.
         private readonly HashSet<object> idleHintPauseOwners = new HashSet<object>();
+        private readonly HashSet<object> dragPauseOwners = new HashSet<object>();
         private readonly IdleHintCoordinator idleHintCoordinator = new IdleHintCoordinator();
         private readonly Dictionary<string, IRevealAreaPresentation> revealPresentations =
             new Dictionary<string, IRevealAreaPresentation>();
@@ -855,6 +856,8 @@ namespace GravityPuzzle
             !logicalWinLocked && !finalShredderOutcomeLocked;
         public bool IsTimerPaused => timerPauseOwners.Count > 0;
         public bool IsIdleHintPaused => idleHintPauseOwners.Count > 0;
+        /// <summary>A popup over the running level keeps the pieces behind it still.</summary>
+        public bool IsDragPaused => dragPauseOwners.Count > 0;
         public bool IsAwaitingBoosterRewardDismissal => awaitingBoosterRewardDismissal;
         public bool HasCleared => boardCleared;
         public bool IsIdleHintActive => idleHintCoordinator.IsHintActive;
@@ -1174,6 +1177,7 @@ namespace GravityPuzzle
         {
             idleHintCoordinator.ClearAndDisarm();
             idleHintPauseOwners.Clear();
+            dragPauseOwners.Clear();
             entranceInputLockActive = false;
             entranceUnlockTime = 0f;
             deferredEntranceTweenConfig = null;
@@ -1188,6 +1192,7 @@ namespace GravityPuzzle
         {
             idleHintCoordinator.ClearAndDisarm();
             idleHintPauseOwners.Clear();
+            dragPauseOwners.Clear();
             if (nextLevelButton != null)
                 nextLevelButton.onClick.RemoveListener(LoadNextLevelFromWinPanel);
             if (winFlow != null)
@@ -1215,6 +1220,7 @@ namespace GravityPuzzle
             winPanelRevealPending = false;
             idleHintCoordinator.ClearAndDisarm();
             idleHintPauseOwners.Clear();
+            dragPauseOwners.Clear();
             awaitingBoosterRewardDismissal = false;
             entranceInputLockActive = false;
             entranceUnlockTime = 0f;
@@ -3151,6 +3157,17 @@ namespace GravityPuzzle
             return idleHintCoordinator.HasValidMoveForPiece(this, piece);
         }
 
+        public bool TryPauseDrag(object owner)
+        {
+            return owner != null && dragPauseOwners.Add(owner);
+        }
+
+        public void ResumeDrag(object owner)
+        {
+            if (owner != null)
+                dragPauseOwners.Remove(owner);
+        }
+
         public bool TryPauseIdleHint(object owner)
         {
             return owner != null && idleHintPauseOwners.Add(owner);
@@ -3735,7 +3752,9 @@ namespace GravityPuzzle
             boardCleared = true;
             idleHintCoordinator.ClearAndDisarm();
             StopAllBombUrgencyPresentations();
-            AwardLevelCoinReward();
+            int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+            awardedCoinReward = GravityLevelRuntime.CurrentLevelCoinAmount;
+            GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
             if (UsesWinFlow)
             {
                 levelRewardReceipt = playerMeta.CompleteLevel(
@@ -3743,7 +3762,12 @@ namespace GravityPuzzle
                     awardedCoinReward,
                     progress != null ? progress.TotalAuthoredBlockUnits : 0);
                 playerLives?.TryGrantStreakReward(levelRewardReceipt.Streak);
+                GravityLevelRuntime.AwardPlayerCoins(levelRewardReceipt.Chest.Coins);
+                playerLives?.GrantUnlimitedMinutes(levelRewardReceipt.Chest.UnlimitedLivesMinutes);
             }
+            // The HUD waits at the old balance until the claim flies the coins in.
+            if (winCoinRewardPresentation != null)
+                winCoinRewardPresentation.HoldHudAt(previousBalance);
             TryTransitionGameState(GameState.LevelComplete);
             winPanelRevealPending = true;
             winPanelEarliestReveal = Time.unscaledTime + (progress != null ? progress.CompletionHoldSeconds : 0f);
@@ -4058,7 +4082,7 @@ namespace GravityPuzzle
                 return;
             }
 
-            int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount - awardedCoinReward;
+            int previousBalance = BalanceBeforeChest - awardedCoinReward;
             GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
             awardedCoinReward *= 2;
             playerMeta.UpdateUnshownCoinReward(awardedCoinReward);
@@ -4075,21 +4099,12 @@ namespace GravityPuzzle
                    winCoinRewardPresentation.TryRollHud(previousBalance, newBalance);
         }
 
+        /// <summary>Credited once, at board clear, so leaving the win panel early can never lose it.</summary>
         private int awardedCoinReward;
 
-        /// <summary>
-        /// Credits the level reward once, at board clear, so leaving the win
-        /// panel early can never lose it. The HUD is held at the old balance
-        /// until the claim flies the coins in.
-        /// </summary>
-        private void AwardLevelCoinReward()
-        {
-            awardedCoinReward = GravityLevelRuntime.CurrentLevelCoinAmount;
-            int previousBalance = GravityLevelRuntime.CurrentPlayerCoinAmount;
-            GravityLevelRuntime.AwardPlayerCoins(awardedCoinReward);
-            if (winCoinRewardPresentation != null && awardedCoinReward > 0)
-                winCoinRewardPresentation.HoldHudAt(previousBalance);
-        }
+        /// <summary>The coins of a chest are already credited, but only Home shows them.</summary>
+        private int BalanceBeforeChest =>
+            GravityLevelRuntime.CurrentPlayerCoinAmount - levelRewardReceipt.Chest.Coins;
 
         private void CacheWinPanelLayoutReferences()
         {
@@ -4166,7 +4181,7 @@ namespace GravityPuzzle
                 awardedCoinReward = 0;
             else if (winCoinRewardPresentation != null && awardedCoinReward > 0)
             {
-                int balance = GravityLevelRuntime.CurrentPlayerCoinAmount;
+                int balance = BalanceBeforeChest;
                 float claimDuration = winCoinRewardPresentation.PlayClaim(
                     balance - awardedCoinReward, balance, UsesWinFlow ? winFlow.CoinSource : null);
                 awardedCoinReward = 0;

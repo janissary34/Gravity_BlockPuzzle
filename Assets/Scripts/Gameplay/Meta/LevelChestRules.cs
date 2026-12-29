@@ -19,6 +19,12 @@ namespace GravityPuzzle.Gameplay.Meta
     /// <summary>A chest waits at every multiple of the interval.</summary>
     public static class LevelChestRules
     {
+        /// <summary>True for the level whose win opens a chest.</summary>
+        public static bool IsChestLevel(int levelNumber, int interval)
+        {
+            return levelNumber > 0 && Resolve(levelNumber, interval).TargetLevel == levelNumber;
+        }
+
         /// <param name="levelNumber">1-based level the player is about to play.</param>
         public static LevelChestProgress Resolve(int levelNumber, int interval)
         {

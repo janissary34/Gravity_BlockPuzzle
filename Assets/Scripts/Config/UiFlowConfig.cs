@@ -33,6 +33,10 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool useLives = true;
         [Tooltip("On shows a quit button in the settings of a level. It leads to Home after a warning about the lost life, so it needs lives.")]
         [SerializeField] private bool showQuitButton = true;
+        [Tooltip("On sells an unlocked booster for coins once the player has none left. Off locks its button then.")]
+        [SerializeField] private bool sellBoosters = true;
+        [Tooltip("On opens a chest with rewards on Home at every level chest. Off leaves the chest on the progress bar closed. Needs Home.")]
+        [SerializeField] private bool openLevelChests = true;
         [Tooltip("On explains building and lives when the player first comes to Home. Needs at least one of them switched on.")]
         [SerializeField] private bool showHomeTutorial = true;
         [Tooltip("On lets the Home screen beat, float and twinkle while it waits for the player. Off keeps it still.")]
@@ -112,6 +116,8 @@ namespace GravityPuzzle.Config
         public bool ShowToyStory => showToyStory && showBuild;
         public bool UseLives => useLives && useNewWinFlow && showHome;
         public bool ShowQuitButton => showQuitButton && UseLives;
+        public bool OpenLevelChests => openLevelChests && useNewWinFlow && showHome;
+        public bool SellBoosters => sellBoosters;
         public bool ShowHomeTutorial => showHomeTutorial;
         public bool AnimateHome => animateHome;
         public bool UseNewLoadingLook => useNewLoadingLook;

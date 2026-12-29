@@ -51,6 +51,19 @@ namespace GravityPuzzle.Config
         [Min(0f)] [SerializeField] private float previewDelay = 2f;
         [Min(.01f)] [SerializeField] private float previewPopDuration = .4f;
 
+        [Header("Level Chest")]
+        [Min(.01f)] [SerializeField] private float chestFadeDuration = .25f;
+        [Tooltip("The closed chest shakes this long before it opens.")]
+        [Min(.01f)] [SerializeField] private float chestShakeDuration = .9f;
+        [Tooltip("Degrees to each side.")]
+        [Min(0f)] [SerializeField] private float chestShakeAngle = 11f;
+        [Min(.01f)] [SerializeField] private float chestBurstDuration = .22f;
+        [Min(1f)] [SerializeField] private float chestBurstScale = 1.35f;
+        [Min(.01f)] [SerializeField] private float chestSparkDuration = 1.1f;
+        [Min(.01f)] [SerializeField] private float chestItemPopDuration = .32f;
+        [Tooltip("Delay between two rewards, and between the last one and the button.")]
+        [Min(0f)] [SerializeField] private float chestItemStagger = .18f;
+
         [Header("Shared")]
         [Min(.01f)] [SerializeField] private float popDuration = .22f;
         [SerializeField] private Ease popEase = Ease.OutBack;
@@ -85,6 +98,14 @@ namespace GravityPuzzle.Config
         public float AmountFadeDuration => amountFadeDuration;
         public float PreviewDelay => previewDelay;
         public float PreviewPopDuration => previewPopDuration;
+        public float ChestFadeDuration => chestFadeDuration;
+        public float ChestShakeDuration => chestShakeDuration;
+        public float ChestShakeAngle => chestShakeAngle;
+        public float ChestBurstDuration => chestBurstDuration;
+        public float ChestBurstScale => chestBurstScale;
+        public float ChestSparkDuration => chestSparkDuration;
+        public float ChestItemPopDuration => chestItemPopDuration;
+        public float ChestItemStagger => chestItemStagger;
         public float PopDuration => popDuration;
         public Ease PopEase => popEase;
         public float ArrivalScale => arrivalScale;

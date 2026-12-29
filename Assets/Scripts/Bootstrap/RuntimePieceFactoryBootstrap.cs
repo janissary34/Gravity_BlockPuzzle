@@ -102,6 +102,10 @@ namespace GravityPuzzle.Bootstrap
         [Header("Boosters")]
         [Tooltip("Centralized booster unlock levels, initial unlock gifts, and first-clear periodic rewards.")]
         [SerializeField] private BoosterEconomyConfig boosterEconomyConfig;
+        [Tooltip("Sells a booster the player has run out of. Empty sells nothing.")]
+        [SerializeField] private BoosterPurchasePopup boosterPurchasePopup;
+        [Tooltip("The booster buttons that open the purchase.")]
+        [SerializeField] private BoosterButton[] boosterButtons;
 
         [Header("Meta Rewards")]
         [Tooltip("Win streak and piggy bank balance. Empty keeps the previous win panel.")]
@@ -198,6 +202,21 @@ namespace GravityPuzzle.Bootstrap
             SplashSceneLoader.LoadViaSplash(uiFlowConfig.HomeSceneName);
         }
 
+        private void ConfigureBoosterPurchases()
+        {
+            // An editor preview tests the level with the boosters it was given.
+            if (uiFlowConfig == null || !uiFlowConfig.SellBoosters || boosterPurchasePopup == null ||
+                boosterEconomyConfig == null || prototypeBoard == null || GravityLevelRuntime.IsEditorLevelPreview)
+                return;
+
+            boosterPurchasePopup.Configure(BoosterEconomyRuntime.Current, prototypeBoard);
+            foreach (BoosterButton button in boosterButtons)
+            {
+                if (button.HasBoosterType && boosterEconomyConfig.TryGetPurchaseOffer(button.BoosterType, out _))
+                    button.OfferPurchase(boosterPurchasePopup.Open);
+            }
+        }
+
         private void Awake()
         {
             // Mobile players default to 30 FPS when no frame-rate target is set.
@@ -216,7 +235,8 @@ namespace GravityPuzzle.Bootstrap
             BoosterEconomyRuntime.Configure(new BoosterEconomyService(
                 boosterEconomyConfig,
                 BoosterInventoryRuntime.Current,
-                new PlayerPrefsBoosterEconomyPersistence()));
+                new PlayerPrefsBoosterEconomyPersistence(),
+                GravityLevelRuntime.TrySpendPlayerCoins));
             CampaignProgressRuntime.Configure(new PlayerPrefsCampaignProgressPersistence());
             IRewardedAdService rewardedAds = null;
             if (metaRewardConfig == null)
@@ -229,7 +249,9 @@ namespace GravityPuzzle.Bootstrap
             {
                 rewardedAds = RewardedAds.Create();
                 prototypeBoard.ConfigureWinFlow(
-                    new PlayerMetaService(metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence()),
+                    new PlayerMetaService(
+                        metaRewardConfig, BoosterInventoryRuntime.Current, new PlayerPrefsMetaPersistence(),
+                        uiFlowConfig != null && uiFlowConfig.OpenLevelChests),
                     rewardedAds);
             }
             HapticFeedbackRuntime.Configure(hapticFeedbackConfig);
@@ -291,6 +313,7 @@ namespace GravityPuzzle.Bootstrap
             if (rewardedAds != null)
                 ConfigureLives(rewardedAds);
             ConfigureQuit();
+            ConfigureBoosterPurchases();
 
             JointSpringPresenter springPresenter = GetComponent<JointSpringPresenter>();
             if (springPresenter != null && prototypeBoard != null)
