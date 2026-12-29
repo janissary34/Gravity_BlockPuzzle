@@ -250,6 +250,12 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   Flying objects live on the nested `CollectEffects` canvas, so they do not rebuild the screen below.
   `SparkBurstGraphic` draws its sparks as one mesh, because an overlay canvas shows no particle systems. The
   full-screen tap area lies right above the background and takes input only while the collection runs.
+- **Home idle motion**: `HomeIdleMotionView` keeps Home alive while `HomeFlowState` is `Idle`: the play button and
+  the heart beat, the middle picture breathes, the side pictures float, a few pictures wiggle in turn and
+  `TwinkleGraphic` draws small lights behind it all as one mesh on a canvas of its own. `HomeBootstrap` starts and stops it with the
+  state, because the reward collection moves some of the same objects; `Stop` puts all of them back at rest.
+  Buttons move through a parent slot (`PlaySlot`, `ToyShopSlot`), because `JuicyButton` owns the button itself.
+  Strength and pace are in `HomeIdleMotionConfig`; `UiFlowConfig.AnimateHome` off keeps Home still.
 - **Build screen**: part of `Home.unity`, on a nested canvas. `BuildStructureGraphic` draws the whole structure
   as one mesh, missing blocks as a faint blueprint; `BuildFlightGraphic` lies on the same rect and draws the
   blocks in the air and their landing pop, so no block is a GameObject. Flights land in launch order, and the

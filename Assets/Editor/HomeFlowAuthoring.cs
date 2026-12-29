@@ -36,10 +36,12 @@ namespace GravityPuzzle.Editor
         private const string SoundConfigPath = "Assets/Config/Presentation/SoundFeedbackConfig.asset";
         private const string HapticConfigPath = "Assets/HapticFeedbackConfig.asset";
         private const string CollectConfigPath = "Assets/Config/Presentation/HomeRewardCollectConfig.asset";
+        private const string IdleMotionConfigPath = "Assets/Config/Presentation/HomeIdleMotionConfig.asset";
         private const string CoinFlightConfigPath = "Assets/Config/Presentation/HomeCoinRewardConfig.asset";
         private const string SparklePath = "Assets/Art/glow2-sprite.png";
 
         private const string ShopTabName = "ToyShop";
+        private const string ShopTabSlotName = ShopTabName + "Slot";
         private const string LoadingLookName = "TransitionLook";
         private const string LockedTabSuffix = " (Soon)";
         private const string LockedShopTabName = "Trophy" + LockedTabSuffix;
@@ -241,11 +243,13 @@ namespace GravityPuzzle.Editor
             Assign(collectData, "livesPill", safeArea.Find("TopBar/Lives"));
             BuildLevelProgress(safeArea, viewData);
             BuildPlayArea(safeArea, viewData, collectData, metaConfig);
-            Assign(viewData, "shopButton", tabs.Find(ShopTabName).GetComponent<Button>());
+            Assign(viewData, "shopButton", tabs.Find(ShopTabSlotName + "/" + ShopTabName).GetComponent<Button>());
             Assign(viewData, "lockedShop", tabs.Find(LockedShopTabName).gameObject);
             viewData.ApplyModifiedPropertiesWithoutUndo();
             BuildCollectEffects(canvas, safeArea, tabs, collectData);
             collectData.ApplyModifiedPropertiesWithoutUndo();
+            HomeIdleMotionView idleMotion = BuildIdleMotion(canvas, safeArea, tabs, medallion);
+            idleMotion.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
             BuildSettingsPanel(canvas, settings);
             BuildScreenView buildScreen = BuildBuildScreen(canvas, out BuildScreenConfig buildConfig);
             ToyShelfCelebrationView shelfCelebration =
@@ -256,7 +260,7 @@ namespace GravityPuzzle.Editor
             OutOfLivesPopup outOfLives = LivesAuthoring.AddPopup(canvas);
             BuildBootstrap(
                 view, collect, preview, structure, buildScreen, buildConfig, metaConfig, outOfLives, tutorial,
-                catalog, toyShop, shelfCelebration);
+                catalog, toyShop, shelfCelebration, idleMotion);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
@@ -424,6 +428,7 @@ namespace GravityPuzzle.Editor
             Place(text.rectTransform, Center, 0f, 8f, 520f, 150f);
             Assign(viewData, "playButton", AddButton(face));
             Assign(viewData, "playButtonText", text);
+            AddSheen(face.rectTransform);
 
             Image flash = AddImage(Child("Flash", slot), LoadSprite(ArtPath + "ButtonFlash.png"), Color.white);
             flash.type = Image.Type.Sliced;
@@ -622,7 +627,8 @@ namespace GravityPuzzle.Editor
             HomeScreenView view, HomeRewardCollectView collect, LevelPreviewGraphic preview,
             BuildStructureGraphic structure, BuildScreenView buildScreen, BuildScreenConfig buildConfig,
             MetaRewardConfig metaConfig, OutOfLivesPopup outOfLives, HomeTutorialView tutorial,
-            BuildStructureCatalog catalog, ToyShopView toyShop, ToyShelfCelebrationView shelfCelebration)
+            BuildStructureCatalog catalog, ToyShopView toyShop, ToyShelfCelebrationView shelfCelebration,
+            HomeIdleMotionView idleMotion)
         {
             var root = new GameObject("HomeBootstrap");
             AudioSource audioSource = AddAudioSource(root);
@@ -641,6 +647,7 @@ namespace GravityPuzzle.Editor
             Assign(data, "screenView", view);
             Assign(data, "rewardCollectView", collect);
             Assign(data, "levelPreview", preview);
+            Assign(data, "idleMotion", idleMotion);
             Assign(data, "soundFeedbackAudioSource", audioSource);
             Assign(data, "buildStructureCatalog", catalog);
             Assign(data, "buildScreenConfig", buildConfig);

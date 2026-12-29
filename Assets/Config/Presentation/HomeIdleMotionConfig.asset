@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 189fecf982d53441b9043c8fb75fc2ff, type: 3}
+  m_Name: HomeIdleMotionConfig
+  m_EditorClassIdentifier: 
+  startDelay: 0.5
+  playBeatScale: 0.045
+  heartBeatScale: 0.14
+  secondBeatStrength: 0.6
+  beatDuration: 0.3
+  beatPause: 1.3
+  breathScale: 0.035
+  breathDuration: 1.7
+  floatDistance: 9
+  floatDuration: 1.6
+  floatStagger: 0.35
+  wigglePause: 1.1
+  wiggleDuration: 0.8
+  wiggleAngle: 9
+  wiggleScale: 0.12
+  wiggleVibrato: 5
+  twinkleCycle: 9

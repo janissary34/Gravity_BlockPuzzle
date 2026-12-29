@@ -303,6 +303,60 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator IdleHome_Moves_AndStandsAtRestWhenAnotherScreenOpens()
+        {
+            yield return OpenHome();
+            Component motion = Field<Component>(FindInScenes(BootstrapType), "idleMotion");
+            var moved = new System.Collections.Generic.HashSet<string>();
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                foreach (string part in new[] { "playSlot", "middlePicture" })
+                {
+                    if (Field<RectTransform>(motion, part).localScale != Vector3.one)
+                        moved.Add(part);
+                }
+
+                yield return null;
+            }
+
+            Assert.That(moved, Is.EquivalentTo(new[] { "playSlot", "middlePicture" }));
+            RectTransform side = Field<RectTransform[]>(motion, "floating")[0];
+            float floatedTo = side.anchoredPosition.y;
+
+            Press(Field<Component>(FindInScenes(HomeType), "buildButton"));
+            Assert.That(FlowState(), Is.EqualTo("Building"));
+            Assert.That(IsMoving(motion), Is.False);
+            Assert.That(side.anchoredPosition.y, Is.LessThan(floatedTo));
+            Vector2 resting = side.anchoredPosition;
+            foreach (string part in new[] { "playSlot", "middlePicture" })
+                Assert.That(Field<RectTransform>(motion, part).localScale, Is.EqualTo(Vector3.one), part);
+            foreach (RectTransform part in Field<RectTransform[]>(motion, "wiggling"))
+            {
+                Assert.That(part.localScale, Is.EqualTo(Vector3.one), part.name);
+                Assert.That(part.localRotation, Is.EqualTo(Quaternion.identity), part.name);
+            }
+
+            yield return new WaitForSecondsRealtime(.7f);
+            Assert.That(side.anchoredPosition, Is.EqualTo(resting), "It kept moving behind the build screen.");
+            Press(Field<Component>(FindInScenes(Game("Presentation.Views.BuildScreenView")), "closeButton"));
+            Assert.That(IsMoving(motion), Is.True, "Home stayed still after the build screen.");
+        }
+
+        [UnityTest]
+        public IEnumerator IdleMotionSwitchedOff_HomeStandsStill()
+        {
+            void SwitchOff(Scene scene, LoadSceneMode mode) => Change(
+                Field<object>(FindInScenes(BootstrapType), "uiFlowConfig"), "animateHome", false);
+            SceneManager.sceneLoaded += SwitchOff;
+            yield return OpenHome();
+            SceneManager.sceneLoaded -= SwitchOff;
+
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            Assert.That(IsMoving(Field<Component>(FindInScenes(BootstrapType), "idleMotion")), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator SettingsButton_OpensAndClosesTheSharedPanel()
         {
             yield return Load(HomePath);
@@ -508,6 +562,11 @@ namespace GravityPuzzle.Tests.PlayMode
         private static int Balance()
         {
             return (int)LevelRuntimeType.GetProperty("CurrentPlayerCoinAmount", Any).GetValue(null);
+        }
+
+        private static bool IsMoving(Component motion)
+        {
+            return (bool)motion.GetType().GetProperty("IsPlaying").GetValue(motion);
         }
 
         private static string FlowState()

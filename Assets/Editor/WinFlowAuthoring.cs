@@ -32,7 +32,6 @@ namespace GravityPuzzle.Editor
         private const string FlashMaterialPath = "Assets/Epic Toon FX/Materials/Basics/glow2_ADD.mat";
         private const string BubblePath = "Assets/Art/UI/WinFlow/SpeechBubble.png";
         private const string ShinePath = "Assets/Art/glow2-sprite.png";
-        private const string SheenPath = "Assets/Art/UI/Generated/button_sheen_gradient.png";
         private const string PiggyBankPath = LayerLabPath + "Sprites/Components/Icon_ItemIcons/512/Icon_Chest_Open.png";
 
         private const int PiggyBankCoins = 5;
@@ -425,23 +424,6 @@ namespace GravityPuzzle.Editor
 
             button = AddButton(image);
             return slot;
-        }
-
-        private static void AddSheen(RectTransform face)
-        {
-            RectTransform mask = Child("SheenMask", face);
-            Stretch(mask);
-            mask.sizeDelta = new Vector2(-40f, -48f);
-            mask.gameObject.AddComponent<RectMask2D>();
-            Image sheen = AddImage(Child("Sheen", mask), AssetDatabase.LoadAssetAtPath<Sprite>(SheenPath),
-                new Color(1f, 1f, 1f, .28f));
-            Place(sheen.rectTransform, Center, -320f, 0f, 120f, 170f);
-            UiButtonSheenPresentation presentation = face.gameObject.AddComponent<UiButtonSheenPresentation>();
-            var data = new SerializedObject(presentation);
-            Assign(data, "maskRect", mask);
-            Assign(data, "sheenRect", sheen.rectTransform);
-            Assign(data, "sheenImage", sheen);
-            data.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildStreakPanel(

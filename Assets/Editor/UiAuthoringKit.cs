@@ -17,6 +17,7 @@ namespace GravityPuzzle.Editor
         internal const string MetaConfigPath = "Assets/Config/MetaRewardConfig.asset";
         internal const string TweenConfigPath = "Assets/TweenConfig.asset";
         internal const string AtlasPath = "Assets/Art/CommonAssets_UI_LionPack (1).png";
+        internal const string SheenPath = "Assets/Art/UI/Generated/button_sheen_gradient.png";
         internal const string LayerLabPath = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/";
         internal const string FontPath = LayerLabPath + "Fonts/LilitaOne-Regular_";
         internal const int UiLayer = 5;
@@ -222,6 +223,25 @@ namespace GravityPuzzle.Editor
             juiceData.ApplyModifiedPropertiesWithoutUndo();
             image.gameObject.AddComponent<ButtonClickSound>();
             return button;
+        }
+
+        /// <summary>A light that crosses the button again and again.</summary>
+        internal static UiButtonSheenPresentation AddSheen(RectTransform face)
+        {
+            RectTransform mask = Child("SheenMask", face);
+            Stretch(mask);
+            mask.sizeDelta = new Vector2(-40f, -48f);
+            mask.gameObject.AddComponent<RectMask2D>();
+            Image sheen = AddImage(Child("Sheen", mask), AssetDatabase.LoadAssetAtPath<Sprite>(SheenPath),
+                new Color(1f, 1f, 1f, .28f));
+            Place(sheen.rectTransform, Center, -320f, 0f, 120f, 170f);
+            UiButtonSheenPresentation presentation = face.gameObject.AddComponent<UiButtonSheenPresentation>();
+            var data = new SerializedObject(presentation);
+            Assign(data, "maskRect", mask);
+            Assign(data, "sheenRect", sheen.rectTransform);
+            Assign(data, "sheenImage", sheen);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return presentation;
         }
 
         internal static Image AddSliced(

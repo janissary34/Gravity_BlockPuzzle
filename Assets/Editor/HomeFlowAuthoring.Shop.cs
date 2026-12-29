@@ -334,8 +334,11 @@ namespace GravityPuzzle.Editor
         private static void BuildShopTab(RectTransform tabs, float x, BuildStructureCatalog catalog)
         {
             // The duck: a toy says more than the grey cup of the locked tab.
-            Image icon = AddImage(Child(ShopTabName, tabs), catalog.GetThumbnail(2), Color.white);
-            Place(icon.rectTransform, Bottom, x, 176f, 150f, 150f);
+            // The slot carries the idle motion, because JuicyButton owns the button's own scale and turn.
+            RectTransform slot = Child(ShopTabSlotName, tabs);
+            Place(slot, Bottom, x, 176f, 150f, 150f);
+            Image icon = AddImage(Child(ShopTabName, slot), catalog.GetThumbnail(2), Color.white);
+            Stretch(icon.rectTransform);
             AddButton(icon);
             TMP_Text label = AddText(Child("Text", icon.rectTransform), "Toys", "BlueDark", 46f);
             Place(label.rectTransform, Bottom, 0f, -28f, 180f, 60f);

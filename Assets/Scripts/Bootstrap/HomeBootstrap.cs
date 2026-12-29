@@ -25,6 +25,7 @@ namespace GravityPuzzle.Bootstrap
         [SerializeField] private HomeScreenView screenView;
         [SerializeField] private HomeRewardCollectView rewardCollectView;
         [SerializeField] private LevelPreviewGraphic levelPreview;
+        [SerializeField] private HomeIdleMotionView idleMotion;
         [Tooltip("2D AudioSource that plays the button clicks.")]
         [SerializeField] private AudioSource soundFeedbackAudioSource;
 
@@ -82,6 +83,8 @@ namespace GravityPuzzle.Bootstrap
             ConfigureToyShop(shelves);
             ShowMiddlePicture(nextLevel);
             ConfigureLives();
+            if (uiFlowConfig.AnimateHome)
+                flow.StateChanged += MoveWhileIdle;
             ConfigureTutorial();
 
             int levelNumber = GravityLevelRuntime.CurrentLevelNumber;
@@ -122,6 +125,8 @@ namespace GravityPuzzle.Bootstrap
         private void OnDestroy()
         {
             tutorial?.Dispose();
+            if (flow != null)
+                flow.StateChanged -= MoveWhileIdle;
             flow?.Dispose();
             if (buildScreen != null)
             {
@@ -136,6 +141,14 @@ namespace GravityPuzzle.Bootstrap
             }
 
             SoundFeedbackRuntime.Release(soundFeedbackAudioSource, buildBlockAudioSource: buildBlockAudioSource);
+        }
+
+        private void MoveWhileIdle(HomeFlowState state)
+        {
+            if (state == HomeFlowState.Idle)
+                idleMotion.Play();
+            else
+                idleMotion.Stop();
         }
 
         private void ShowMiddlePicture(GravityLevelDefinition nextLevel)
