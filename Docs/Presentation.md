@@ -256,13 +256,15 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   state, because the reward collection moves some of the same objects; `Stop` puts all of them back at rest.
   Buttons move through a parent slot (`PlaySlot`, `ToyShopSlot`), because `JuicyButton` owns the button itself.
   Strength and pace are in `HomeIdleMotionConfig`; `UiFlowConfig.AnimateHome` off keeps Home still.
-- **Build screen**: part of `Home.unity`, on a nested canvas. `BuildStructureGraphic` draws the whole structure
+- **Build screen**: part of `Home.unity`, on a nested canvas. It grows out of the medallion; the controller's
+  clock drives that and `Opened` comes after it, because the tutorial measures its targets on the open screen. `BuildStructureGraphic` draws the whole structure
   as one mesh, missing blocks as a faint blueprint; `BuildFlightGraphic` lies on the same rect and draws the
   blocks in the air and their landing pop, so no block is a GameObject. Flights land in launch order, and the
   counter and the bar follow the landings, not the saved progress. Pace, flight and celebration are tuned in
   `BuildScreenConfig`. The block sound climbs `SoundFeedbackConfig.BuildBlockNotes` during one hold on its own
   AudioSource, because changing a source's pitch would bend every other cue on it. Building gives no haptics;
-  only the finished structure does.
+  only the finished structure does. The backdrop is a silent button that takes the taps beside the controls, so
+  pictures on this screen must stay without raycast targets.
 - **Solid toys**: `ToyVoxels` reads the layers of a finished toy and `ToyMeshBuilder` turns them into one mesh of
   outside faces, its front towards negative Z. The 2D renderer has no 3D lights, so `ToyBlock.shader` brings its
   own, fixed to the view. `Gravity Puzzle/Art/Render Toy Previews` renders every toy from four sides into

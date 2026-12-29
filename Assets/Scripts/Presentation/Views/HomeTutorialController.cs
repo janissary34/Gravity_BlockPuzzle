@@ -46,6 +46,9 @@ namespace GravityPuzzle.Presentation.Views
                 new StateTransition<HomeTutorialState>(HomeTutorialState.Hold, HomeTutorialState.Building),
                 new StateTransition<HomeTutorialState>(HomeTutorialState.Building, HomeTutorialState.HoldAgain),
                 new StateTransition<HomeTutorialState>(HomeTutorialState.Building, HomeTutorialState.LeaveBuild),
+                // The screen closes by itself when the blocks run out.
+                new StateTransition<HomeTutorialState>(HomeTutorialState.Building, HomeTutorialState.Lives),
+                new StateTransition<HomeTutorialState>(HomeTutorialState.Building, HomeTutorialState.Done),
                 new StateTransition<HomeTutorialState>(HomeTutorialState.HoldAgain, HomeTutorialState.Building),
                 new StateTransition<HomeTutorialState>(HomeTutorialState.HoldAgain, HomeTutorialState.Lives),
                 new StateTransition<HomeTutorialState>(HomeTutorialState.HoldAgain, HomeTutorialState.Done),
@@ -124,7 +127,11 @@ namespace GravityPuzzle.Presentation.Views
 
         private void HandleBuildScreenChanged(BuildScreenState screenState)
         {
-            if (screenState == BuildScreenState.Building &&
+            if (screenState == BuildScreenState.Opening && state.Current == HomeTutorialState.OpenBuild)
+            {
+                view.Hide();
+            }
+            else if (screenState == BuildScreenState.Building &&
                 (state.Current == HomeTutorialState.Hold || state.Current == HomeTutorialState.HoldAgain))
             {
                 state.TryTransition(HomeTutorialState.Building);

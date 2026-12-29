@@ -19,6 +19,12 @@ namespace GravityPuzzle.Config
         [SerializeField] private bool collectRewardsOnHome = true;
         [Tooltip("On shows the structure the player builds in the middle of Home and opens the build screen. Off shows the next level there.")]
         [SerializeField] private bool showBuild = true;
+        [Tooltip("On closes the build screen by itself when the player's last block was placed. Off waits for the close button.")]
+        [SerializeField] private bool leaveBuildWithoutBlocks = true;
+        [Tooltip("On also closes the build screen on a tap beside its controls. Off leaves only the close button.")]
+        [SerializeField] private bool leaveBuildOnTapOutside = true;
+        [Tooltip("On shows a play button on the build screen when there is nothing to build. Off shows only the hint.")]
+        [SerializeField] private bool playFromBuild = true;
         [Tooltip("On opens the toy shop from its tab on Home, where the built toys stand and turn in 3D. Off keeps the tab locked.")]
         [SerializeField] private bool showToyShop = true;
         [Tooltip("On tells the story of the toy workshop when the player first comes to Home, and celebrates every full shelf with a look at the next one. Needs building switched on.")]
@@ -97,6 +103,9 @@ namespace GravityPuzzle.Config
         public bool ShowHome => showHome;
         public bool CollectRewardsOnHome => collectRewardsOnHome;
         public bool ShowBuild => showBuild;
+        public bool LeaveBuildWithoutBlocks => leaveBuildWithoutBlocks;
+        public bool LeaveBuildOnTapOutside => leaveBuildOnTapOutside;
+        public bool PlayFromBuild => playFromBuild;
         public bool ShowToyShop => showToyShop && showBuild;
         public bool ShowToyStory => showToyStory && showBuild;
         public bool UseLives => useLives && useNewWinFlow && showHome;

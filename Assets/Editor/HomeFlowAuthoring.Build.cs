@@ -84,7 +84,8 @@ namespace GravityPuzzle.Editor
             return structure;
         }
 
-        private static BuildScreenView BuildBuildScreen(RectTransform canvas, out BuildScreenConfig config)
+        private static BuildScreenView BuildBuildScreen(
+            RectTransform canvas, RectTransform medallion, out BuildScreenConfig config)
         {
             config = LoadOrCreate<BuildScreenConfig>(BuildConfigPath);
             RectTransform root = Child("BuildScreen", canvas);
@@ -95,7 +96,12 @@ namespace GravityPuzzle.Editor
             BuildScreenView view = root.gameObject.AddComponent<BuildScreenView>();
             var data = new SerializedObject(view);
             Assign(data, "config", config);
-            BuildBackdrop(root);
+            Assign(data, "group", root.gameObject.AddComponent<CanvasGroup>());
+            RectMask2D openingMask = root.gameObject.AddComponent<RectMask2D>();
+            openingMask.enabled = false;
+            Assign(data, "openingMask", openingMask);
+            Assign(data, "openOrigin", medallion);
+            Assign(data, "outsideButton", AddOutsideButton(BuildBackdrop(root)));
 
             RectTransform safeArea = Child("SafeArea", root);
             Stretch(safeArea);
@@ -114,7 +120,17 @@ namespace GravityPuzzle.Editor
             return view;
         }
 
-        private static void BuildBackdrop(RectTransform root)
+        /// <summary>A silent button that keeps its size, unlike the ones of the kit.</summary>
+        internal static Button AddOutsideButton(Image backdrop)
+        {
+            Button button = backdrop.gameObject.AddComponent<Button>();
+            button.targetGraphic = backdrop;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
+        private static Image BuildBackdrop(RectTransform root)
         {
             Image backdrop = AddImage(Child("Backdrop", root), null, BuildBackdropColor);
             backdrop.raycastTarget = true;
@@ -125,6 +141,7 @@ namespace GravityPuzzle.Editor
             pattern.type = Image.Type.Tiled;
             Place(pattern.rectTransform, Center, 0f, 0f, 3400f, 3400f);
             pattern.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -16f);
+            return backdrop;
         }
 
         private static void BuildHeader(RectTransform safeArea, SerializedObject data)
@@ -206,13 +223,25 @@ namespace GravityPuzzle.Editor
             Assign(data, "buildArea", buildArea.gameObject);
             Assign(data, "holdButton", hold);
 
+            BuildEmptyArea(safeArea, data);
+        }
+
+        /// <summary>The hint under the empty pile, and the way to the level that fills it again.</summary>
+        private static RectTransform BuildEmptyArea(RectTransform safeArea, SerializedObject data)
+        {
             RectTransform emptyArea = Child("EmptyArea", safeArea);
-            Place(emptyArea, Bottom, 0f, 350f, 940f, 250f);
-            TMP_Text hint = AddText(Child("Text", emptyArea), "", "BlueDark", 66f);
+            Place(emptyArea, Bottom, 0f, 350f, 1000f, 300f);
+            TMP_Text hint = AddText(Child("Text", emptyArea), "", "BlueDark", 58f);
             hint.color = HintColor;
-            Stretch(hint.rectTransform);
+            Place(hint.rectTransform, Center, 0f, 85f, 1000f, 130f);
+            Image face = AddSliced(Child("PlayButton", emptyArea), "Button_Green_Large", .72f);
+            Place(face.rectTransform, Center, 0f, -95f, 620f, 210f);
+            TMP_Text label = AddText(Child("Text", face.rectTransform), "Play", "Green", 104f);
+            Place(label.rectTransform, Center, 0f, 8f, 560f, 150f);
             Assign(data, "emptyArea", emptyArea.gameObject);
             Assign(data, "emptyText", hint);
+            Assign(data, "playButton", AddButton(face));
+            return emptyArea;
         }
 
         private static void BuildFinishedArea(RectTransform safeArea, SerializedObject data)

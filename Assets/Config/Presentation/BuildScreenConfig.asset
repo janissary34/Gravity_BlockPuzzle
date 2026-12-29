@@ -12,6 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d901e444e91b463b92611c3eb25cdec, type: 3}
   m_Name: BuildScreenConfig
   m_EditorClassIdentifier: 
+  openDuration: 0.35
+  openStartScale: 0.35
+  openEase: 9
+  openFadePart: 0.35
   startRate: 12
   fullRate: 75
   secondsToFullRate: 4
@@ -29,5 +33,7 @@ MonoBehaviour:
   shineDuration: 0.8
   sparkDuration: 1.1
   celebrationStagger: 0.28
+  runOutDelay: 0.45
+  tapOutsideDelay: 0.4
   popDuration: 0.3
   popEase: 27

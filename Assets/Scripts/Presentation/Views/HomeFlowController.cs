@@ -72,7 +72,7 @@ namespace GravityPuzzle.Presentation.Views
             this.hasLife = hasLife ?? throw new ArgumentNullException(nameof(hasLife));
             this.showOutOfLives = showOutOfLives ?? throw new ArgumentNullException(nameof(showOutOfLives));
             state.Transitioned += HandleTransitioned;
-            view.PlayPressed += HandlePlayPressed;
+            view.PlayPressed += Play;
             view.BuildPressed += HandleBuildPressed;
             view.ShopPressed += HandleShopPressed;
             collectView.Finished += HandleCollectFinished;
@@ -101,7 +101,7 @@ namespace GravityPuzzle.Presentation.Views
 
         public void Dispose()
         {
-            view.PlayPressed -= HandlePlayPressed;
+            view.PlayPressed -= Play;
             view.BuildPressed -= HandleBuildPressed;
             view.ShopPressed -= HandleShopPressed;
             collectView.Finished -= HandleCollectFinished;
@@ -117,7 +117,8 @@ namespace GravityPuzzle.Presentation.Views
             state.TryTransition(HomeFlowState.Idle);
         }
 
-        private void HandlePlayPressed()
+        /// <summary>Starts the next level, or tells a player without lives why it cannot.</summary>
+        public void Play()
         {
             // Becoming idle can start the tutorial, so the lock is asked last.
             if (!TryBecomeIdle() || InputLock != HomeInputLock.None)

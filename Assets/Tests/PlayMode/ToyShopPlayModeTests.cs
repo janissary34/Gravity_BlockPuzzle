@@ -151,7 +151,7 @@ namespace GravityPuzzle.Tests.PlayMode
             SaveBuild(ClassicToys - 1, placedBlocks: 9999);
             yield return OpenHome();
             Press(Field(Find("HomeScreenView"), "buildButton"));
-            yield return null;
+            yield return WaitForOpenBuildScreen();
             Component screen = Find("BuildScreenView");
             Component hold = Field(screen, "holdButton");
             Send(hold, "OnPointerDown", new PointerEventData(EventSystem.current));
@@ -208,6 +208,24 @@ namespace GravityPuzzle.Tests.PlayMode
             flowConfig ??= UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>(
                 "Assets/Config/Presentation/UiFlowConfig.asset");
             flowConfig.GetType().GetField(field, Any).SetValue(flowConfig, isOn);
+        }
+
+        /// <summary>The build screen grows first and takes input afterwards.</summary>
+        private static IEnumerator WaitForOpenBuildScreen()
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (BuildScreenState() != "Idle")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The build screen never opened.");
+                yield return null;
+            }
+        }
+
+        private static string BuildScreenState()
+        {
+            Component bootstrap = Find("HomeBootstrap");
+            object screen = bootstrap.GetType().GetField("buildScreen", Any).GetValue(bootstrap);
+            return screen.GetType().GetProperty("State").GetValue(screen).ToString();
         }
 
         private static IEnumerator OpenHome()

@@ -78,8 +78,11 @@ namespace GravityPuzzle.Bootstrap
             ToyShelves shelves = buildStructureCatalog.CreateShelves();
             buildScreen = new BuildScreenController(
                 buildScreenView, build, buildScreenConfig, buildStructureCatalog, shelves,
-                uiFlowConfig.ShowToyStory ? shelfCelebrationView : null);
+                uiFlowConfig.ShowToyStory ? shelfCelebrationView : null,
+                uiFlowConfig.LeaveBuildWithoutBlocks, uiFlowConfig.LeaveBuildOnTapOutside);
             buildScreen.Closed += HandleBuildScreenClosed;
+            buildScreen.PlayRequested += flow.Play;
+            buildScreenView.OfferPlay(uiFlowConfig.PlayFromBuild);
             ConfigureToyShop(shelves);
             ShowMiddlePicture(nextLevel);
             ConfigureLives();
@@ -131,6 +134,8 @@ namespace GravityPuzzle.Bootstrap
             if (buildScreen != null)
             {
                 buildScreen.Closed -= HandleBuildScreenClosed;
+                if (flow != null)
+                    buildScreen.PlayRequested -= flow.Play;
                 buildScreen.Dispose();
             }
 

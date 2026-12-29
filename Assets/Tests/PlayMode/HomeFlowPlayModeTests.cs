@@ -153,7 +153,7 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(TopmostAt(Field<Component>(home, "buildButton")), Is.EqualTo("Medallion"));
             Press(Field<Component>(home, "buildButton"));
             Assert.That(FlowState(), Is.EqualTo("Building"));
-            yield return null;
+            yield return WaitForOpenBuildScreen();
             Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
             Component hold = Field<Component>(screen, "holdButton");
             Assert.That(TopmostAt(hold), Is.EqualTo("HoldButton"));
@@ -181,7 +181,7 @@ namespace GravityPuzzle.Tests.PlayMode
             int coins = Balance();
             Component home = FindInScenes(HomeType);
             Press(Field<Component>(home, "buildButton"));
-            yield return null;
+            yield return WaitForOpenBuildScreen();
             Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
             Component hold = Field<Component>(screen, "holdButton");
             Hold(hold, true);
@@ -201,6 +201,135 @@ namespace GravityPuzzle.Tests.PlayMode
             Press(Field<Component>(screen, "closeButton"));
             yield return null;
             Assert.That(Text(home, "coinText"), Is.EqualTo((coins + 100).ToString()));
+        }
+
+        [UnityTest]
+        public IEnumerator BlocksRunOutDuringTheHold_LeavesByItself_AndTheScreenOpensAgain()
+        {
+            SaveBuild(placed: 10, spent: 97);
+            yield return OpenHome();
+            Component home = FindInScenes(HomeType);
+            Press(Field<Component>(home, "buildButton"));
+            yield return WaitForOpenBuildScreen();
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component hold = Field<Component>(screen, "holdButton");
+            Hold(hold, true);
+            yield return WaitForFlow("Idle");
+            Hold(hold, false);
+            Assert.That(screen.gameObject.activeSelf, Is.False);
+            Assert.That(JsonUtility.FromJson<SavedBuild>(PlayerPrefs.GetString(BuildKey)).placedBlocks, Is.EqualTo(13));
+            Assert.That(Text(screen, "progressText"), Is.EqualTo("13/" + FirstToyBlocks), "It left before the last block landed.");
+            yield return null;
+            Assert.That(Text(home, "blockCountText"), Is.EqualTo("0"));
+
+            foreach (string button in new[] { "outsideButton", "closeButton" })
+            {
+                Press(Field<Component>(home, "buildButton"));
+                Press(Field<Component>(screen, "outsideButton"));
+                Assert.That(FlowState(), Is.EqualTo("Building"), "A double tap on Home closed the screen again.");
+                yield return new WaitForSecondsRealtime(1.2f);
+                Assert.That(FlowState(), Is.EqualTo("Building"), "The screen left although the player opened it.");
+                Assert.That(Field<GameObject>(screen, "emptyArea").activeSelf, Is.True);
+                Assert.That(TopmostAt(Field<Component>(screen, "structure")), Is.EqualTo("Backdrop"));
+                Press(Field<Component>(screen, button));
+                Assert.That(FlowState(), Is.EqualTo("Idle"), button);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BuildScreen_GrowsOutOfTheMedallion_AndTakesAnEarlyHold()
+        {
+            yield return OpenHome();
+            Component medallion = Field<Component>(FindInScenes(HomeType), "buildButton");
+            Press(medallion);
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component structure = Field<Component>(screen, "structure");
+            float size = screen.transform.localScale.x;
+            Assert.That(size, Is.LessThan(.5f));
+            Assert.That(Vector3.Distance(structure.transform.position, medallion.transform.position), Is.LessThan(1f));
+            Assert.That(structure.transform.localScale, Is.EqualTo(Vector3.one));
+
+            Hold(Field<Component>(screen, "holdButton"), true);
+            int steps = 0;
+            while (BuildScreenState() == "Opening")
+            {
+                Assert.That(screen.transform.localScale.x, Is.GreaterThanOrEqualTo(size));
+                size = screen.transform.localScale.x;
+                steps++;
+                yield return null;
+            }
+
+            Assert.That(steps, Is.GreaterThan(5), "The screen jumped open.");
+            Assert.That(BuildScreenState(), Is.EqualTo("Building"), "The early hold got lost.");
+            Assert.That(screen.transform.localScale, Is.EqualTo(Vector3.one));
+            Assert.That(screen.transform.localPosition, Is.EqualTo(Vector3.zero));
+            object mask = Field<object>(screen, "openingMask");
+            Assert.That(mask.GetType().GetProperty("enabled").GetValue(mask), Is.False);
+            Hold(Field<Component>(screen, "holdButton"), false);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayOnTheEmptyBuildScreen_StartsTheLevel_WhenThereIsALife([Values(true, false)] bool hasLife)
+        {
+            SaveBuild(placed: 10, spent: 100);
+            if (!hasLife)
+                PlayerPrefs.SetString(LivesKey, "{\"missingLives\":5,\"refillStartedAt\":" +
+                    DateTimeOffset.UtcNow.ToUnixTimeSeconds() + "}");
+            yield return OpenHome();
+            Press(Field<Component>(FindInScenes(HomeType), "buildButton"));
+            yield return WaitForOpenBuildScreen();
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component play = Field<Component>(screen, "playButton");
+            Assert.That(TopmostAt(play), Is.EqualTo("PlayButton"));
+
+            Press(play);
+            Assert.That(screen.gameObject.activeSelf, Is.False);
+            Assert.That(FlowState(), Is.EqualTo(hasLife ? "Leaving" : "OutOfLives"));
+            if (!hasLife)
+                yield break;
+            yield return WaitForScene("Scene1");
+            Assert.That(CurrentLevelNumber(), Is.EqualTo(LevelNumber));
+        }
+
+        [UnityTest]
+        public IEnumerator LastBlockAlsoFinishesTheStructure_LeavesAfterItsCelebration()
+        {
+            SaveBuild(placed: FirstToyBlocks - 2, spent: 98);
+            yield return OpenHome();
+            Press(Field<Component>(FindInScenes(HomeType), "buildButton"));
+            yield return WaitForOpenBuildScreen();
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Hold(Field<Component>(screen, "holdButton"), true);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!Field<GameObject>(screen, "finishedArea").activeSelf)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The structure was never finished.");
+                yield return null;
+            }
+
+            yield return new WaitForSecondsRealtime(1f);
+            Press(Field<Component>(screen, "outsideButton"));
+            Assert.That(FlowState(), Is.EqualTo("Building"), "The celebration was cut off.");
+            Press(Field<Component>(screen, "continueButton"));
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
+            Assert.That(screen.gameObject.activeSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TapBesideTheControls_LeavesTheBuildScreen_ButNotDuringAHold()
+        {
+            yield return OpenHome();
+            Press(Field<Component>(FindInScenes(HomeType), "buildButton"));
+            yield return WaitForOpenBuildScreen();
+            Component screen = FindInScenes(Game("Presentation.Views.BuildScreenView"));
+            Component hold = Field<Component>(screen, "holdButton");
+            Hold(hold, true);
+            yield return new WaitForSecondsRealtime(.6f);
+            Press(Field<Component>(screen, "outsideButton"));
+            Assert.That(FlowState(), Is.EqualTo("Building"), "A second finger ended the hold.");
+            Hold(hold, false);
+            Press(Field<Component>(screen, "outsideButton"));
+            Assert.That(FlowState(), Is.EqualTo("Idle"));
         }
 
         [UnityTest]
@@ -529,7 +658,23 @@ namespace GravityPuzzle.Tests.PlayMode
         /// <summary>The first structure with this many of its blocks in place.</summary>
         private static void SaveBuild(int placed)
         {
-            PlayerPrefs.SetString(BuildKey, "{\"placedBlocks\":" + placed + ",\"spentBlocks\":" + placed + "}");
+            SaveBuild(placed, placed);
+        }
+
+        /// <summary>100 blocks were collected, so what is not spent is left to build with.</summary>
+        private static void SaveBuild(int placed, int spent)
+        {
+            PlayerPrefs.SetString(BuildKey, "{\"placedBlocks\":" + placed + ",\"spentBlocks\":" + spent + "}");
+        }
+
+        private static IEnumerator WaitForFlow(string state)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (FlowState() != state)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), $"{state} never came after {FlowState()}.");
+                yield return null;
+            }
         }
 
         private static void Hold(Component button, bool isDown)
@@ -582,6 +727,24 @@ namespace GravityPuzzle.Tests.PlayMode
             changedField = config.GetType().GetField(field, Any);
             changedValue = changedField.GetValue(config);
             changedField.SetValue(config, value);
+        }
+
+        /// <summary>The build screen grows first and takes input afterwards.</summary>
+        private static IEnumerator WaitForOpenBuildScreen()
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (BuildScreenState() != "Idle")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The build screen never opened.");
+                yield return null;
+            }
+        }
+
+        private static string BuildScreenState()
+        {
+            Component bootstrap = FindInScenes(BootstrapType);
+            object screen = bootstrap.GetType().GetField("buildScreen", Any).GetValue(bootstrap);
+            return screen.GetType().GetProperty("State").GetValue(screen).ToString();
         }
 
         /// <summary>Returns once the scene's Start has run.</summary>

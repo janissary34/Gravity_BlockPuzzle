@@ -7,6 +7,15 @@ namespace GravityPuzzle.Config
     [CreateAssetMenu(fileName = "BuildScreenConfig", menuName = "Gravity Puzzle/Config/Build Screen")]
     public sealed class BuildScreenConfig : ScriptableObject
     {
+        [Header("Opening")]
+        [Tooltip("The screen grows out of the medallion on Home this long. Zero opens it at once.")]
+        [Min(0f)] [SerializeField] private float openDuration = .35f;
+        [Tooltip("Size of the screen when it starts to grow.")]
+        [Range(.01f, 1f)] [SerializeField] private float openStartScale = .35f;
+        [SerializeField] private Ease openEase = Ease.OutCubic;
+        [Tooltip("Part of the opening in which the screen fades in.")]
+        [Range(.01f, 1f)] [SerializeField] private float openFadePart = .35f;
+
         [Header("Pace While Held")]
         [Tooltip("Blocks per second when the hold begins.")]
         [Min(.1f)] [SerializeField] private float startRate = 12f;
@@ -41,10 +50,20 @@ namespace GravityPuzzle.Config
         [Tooltip("Delay between the title, the reward and the button.")]
         [Min(0f)] [SerializeField] private float celebrationStagger = .28f;
 
+        [Header("Leaving")]
+        [Tooltip("From the landing of the player's last block until the screen closes by itself.")]
+        [Min(0f)] [SerializeField] private float runOutDelay = .45f;
+        [Tooltip("Taps beside the controls are ignored this long, so a double tap on Home does not close the screen again.")]
+        [Min(0f)] [SerializeField] private float tapOutsideDelay = .4f;
+
         [Header("Shared")]
         [Min(.01f)] [SerializeField] private float popDuration = .3f;
         [SerializeField] private Ease popEase = Ease.OutBack;
 
+        public float OpenDuration => openDuration;
+        public float OpenStartScale => openStartScale;
+        public Ease OpenEase => openEase;
+        public float OpenFadePart => openFadePart;
         public float StartRate => startRate;
         public float FullRate => Mathf.Max(startRate, fullRate);
         public float SecondsToFullRate => secondsToFullRate;
@@ -62,6 +81,8 @@ namespace GravityPuzzle.Config
         public float ShineDuration => shineDuration;
         public float SparkDuration => sparkDuration;
         public float CelebrationStagger => celebrationStagger;
+        public float RunOutDelay => runOutDelay;
+        public float TapOutsideDelay => tapOutsideDelay;
         public float PopDuration => popDuration;
         public Ease PopEase => popEase;
     }

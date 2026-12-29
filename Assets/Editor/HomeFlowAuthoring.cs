@@ -251,7 +251,7 @@ namespace GravityPuzzle.Editor
             HomeIdleMotionView idleMotion = BuildIdleMotion(canvas, safeArea, tabs, medallion);
             idleMotion.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
             BuildSettingsPanel(canvas, settings);
-            BuildScreenView buildScreen = BuildBuildScreen(canvas, out BuildScreenConfig buildConfig);
+            BuildScreenView buildScreen = BuildBuildScreen(canvas, medallion, out BuildScreenConfig buildConfig);
             ToyShelfCelebrationView shelfCelebration =
                 BuildShelfCelebration((RectTransform)buildScreen.transform, catalog);
             ToyShopView toyShop = BuildToyShop(canvas, catalog);

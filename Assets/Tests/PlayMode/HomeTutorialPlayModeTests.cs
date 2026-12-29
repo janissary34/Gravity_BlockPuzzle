@@ -65,7 +65,11 @@ namespace GravityPuzzle.Tests.PlayMode
         public IEnumerator TearDown()
         {
             if (flowConfig != null)
+            {
                 SwitchTutorial(true);
+                Switch("leaveBuildWithoutBlocks", true);
+            }
+
             yield return PlayModeSceneIsolation.UnloadScenesAndResetStatics();
             foreach (string key in TextKeys)
             {
@@ -85,8 +89,10 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FirstReturn_LeadsThroughBuildingAndLives_AndIsSaved()
+        public IEnumerator FirstReturn_LeadsThroughBuildingAndLives_AndIsSaved(
+            [Values(true, false)] bool leavesByItself)
         {
+            Switch("leaveBuildWithoutBlocks", leavesByItself);
             yield return OpenHome();
             Assert.That(State(), Is.EqualTo("OpenBuild"));
             Component home = Find("HomeScreenView");
@@ -97,7 +103,7 @@ namespace GravityPuzzle.Tests.PlayMode
             Assert.That(State(), Is.EqualTo("OpenBuild"), "Play started a level during the tutorial.");
 
             Press(Field(home, "buildButton"));
-            yield return null;
+            yield return WaitForOpenBuildScreen();
             Component screen = Find("BuildScreenView");
             Component hold = Field(screen, "holdButton");
             Component close = Field(screen, "closeButton");
@@ -108,11 +114,13 @@ namespace GravityPuzzle.Tests.PlayMode
             Send(hold, "OnPointerDown");
             Assert.That(State(), Is.EqualTo("Building"));
             Assert.That(TapOn(close), Is.EqualTo("CloseButton"), "The dark still took taps while building.");
-            yield return WaitForState("LeaveBuild");
+            yield return WaitForState(leavesByItself ? "Lives" : "LeaveBuild");
             Send(hold, "OnPointerUp");
             Assert.That(PlayerPrefs.GetInt(TutorialKey, 0), Is.EqualTo(0));
 
-            Press(close);
+            if (!leavesByItself)
+                Press(close);
+            Assert.That(screen.gameObject.activeSelf, Is.False);
             yield return null;
             Assert.That(State(), Is.EqualTo("Lives"));
             Component pill = Find("LivesPillView");
@@ -164,7 +172,7 @@ namespace GravityPuzzle.Tests.PlayMode
             SaveBlocks(60);
             yield return OpenHome();
             Press(Field(Find("HomeScreenView"), "buildButton"));
-            yield return null;
+            yield return WaitForOpenBuildScreen();
             Component screen = Find("BuildScreenView");
             Component hold = Field(screen, "holdButton");
             Send(hold, "OnPointerDown");
@@ -290,12 +298,38 @@ namespace GravityPuzzle.Tests.PlayMode
             runtime.GetMethod("ResetCampaignState", Any).Invoke(null, null);
         }
 
-        /// <summary>Changed in memory only; the asset on disk keeps its value.</summary>
         private void SwitchTutorial(bool isOn)
+        {
+            Switch("showHomeTutorial", isOn);
+        }
+
+        /// <summary>Changed in memory only; the asset on disk keeps its value.</summary>
+        private void Switch(string field, bool isOn)
         {
             flowConfig ??= UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>(
                 "Assets/Config/Presentation/UiFlowConfig.asset");
-            flowConfig.GetType().GetField("showHomeTutorial", Any).SetValue(flowConfig, isOn);
+            flowConfig.GetType().GetField(field, Any).SetValue(flowConfig, isOn);
+        }
+
+        /// <summary>The build screen grows first and takes input afterwards.</summary>
+        private static IEnumerator WaitForOpenBuildScreen()
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (BuildScreenState() != "Idle")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The build screen never opened.");
+                yield return null;
+            }
+
+            // The dark takes taps only after it was drawn once.
+            yield return null;
+        }
+
+        private static string BuildScreenState()
+        {
+            Component bootstrap = Find("HomeBootstrap");
+            object screen = bootstrap.GetType().GetField("buildScreen", Any).GetValue(bootstrap);
+            return screen.GetType().GetProperty("State").GetValue(screen).ToString();
         }
 
         private static IEnumerator OpenHome()

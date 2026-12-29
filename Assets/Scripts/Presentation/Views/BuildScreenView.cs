@@ -20,7 +20,14 @@ namespace GravityPuzzle.Presentation.Views
         private const float LongestTick = .1f;
 
         [SerializeField] private BuildScreenConfig config;
+        [SerializeField] private CanvasGroup group;
+        [Tooltip("The background is larger than the screen; this cuts it off while the screen is still small.")]
+        [SerializeField] private RectMask2D openingMask;
+        [Tooltip("The screen grows out of the middle of this object of Home.")]
+        [SerializeField] private RectTransform openOrigin;
         [SerializeField] private Button closeButton;
+        [Tooltip("The background, which gets every tap beside the controls.")]
+        [SerializeField] private Button outsideButton;
 
         [Header("Structure")]
         [SerializeField] private BuildStructureGraphic structure;
@@ -41,6 +48,8 @@ namespace GravityPuzzle.Presentation.Views
         [Tooltip("Shown while there are no blocks or no structures left.")]
         [SerializeField] private GameObject emptyArea;
         [SerializeField] private TMP_Text emptyText;
+        [Tooltip("Starts the next level when there is nothing to build.")]
+        [SerializeField] private Button playButton;
         [SerializeField] private string noBlocksMessage = "Win levels to earn more blocks!";
         [SerializeField] private string allBuiltMessage = "You built everything!\nMore is on its way.";
 
@@ -54,6 +63,7 @@ namespace GravityPuzzle.Presentation.Views
         [SerializeField] private Button continueButton;
         [SerializeField] private SparkBurstGraphic sparks;
 
+        private Vector3 openFrom;
         private float clock;
         private int landedInHold;
         private Sequence celebration;
@@ -62,6 +72,9 @@ namespace GravityPuzzle.Presentation.Views
         public event Action HoldEnded;
         public event Action ContinuePressed;
         public event Action ClosePressed;
+        public event Action PlayPressed;
+        /// <summary>The player tapped beside the controls.</summary>
+        public event Action OutsideTapped;
         /// <summary>Raised every frame while the screen is open, with the seconds since the last one.</summary>
         public event Action<float> Ticked;
 
@@ -70,6 +83,8 @@ namespace GravityPuzzle.Presentation.Views
             holdButton.Pressed += HandleHoldStarted;
             holdButton.Released += HandleHoldEnded;
             closeButton.onClick.AddListener(HandleClosePressed);
+            outsideButton.onClick.AddListener(HandleOutsideTapped);
+            playButton.onClick.AddListener(HandlePlayPressed);
             continueButton.onClick.AddListener(HandleContinuePressed);
             flight.Landed += HandleLanded;
         }
@@ -79,6 +94,8 @@ namespace GravityPuzzle.Presentation.Views
             holdButton.Pressed -= HandleHoldStarted;
             holdButton.Released -= HandleHoldEnded;
             closeButton.onClick.RemoveListener(HandleClosePressed);
+            outsideButton.onClick.RemoveListener(HandleOutsideTapped);
+            playButton.onClick.RemoveListener(HandlePlayPressed);
             continueButton.onClick.RemoveListener(HandleContinuePressed);
             flight.Landed -= HandleLanded;
         }
@@ -91,9 +108,29 @@ namespace GravityPuzzle.Presentation.Views
             flight.Tick(clock);
         }
 
+        public void OfferPlay(bool isOffered)
+        {
+            playButton.gameObject.SetActive(isOffered);
+        }
+
         public void Open()
         {
             gameObject.SetActive(true);
+            // The structure starts right on the picture that was pressed.
+            Vector3 structurePlace = transform.InverseTransformPoint(structure.rectTransform.position);
+            openFrom = transform.parent.InverseTransformPoint(openOrigin.position) -
+                structurePlace * config.OpenStartScale;
+            ShowOpening(0f);
+        }
+
+        /// <param name="progress">From 0, small on the picture of Home, to 1, the whole screen.</param>
+        public void ShowOpening(float progress)
+        {
+            float grown = DOVirtual.EasedValue(0f, 1f, progress, config.OpenEase);
+            transform.localScale = Vector3.one * Mathf.LerpUnclamped(config.OpenStartScale, 1f, grown);
+            transform.localPosition = Vector3.LerpUnclamped(openFrom, Vector3.zero, grown);
+            group.alpha = Mathf.Clamp01(progress / config.OpenFadePart);
+            openingMask.enabled = progress < 1f;
         }
 
         public void Close()
@@ -103,7 +140,8 @@ namespace GravityPuzzle.Presentation.Views
             gameObject.SetActive(false);
         }
 
-        public void Show(BuildPlan plan, int placedBlocks)
+        /// <param name="popsIn">The structure appears from nothing instead of being there at once.</param>
+        public void Show(BuildPlan plan, int placedBlocks, bool popsIn)
         {
             EndCelebration();
             flight.Clear();
@@ -114,7 +152,11 @@ namespace GravityPuzzle.Presentation.Views
             closeButton.gameObject.SetActive(true);
             blockPile.gameObject.SetActive(true);
 
-            structure.rectTransform.localScale = Vector3.zero;
+            structure.rectTransform.DOKill();
+            structure.rectTransform.localScale = popsIn ? Vector3.zero : Vector3.one;
+            if (!popsIn)
+                return;
+
             structure.rectTransform.DOScale(1f, config.PopDuration).SetEase(config.PopEase)
                 .SetUpdate(true).SetLink(structure.gameObject, LinkBehaviour.KillOnDisable);
         }
@@ -140,7 +182,7 @@ namespace GravityPuzzle.Presentation.Views
                 .SetUpdate(true).SetLink(blockPile.gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        /// <summary>No more input until the celebration offers its button.</summary>
+        /// <summary>No more input until the celebration offers its button or the screen closes.</summary>
         public void LockInput()
         {
             closeButton.gameObject.SetActive(false);
@@ -219,6 +261,16 @@ namespace GravityPuzzle.Presentation.Views
         private void HandleClosePressed()
         {
             ClosePressed?.Invoke();
+        }
+
+        private void HandlePlayPressed()
+        {
+            PlayPressed?.Invoke();
+        }
+
+        private void HandleOutsideTapped()
+        {
+            OutsideTapped?.Invoke();
         }
     }
 }
