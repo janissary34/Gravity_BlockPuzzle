@@ -213,6 +213,54 @@ namespace GravityPuzzle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Quit_AsksFirst_ThenCostsOneLifeAndTheStreak_AndOpensHome()
+        {
+            SaveLives(missing: 0);
+            PlayerPrefs.SetString("GravityPuzzle.Meta.State.v1", "{\"winStreak\":2}");
+            yield return Open(Scene1Path);
+            yield return WaitForEntrance();
+            object board = Board();
+            board.GetType().GetMethod("StartTimer").Invoke(board, null);
+            Component settings = OpenSettings();
+            Component popup = Find(Game("Presentation.Views.QuitLevelPopup"));
+
+            Press(settings, "quitButton");
+            yield return null;
+            Component panel = Field<Component>(popup, "panel");
+            Assert.That(panel.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Flag(board, "IsTimerPaused"), Is.True);
+
+            Press(popup, "closeButton");
+            yield return WaitUntilClosed(panel);
+            Assert.That(settings.gameObject.activeInHierarchy, Is.True, "Closing the question also closed the settings.");
+            Assert.That(MissingLives(), Is.Zero);
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Scene1"));
+
+            Press(settings, "quitButton");
+            yield return null;
+            Press(popup, "quitButton");
+            Press(popup, "quitButton");
+            Assert.That(MissingLives(), Is.EqualTo(1));
+            Assert.That(PlayerPrefs.GetString("GravityPuzzle.Meta.State.v1"), Does.Contain("\"winStreak\":0"));
+            yield return WaitForScene("Home");
+            yield return null;
+            Assert.That(Text(Find(PillType), "countText"), Is.EqualTo("4"));
+        }
+
+        [UnityTest]
+        public IEnumerator Quit_BeforeTheFirstMove_IsFree()
+        {
+            SaveLives(missing: 0);
+            yield return Open(Scene1Path);
+            yield return WaitForEntrance();
+            Press(OpenSettings(), "quitButton");
+            yield return null;
+            Press(Find(Game("Presentation.Views.QuitLevelPopup")), "quitButton");
+            yield return WaitForScene("Home");
+            Assert.That(MissingLives(), Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator LevelOpenedWithoutLives_WaitsForALife_ThenGoesOn()
         {
             SaveLives(missing: 5);
@@ -255,6 +303,27 @@ namespace GravityPuzzle.Tests.PlayMode
             string json = PlayerPrefs.GetString(LivesKey);
             int start = json.IndexOf("\"missingLives\":", StringComparison.Ordinal) + 15;
             return int.Parse(json.Substring(start, json.IndexOf(',', start) - start));
+        }
+
+        /// <summary>Through the HUD, because the scene holds a second settings panel that nothing opens.</summary>
+        private static Component OpenSettings()
+        {
+            foreach (Object found in Object.FindObjectsOfType(Game("SettingsPanelButton"), true))
+            {
+                var button = (Component)found;
+                if (!button.gameObject.activeInHierarchy || button.transform.parent.name != "UI_Settings")
+                    continue;
+
+                button.GetType().GetMethod("ToggleSettingsPanel").Invoke(button, null);
+                Component settings = Field<GameObject>(button, "settingsPanel")
+                    .GetComponent(Game("Presentation.Views.SettingsPopupView"));
+                Assert.That(settings.gameObject.activeInHierarchy, Is.True);
+                Assert.That(Field<Component>(settings, "quitButton").gameObject.activeInHierarchy, Is.True);
+                return settings;
+            }
+
+            Assert.Fail("The HUD has no settings button.");
+            return null;
         }
 
         private static string Warning(Component timer)

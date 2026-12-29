@@ -4019,7 +4019,7 @@ namespace GravityPuzzle
         }
 
         /// <summary>
-        /// The player starts the level over. Before the first move nothing was tried
+        /// The player gives the level up, to start it over or to leave it. Before the first move nothing was tried
         /// yet, so the level still counts as a first try.
         /// </summary>
         public void RecordRetry()

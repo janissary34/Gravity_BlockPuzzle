@@ -289,6 +289,9 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   cover). `Gravity Puzzle/UI Flow/Build Lives` rebuilds the popup and wires Scene1; the Home tool does the same
   for Home. The confirmation panels always show their authored warning, "You will lose 1 life!", also when
   the attempt costs nothing (before the first move, or begun with unlimited lives).
+  `QuitLevelPopup.prefab` wraps `UI/Retry_Panel.prefab` the same way and lies over the open settings, which keep
+  the level paused; closing it returns to them. `Gravity Puzzle/UI Flow/Build Quit Level` rebuilds it together
+  with the quit button of `Settings_Panel.prefab`, which stays hidden until `SettingsPopupView.OfferQuit`.
   `WinStreakBarView` carries the marker of the unlimited lives; its step and minutes are authored from
   `LivesConfig`, so rebuild the win flow and Home after changing them there.
 

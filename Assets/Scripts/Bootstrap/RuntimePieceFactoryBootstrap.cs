@@ -114,6 +114,10 @@ namespace GravityPuzzle.Bootstrap
         [SerializeField] private LevelTimerUI levelTimerUI;
         [SerializeField] private OutOfLivesPopup outOfLivesPopup;
 
+        [Header("Quit")]
+        [SerializeField] private SettingsPopupView settingsPopup;
+        [SerializeField] private QuitLevelPopup quitLevelPopup;
+
         [Tooltip("2D AudioSource that plays the sound cues. Uses the AudioSource on this object when empty.")]
         [SerializeField] private AudioSource soundFeedbackAudioSource;
 
@@ -173,6 +177,25 @@ namespace GravityPuzzle.Bootstrap
             prototypeBoard.ConfigureLives(lives);
             outOfLivesPopup.Configure(lives, rewardedAds);
             levelTimerUI.ConfigureLives(lives, outOfLivesPopup, uiFlowConfig.HomeSceneName);
+        }
+
+        private void ConfigureQuit()
+        {
+            if (uiFlowConfig != null && uiFlowConfig.ShowQuitButton)
+                settingsPopup.OfferQuit(AskToQuit);
+        }
+
+        private void AskToQuit()
+        {
+            quitLevelPopup.Open(QuitLevel);
+        }
+
+        private void QuitLevel()
+        {
+            // The last pieces may have won the level behind the popup.
+            if (prototypeBoard.IsLevelRunning)
+                prototypeBoard.RecordRetry();
+            SplashSceneLoader.LoadViaSplash(uiFlowConfig.HomeSceneName);
         }
 
         private void Awake()
@@ -267,6 +290,7 @@ namespace GravityPuzzle.Bootstrap
             // Not before the level is selected: only then is it known to be a preview from the editor.
             if (rewardedAds != null)
                 ConfigureLives(rewardedAds);
+            ConfigureQuit();
 
             JointSpringPresenter springPresenter = GetComponent<JointSpringPresenter>();
             if (springPresenter != null && prototypeBoard != null)

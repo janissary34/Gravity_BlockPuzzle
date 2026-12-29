@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using GravityPuzzle.Infrastructure.Services;
-using UnityEngine.SceneManagement;
 using System;
 
 namespace GravityPuzzle.Presentation.Views
@@ -33,7 +32,6 @@ namespace GravityPuzzle.Presentation.Views
         [Tooltip("Optional; authored by Gravity Puzzle/UI/Add Volume Sliders To Settings Panel.")]
         [SerializeField] private Slider soundVolumeSlider;
         [SerializeField] private Slider musicVolumeSlider;
-        [SerializeField] private string mainMenuSceneName = "Main_Menu";
 
         private bool soundEnabled;
         private bool musicEnabled;
@@ -41,6 +39,7 @@ namespace GravityPuzzle.Presentation.Views
         private PanelEntrancePresentation panelMotion;
         private PrototypeBoard pausedBoard;
         private PrototypeBoard idleHintPausedBoard;
+        private Action quitPressed;
 
         public event Action Closed;
         public event Action<bool> SoundChanged;
@@ -59,7 +58,7 @@ namespace GravityPuzzle.Presentation.Views
             if (resumeButton != null)
                 resumeButton.onClick.AddListener(Close);
             if (quitButton != null)
-                quitButton.onClick.AddListener(QuitToMainMenu);
+                quitButton.onClick.AddListener(HandleQuitPressed);
             if (soundToggleButton != null)
                 soundToggleButton.onClick.AddListener(ToggleSoundVisual);
             if (musicToggleButton != null)
@@ -113,7 +112,7 @@ namespace GravityPuzzle.Presentation.Views
             if (resumeButton != null)
                 resumeButton.onClick.RemoveListener(Close);
             if (quitButton != null)
-                quitButton.onClick.RemoveListener(QuitToMainMenu);
+                quitButton.onClick.RemoveListener(HandleQuitPressed);
             if (soundToggleButton != null)
                 soundToggleButton.onClick.RemoveListener(ToggleSoundVisual);
             if (musicToggleButton != null)
@@ -126,6 +125,18 @@ namespace GravityPuzzle.Presentation.Views
                 musicVolumeSlider.onValueChanged.RemoveListener(OnMusicVolumeSliderChanged);
 
             ResumeTimer();
+        }
+
+        /// <summary>Shows the quit button. The settings stay open below whatever it leads to.</summary>
+        public void OfferQuit(Action onQuitPressed)
+        {
+            quitPressed = onQuitPressed;
+            quitButton.gameObject.SetActive(true);
+        }
+
+        private void HandleQuitPressed()
+        {
+            quitPressed?.Invoke();
         }
 
         private void Close()
@@ -194,13 +205,6 @@ namespace GravityPuzzle.Presentation.Views
                 musicDisabledIndicator.SetActive(!musicEnabled);
             if (vibrationDisabledIndicator != null)
                 vibrationDisabledIndicator.SetActive(!vibrationEnabled);
-        }
-
-        private void QuitToMainMenu()
-        {
-            Closed?.Invoke();
-            ResumeTimer();
-            SceneManager.LoadScene(mainMenuSceneName);
         }
 
         private void ResumeTimer()
