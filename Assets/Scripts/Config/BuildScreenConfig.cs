@@ -23,6 +23,12 @@ namespace GravityPuzzle.Config
         [Min(.1f)] [SerializeField] private float fullRate = 75f;
         [Min(0f)] [SerializeField] private float secondsToFullRate = 4f;
 
+        [Header("Block Pile While Held")]
+        [Tooltip("How far the pile dips while blocks leave it, in canvas units. It moves up and down only. Zero keeps it still.")]
+        [Min(0f)] [SerializeField] private float pileDip = 5f;
+        [Tooltip("One dip down and back up.")]
+        [Min(.01f)] [SerializeField] private float pileDipDuration = .16f;
+
         [Header("Block Flight")]
         [Min(.01f)] [SerializeField] private float flightDuration = .3f;
         [Tooltip("How far the way bends up, in canvas units.")]
@@ -67,6 +73,8 @@ namespace GravityPuzzle.Config
         public float StartRate => startRate;
         public float FullRate => Mathf.Max(startRate, fullRate);
         public float SecondsToFullRate => secondsToFullRate;
+        public float PileDip => pileDip;
+        public float PileDipDuration => pileDipDuration;
         public float FlightDuration => flightDuration;
         public float FlightRise => flightRise;
         public float FlightSpread => flightSpread;

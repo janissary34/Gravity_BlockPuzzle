@@ -158,13 +158,25 @@ namespace GravityPuzzle.Tests.PlayMode
             Component hold = Field<Component>(screen, "holdButton");
             Assert.That(TopmostAt(hold), Is.EqualTo("HoldButton"));
 
+            var pile = Field<RectTransform>(screen, "blockPile");
+            Vector2 pileRest = pile.anchoredPosition;
+            float deepestDip = 0f;
+
             Hold(hold, true);
-            yield return new WaitForSecondsRealtime(.8f);
+            for (float end = Time.realtimeSinceStartup + .8f; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                Assert.That(pile.anchoredPosition.x, Is.EqualTo(pileRest.x).Within(.01f), "The pile trembles sideways.");
+                Assert.That(pile.localScale, Is.EqualTo(Vector3.one));
+                deepestDip = Mathf.Max(deepestDip, pileRest.y - pile.anchoredPosition.y);
+            }
             Hold(hold, false);
+            Assert.That(deepestDip, Is.GreaterThan(1f), "The pile does not react to the hold.");
             int placed = JsonUtility.FromJson<SavedBuild>(PlayerPrefs.GetString(BuildKey)).placedBlocks;
             Assert.That(placed, Is.GreaterThan(12));
             yield return new WaitForSecondsRealtime(.6f);
             Assert.That(Text(screen, "progressText"), Is.EqualTo(placed + "/" + FirstToyBlocks), "Blocks kept coming or got lost.");
+            Assert.That(Vector2.Distance(pile.anchoredPosition, pileRest), Is.LessThan(.01f));
 
             Press(Field<Component>(screen, "closeButton"));
             Assert.That(FlowState(), Is.EqualTo("Idle"));

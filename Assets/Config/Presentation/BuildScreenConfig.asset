@@ -19,6 +19,8 @@ MonoBehaviour:
   startRate: 12
   fullRate: 75
   secondsToFullRate: 4
+  pileDip: 5
+  pileDipDuration: 0.16
   flightDuration: 0.3
   flightRise: 260
   flightSpread: 190

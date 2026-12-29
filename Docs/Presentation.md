@@ -260,7 +260,8 @@ The clip must be a seamless loop with constant loudness (no fade-in/out): the ri
   clock drives that and `Opened` comes after it, because the tutorial measures its targets on the open screen. `BuildStructureGraphic` draws the whole structure
   as one mesh, missing blocks as a faint blueprint; `BuildFlightGraphic` lies on the same rect and draws the
   blocks in the air and their landing pop, so no block is a GameObject. Flights land in launch order, and the
-  counter and the bar follow the landings, not the saved progress. Pace, flight and celebration are tuned in
+  counter and the bar follow the landings, not the saved progress. The pile dips on the vertical axis only, and
+  a running dip ends before the next begins, or the fast launches would make it tremble. Pace, flight and celebration are tuned in
   `BuildScreenConfig`. The block sound climbs `SoundFeedbackConfig.BuildBlockNotes` during one hold on its own
   AudioSource, because changing a source's pitch would bend every other cue on it. Building gives no haptics;
   only the finished structure does. The backdrop is a silent button that takes the taps beside the controls, so

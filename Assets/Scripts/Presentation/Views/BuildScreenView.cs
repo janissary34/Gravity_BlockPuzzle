@@ -67,6 +67,8 @@ namespace GravityPuzzle.Presentation.Views
         private float clock;
         private int landedInHold;
         private Sequence celebration;
+        private Vector2 pileRest;
+        private Tween pileDip;
 
         public event Action HoldStarted;
         public event Action HoldEnded;
@@ -77,6 +79,11 @@ namespace GravityPuzzle.Presentation.Views
         public event Action OutsideTapped;
         /// <summary>Raised every frame while the screen is open, with the seconds since the last one.</summary>
         public event Action<float> Ticked;
+
+        private void Awake()
+        {
+            pileRest = blockPile.anchoredPosition;
+        }
 
         private void OnEnable()
         {
@@ -151,6 +158,9 @@ namespace GravityPuzzle.Presentation.Views
             ShowProgress();
             closeButton.gameObject.SetActive(true);
             blockPile.gameObject.SetActive(true);
+            // Hiding the pile stops its dip half way.
+            pileDip?.Kill();
+            blockPile.anchoredPosition = pileRest;
 
             structure.rectTransform.DOKill();
             structure.rectTransform.localScale = popsIn ? Vector3.zero : Vector3.one;
@@ -177,8 +187,16 @@ namespace GravityPuzzle.Presentation.Views
             for (int index = 0; index < count; index++)
                 flight.Launch(firstBlock + index, clock + seconds * index / count, from);
 
-            blockPile.DOKill(true);
-            blockPile.DOPunchScale(Vector3.one * config.StructurePunchScale, config.LandingPopDuration, 1, 0f)
+            DipPile();
+        }
+
+        // Blocks leave faster than a dip takes; starting over with each one would make the pile tremble.
+        private void DipPile()
+        {
+            if (config.PileDip <= 0f || pileDip.IsActive())
+                return;
+
+            pileDip = blockPile.DOPunchAnchorPos(Vector2.down * config.PileDip, config.PileDipDuration, 1, 0f)
                 .SetUpdate(true).SetLink(blockPile.gameObject, LinkBehaviour.KillOnDisable);
         }
 
